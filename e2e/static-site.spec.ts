@@ -128,21 +128,14 @@ test('the skip link moves focus to the main content', async ({ page }) => {
   await expect(page.locator('main')).toBeFocused();
 });
 
-test('the studio shell loads at /admin, deep links included, and says where editing works', async ({
-  page,
+test('the build has no /admin: a deployed site is edited in its hosted studio', async ({
   request,
 }) => {
-  // Before the studio runs, the shell's title has every screen's shape: the screen, then the site.
-  const shell = await request.get('/admin/');
-  expect(await shell.text()).toMatch(/<title>Studio · [^<]+<\/title>/);
-  // The Light or Dark choice is applied before the page paints, from the page itself.
-  expect(await shell.text()).toContain("localStorage.getItem('vesper:appearance')");
-  // A static build has no back end until GitHub mode (Phase 3); local mode needs astro dev.
-  await page.goto('/admin/#/c/blog');
-  await expect(page.locator('h1')).toHaveText('Editing isn’t available here yet');
-  await expect(page).toHaveTitle(/Editing unavailable/);
-  // Vesper's mark as the favicon, inline: nothing to fetch, from this host or any other.
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /^data:image\/svg\+xml,/);
+  // Phase 4.6: /admin is astro dev's only. The hosted studio reads what's under _vesper/.
+  expect((await request.get('/admin/')).status()).toBe(404);
+  for (const file of ['manifest.json', 'routes.json', 'schemas.js', 'studio.js']) {
+    expect((await request.get(`/_vesper/${file}`)).status(), file).toBe(200);
+  }
 });
 
 test('the build publishes the manifest for the cloud', async ({ request }) => {

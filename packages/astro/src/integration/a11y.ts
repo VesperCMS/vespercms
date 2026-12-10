@@ -70,8 +70,8 @@ export type A11yReport = {
   note: string;
   checked: {
     pages: number;
-    /** Astro's redirect pages and the studio's shell, which aren't the site's content. */
-    skipped: { redirects: number; studio: number };
+    /** Astro's redirect pages, which aren't the site's content. */
+    skipped: { redirects: number };
     engine: string;
     rules: string[];
   };
@@ -102,11 +102,12 @@ export function urlPathOf(file: string): string {
   return file.slice(0, -'.html'.length);
 }
 
-/** Astro's static redirect pages (a meta refresh), and the studio's own shell. */
-export function skipReason(file: string, html: string): 'redirect' | 'studio' | null {
-  if (/<meta\s+http-equiv=["']?refresh/i.test(html)) return 'redirect';
-  if (file === 'admin/index.html' || file === 'admin.html') return 'studio';
-  return null;
+/**
+ * Astro's static redirect pages (a meta refresh). A built site has no studio
+ * shell to skip any more (Phase 4.6), so a page at /admin is the site's own.
+ */
+export function skipReason(_file: string, html: string): 'redirect' | null {
+  return /<meta\s+http-equiv=["']?refresh/i.test(html) ? 'redirect' : null;
 }
 
 type AxeNode = { target: unknown[]; html: string };
@@ -223,14 +224,13 @@ export async function checkBuild(options: {
   const { root, dist, model, settings } = options;
   const entries = await entriesByKey(root, model, options.routes, settings.base);
   const { check, engine } = await pageChecker();
-  const skipped = { redirects: 0, studio: 0 };
+  const skipped = { redirects: 0 };
   const pages: A11yPage[] = [];
   let checked = 0;
   for (const page of builtPages(dist, settings.base)) {
     const html = readFileSync(join(dist, page.file), 'utf8');
     const skip = skipReason(page.file, html);
     if (skip === 'redirect') skipped.redirects++;
-    if (skip === 'studio') skipped.studio++;
     if (skip) continue;
     checked++;
     const issues = issuesOf(await check(html, `http://localhost${page.url}`));

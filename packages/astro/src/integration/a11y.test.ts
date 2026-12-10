@@ -31,7 +31,7 @@ const report = (errors: number, warnings: number): A11yReport => ({
   version: 1,
   generator: 'vespercms',
   note: '',
-  checked: { pages: 3, skipped: { redirects: 1, studio: 1 }, engine: 'axe', rules: [] },
+  checked: { pages: 3, skipped: { redirects: 1 }, engine: 'axe', rules: [] },
   summary: { errors, warnings, pages: errors + warnings > 0 ? 1 : 0 },
   pages: [],
 });
@@ -63,14 +63,14 @@ describe('built pages', () => {
     expect(urlPathOf('a/b.html')).toBe('a/b');
   });
 
-  it('skips Astro’s redirect pages and the studio shell', () => {
+  it('skips Astro’s redirect pages, and checks a page at /admin as the site’s own', () => {
     expect(
       skipReason(
         'old/index.html',
         '<!doctype html><meta http-equiv="refresh" content="0;url=/new/">',
       ),
     ).toBe('redirect');
-    expect(skipReason('admin/index.html', '<html lang="en"></html>')).toBe('studio');
+    expect(skipReason('admin/index.html', '<html lang="en"></html>')).toBeNull();
     expect(skipReason('about/index.html', '<html lang="en"></html>')).toBeNull();
   });
 });
