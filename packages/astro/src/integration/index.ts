@@ -27,6 +27,7 @@ import { formatUrl } from '@vespercms/core';
 import { SiteModelCache } from './site-model.ts';
 import { studioPlugin } from './vite-plugin.ts';
 import { widgetJsxPlugin } from './widget-jsx.ts';
+import { buildStudioBundle } from '../node/studio-bundle.ts';
 
 export type VesperOptions = {
   studio?: {
@@ -126,6 +127,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
   /** The cloud's settings for built sites, or null. */
   let cloud: CloudStudioSettings | null = null;
   let contentConfig: string | undefined;
+  let vesperConfig: string | undefined;
   /** The build's one instant (spec §6.17): every scheduled check in the build uses it. */
   let instant = new Date();
   const staticRoutes = () =>
@@ -153,6 +155,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
         }
         const files = siteConfigFiles(root, srcDir);
         contentConfig = files.contentConfig;
+        vesperConfig = files.vesperConfig;
         if (options.github && command === 'build') {
           const found = githubSettings(options.github, root);
           if ('problem' in found) logger.warn(found.problem);
@@ -409,13 +412,36 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
           // Thrown after the report is written, so the reasons are there to read.
           if (result.failed) throw new Error(result.failed);
         }
-        if ((github || cloud) && contentConfig) {
-          // The real schemas for the studio in the browser (spec §6.3.1), or why not.
-          const built = await buildSchemaBundle({
-            root,
-            contentConfig,
-            outFile: fileURLToPath(new URL('_vesper/schemas.js', dir)),
-          });
+        // What the hosted studio needs from the site (Phase 4.6), written by
+        // every build: the real schemas, and the site's own studio code.
+        // Neither holds a secret, and either can fail without failing the site.
+        const schemas = contentConfig
+          ? await buildSchemaBundle({
+              root,
+              contentConfig,
+              outFile: fileURLToPath(new URL('_vesper/schemas.js', dir)),
+            })
+          : null;
+        const studioCode = vesperConfig
+          ? await buildStudioBundle({
+              root,
+              vesperConfig,
+              widgetNames: model.widgetNames,
+              outFile: fileURLToPath(new URL('_vesper/studio.js', dir)),
+            })
+          : null;
+        // The site's static routes, for the hosted studio's collision checks.
+        writeFileSync(
+          fileURLToPath(new URL('_vesper/routes.json', dir)),
+          JSON.stringify([...staticRoutes()]),
+        );
+        if (studioCode && !studioCode.ok) {
+          logger.warn(
+            `vesper.config.ts couldn't be built for the hosted studio (${studioCode.reason}). Its custom widgets and url functions won't work there.`,
+          );
+        }
+        if ((github || cloud) && schemas) {
+          const built = schemas;
           const modes = [
             github
               ? `GitHub mode: publishing to ${github.owner}/${github.repo} (${github.branch}).`
