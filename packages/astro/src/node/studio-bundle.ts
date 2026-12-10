@@ -83,6 +83,9 @@ export async function buildStudioBundle(options: {
         minify: true,
         target: 'es2022',
         reportCompressedSize: false,
+        // Vite's preload helper resolves chunks from the page's base, and the
+        // hosted studio's page isn't at _vesper/; the imports find them anyway.
+        modulePreload: false,
         rollupOptions: {
           input: ENTRY,
           external: (id) => SHARED_MODULES.test(id),

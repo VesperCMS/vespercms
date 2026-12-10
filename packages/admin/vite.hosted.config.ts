@@ -47,6 +47,9 @@ function sharedModules(): Plugin {
 
 export default defineConfig({
   plugins: [sourceConditionsPlugin(), react(), tailwindcss(), sharedModules()],
+  // Served at /_studio/ on every studio host (core's HOSTED_ASSETS), so the
+  // stylesheet's fonts and the chunks' preloads are found there.
+  base: '/_studio/',
   publicDir: false,
   build: {
     outDir: 'dist/hosted',
