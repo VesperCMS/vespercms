@@ -238,6 +238,16 @@ export {
   type BodyValidator,
 } from './studio/service.ts';
 export { issuesFromZod } from './studio/issues.ts';
+export {
+  HOSTED_ASSETS,
+  HOSTED_FILES,
+  HOSTED_SHARED_MODULES,
+  HOSTED_SITE_FILE,
+  hostedImportMap,
+  hostedStudioPage,
+  type HostedGitHubSettings,
+  type HostedStudioSettings,
+} from './studio/hosted.ts';
 export { compareOrder, orderValue, placeAfter, type OrderedEntry } from './studio/order.ts';
 export { formatYamlSnippet, parseYamlSnippet, type YamlSnippetParse } from './files/yaml/text.ts';
 export {

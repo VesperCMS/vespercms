@@ -1,5 +1,4 @@
-import type { CloudStudioSettings, Manifest, UrlEntry } from '@vespercms/core';
-import type { GitHubStudioSettings } from './github/session.ts';
+import type { HostedStudioSettings, Manifest, UrlEntry } from '@vespercms/core';
 import { mountStudio } from './mount.tsx';
 import type { WidgetLoader } from './types.ts';
 
@@ -10,19 +9,6 @@ import type { WidgetLoader } from './types.ts';
  * origin, so no host needs CORS headers, and the site's code (its widgets,
  * `url` functions and schemas) runs there as it would at the site's /admin.
  */
-
-/** What the cloud's page passes in. */
-export type HostedStudioSettings = {
-  siteName: string;
-  /** The site's production address, for "View site" and page links. */
-  siteUrl: string;
-  /** Where the site's `_vesper/` files are served on this origin, ending in a slash. */
-  files: string;
-  /** GitHub mode, the free way: the cloud is its relay. */
-  github?: Omit<GitHubStudioSettings, 'schemas'> | null;
-  /** The cloud's drafts and publishing, for paid sites. */
-  cloud?: CloudStudioSettings | null;
-};
 
 /** `_vesper/studio.js`, as `buildStudioBundle` writes it. */
 type SiteCode = {
@@ -62,6 +48,8 @@ export function siteCodeOptions(code: SiteCode | null): {
     ...(code?.loadUrlFunctions ? { loadUrlFunctions: code.loadUrlFunctions } : {}),
   };
 }
+
+export type { HostedStudioSettings };
 
 /** Loads the site's published files and mounts the studio. Returns a function that unmounts it. */
 export async function mountHostedStudio(

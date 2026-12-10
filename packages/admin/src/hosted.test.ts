@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { HOSTED_SHARED_MODULES } from '@vespercms/core';
 import { describe, expect, it } from 'vitest';
 import { siteCodeOptions } from './hosted.ts';
 
@@ -30,5 +32,15 @@ describe('siteCodeOptions', () => {
       loadWidgets: () => Promise.resolve({}),
     });
     await expect(options.widgets.gone?.()).rejects.toThrow('no widget named gone');
+  });
+});
+
+describe('the hosted build', () => {
+  it('writes the file core’s import map names for each shared module', () => {
+    const config = readFileSync(new URL('../vite.hosted.config.ts', import.meta.url), 'utf8');
+    for (const [name, file] of Object.entries(HOSTED_SHARED_MODULES)) {
+      const key = /^[a-z]+$/.test(name) ? name : `'${name}'`;
+      expect(config).toContain(`${key}: '${file.replace(/\.js$/, '')}'`);
+    }
   });
 });
