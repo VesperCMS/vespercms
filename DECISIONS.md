@@ -79,6 +79,16 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **D14's dashboard half stands:** `app.{{domain}}` still never hosts the editor. Where the hosted studio lives, and what it runs, are the design's calls 1 and 2.
 - **He asked whether a client's own domain can point at the hosted studio.** It can, through Cloudflare for SaaS custom hostnames; which tier gets it is call 5.
 
+### 2026-12-10: Phase 4.6's calls
+
+**Jeremy answered the hosted studio's six calls on December 10, 2026 (PLAN.md, "Phase 4.6: The hosted studio (design)").**
+- **1. Each site's hosted studio is its own origin, on a domain registered only for studios,** apart from vespercms.com, so a site's own code runs there as safely as at its `/admin`. A subdomain of vespercms.com won't do: a site's script could set cookies for the whole of vespercms.com, the dashboard's included. The name needn't be short or say "vesper", since editors follow links to it and paid sites can use their own domain; Jeremy is choosing it. Until then it's a setting.
+- **2. The studio there is the cloud's own current build,** with each site's code from `_vesper/studio.js`, so every hosted site has the latest studio.
+- **3. A site installs `vespercms` and deploys once** before its hosted studio opens; the dashboard waits and says how. D9 stands.
+- **4. The site's `/admin` leads to the hosted studio** when the site is connected; `cloud: { studio: 'here' }` keeps the studio there.
+- **5. Custom domains for every paid site,** not only Agency. White-label branding (name, logo, accent) stays the higher tier.
+- **6. GitHub mode stays as the free way,** run with your own relay, and the docs lead with the cloud.
+
 ### 2026-11-15: Phase 6a is pulled ahead of Phase 5, for wcpl.net
 
 **Jeremy's call on November 15, 2026: forms are built now, as Phase 6a, ahead of Phase 5 (billing) and while Phase 4.5's last item, the free tier's real-world check, is still open.** wcpl.net (Washington County Public Library) is moving from WordPress to Vesper, and its six Gravity Forms are the one thing it can't launch without. Jeremy chose to build Vesper's own forms rather than a form Worker of the site's own, so the work lands in the product. This breaks CLAUDE.md's phase-order rule on purpose, at his request.

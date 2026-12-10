@@ -45,7 +45,8 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 
 **Cloud-first: the hosted studio (Jeremy, 2026-12-10)**
 - [x] Pros and cons put to Jeremy; he chose to go cloud-first and amend D14 (DECISIONS.md, "Vesper goes cloud-first, and D14 is amended").
-- [ ] Step 1: the design, "Phase 4.6: The hosted studio (design)", below. Put its six calls to Jeremy.
+- [x] Step 1: the design, "Phase 4.6: The hosted studio (design)", below. Jeremy answered its six calls on 2026-12-10 (DECISIONS.md, "Phase 4.6's calls").
+- [ ] Jeremy registers the studios' domain (call 1). Until then the domain is a setting, and tests use a local one.
 - [ ] Step 2: build the hosted studio, and drop the environment variables the cloud can hold.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
 - [ ] Step 4: back to forms, 6b (uploads), in both the hosted studio and `/admin`.
@@ -87,7 +88,7 @@ Blocks (proposed, decided and built 2026-10-26): "Blocks: lists of different kin
 
 ## Phase 4.6: The hosted studio (design)
 
-Written 2026-12-10, at Jeremy's request. He wants Vesper to be first a hosted, git-backed CMS for Astro: sign up, connect a GitHub repository, and edit at the cloud's address, with `/admin` on the site kept as an option. The aim is setup without the GitHub App, relay Worker, secrets and environment variables that every mode but local asks for today. He agreed to amend D14 for it (DECISIONS.md, "Vesper goes cloud-first, and D14 is amended"). This section is step 1 of four: the design and its calls. Step 2 builds the hosted studio, step 3 self-serve sign-up and onboarding, step 4 returns to forms (6b, uploads). Nothing is built until Jeremy has answered the calls below.
+Written 2026-12-10, at Jeremy's request. He wants Vesper to be first a hosted, git-backed CMS for Astro: sign up, connect a GitHub repository, and edit at the cloud's address, with `/admin` on the site kept as an option. The aim is setup without the GitHub App, relay Worker, secrets and environment variables that every mode but local asks for today. He agreed to amend D14 for it (DECISIONS.md, "Vesper goes cloud-first, and D14 is amended"). This section is step 1 of four: the design and its calls. Step 2 builds the hosted studio, step 3 self-serve sign-up and onboarding, step 4 returns to forms (6b, uploads). Jeremy answered the calls on 2026-12-10: 1 to 4 and 6 as recommended, and custom domains for every paid site (DECISIONS.md, "Phase 4.6's calls").
 
 **Done when:**
 1. A site whose repository is connected to the cloud is edited at the hosted studio's address, with no environment variable and no `cloud` option in its `astro.config.mjs`.
@@ -119,7 +120,7 @@ Written 2026-12-10, at Jeremy's request. He wants Vesper to be first a hosted, g
 
 The hosted studio is the studio: no new screen. The dashboard's site page gains the studio's address with Open studio, the waiting state before the first deploy, and, for custom domains, a field and the DNS record to add. The site's `/admin`, when it leads on, shows a line ("Opening the studio…") with a link, for browsers that don't follow.
 
-### The calls
+### The calls (confirmed 2026-12-10)
 
 1. **Where the hosted studio lives.** (a) Each site on its own origin under a new domain registered only for studios (recommended): a site's code can run there safely, and it's where custom domains point. (b) One origin, `app.vespercms.com/sites/<id>`: no new domain, but then no site code may run, so custom widgets, `url` functions and real schema checks work only at the site's `/admin`. Option (a) needs Jeremy to register the domain.
 2. **Which studio runs there.** (a) The cloud's own current build, with the site's code from `_vesper/studio.js` (recommended): every hosted site gets fixes at once, at the cost of supporting older manifests for a while. (b) The site's own deployed `/admin`, proxied: no new bundle, but each site stays on whatever version it installed, and the site must have built cloud mode in.
