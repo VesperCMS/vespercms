@@ -201,7 +201,7 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 ### Studio and cloud
 
-**`app.{{domain}}` never hosts a copy of the editor. The studio runs from the site itself at `/admin`, until Phase 4.6 moves every deployed site to the hosted studio, each site on its own origin; `astro dev`'s `/admin` stays.** Cloud features are reached by signing in to the cloud from the studio (D14, amended 2026-12-10: DECISIONS.md, "Vesper goes cloud-first, and D14 is amended").
+**`app.{{domain}}` never hosts a copy of the editor. A deployed site is edited in its hosted studio, on an origin of its own, and a build has no `/admin`; `/admin` is `astro dev`'s, in local mode.** Cloud features are reached by signing in to the cloud from the studio (D14, amended 2026-12-10: DECISIONS.md, "Vesper goes cloud-first, and D14 is amended" and "The build has no `/admin`, and the old options warn").
 
 **An icon field's pictures come only from the manifest's `icons` (`fields.icon`), resolved from the site's own `lucide` at build. Never import Lucide's icons into the studio beyond the kit's own.** The studio would otherwise carry the whole set; collection icons work the same way (DECISIONS.md, "Icon fields show their icons").
 

@@ -89,6 +89,15 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **5. Custom domains for every paid site,** not only Agency. White-label branding (name, logo, accent) stays the higher tier.
 - **6. GitHub mode stays as the free way, in the hosted studio.** With no deployed `/admin`, free sites are edited at the hosted studio too: editors sign in with GitHub through Vesper's own GitHub App, and each publish is their own commit, as in GitHub mode today. The cloud is then the relay, so a free site needs no relay, app or secret of its own; `templates/oauth-relay` retires once the hosted studio serves GitHub mode. Drafts, review, forms and custom domains stay paid. This is a free hosted tier, which costs the cloud the studio's requests and the manifest fetches; its limits are Phase 5's call.
 
+### 2026-12-10: The build has no `/admin`, and the old options warn
+
+**Call 4 as built: `/admin` is injected only by `astro dev`, and a build writes what the hosted studio reads instead (`_vesper/manifest.json`, `routes.json`, `schemas.js` and `studio.js`).** The studio's virtual module is then local mode only, so the dev API is its one back end.
+- **`github` and `studio.deploy` stay in the options' type, marked deprecated, and a build that sets either warns once, by name, and does nothing else.** Failing the build would take a site down on its next `npm update` for an option that only ever affected editors; ignoring it silently would leave owners running a relay nobody calls.
+- **`cloud` stays, for the site's own pages.** `<Form>` needs the project ID at build; editors don't.
+- **The accessibility check, search and the schedule no longer skip `admin/index.html`.** With no studio shell in the build, a page there is the site's own.
+- **The end-to-end tests run GitHub mode and the cloud in a stand-in for the hosted studio** (`scripts/hosted-studio.mjs`): `studio.localhost` beside each test site, serving core's page, `@vespercms/admin`'s hosted build and the site's `_vesper/` files, as the cloud does. Chromium maps `studio.localhost` to 127.0.0.1 through a launch argument, and the relay template accepts plain http from `*.localhost`, which browsers keep on this machine.
+- **This can't ship until the hosted studio is live,** since thosegeeks.com, washcofair.com, wcpl.net and vespercms.com are edited at their `/admin` today. The docs move with it: they describe only what's built and live.
+
 ### 2026-11-15: Phase 6a is pulled ahead of Phase 5, for wcpl.net
 
 **Jeremy's call on November 15, 2026: forms are built now, as Phase 6a, ahead of Phase 5 (billing) and while Phase 4.5's last item, the free tier's real-world check, is still open.** wcpl.net (Washington County Public Library) is moving from WordPress to Vesper, and its six Gravity Forms are the one thing it can't launch without. Jeremy chose to build Vesper's own forms rather than a form Worker of the site's own, so the work lands in the product. This breaks CLAUDE.md's phase-order rule on purpose, at his request.

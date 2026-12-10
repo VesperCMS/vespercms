@@ -48,6 +48,11 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Step 1: the design, "Phase 4.6: The hosted studio (design)", below. Jeremy answered its six calls on 2026-12-10 (DECISIONS.md, "Phase 4.6's calls").
 - [ ] Jeremy registers the studios' domain (call 1). Until then the domain is a setting, and tests use a local one.
 - [ ] Step 2: build the hosted studio, and drop the environment variables the cloud can hold.
+  - [x] Every build publishes the studio's inputs under `_vesper/`; the hosted build and page ship in `@vespercms/admin` and core; the cloud serves each site's studio on its own origin, with GitHub mode through Vesper's app (vespercms-cloud, draft PR).
+  - [x] GitHub mode's and the cloud's end-to-end tests run in a stand-in for the hosted studio.
+  - [x] The build has no `/admin` (DECISIONS.md, "The build has no `/admin`, and the old options warn").
+  - [ ] Before this merges: the studios' domain, a staging check, then the docs (install, publishing, hosting, updating, the integration reference) rewritten for the hosted studio, and the four live sites moved to it.
+  - [ ] Retire `templates/oauth-relay` and `githubSettings` once no site uses them.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
 - [ ] Step 4: back to forms, 6b (uploads), in both the hosted studio and `/admin`.
 
