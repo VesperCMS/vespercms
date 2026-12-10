@@ -135,6 +135,7 @@ function parseUrl(value) {
     const parsed = new URL(String(value));
     return parsed.protocol === 'https:' ||
       parsed.hostname === 'localhost' ||
+      parsed.hostname.endsWith('.localhost') ||
       parsed.hostname === '127.0.0.1'
       ? parsed
       : null;
