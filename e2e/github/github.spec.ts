@@ -20,6 +20,8 @@ const repository = fileURLToPath(new URL('../.github-site-repo.git', import.meta
 const fixtures = fileURLToPath(new URL('../../apps/playground/fixtures/uploads/', import.meta.url));
 // The same bare repository the servers publish to, read with git directly.
 const github = createGitHubFake({ dir: repository });
+/** The site's hosted studio (Phase 4.6), served beside the site (scripts/hosted-studio.mjs). */
+const STUDIO = 'http://studio.localhost:4405';
 const WCAG21_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const sha = (bytes: Uint8Array | undefined) =>
   bytes ? createHash('sha1').update(bytes).digest('hex') : null;
@@ -32,7 +34,7 @@ async function axe(page: Page): Promise<void> {
 }
 
 async function signIn(page: Page, route = ''): Promise<void> {
-  await page.goto(`/admin/${route}`);
+  await page.goto(`${STUDIO}/${route}`);
   await page.getByRole('button', { name: 'Sign in with GitHub' }).click();
   // Only the signed-in studio has a skip link; the gate's screens don't. Not the
   // user menu: an editor's own bar has none, and it shows only while the entry loads.
@@ -40,7 +42,7 @@ async function signIn(page: Page, route = ''): Promise<void> {
 }
 
 test('signs in through the relay, and every screen on the way passes axe', async ({ page }) => {
-  await page.goto('/admin/');
+  await page.goto(`${STUDIO}/`);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in to edit this site' }),
   ).toBeVisible();
@@ -82,7 +84,7 @@ test('says the app may not be installed when GitHub can’t find the repository'
       headers: { 'Access-Control-Allow-Origin': '*' },
     }),
   );
-  await page.goto('/admin/');
+  await page.goto(`${STUDIO}/`);
   await page.getByRole('button', { name: 'Sign in with GitHub' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'GitHub can’t find this site’s repository' }),

@@ -17,6 +17,8 @@ import { createGitHubFake } from '../../scripts/github-fake.mjs';
 test.describe.configure({ mode: 'serial' });
 
 const CLOUD = 'http://127.0.0.1:4406';
+/** The site's hosted studio (Phase 4.6), served beside the site (scripts/hosted-studio.mjs). */
+const STUDIO = 'http://studio.localhost:4407';
 const repository = fileURLToPath(new URL('../.cloud-site-repo.git', import.meta.url));
 // The same bare repository the fake cloud publishes to, read with git directly.
 const github = createGitHubFake({ dir: repository, login: 'vesper[bot]' });
@@ -41,7 +43,7 @@ async function axe(page: Page): Promise<void> {
 
 async function signIn(page: Page, person: string, route = ''): Promise<void> {
   await control('sign-in-as', { id: person });
-  await page.goto(`/admin/${route}`);
+  await page.goto(`${STUDIO}/${route}`);
   await page.getByRole('button', { name: 'Sign in with Vesper' }).click();
   // Only the signed-in studio has a skip link; the sign-in screens don't.
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeAttached();
@@ -53,7 +55,7 @@ test.afterEach(async () => {
 
 test('signs in with Vesper, and every screen on the way passes axe', async ({ page }) => {
   await control('sign-in-as', { id: 'u_admin' });
-  await page.goto('/admin/');
+  await page.goto(`${STUDIO}/`);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in to edit this site' }),
   ).toBeVisible();
@@ -94,7 +96,7 @@ test('stays signed in across a reload, with nothing in sessionStorage or localSt
 
 test('finishes a sign-in in the tab an email link opens', async ({ page, context }) => {
   await control('sign-in-as', { id: 'u_admin' });
-  await page.goto('/admin/#/c/blog');
+  await page.goto(`${STUDIO}/#/c/blog`);
   // The real app emails a sign-in link, and the mail client opens it in a new
   // tab: the site's localStorage, but a sessionStorage of its own. The fake
   // signs in at once, so its redirect back is held here and opened in a new tab.
@@ -109,7 +111,7 @@ test('finishes a sign-in in the tab an email link opens', async ({ page, context
   });
   await page.getByRole('button', { name: 'Sign in with Vesper' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  expect(callback).toContain('/admin/#/callback?code=');
+  expect(callback).toContain(`${STUDIO}/#/callback?code=`);
   const tab = await context.newPage();
   await tab.goto(callback);
   await expect(tab.getByRole('heading', { level: 1, name: 'Blog posts' })).toBeVisible();
@@ -172,7 +174,7 @@ test('a contributor requests review, and an approver publishes it from Changes',
   // lands in Changes once signed in.
   const { emails } = (await control('state')) as { emails: { to: string; url: string }[] };
   const link = emails.findLast((e) => e.to === 'ada@example.edu')?.url ?? '';
-  expect(link).toMatch(/\/admin\/#\/changes$/);
+  expect(link).toBe(`${STUDIO}/#/changes`);
   const approver = await (await browser.newContext()).newPage();
   const commits = github.log().length;
   await control('sign-in-as', { id: 'u_admin' });
@@ -211,7 +213,7 @@ test('publishes two people’s drafts as one commit that credits each of them', 
   await expect(page.getByText(/^Draft saved/)).toBeVisible();
   const commits = github.log().length;
   // Home, among panes: the drafts waiting are beside the collections, which stay the page.
-  await page.goto('/admin/#/');
+  await page.goto(`${STUDIO}/#/`);
   const waiting = page.getByRole('region', { name: 'Changes' });
   await expect(waiting.getByText('2 drafts are waiting to be published.')).toBeVisible();
   await expect(page.getByRole('main', { name: 'Content' })).toBeVisible();

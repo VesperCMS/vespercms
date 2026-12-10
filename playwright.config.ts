@@ -20,6 +20,12 @@ const GITHUB_SITE_PORT = 4405;
 const CLOUD_SITE_PORT = 4407;
 /** vespercms.com, built (apps/site). 4408 is its preview, so a preview never stands in. */
 const SITE_PORT = 4409;
+/**
+ * The hosted studio's stand-in answers at studio.localhost beside each site
+ * (scripts/hosted-studio.mjs). Chromium resolves `*.localhost` to loopback
+ * itself, which can be ::1; this keeps it on 127.0.0.1, where the servers listen.
+ */
+const HOSTED_STUDIO = { args: ['--host-resolver-rules=MAP studio.localhost 127.0.0.1'] };
 
 export default defineConfig({
   testDir: 'e2e',
@@ -59,6 +65,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: `http://127.0.0.1:${String(GITHUB_SITE_PORT)}`,
+        launchOptions: HOSTED_STUDIO,
       },
     },
     {
@@ -73,6 +80,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: `http://127.0.0.1:${String(CLOUD_SITE_PORT)}`,
+        launchOptions: HOSTED_STUDIO,
       },
     },
     {
@@ -96,13 +104,13 @@ export default defineConfig({
     },
     {
       command: 'node scripts/github-site.mjs --serve',
-      url: `http://127.0.0.1:${String(GITHUB_SITE_PORT)}/admin/`,
+      url: `http://127.0.0.1:${String(GITHUB_SITE_PORT)}/_vesper/manifest.json`,
       reuseExistingServer: false,
       timeout: 180_000,
     },
     {
       command: 'node scripts/cloud-site.mjs --serve',
-      url: `http://127.0.0.1:${String(CLOUD_SITE_PORT)}/admin/`,
+      url: `http://127.0.0.1:${String(CLOUD_SITE_PORT)}/_vesper/manifest.json`,
       reuseExistingServer: false,
       timeout: 180_000,
     },
