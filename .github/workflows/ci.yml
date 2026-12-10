@@ -102,9 +102,9 @@ jobs:
       - run: npx vitest run --project integration packages/astro/test/astro-versions
         env:
           VESPER_ASTRO6: '1'
-      # A real Astro 6 build with vesper(): the studio shell and the manifest are emitted.
+      # A real Astro 6 build with vesper(): what the hosted studio reads is emitted, and no /admin (Phase 4.6).
       - run: npm run build --prefix fixtures/astro6-site
-      - run: test -f fixtures/astro6-site/dist/admin/index.html && test -f fixtures/astro6-site/dist/_vesper/manifest.json
+      - run: test -f fixtures/astro6-site/dist/_vesper/manifest.json && test -f fixtures/astro6-site/dist/_vesper/routes.json && test -f fixtures/astro6-site/dist/_vesper/schemas.js && test ! -e fixtures/astro6-site/dist/admin
 
   build:
     runs-on: ubuntu-latest
