@@ -71,6 +71,14 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **What stays:** layers 1 and 2, free and unchanged, and D19: Vesper reports problems and never claims compliance. Contrast and the other visual rules stay unchecked at build, since only a rendered page can answer them (2026-10-18, "The build checks with axe-core in jsdom").
 - **The order after Phase 4.5:** 5 Billing and the operator console, 6 Forms, 7 Instant previews and click-to-edit, 7.5 Integrations, 8 Comments, 9 Polish. Comments already came after previews and stay there. Integrations take 7.5 rather than a renumbering, so the numbers still read in build order and the other phases keep theirs.
 
+### 2026-12-10: Vesper goes cloud-first, and D14 is amended
+
+**Jeremy's call on December 10, 2026: Vesper becomes first a hosted, git-backed CMS for Astro. Someone signs up, connects a GitHub repository and edits at the cloud's address; the studio at the site's own `/admin` stays as an option. D14, "the studio always runs from the site itself at `/admin`", is amended to allow it.** Setting a site up today takes environment variables and, in GitHub mode, a GitHub App, a relay Worker and its secret of the site owner's own; he wants it to be easy for clients and others to get going.
+- **What it costs, as put to him:** anything that runs the site's own code (custom widgets, function-form `url`s, the real schemas) needs an origin that only that site uses; the site still installs `vespercms` and deploys once so the cloud has its manifest (D9 stands: the cloud never builds a site); and self-serve sign-up waits on Phase 5's billing and tiering.
+- **The order he agreed:** the design and its calls (PLAN.md, "Phase 4.6: The hosted studio (design)"), then the hosted studio, then self-serve sign-up and onboarding, then forms' 6b. This puts Phase 4.6 ahead of Phase 5, at his request, as 6a was.
+- **D14's dashboard half stands:** `app.{{domain}}` still never hosts the editor. Where the hosted studio lives, and what it runs, are the design's calls 1 and 2.
+- **He asked whether a client's own domain can point at the hosted studio.** It can, through Cloudflare for SaaS custom hostnames; which tier gets it is call 5.
+
 ### 2026-11-15: Phase 6a is pulled ahead of Phase 5, for wcpl.net
 
 **Jeremy's call on November 15, 2026: forms are built now, as Phase 6a, ahead of Phase 5 (billing) and while Phase 4.5's last item, the free tier's real-world check, is still open.** wcpl.net (Washington County Public Library) is moving from WordPress to Vesper, and its six Gravity Forms are the one thing it can't launch without. Jeremy chose to build Vesper's own forms rather than a form Worker of the site's own, so the work lands in the product. This breaks CLAUDE.md's phase-order rule on purpose, at his request.

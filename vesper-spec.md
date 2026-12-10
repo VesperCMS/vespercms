@@ -67,7 +67,7 @@ A paid cloud service adds what static sites can't do on their own:
 | D11 | Accessibility: WCAG 2.1 AA minimum for the admin, the dashboard and every component shipped onto customer sites. Meet 2.2 AA where it's cheap. | Decided |
 | D12 | Admin UI stack: React 19, Tailwind 4, headless accessible primitives and our own tokens. Don't adopt a component kit's default look (§10). | Decided |
 | D13 | **Drafts live in the cloud, not in git.** Git only receives published changes. An optional pull-request mode can come later. | Decided (confirmed by Jeremy, October 17, 2026) |
-| D14 | **The studio always runs from the site itself at `/admin`, in every mode and on every host.** Cloud features are reached by signing in to the cloud from the studio (a quick redirect to `app.{{domain}}` and back, using OAuth 2 authorization code + PKCE). No third-party cookies are needed (§7.2). `app.{{domain}}` hosts only sign-in, the agency dashboard and the operator console, never a second copy of the editor. Without cloud access the studio still works fully in local or GitHub mode, and cloud features are simply absent. | Decided |
+| D14 | **The studio always runs from the site itself at `/admin`, in every mode and on every host.** Cloud features are reached by signing in to the cloud from the studio (a quick redirect to `app.{{domain}}` and back, using OAuth 2 authorization code + PKCE). No third-party cookies are needed (§7.2). `app.{{domain}}` hosts only sign-in, the agency dashboard and the operator console, never a second copy of the editor. Without cloud access the studio still works fully in local or GitHub mode, and cloud features are simply absent. | Decided; amended December 10, 2026: a hosted studio at the cloud may edit a site too (DECISIONS.md, "Vesper goes cloud-first, and D14 is amended") |
 | D15 | Per-site cloud data lives in a Durable Object per site, using its built-in SQLite. D1 is only for the shared control plane. Reason: D1 databases must be bound at deploy time (about 5,000 per Worker), while a Durable Object's database exists the moment you address it by ID. | Decided (confirmed by Jeremy, October 17, 2026) |
 | D16 | **The built site works on any static host:** Netlify, Cloudflare, Vercel, S3 (with or without CloudFront), GitHub Pages, or a traditional web host via FTP/SFTP. No feature may depend on a host's rewrites, headers, functions or image service. Host-specific extras (native redirect files, preview adapters) are optional enhancements, each with a universal fallback (§6.16). | Decided |
 | D17 | No cloud-rendered previews at launch. Sites without an SSR-capable host get studio preview, local preview and branch-deploy links (§6.11). Revisit after launch based on demand. | Decided |
@@ -1559,6 +1559,10 @@ Confirm D13 and D15 before starting.
   - On a free-tier site, it appears at the first scheduled rebuild after that time.
   - An expired event 404s or redirects as configured.
   - Times display correctly in the site time zone across a daylight-saving change.
+
+### Phase 4.6: The hosted studio
+
+Pulled ahead of Phase 5 on December 10, 2026, at Jeremy's request, when Vesper went cloud-first. A connected site is edited at the cloud's address, with no environment variable or cloud option in the site, and its `/admin` stays as an option. Design, calls and "Done when" in PLAN.md ("Phase 4.6: The hosted studio (design)"). Self-serve sign-up and onboarding follow it.
 
 ### Phase 5: Billing and operator console v1
 - Stripe Checkout and Customer Portal, webhooks, entitlements and KV cache, limits and warnings.
