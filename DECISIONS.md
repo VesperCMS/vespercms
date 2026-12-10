@@ -85,9 +85,9 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **1. Each site's hosted studio is its own origin, on a domain registered only for studios,** apart from vespercms.com, so a site's own code runs there as safely as at its `/admin`. A subdomain of vespercms.com won't do: a site's script could set cookies for the whole of vespercms.com, the dashboard's included. The name needn't be short or say "vesper", since editors follow links to it and paid sites can use their own domain; Jeremy is choosing it. Until then it's a setting.
 - **2. The studio there is the cloud's own current build,** with each site's code from `_vesper/studio.js`, so every hosted site has the latest studio.
 - **3. A site installs `vespercms` and deploys once** before its hosted studio opens; the dashboard waits and says how. D9 stands.
-- **4. The site's `/admin` leads to the hosted studio** when the site is connected; `cloud: { studio: 'here' }` keeps the studio there.
+- **4. A deployed site has no `/admin` at all** (Jeremy's later call the same day, replacing "leads to the hosted studio, with `cloud: { studio: 'here' }`"). The studio runs in `astro dev`, for local editing with no account, and at the hosted studio; nowhere else.
 - **5. Custom domains for every paid site,** not only Agency. White-label branding (name, logo, accent) stays the higher tier.
-- **6. GitHub mode stays as the free way,** run with your own relay, and the docs lead with the cloud.
+- **6. GitHub mode stays as the free way, in the hosted studio.** With no deployed `/admin`, free sites are edited at the hosted studio too: editors sign in with GitHub through Vesper's own GitHub App, and each publish is their own commit, as in GitHub mode today. The cloud is then the relay, so a free site needs no relay, app or secret of its own; `templates/oauth-relay` retires once the hosted studio serves GitHub mode. Drafts, review, forms and custom domains stay paid. This is a free hosted tier, which costs the cloud the studio's requests and the manifest fetches; its limits are Phase 5's call.
 
 ### 2026-11-15: Phase 6a is pulled ahead of Phase 5, for wcpl.net
 
