@@ -33,6 +33,15 @@ describe('hostRedirects', () => {
       hostRedirects([{ from: '/a', to: '/b', status: 301 }], { ...settings, base: '/college/' }),
     ).toEqual([{ from: '/college/a', to: '/college/b/', status: 301 }]);
   });
+
+  it('sends a visitor to a file without a slash after it', () => {
+    expect(
+      hostRedirects([{ from: '/agenda', to: '/files/2026/06/Agenda-June-2026.pdf', status: 301 }], {
+        ...settings,
+        trailingSlash: 'always',
+      }),
+    ).toEqual([{ from: '/agenda', to: '/files/2026/06/Agenda-June-2026.pdf', status: 301 }]);
+  });
 });
 
 describe('rules per host', () => {

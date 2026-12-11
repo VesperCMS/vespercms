@@ -98,6 +98,54 @@ describe('buildRedirects', () => {
       '/mine',
     ]);
   });
+
+  it('sends visitors to a file in public/, with no slash after it and no warning', async () => {
+    const site = mkdtempSync(join(tmpdir(), 'vesper-redirects-files-'));
+    try {
+      mkdirSync(join(site, 'public/files/2026/06'), { recursive: true });
+      writeFileSync(join(site, 'public/files/2026/06/Agenda June 2026.pdf'), '%PDF-1.7\n');
+      writeFileSync(
+        join(site, 'vesper.redirects.yaml'),
+        [
+          '- { from: /agenda-june-2026, to: /files/2026/06/Agenda%20June%202026.pdf, status: 301 }',
+          '- { from: /agenda-july-2026, to: /files/2026/07/Agenda.pdf, status: 301 }',
+          '',
+        ].join('\n'),
+      );
+      const always: SiteModel = {
+        ...model,
+        manifest: {
+          ...manifest,
+          site: {
+            ...manifest.site,
+            urls: { base: '/', trailingSlash: 'always', buildFormat: 'directory' },
+          },
+        },
+      };
+      const built = await buildRedirects({
+        root: site,
+        model: always,
+        routes,
+        env: {},
+        existing: {},
+        at: NOW,
+        publicDir: join(site, 'public'),
+      });
+      expect(built.astro).toEqual({
+        '/agenda-june-2026': {
+          status: 301,
+          destination: '/files/2026/06/Agenda%20June%202026.pdf',
+        },
+        '/agenda-july-2026': { status: 301, destination: '/files/2026/07/Agenda.pdf' },
+      });
+      // Only the file that isn't there gets a word.
+      expect(built.warnings.map((w) => w.message)).toEqual([
+        '/agenda-july-2026 redirects to /files/2026/07/Agenda.pdf, which isn’t a page on this site.',
+      ]);
+    } finally {
+      rmSync(site, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('buildRedirects with scheduled entries', () => {
