@@ -36,7 +36,7 @@
     "!src/test-env.d.ts"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build -c vite.hosted.config.ts && tsc -p tsconfig.build.json",
     "prepack": "npm run build"
   },
   "dependencies": {

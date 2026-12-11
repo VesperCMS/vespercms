@@ -66,7 +66,7 @@ const REFRESH_MAX = 7 * 24 * 3600;
  * @param {{
  *   github: import('./github-fake.mjs').GitHubFake,
  *   manifest: import('@vespercms/core').Manifest,
- *   site: { id: string, name: string, origins: string[], root?: string },
+ *   site: { id: string, name: string, origins: string[], root?: string, studio?: string },
  *   people: { id: string, name: string, email: string, role: import('@vespercms/core').SiteRole, grants?: import('@vespercms/core').Grant[] | null, picture?: boolean }[],
  *   base?: string,
  * }} options
@@ -129,7 +129,13 @@ export function createCloudFake(options) {
   const DAY = 24 * 3600 * 1000;
   const seconds = () => Math.floor(now() / 1000);
   /** Where review emails send people, as the real cloud's do: the studio's Changes. */
-  const changesUrl = () => `${site.origins[0] ?? ''}/admin/#/changes`;
+  // The site's hosted studio (Phase 4.6), as the cloud links to it once its
+  // studios' domain is set, or the site's own /admin before.
+  const studioAt = (hash) =>
+    site.studio ? `${site.studio}/${hash}` : `${site.origins[0] ?? ''}/admin/${hash}`;
+  /** An origin the studio may sign in from and call the API from: the hosted studio's, or the site's. */
+  const studioOrigin = (origin) => origin === site.studio || site.origins.includes(origin);
+  const changesUrl = () => studioAt('#/changes');
   const published = new GitHubStorage({
     owner: github.owner,
     repo: github.repo,
@@ -143,7 +149,7 @@ export function createCloudFake(options) {
 
   const cors = (request) => {
     const origin = request.headers.get('origin');
-    if (!origin || !site.origins.includes(origin)) return {};
+    if (!origin || !studioOrigin(origin)) return {};
     return {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Headers': 'Authorization, DPoP, Content-Type',
@@ -212,7 +218,7 @@ export function createCloudFake(options) {
     } catch {
       origin = null;
     }
-    if (url.searchParams.get('site') !== site.id || !origin || !site.origins.includes(origin)) {
+    if (url.searchParams.get('site') !== site.id || !origin || !studioOrigin(origin)) {
       return new Response('This site can’t sign in here.', { status: 400 });
     }
     const challenge = url.searchParams.get('code_challenge') ?? '';
@@ -416,7 +422,7 @@ export function createCloudFake(options) {
         state.emails.push({
           to: scheduler.email,
           subject: 'A scheduled change wasn’t published',
-          url: `${site.origins[0] ?? ''}/admin/#/scheduled`,
+          url: studioAt('#/scheduled'),
         });
       }
       state.drafts.version += 1;

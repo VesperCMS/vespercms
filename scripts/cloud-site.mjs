@@ -5,7 +5,9 @@
 // - 4406: the fake cloud (scripts/cloud-fake.mjs): the app under /app, the API
 //   under /api, and a control API under /__test for the tests. Its repository
 //   is a bare git repo at e2e/.cloud-site-repo.git seeded with the copy.
-// - 4407: the built site on the plain static server, as any host serves it.
+// - 4407: the built site on the plain static server, as any host serves it,
+//   and at studio.localhost:4407 its hosted studio (scripts/hosted-studio.mjs).
+//   The build keeps `cloud` for its forms.
 //
 // The copy and the repository are gitignored and made fresh each run.
 //
@@ -16,11 +18,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCloudFake, serveCloudFake } from './cloud-fake.mjs';
 import { createGitHubFake } from './github-fake.mjs';
-import { createStaticServer } from './static-server.mjs';
+import { createSiteWithStudio } from './hosted-studio.mjs';
 
 export const PORTS = { cloud: 4406, site: 4407 };
 const CLOUD = `http://127.0.0.1:${String(PORTS.cloud)}`;
 const SITE = `http://127.0.0.1:${String(PORTS.site)}`;
+const STUDIO = `http://studio.localhost:${String(PORTS.site)}`;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const source = join(root, 'apps', 'playground');
@@ -91,13 +94,22 @@ if (process.argv.includes('--serve')) {
   const cloud = createCloudFake({
     github,
     manifest,
-    site: { id: 'site_playground', name: 'Playground', origins: [SITE] },
+    site: { id: 'site_playground', name: 'Playground', origins: [SITE], studio: STUDIO },
     people: PEOPLE,
     base: CLOUD,
   });
   await serveCloudFake(cloud, PORTS.cloud, '127.0.0.1', { control: true });
-  await new Promise((resolve) =>
-    createStaticServer({ root: join(target, 'dist') }).listen(PORTS.site, '127.0.0.1', resolve),
+  const server = createSiteWithStudio({
+    dist: join(target, 'dist'),
+    settings: {
+      siteName: 'Playground',
+      siteUrl: `${SITE}/`,
+      files: '/_vesper/',
+      cloud: cloudOptions,
+    },
+  });
+  await new Promise((resolve) => server.listen(PORTS.site, '127.0.0.1', resolve));
+  console.log(
+    `cloud-site: the cloud on ${CLOUD}, the site on ${SITE}/ and its studio on ${STUDIO}/`,
   );
-  console.log(`cloud-site: the cloud on ${CLOUD}, the site on ${SITE}/`);
 }

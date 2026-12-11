@@ -43,6 +43,19 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Staging's check dropped (Jeremy, 2026-11-15: "just go live", as no site runs on the cloud yet). He saw the form, the API, routing, a confirmation and the inbox work by hand against the real API and app locally first. The cloud went to production that day, at `3ad9a2d`.
 - [x] Release `0.1.0-next.3`: published under `next` on 2026-11-16 from #15, by the Release workflow (run 43777676884), with provenance. wcpl.net launches on it.
 
+**Cloud-first: the hosted studio (Jeremy, 2026-12-10)**
+- [x] Pros and cons put to Jeremy; he chose to go cloud-first and amend D14 (DECISIONS.md, "Vesper goes cloud-first, and D14 is amended").
+- [x] Step 1: the design, "Phase 4.6: The hosted studio (design)", below. Jeremy answered its six calls on 2026-12-10 (DECISIONS.md, "Phase 4.6's calls").
+- [ ] Jeremy registers the studios' domain (call 1). Until then the domain is a setting, and tests use a local one.
+- [ ] Step 2: build the hosted studio, and drop the environment variables the cloud can hold.
+  - [x] Every build publishes the studio's inputs under `_vesper/`; the hosted build and page ship in `@vespercms/admin` and core; the cloud serves each site's studio on its own origin, with GitHub mode through Vesper's app (vespercms-cloud, draft PR).
+  - [x] GitHub mode's and the cloud's end-to-end tests run in a stand-in for the hosted studio.
+  - [x] The build has no `/admin` (DECISIONS.md, "The build has no `/admin`, and the old options warn").
+  - [ ] Before this merges: the studios' domain, a staging check, then the docs (install, publishing, hosting, updating, the integration reference) rewritten for the hosted studio, and the four live sites moved to it.
+  - [ ] Retire `templates/oauth-relay` and `githubSettings` once no site uses them.
+- [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
+- [ ] Step 4: back to forms, 6b (uploads), in both the hosted studio and `/admin`.
+
 **Next phase**
 - [ ] Phase 5, Billing and ops. Before it starts, Jeremy decides spec §13.4: the final prices, from the cloud's measured cost (the addendum's numbers are placeholders). Bring him options; never pick.
 
@@ -77,6 +90,57 @@ Blocks (proposed, decided and built 2026-10-26): "Blocks: lists of different kin
 **Before choosing the next studio or cloud work, put any open items in "Dogfooding thosegeeks.com", below, to Jeremy.** Its first nine gaps were decided and built 2026-10-28, but the importer (Phase 9), and the packages are on npm as `vespercms@next`. The tenth (GitHub mode's message when the app isn't installed) was built 2026-10-28. The three Jeremy raised 2026-10-29 were built and deployed the same day, the studio's two in `vespercms@0.1.0-next.1` and the cloud's in the app. Of five more the same day (14 to 18), four are built and one is open: why the cloud fails so often for the Hostinger site (14), which the API now logs. Jeremy asked that new gaps come up whenever this work resumes.
 
 **Phase 6a (2026-11-15):** forms, ahead of Phase 5, for wcpl.net. The design is below, and nothing is built until Jeremy has answered its calls.
+
+## Phase 4.6: The hosted studio (design)
+
+Written 2026-12-10, at Jeremy's request. He wants Vesper to be first a hosted, git-backed CMS for Astro: sign up, connect a GitHub repository, and edit at the cloud's address, with `/admin` on the site kept as an option. The aim is setup without the GitHub App, relay Worker, secrets and environment variables that every mode but local asks for today. He agreed to amend D14 for it (DECISIONS.md, "Vesper goes cloud-first, and D14 is amended"). This section is step 1 of four: the design and its calls. Step 2 builds the hosted studio, step 3 self-serve sign-up and onboarding, step 4 returns to forms (6b, uploads). Jeremy answered the calls on 2026-12-10: 1 to 3 as recommended, custom domains for every paid site, and then no deployed `/admin` at all, so free GitHub-mode sites are edited at the hosted studio too (DECISIONS.md, "Phase 4.6's calls"). Where the sections below say otherwise about `/admin` or the relay, that call wins.
+
+**Done when:**
+1. A site whose repository is connected to the cloud is edited at the hosted studio's address, with no environment variable and no `cloud` option in its `astro.config.mjs`.
+2. Its custom widgets, function-form `url`s and real content schemas work there as they do at its `/admin`.
+3. A second site's code can't read the first site's sign-in, in a test.
+4. The site's own `/admin` still works, and leads to the hosted studio when it isn't set to host the studio itself.
+5. axe and a keyboard pass on anything new; the studio's existing e2e suites pass against the hosted studio.
+
+**What was found first.** In the code, most of this exists:
+- **The studio is one precompiled bundle** (`@vespercms/admin`), mounted by `virtual:vesper/studio` with the manifest, the widgets, the back end and the site's name and address. Nothing in it needs to be on the site's origin except what the site's own Vite bundles in.
+- **What the site's Vite bundles in** is three things from `vesper.config.ts` and `content.config.ts`: custom widgets, function-form `url`s and MDX components' props schemas (`virtual:vesper/widgets`), and the real Zod schemas, already built into the deployed `_vesper/schemas.js` for GitHub mode and the cloud. Without `schemas.js` the studio checks from the manifest and the build is the last check; without the others, custom widgets and function `url`s don't work.
+- **The cloud already reads the schema from the deployed site,** `<production address>/_vesper/manifest.json`, kept five minutes with a last good copy (vesper-cloud's `manifest.ts` and `SiteObject.manifestFor`). The manifest carries `generator.version`.
+- **Reading and saving files never touches the site:** the cloud's `CloudStorage` goes through the API, which reads GitHub with the app's installation token. Images in a private repository already load through it.
+- **Sign-in is PKCE from any registered origin** (`site_origins`). A hosted studio is one more origin, registered by the cloud itself.
+- **Environment variables the cloud already makes unnecessary:** the cloud schedules by committing at the time, so no build hook or SFTP secret; form keys are sealed in the dashboard. What's left for a cloud site is `VESPER_PROJECT` (or `cloud: { project }`). The heavy setup is GitHub mode's own: a GitHub App, a relay Worker and its secret.
+- **D9: the cloud never runs `astro build`.** The schema comes from the site's own build.
+
+### How it works (as recommended)
+
+- **Each site's hosted studio is its own origin** on a domain of its own, apart from vespercms.com: `<site>.vesper.page` or similar (call 1). The cloud's Worker answers every such host, looks the site up by its host and serves the studio's page. A site's own code (its widgets, `url` functions and `schemas.js`) then runs on an origin only that site uses, exactly as it does at its `/admin` today, and never beside the dashboard's cookies or another client's sign-in.
+- **The studio is the cloud's build of `@vespercms/admin`,** current for everyone, mounted with the site's manifest. The site's code comes from a new file its build writes, `_vesper/studio.js` (call 2): the widgets, `url` functions and MDX props schemas as one ES module, beside `schemas.js`. The cloud fetches both from the production address with the manifest and serves them from the studio's own origin, so no host needs CORS headers. A manifest older than the oldest the studio supports gets "Update vespercms to edit here", with the command.
+- **Before the first deploy,** the dashboard waits for the manifest and shows the one command, `npx astro add vespercms@next`, then "Deploy your site, and the studio opens here." (call 3).
+- **No configuration in the site.** Every build already writes `manifest.json`; it would write `schemas.js` and `studio.js` too, with neither `github` nor `cloud` set (static, nothing secret; `studio: { deploy: false }` still leaves out `/admin`). The cloud finds the site by its repository, so `VESPER_PROJECT` is no longer needed; it keeps working.
+- **The site's `/admin`:** by default it asks the cloud whether its origin belongs to a connected site and, if so, sends the editor to the hosted studio with the same path after `#`. `vesper({ cloud: { studio: 'here' } })` keeps the studio at `/admin`, signing in as today (call 4).
+- **Custom domains:** a site admin enters `cms.client.com` in the dashboard; the client adds a CNAME to the studio's domain, and Cloudflare for SaaS issues its certificate. The first 100 hostnames are included, then $0.10 a month each (Cloudflare's plans page, 2026-12-10). Which tier gets it is call 5.
+- **GitHub mode stays,** free and open source, for those who'd rather run their own relay (call 6).
+
+### In the interface (§10.4)
+
+The hosted studio is the studio: no new screen. The dashboard's site page gains the studio's address with Open studio, the waiting state before the first deploy, and, for custom domains, a field and the DNS record to add. The site's `/admin`, when it leads on, shows a line ("Opening the studio…") with a link, for browsers that don't follow.
+
+### The calls (confirmed 2026-12-10)
+
+1. **Where the hosted studio lives.** (a) Each site on its own origin under a new domain registered only for studios (recommended): a site's code can run there safely, and it's where custom domains point. (b) One origin, `app.vespercms.com/sites/<id>`: no new domain, but then no site code may run, so custom widgets, `url` functions and real schema checks work only at the site's `/admin`. Option (a) needs Jeremy to register the domain.
+2. **Which studio runs there.** (a) The cloud's own current build, with the site's code from `_vesper/studio.js` (recommended): every hosted site gets fixes at once, at the cost of supporting older manifests for a while. (b) The site's own deployed `/admin`, proxied: no new bundle, but each site stays on whatever version it installed, and the site must have built cloud mode in.
+3. **Before the first deploy.** (a) Install and deploy once; the dashboard waits and says how (recommended). (b) The cloud opens a pull request that adds `vespercms` to the site. (c) The cloud builds the site itself to read its schema: breaks D9 and runs customer code on Vesper's machines. (b) could follow (a) later.
+4. **The site's `/admin` by default.** (a) Leads to the hosted studio when the site is connected, with an option to host the studio there instead (recommended). (b) Always hosts the studio, as today, signing in to the cloud.
+5. **Which tier gets custom domains.** White-label is the higher tier in the spec (§4, Agency). Options: Agency only; every paid site; or every site for now and priced in Phase 5. Jeremy's call; no recommendation, as tiering is a business decision.
+6. **GitHub mode's future.** (a) Keep it as the free, self-hosted way, documented after the cloud (recommended). (b) Freeze it at what it does today. (c) Plan to retire it once the cloud has a free tier.
+
+### Tests, mapped to "Done when"
+
+1. The cloud's e2e: a connected playground with no `cloud` option, opened at a studio host under `wrangler dev`; the studio e2e suites run against it.
+2. The playground's custom widget and function `url` collection, edited at the hosted studio.
+3. Two sites' studio hosts in one test: a script on one can't read the other's IndexedDB sign-in or the dashboard's cookie.
+4. A static build's `/admin`, against the fake cloud, leads on; with `studio: 'here'` it signs in as today.
+5. axe and `keyboardPass` on the dashboard's new states.
 
 ## Phase 6a: progress
 

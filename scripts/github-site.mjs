@@ -1,25 +1,28 @@
 // The studio in GitHub mode for the end-to-end tests (spec §6.8): a copy of
-// the playground built with `vesper({ github })`, published to a fake GitHub
+// the playground, built as any site is, published to a fake GitHub
 // through the real relay, all on 127.0.0.1:
 //
 // - 4403: the fake GitHub (scripts/github-fake.mjs), its repository a bare
 //   git repo at e2e/.github-site-repo.git seeded with the copy;
 // - 4404: the relay (templates/oauth-relay/worker.js), allowing only 4405;
-// - 4405: the built site on the plain static server, as any host serves it.
+// - 4405: the built site on the plain static server, as any host serves it,
+//   and at studio.localhost:4405 its hosted studio (scripts/hosted-studio.mjs),
+//   in GitHub mode, as the cloud serves it free.
 //
 // The copy and the repository are gitignored and made fresh each run.
 //
 // Usage: node scripts/github-site.mjs [--serve]
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker from '../templates/oauth-relay/worker.js';
 import { createGitHubFake, serveGitHubFake } from './github-fake.mjs';
-import { createStaticServer } from './static-server.mjs';
+import { createSiteWithStudio } from './hosted-studio.mjs';
 
 export const PORTS = { github: 4403, relay: 4404, site: 4405 };
+const STUDIO = `http://studio.localhost:${String(PORTS.site)}`;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const source = join(root, 'apps', 'playground');
@@ -33,22 +36,6 @@ cpSync(source, target, {
   recursive: true,
   filter: (path) => !path.split(/[\\/]/).some((part) => SKIP.has(part)),
 });
-
-const config = join(target, 'astro.config.mjs');
-const text = readFileSync(config, 'utf8');
-if (!text.includes('vesper({ search })'))
-  throw new Error('github-site: astro.config.mjs no longer calls vesper({ search })');
-const github = {
-  relay: `http://127.0.0.1:${String(PORTS.relay)}`,
-  repo: 'vesper/site',
-  branch: 'main',
-  root: '',
-  apiUrl: `http://127.0.0.1:${String(PORTS.github)}`,
-};
-writeFileSync(
-  config,
-  text.replace('vesper({ search })', `vesper({ search, github: ${JSON.stringify(github)} })`),
-);
 
 // Built as a host would build it, without this process's test variables.
 const env = Object.fromEntries(
@@ -71,7 +58,6 @@ if (build.status !== 0) {
   console.log(build.stdout);
   throw new Error('github-site: the build failed');
 }
-for (const line of build.stdout.split('\n')) if (/GitHub mode/.test(line)) console.log(line.trim());
 if (!existsSync(join(target, 'dist', '_vesper', 'schemas.js'))) {
   throw new Error('github-site: the schemas for the browser weren’t built');
 }
@@ -85,15 +71,29 @@ if (process.argv.includes('--serve')) {
   const relayEnv = {
     GITHUB_CLIENT_ID: 'Iv1.e2e',
     GITHUB_CLIENT_SECRET: 'e2e-secret',
-    ALLOWED_ORIGINS: `http://127.0.0.1:${String(PORTS.site)}`,
+    ALLOWED_ORIGINS: STUDIO,
     GITHUB_URL: `http://127.0.0.1:${String(PORTS.github)}`,
   };
   await serveFetch((request) => worker.fetch(request, relayEnv), PORTS.relay);
-  await new Promise((resolve) =>
-    createStaticServer({ root: join(target, 'dist') }).listen(PORTS.site, '127.0.0.1', resolve),
-  );
+  const server = createSiteWithStudio({
+    dist: join(target, 'dist'),
+    settings: {
+      siteName: 'Playground',
+      siteUrl: `http://127.0.0.1:${String(PORTS.site)}/`,
+      files: '/_vesper/',
+      github: {
+        owner: 'vesper',
+        repo: 'site',
+        branch: 'main',
+        root: '',
+        relay: `http://127.0.0.1:${String(PORTS.relay)}`,
+        apiUrl: `http://127.0.0.1:${String(PORTS.github)}`,
+      },
+    },
+  });
+  await new Promise((resolve) => server.listen(PORTS.site, '127.0.0.1', resolve));
   console.log(
-    `github-site: GitHub on ${String(PORTS.github)}, the relay on ${String(PORTS.relay)}, the site on http://127.0.0.1:${String(PORTS.site)}/`,
+    `github-site: GitHub on ${String(PORTS.github)}, the relay on ${String(PORTS.relay)}, the site on http://127.0.0.1:${String(PORTS.site)}/ and its studio on ${STUDIO}/`,
   );
 }
 

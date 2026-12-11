@@ -92,7 +92,7 @@ describe('accessibility checks at build', () => {
     );
     expect(report.checked.engine).toMatch(/^axe-core 4\.\d+\.\d+ in jsdom \d+/);
     // Astro's redirect pages (the playground's three, and two unpublished events) and the studio's shell.
-    expect(report.checked.skipped).toEqual({ redirects: 5, studio: 1 });
+    expect(report.checked.skipped).toEqual({ redirects: 5 });
     expect(report.checked.rules).not.toContain('color-contrast');
   });
 

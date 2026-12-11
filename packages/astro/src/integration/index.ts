@@ -8,12 +8,7 @@ import { withCropStep } from '../images/register.ts';
 import { checkBuild, summaryLine, type A11yBuildOptions } from './a11y.ts';
 import { cloudSettings, type CloudOptions } from '../node/cloud.ts';
 import { siteConfigFiles } from '../node/load-site.ts';
-import {
-  buildSchemaBundle,
-  githubSettings,
-  type GitHubOptions,
-  type GitHubSettings,
-} from '../node/github.ts';
+import { buildSchemaBundle, type GitHubOptions } from '../node/github.ts';
 import { writeManifest } from '../node/manifest.ts';
 import { reactProblem, reactVersionFrom } from './react-check.ts';
 import { indexSearch, openSearchXml, type SearchOptions } from './search.ts';
@@ -27,14 +22,14 @@ import { formatUrl } from '@vespercms/core';
 import { SiteModelCache } from './site-model.ts';
 import { studioPlugin } from './vite-plugin.ts';
 import { widgetJsxPlugin } from './widget-jsx.ts';
+import { buildStudioBundle } from '../node/studio-bundle.ts';
 
 export type VesperOptions = {
   studio?: {
     /**
-     * Include `/admin` in production builds (spec §6.16). It's a static shell
-     * that shows nothing without signing in, so this is safe by default. Set
-     * `false` for sites edited only locally: `/admin` then exists only in
-     * `astro dev`.
+     * @deprecated Does nothing. The built site has no `/admin`: editors use
+     * the site's hosted studio, and `/admin` exists only in `astro dev`
+     * (Phase 4.6).
      */
     deploy?: boolean;
   };
@@ -68,19 +63,16 @@ export type VesperOptions = {
    */
   search?: false | SearchOptions;
   /**
-   * GitHub mode (spec §6.8): editors sign in with GitHub on the deployed
-   * site, and each save is one commit to the repository's default branch.
-   * `relay` is the address of the OAuth relay (templates/oauth-relay).
-   * `repo`, `branch` and the site's folder in the repository are read from
-   * git when absent. `astro dev` stays local mode.
+   * @deprecated Does nothing. GitHub mode is in the site's hosted studio,
+   * through Vesper's own GitHub App, and needs no relay (Phase 4.6).
    */
   github?: GitHubOptions;
   /**
-   * The cloud (spec §6.9): editors sign in to Vesper on the deployed site,
-   * and their saves are drafts until someone publishes them. `true` reads the
-   * project ID from `VESPER_PROJECT`. The cloud's addresses are Vesper's own
-   * unless `VESPER_CLOUD_APP` and `VESPER_CLOUD_API` say otherwise.
-   * `astro dev` stays local mode.
+   * The site's project in the cloud (spec §6.9), for what runs on the site's
+   * own pages: `<Form>` posts there. Editors don't need it: they use the
+   * site's hosted studio. `true` reads the project ID from `VESPER_PROJECT`.
+   * The cloud's addresses are Vesper's own unless `VESPER_CLOUD_APP` and
+   * `VESPER_CLOUD_API` say otherwise.
    */
   cloud?: CloudOptions | boolean;
 };
@@ -121,11 +113,10 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
   let siteName = 'Your site';
   /** Whether /search is Vesper's page, because the site has none of its own. */
   let searchInjected = false;
-  /** GitHub mode's settings for built sites, or null. */
-  let github: GitHubSettings | null = null;
-  /** The cloud's settings for built sites, or null. */
+  /** The cloud's settings for built sites, or null: `<Form>` posts there. */
   let cloud: CloudStudioSettings | null = null;
   let contentConfig: string | undefined;
+  let vesperConfig: string | undefined;
   /** The build's one instant (spec §6.17): every scheduled check in the build uses it. */
   let instant = new Date();
   const staticRoutes = () =>
@@ -153,13 +144,20 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
         }
         const files = siteConfigFiles(root, srcDir);
         contentConfig = files.contentConfig;
-        if (options.github && command === 'build') {
-          const found = githubSettings(options.github, root);
-          if ('problem' in found) logger.warn(found.problem);
-          else {
-            github = found.settings;
-            for (const note of found.notes) logger.warn(note);
-          }
+        vesperConfig = files.vesperConfig;
+        // The built site has no /admin (Phase 4.6): say so to a config that
+        // still asks for one, once, where builds are read.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- read only to warn
+        if (command === 'build' && options.github) {
+          logger.warn(
+            'vesper({ github }) does nothing now: GitHub mode is in the site’s hosted studio, and the relay can be taken down. Remove the option.',
+          );
+        }
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- read only to warn
+        if (command === 'build' && options.studio?.deploy !== undefined) {
+          logger.warn(
+            'vesper({ studio: { deploy } }) does nothing now: the built site has no /admin, and editors use the site’s hosted studio. Remove the option.',
+          );
         }
         if (options.cloud && command === 'build') {
           const found = cloudSettings(options.cloud);
@@ -182,7 +180,9 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
 
         const base = config.base.endsWith('/') ? config.base : `${config.base}/`;
         siteName = options.siteName ?? siteNameOf(config.site, root);
-        if (command === 'dev' || options.studio?.deploy !== false) {
+        // Local mode, on this machine. A deployed site is edited in its hosted
+        // studio (Phase 4.6), so the build has no /admin.
+        if (command === 'dev') {
           injectRoute({ pattern: '/admin', entrypoint: ADMIN_PAGE, prerender: true });
         }
         searchInjected =
@@ -205,7 +205,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
 
         const adminEntry = fileURLToPath(import.meta.resolve('@vespercms/admin'));
         // The studio runs on the React its own package resolves, which is the site's.
-        if (command === 'dev' || options.studio?.deploy !== false) {
+        if (command === 'dev') {
           const problem = reactProblem(reactVersionFrom(adminEntry));
           if (problem) throw new Error(problem);
         }
@@ -250,8 +250,6 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             adminEntry,
             adminCss,
             studioFromSource,
-            github: () => github,
-            cloud: () => cloud,
           }),
         ];
         // In this workspace the studio's stylesheet is its Tailwind source,
@@ -409,30 +407,42 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
           // Thrown after the report is written, so the reasons are there to read.
           if (result.failed) throw new Error(result.failed);
         }
-        if ((github || cloud) && contentConfig) {
-          // The real schemas for the studio in the browser (spec §6.3.1), or why not.
-          const built = await buildSchemaBundle({
-            root,
-            contentConfig,
-            outFile: fileURLToPath(new URL('_vesper/schemas.js', dir)),
-          });
-          const modes = [
-            github
-              ? `GitHub mode: publishing to ${github.owner}/${github.repo} (${github.branch}).`
-              : '',
-            cloud ? `Cloud: editors sign in to Vesper for project ${cloud.project}.` : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
-          if (built.ok) {
-            logger.info(
-              `${modes} The studio checks entries with your content schemas (_vesper/schemas.js, ${String(Math.round(built.bytes / 1024))} KB).`,
-            );
-          } else {
-            logger.warn(
-              `${modes} Your content schemas couldn't be built for the browser (${built.reason}). The studio checks entries from the manifest instead, and the site's build is the last check.`,
-            );
-          }
+        // What the hosted studio needs from the site (Phase 4.6), written by
+        // every build: the real schemas, and the site's own studio code.
+        // Neither holds a secret, and either can fail without failing the site.
+        const schemas = contentConfig
+          ? await buildSchemaBundle({
+              root,
+              contentConfig,
+              outFile: fileURLToPath(new URL('_vesper/schemas.js', dir)),
+            })
+          : null;
+        const studioCode = vesperConfig
+          ? await buildStudioBundle({
+              root,
+              vesperConfig,
+              widgetNames: model.widgetNames,
+              outFile: fileURLToPath(new URL('_vesper/studio.js', dir)),
+            })
+          : null;
+        // The site's static routes, for the hosted studio's collision checks.
+        writeFileSync(
+          fileURLToPath(new URL('_vesper/routes.json', dir)),
+          JSON.stringify([...staticRoutes()]),
+        );
+        if (studioCode && !studioCode.ok) {
+          logger.warn(
+            `vesper.config.ts couldn't be built for the hosted studio (${studioCode.reason}). Its custom widgets and url functions won't work there.`,
+          );
+        }
+        if (schemas?.ok) {
+          logger.info(
+            `The hosted studio checks entries with your content schemas (_vesper/schemas.js, ${String(Math.round(schemas.bytes / 1024))} KB).`,
+          );
+        } else if (schemas) {
+          logger.warn(
+            `Your content schemas couldn't be built for the hosted studio (${schemas.reason}). It checks entries from the manifest instead, and the site's build is the last check.`,
+          );
         }
       },
     },

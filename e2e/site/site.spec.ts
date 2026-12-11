@@ -14,13 +14,12 @@ import { expect, test } from '@playwright/test';
 const dist = fileURLToPath(new URL('../../apps/site/dist/', import.meta.url));
 const WCAG21_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-/** The site's own pages. /admin is the studio, which the studio, github and cloud projects test. */
+/** The site's own pages. */
 function builtPages(): string[] {
   return readdirSync(dist, { recursive: true, encoding: 'utf8' })
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => file.endsWith('.html') && file !== '404.html')
     .map((file) => `/${file.replace(/(^|\/)index\.html$/, '$1')}`)
-    .filter((path) => !path.startsWith('/admin/'))
     .sort();
 }
 
@@ -136,12 +135,11 @@ test('Copy puts the install command on the clipboard', async ({ page, context })
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
 });
 
-test('the studio is deployed for the cloud, and kept out of search engines', async ({ page }) => {
-  const response = await page.goto('/admin/');
-  expect(response?.status()).toBe(200);
-  // As built, before the studio sets each screen's: not "Vesper · Vesper".
-  expect(await response?.text()).toContain('<title>Studio · Vesper</title>');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+test('the studio isn’t deployed: vespercms.com is edited in its hosted studio', async ({
+  request,
+}) => {
+  expect((await request.get('/admin/')).status()).toBe(404);
+  expect((await request.get('/_vesper/manifest.json')).status()).toBe(200);
 });
 
 test('unknown URLs get a real 404 with the site’s page', async ({ page }) => {

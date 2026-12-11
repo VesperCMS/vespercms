@@ -71,6 +71,33 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **What stays:** layers 1 and 2, free and unchanged, and D19: Vesper reports problems and never claims compliance. Contrast and the other visual rules stay unchecked at build, since only a rendered page can answer them (2026-10-18, "The build checks with axe-core in jsdom").
 - **The order after Phase 4.5:** 5 Billing and the operator console, 6 Forms, 7 Instant previews and click-to-edit, 7.5 Integrations, 8 Comments, 9 Polish. Comments already came after previews and stay there. Integrations take 7.5 rather than a renumbering, so the numbers still read in build order and the other phases keep theirs.
 
+### 2026-12-10: Vesper goes cloud-first, and D14 is amended
+
+**Jeremy's call on December 10, 2026: Vesper becomes first a hosted, git-backed CMS for Astro. Someone signs up, connects a GitHub repository and edits at the cloud's address; the studio at the site's own `/admin` stays as an option. D14, "the studio always runs from the site itself at `/admin`", is amended to allow it.** Setting a site up today takes environment variables and, in GitHub mode, a GitHub App, a relay Worker and its secret of the site owner's own; he wants it to be easy for clients and others to get going.
+- **What it costs, as put to him:** anything that runs the site's own code (custom widgets, function-form `url`s, the real schemas) needs an origin that only that site uses; the site still installs `vespercms` and deploys once so the cloud has its manifest (D9 stands: the cloud never builds a site); and self-serve sign-up waits on Phase 5's billing and tiering.
+- **The order he agreed:** the design and its calls (PLAN.md, "Phase 4.6: The hosted studio (design)"), then the hosted studio, then self-serve sign-up and onboarding, then forms' 6b. This puts Phase 4.6 ahead of Phase 5, at his request, as 6a was.
+- **D14's dashboard half stands:** `app.{{domain}}` still never hosts the editor. Where the hosted studio lives, and what it runs, are the design's calls 1 and 2.
+- **He asked whether a client's own domain can point at the hosted studio.** It can, through Cloudflare for SaaS custom hostnames; which tier gets it is call 5.
+
+### 2026-12-10: Phase 4.6's calls
+
+**Jeremy answered the hosted studio's six calls on December 10, 2026 (PLAN.md, "Phase 4.6: The hosted studio (design)").**
+- **1. Each site's hosted studio is its own origin, on a domain registered only for studios,** apart from vespercms.com, so a site's own code runs there as safely as at its `/admin`. A subdomain of vespercms.com won't do: a site's script could set cookies for the whole of vespercms.com, the dashboard's included. The name needn't be short or say "vesper", since editors follow links to it and paid sites can use their own domain; Jeremy is choosing it. Until then it's a setting.
+- **2. The studio there is the cloud's own current build,** with each site's code from `_vesper/studio.js`, so every hosted site has the latest studio.
+- **3. A site installs `vespercms` and deploys once** before its hosted studio opens; the dashboard waits and says how. D9 stands.
+- **4. A deployed site has no `/admin` at all** (Jeremy's later call the same day, replacing "leads to the hosted studio, with `cloud: { studio: 'here' }`"). The studio runs in `astro dev`, for local editing with no account, and at the hosted studio; nowhere else.
+- **5. Custom domains for every paid site,** not only Agency. White-label branding (name, logo, accent) stays the higher tier.
+- **6. GitHub mode stays as the free way, in the hosted studio.** With no deployed `/admin`, free sites are edited at the hosted studio too: editors sign in with GitHub through Vesper's own GitHub App, and each publish is their own commit, as in GitHub mode today. The cloud is then the relay, so a free site needs no relay, app or secret of its own; `templates/oauth-relay` retires once the hosted studio serves GitHub mode. Drafts, review, forms and custom domains stay paid. This is a free hosted tier, which costs the cloud the studio's requests and the manifest fetches; its limits are Phase 5's call.
+
+### 2026-12-10: The build has no `/admin`, and the old options warn
+
+**Call 4 as built: `/admin` is injected only by `astro dev`, and a build writes what the hosted studio reads instead (`_vesper/manifest.json`, `routes.json`, `schemas.js` and `studio.js`).** The studio's virtual module is then local mode only, so the dev API is its one back end.
+- **`github` and `studio.deploy` stay in the options' type, marked deprecated, and a build that sets either warns once, by name, and does nothing else.** Failing the build would take a site down on its next `npm update` for an option that only ever affected editors; ignoring it silently would leave owners running a relay nobody calls.
+- **`cloud` stays, for the site's own pages.** `<Form>` needs the project ID at build; editors don't.
+- **The accessibility check, search and the schedule no longer skip `admin/index.html`.** With no studio shell in the build, a page there is the site's own.
+- **The end-to-end tests run GitHub mode and the cloud in a stand-in for the hosted studio** (`scripts/hosted-studio.mjs`): `studio.localhost` beside each test site, serving core's page, `@vespercms/admin`'s hosted build and the site's `_vesper/` files, as the cloud does. Chromium maps `studio.localhost` to 127.0.0.1 through a launch argument, and the relay template accepts plain http from `*.localhost`, which browsers keep on this machine.
+- **This can't ship until the hosted studio is live,** since thosegeeks.com, washcofair.com, wcpl.net and vespercms.com are edited at their `/admin` today. The docs move with it: they describe only what's built and live.
+
 ### 2026-11-15: Phase 6a is pulled ahead of Phase 5, for wcpl.net
 
 **Jeremy's call on November 15, 2026: forms are built now, as Phase 6a, ahead of Phase 5 (billing) and while Phase 4.5's last item, the free tier's real-world check, is still open.** wcpl.net (Washington County Public Library) is moving from WordPress to Vesper, and its six Gravity Forms are the one thing it can't launch without. Jeremy chose to build Vesper's own forms rather than a form Worker of the site's own, so the work lands in the product. This breaks CLAUDE.md's phase-order rule on purpose, at his request.

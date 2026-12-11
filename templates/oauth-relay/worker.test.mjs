@@ -60,6 +60,12 @@ describe('the GitHub sign-in relay', () => {
     expect((await call(authorizeUrl('https://evil.example/admin/'))).status).toBe(403);
     expect((await call(authorizeUrl('http://example.edu/admin/'))).status).toBe(403);
     expect((await call(authorizeUrl(`${SITE}/admin/`, ''))).status).toBe(400);
+    // Plain http only on this machine: `*.localhost` is loopback in browsers.
+    const local = { ...env, ALLOWED_ORIGINS: 'http://studio.localhost:4405' };
+    const from = (returnTo) =>
+      worker.fetch(new Request(`${RELAY}${authorizeUrl(returnTo)}`), local);
+    expect((await from('http://studio.localhost:4405/')).status).toBe(302);
+    expect((await from('http://studio.localhost.evil.example:4405/')).status).toBe(403);
     expect(
       (await call('/token', { method: 'POST', headers: { Origin: 'https://evil.example' } }))
         .status,

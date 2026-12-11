@@ -10,22 +10,22 @@ import {
 } from '@vespercms/core';
 import type { Plugin, ViteDevServer } from 'vite';
 import { createDevApi } from './dev-api.ts';
-import type { CloudStudioSettings, StaticRoutes } from '@vespercms/core';
+import type { StaticRoutes } from '@vespercms/core';
 import type { SiteModel } from '../node/manifest.ts';
 import type { HelperData } from '../runtime/helpers.ts';
 import type { ScheduleData } from '../runtime/schedule.ts';
-import type { GitHubSettings } from '../node/github.ts';
 import type { SiteModelCache } from './site-model.ts';
 
 /*
  * The studio's virtual modules and the local-mode dev API.
  *
- * - `virtual:vesper/studio` is the /admin page's script: it mounts the
- *   precompiled studio with the manifest, the back end and the widgets.
+ * - `virtual:vesper/studio` is the /admin page's script in `astro dev`: it
+ *   mounts the precompiled studio in local mode with the manifest and the
+ *   widgets. A deployed site has no /admin (Phase 4.6).
  * - `virtual:vesper/manifest` is the site's manifest (spec §6.2).
  * - `virtual:vesper/widgets` maps custom widget names to their lazy
  *   `component` imports from vesper.config.ts (spec §6.3.3). They're bundled
- *   by the site's own Vite, so they run on the site's origin (D14).
+ *   by the site's own Vite.
  * - `virtual:vesper/page` gives the page its title.
  * - `virtual:vesper/images` gives `<Img>` the site's aspect ratios (spec §6.6.3).
  */
@@ -47,10 +47,6 @@ export type StudioPluginOptions = {
   adminCss: string;
   /** True in this workspace, where @vespercms/admin resolves to its TypeScript source. */
   studioFromSource: boolean;
-  /** GitHub mode's settings in a built site, or null (spec §6.8). */
-  github?: () => GitHubSettings | null;
-  /** The cloud's settings in a built site, or null (spec §6.9). */
-  cloud?: () => CloudStudioSettings | null;
   /** The site's static routes, for the dev API's collision checks. */
   routes?: () => StaticRoutes;
   /** The `vesper:content` helpers' runtime (runtime/helpers): TypeScript here, JavaScript once built. */
@@ -209,13 +205,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
         ].join('\n');
       }
       if (name === STUDIO) {
-        const github = options.command === 'build' ? (options.github?.() ?? null) : null;
-        const cloud = options.command === 'build' ? (options.cloud?.() ?? null) : null;
-        const { manifest } = await options.cache.get();
-        const routes =
-          github || cloud ? [...(options.routes?.() ?? new Map<string, string>())] : [];
-        // Built for the browser with the manifest's hash, so a new build is fetched anew.
-        const schemas = `${options.siteUrl}_vesper/schemas.js?v=${manifest.hash.slice(0, 12)}`;
+        // /admin is astro dev's only (Phase 4.6): local mode, always.
         return [
           `import { createLocalApi, mountStudio } from ${JSON.stringify(toPosix(options.adminEntry))};`,
           `import ${JSON.stringify(toPosix(options.adminCss))};`,
@@ -227,14 +217,12 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           '    manifest,',
           '    widgets,',
           '    loadMdxProps,',
-          // Local mode while astro dev runs; GitHub and cloud modes in built sites.
-          `    api: import.meta.env.DEV ? createLocalApi(${JSON.stringify(options.apiBase)}) : null,`,
+          `    api: createLocalApi(${JSON.stringify(options.apiBase)}),`,
           `    siteName: ${JSON.stringify(options.siteName)},`,
           `    siteUrl: ${JSON.stringify(options.siteUrl)},`,
-          // GitHub mode (spec §6.8) and the cloud (spec §6.9) in a built site.
-          `    github: import.meta.env.DEV ? null : ${JSON.stringify(github ? { ...github, schemas } : null)},`,
-          `    cloud: import.meta.env.DEV ? null : ${JSON.stringify(cloud ? { ...cloud, schemas } : null)},`,
-          `    routes: ${JSON.stringify(routes)},`,
+          '    github: null,',
+          '    cloud: null,',
+          '    routes: [],',
           '    loadUrlFunctions,',
           '  });',
           '}',
