@@ -165,6 +165,15 @@ describe('fields helpers: field models', () => {
     expect(() => select([])).toThrow(/at least one option/);
   });
 
+  it('types a select by its values, in each form (wcpl.net’s gap 7)', () => {
+    const fromList: 'news' | 'events' = select(['news', 'events']).parse('news');
+    const fromRecord: 'a' | 'b' = select({ a: 'Alpha', b: 'Beta' }).parse('a');
+    const fromPairs: 'x' = select([{ value: 'x', label: 'X' }]).parse('x');
+    // @ts-expect-error A select's value is one of its values, never any string.
+    const narrower: 'news' = select(['news', 'events']).parse('news');
+    expect([fromList, fromRecord, fromPairs, narrower]).toEqual(['news', 'a', 'x', 'news']);
+  });
+
   it('icon is an enum of names with the icon widget, listed by name unless labelled', () => {
     expect(model(icon(['leaf', 'calendar-days']))).toMatchObject({
       kind: 'enum',

@@ -108,9 +108,10 @@ type SelectOptions =
  *
  * @param options Values (`['news', 'events']`), `{ value: label }`, or `[{ value, label }]`.
  */
-export function select(options: SelectOptions) {
+export function select<const Options extends SelectOptions>(options: Options) {
   const pairs = optionPairs(options);
-  const [first, ...rest] = pairs.map(([value]) => value);
+  // Typed by the names given, so `data.kind` is `'news' | 'events'`, not `string`.
+  const [first, ...rest] = pairs.map(([value]) => value as NamesOf<Options>);
   if (first === undefined) throw new Error('fields.select() needs at least one option.');
   return z.enum([first, ...rest]).meta({ widgetOptions: { labels: Object.fromEntries(pairs) } });
 }
