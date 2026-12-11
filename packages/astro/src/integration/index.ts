@@ -283,6 +283,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             env: process.env,
             existing: config.redirects,
             at: instant,
+            publicDir: fileURLToPath(config.publicDir),
           });
           for (const warning of redirects.warnings) logger.warn(warning.message);
           if (Object.keys(redirects.astro).length > 0) updateConfig({ redirects: redirects.astro });
