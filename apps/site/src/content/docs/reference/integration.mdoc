@@ -28,12 +28,10 @@ export default defineConfig({
 | Option | Default | What it does |
 |---|---|---|
 | `siteName` | The host of Astro's `site`, else your package's name | The site's name in the studio's top bar and page titles, and on the search page. |
-| `studio.deploy` | `true` | `false` leaves `/admin` out of production builds. It's still there in `astro dev`. |
 | `imageService` | `true` | Wraps Astro's Sharp image service, when your site uses it, so the crops editors set are cut before Astro resizes each image. `false` leaves Astro's service alone; `<Img>` then uses Astro's own crop for each ratio, and manual crops aren't applied. |
 | `a11y` | `{}` | The [accessibility check](/docs/site/accessibility/) at build. `false` turns it off. |
 | `search` | `{}` | [Site search](/docs/site/search/). `false` turns it off: no index and no `/search` page. |
-| `github` | Off | [GitHub mode](/docs/getting-started/publishing/): editors sign in with GitHub on the deployed site. |
-| `cloud` | Off | [The cloud](/docs/getting-started/publishing/): editors sign in to Vesper, and saves are drafts until published. |
+| `cloud` | Off | The site's project in Vesper, for its [forms](/docs/site/forms/). |
 
 ### a11y
 
@@ -63,25 +61,9 @@ vesper({
 });
 ```
 
-### github
-
-GitHub mode is on in built sites only; `astro dev` always saves to your files.
-
-| Key | Default | What it does |
-|---|---|---|
-| `relay` | Required | The address of your sign-in relay: the `oauth-relay` template from Vesper's repository, deployed as a Cloudflare Worker. |
-| `repo` | Read from the host's build environment, then git | The repository, as `owner/name`. |
-| `branch` | The repository's default branch | Where publishes go. If git can't tell, `main`, and the build log says so. |
-| `root` | Read from git | The site's folder inside the repository, for a monorepo. |
-| `apiUrl` | `https://api.github.com` | For GitHub Enterprise Server: its API, such as `https://github.example.edu/api/v3`. |
-
-```js
-vesper({ github: { relay: 'https://vesper-github-relay.your-account.workers.dev' } });
-```
-
 ### cloud
 
-The cloud is on in built sites only. A site can have GitHub mode too, and the sign-in screen then offers both.
+Editors don't need it: the [hosted studio](/docs/getting-started/publishing/) knows its site. A built site needs it for its forms, which post to Vesper.
 
 | Key | Default | What it does |
 |---|---|---|
@@ -94,7 +76,9 @@ vesper({ cloud: { project: 'site_…' } });
 
 `cloud: true` reads the project ID from `VESPER_PROJECT`.
 
-A site built with its project ID also posts its [forms](/docs/site/forms/) to the cloud. Without one, each `<Form>` says it isn't connected yet, and the build warns.
+Without one, each `<Form>` says it isn't connected yet, and the build warns.
+
+`github` and `studio.deploy`, from earlier versions, no longer do anything, and the build warns until they're removed. The built site has no `/admin`, and Sign in with GitHub is in the hosted studio.
 
 ## vesper.config.ts
 

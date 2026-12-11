@@ -3,7 +3,7 @@
 
 ## Content and the Vesper studio
 
-People edit this site’s content in the Vesper studio at `/admin`, and every save is a change to a file in this repository. You can edit the same files. These rules keep the studio, the build and people’s history intact.
+People edit this site’s content in the Vesper studio, and every save is a change to a file in this repository. You can edit the same files. These rules keep the studio, the build and people’s history intact.
 
 ### Rules
 

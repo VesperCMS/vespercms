@@ -1,9 +1,9 @@
 ---
 title: Publishing
-summary: How an edit reaches the live site in each mode, from committing local changes yourself to editors publishing from the deployed studio.
+summary: How an edit reaches the live site, from committing local changes yourself to editors publishing from the site's hosted studio.
 ---
 
-Vesper never deploys your site. Every published change is a commit to your repository, and your host builds the site from it as it does for any push. The modes differ in who makes that commit.
+Vesper never deploys your site. Every published change is a commit to your repository, and your host builds the site from it as it does for any push. What differs is who makes that commit: you, an editor signed in with GitHub, or Vesper's app.
 
 ## Local mode: you commit
 
@@ -15,69 +15,32 @@ git commit -m "Update the admissions page"
 git push
 ```
 
-If the site is only ever edited this way, leave `/admin` out of production builds. Otherwise a deployed `/admin` with neither GitHub mode nor the cloud only says that editing isn't available there.
+## The hosted studio: editors work on the live site
 
-```js
-vesper({ studio: { deploy: false } })
-```
-
-## GitHub mode: editors publish from the live site
-
-GitHub mode is free. Editors sign in with their own GitHub accounts on the deployed `/admin`, and each Publish is one commit to the branch, with the editor as its author. An image uploaded from a field goes into the same commit as its entry.
-
-### The relay
-
-GitHub's sign-in ends with a call that needs your app's secret and can't be made from a browser, so a relay makes it: one Cloudflare Worker that stores nothing, on the free plan. `templates/oauth-relay/README.md` has every step:
-
-1. Create a GitHub App with one repository permission, Contents: Read and write, its webhook off, and its callback URL set to your relay's address plus `/callback`.
-2. Note its Client ID, generate a client secret, and install the app on the site's repository only.
-3. Copy `templates/oauth-relay`. In `wrangler.toml`, set `GITHUB_CLIENT_ID`, and `ALLOWED_ORIGINS` to every origin editors open `/admin` from, separated by commas.
-4. Deploy it:
-
-```sh
-npx wrangler secret put GITHUB_CLIENT_SECRET
-npx wrangler deploy
-```
-
-The app does nothing until it's installed on the repository: until then, `/admin` says GitHub can't find the site's repository. Install it, then choose Try again.
-
-Editors need write access to the repository too. Their sign-in never reaches more than they could already change there.
-
-### Turn it on
-
-```js
-vesper({ github: { relay: 'https://vesper-github-relay.your-account.workers.dev' } })
-```
-
-At build, Vesper reads the repository, its default branch and the site's folder in it (for a monorepo) from git or the host's environment, and the log says where it will publish: "GitHub mode: publishing to owner/name (main)". Set `repo: 'owner/name'`, `branch` or `root` when they can't be read or aren't what you want.
-
-GitHub mode is on in built sites only; `astro dev` stays local mode. Editors see Sign in with GitHub, and the editor's main button reads Publish.
-
-### Hosts and branch rules
-
-- **Hosts that check commit authors.** On a private repository, Vercel builds only commits by members of your team, and Netlify holds commits from authors it doesn't recognize for approval. Add your editors there, or build with GitHub Actions or Cloudflare Pages.
-- **Branch rules.** Publishes go straight to the branch, so a rule that requires pull requests refuses them, and the studio says so. GitHub mode's commits aren't signed, so a rule that requires signed commits would refuse them too.
-- **A Content Security Policy** for `/admin`, if your host sets headers, needs `connect-src` for `https://api.github.com` and your relay, and `img-src blob:` for previews.
-
-## The cloud: drafts, review and publish
-
-The cloud is paid. Editors sign in with an email link instead of a GitHub account, and their saves are drafts, kept by the cloud until someone who may publish does. Publishing is one commit by Vesper's GitHub App.
+Once the site is deployed, people edit it in its hosted studio. Each site's studio has an address of its own on `vespersite.net`, such as `riverside-college-k3m9qe.vespersite.net`. It runs the latest studio, with your site's collections, custom widgets and `url` functions, which every build publishes under `_vesper/`. The address is the site's alone, so your site's code runs there apart from every other site's. The built site has no `/admin`: that's `astro dev`'s only.
 
 ### Set up the site
 
-In the dashboard at `app.vespercms.com`:
+There's no sign-up yet: Vesper creates each account, and everyone else joins by invite. Then, in the dashboard at `app.vespercms.com`:
 
-1. **Add site**, with its production address and any preview and development addresses. The studio signs in only at these.
+1. **Add site**, with its production address. The hosted studio reads your collections from that address, and your forms accept posts only from the addresses listed there, so add any preview and development addresses too.
 2. **Connect repository.** This installs Vesper's GitHub App, VesperCMS, on the repository. You sign in to GitHub once, so the cloud can check the installation is yours, then choose the repository, and its branch and the site's folder if they aren't the defaults. In a repository with more than one Astro site, type the site's folder, such as `apps/site`. The dashboard warns if a branch rule won't let it publish.
 
    If VesperCMS is already on your GitHub account or organization, for another site, use **Choose a repository VesperCMS can reach** instead. Add the repository to the app on GitHub first if it isn't one of them. GitHub doesn't bring you back after you change an installation, so come back to the site's page and choose it there.
-3. **Copy the project ID** from the site's page into your config. It's an identifier, not a secret, and `VESPER_PROJECT` works too.
+3. **Deploy the site** with `vespercms` installed. Until its production address serves `_vesper/manifest.json`, the site's page says how.
 
-```js
-vesper({ cloud: { project: 'site_…' } })
-```
+The site's page and the dashboard's home then show **Open studio**, with the studio's address.
 
-As with GitHub mode, the cloud is on in built sites, and `astro dev` stays local mode. There's no sign-up yet: Vesper creates each account, and everyone else joins by invite.
+### Signing in
+
+The studio offers two ways in, and they differ in who makes the commit:
+
+- **Sign in with Vesper** (paid): editors sign in with an email link instead of a GitHub account, and their saves are drafts, kept by Vesper until someone who may publish does. Publishing is one commit by Vesper's GitHub App. The rest of this page is about it.
+- **Sign in with GitHub** (free): editors sign in with their own GitHub accounts, and each Publish is one commit to the branch, with the editor as its author. An image uploaded from a field goes into the same commit as its entry. Editors need write access to the repository, and their sign-in never reaches more than they could already change there. For now, Vesper turns this on for a site when you ask.
+
+## Drafts, review and publish
+
+With Sign in with Vesper, saves are drafts, and who may publish them is set per person.
 
 ### People, roles and grants
 
@@ -97,8 +60,7 @@ An editor or contributor can be limited to one collection or folder, and "Publis
 
 The app is the commit's author, so GitHub marks it Verified. The person who published, then everyone whose drafts the publish carries, is named in a `Co-authored-by` trailer, each once, with a no-reply address, never their email. If a file changed on GitHub since its draft began, the studio shows both versions side by side and overwrites nothing.
 
-On a private repository, Netlify and Vercel may hold or skip builds of commits by authors they don't know, the app included. Check that its commits build, or build with GitHub Actions or Cloudflare Pages. A Content Security Policy needs `connect-src` for `https://api.vespercms.com`, and `img-src blob:`.
+## Hosts and branch rules
 
-## Both on one site
-
-A site can set both `github` and `cloud`. The sign-in screen then offers Sign in with Vesper and Sign in with GitHub. Someone who signs in with GitHub publishes their own commits, as in GitHub mode; someone who signs in with Vesper works with drafts.
+- **Hosts that check commit authors.** On a private repository, Vercel builds only commits by members of your team, and Netlify holds commits from authors it doesn't recognize for approval. That covers editors who sign in with GitHub, and Vesper's app. Add them there, or build with GitHub Actions or Cloudflare Pages.
+- **Branch rules.** Publishes go straight to the branch, so a rule that requires pull requests refuses them, and the studio says so. Editors' own commits from Sign in with GitHub aren't signed, so a rule that requires signed commits would refuse them too.

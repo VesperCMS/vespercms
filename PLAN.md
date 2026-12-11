@@ -46,15 +46,19 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 **Cloud-first: the hosted studio (Jeremy, 2026-12-10)**
 - [x] Pros and cons put to Jeremy; he chose to go cloud-first and amend D14 (DECISIONS.md, "Vesper goes cloud-first, and D14 is amended").
 - [x] Step 1: the design, "Phase 4.6: The hosted studio (design)", below. Jeremy answered its six calls on 2026-12-10 (DECISIONS.md, "Phase 4.6's calls").
-- [ ] Jeremy registers the studios' domain (call 1). Until then the domain is a setting, and tests use a local one.
-- [ ] Step 2: build the hosted studio, and drop the environment variables the cloud can hold.
-  - [x] Every build publishes the studio's inputs under `_vesper/`; the hosted build and page ship in `@vespercms/admin` and core; the cloud serves each site's studio on its own origin, with GitHub mode through Vesper's app (vespercms-cloud, draft PR).
+- [x] The studios' domain is `vespersite.net` (Jeremy, 2026-12-10; call 1).
+- [ ] Step 2: build the hosted studio, and drop the environment variables the cloud can hold. **Live on production 2026-12-11** (PR #17 here, vespercms-cloud PR #5; Jeremy signed in and checked it).
+  - [x] Every build publishes the studio's inputs under `_vesper/`; the hosted build and page ship in `@vespercms/admin` and core; the cloud serves each site's studio on its own origin, with GitHub mode through Vesper's app (vespercms-cloud PR #5).
   - [x] GitHub mode's and the cloud's end-to-end tests run in a stand-in for the hosted studio.
   - [x] The build has no `/admin` (DECISIONS.md, "The build has no `/admin`, and the old options warn").
-  - [ ] Before this merges: the studios' domain, a staging check, then the docs (install, publishing, hosting, updating, the integration reference) rewritten for the hosted studio, and the four live sites moved to it.
+  - [x] Deployed to production with Jeremy's OK (2026-12-11), without a staging check ("nobody is actually using this"): migration 0006, `*.vespersite.net` routed to the API Worker over a proxied wildcard record. Each site's studio address is made the first time the dashboard shows it.
+  - [x] The docs describe the hosted studio (2026-12-11).
+  - [ ] vespercms-cloud's `studio` e2e builds the playground's `/admin`, which builds no longer have: move it to the hosted studio before its submodule passes 625318f.
+  - [ ] Turning on Sign in with GitHub is the operator's `studio-github` for now; a switch in the dashboard (or the studio's own settings) comes with step 3.
   - [ ] Retire `templates/oauth-relay` and `githubSettings` once no site uses them.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
-- [ ] Step 4: back to forms, 6b (uploads), in both the hosted studio and `/admin`.
+- [ ] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`.
+- [ ] Proposed by Jeremy, to see first (2026-12-10): site settings (people, forms, keys, the domain) move into the studio for its admins, and app.vespercms.com shrinks to sign-in, the list of sites and billing.
 
 **Next phase**
 - [ ] Phase 5, Billing and ops. Before it starts, Jeremy decides spec §13.4: the final prices, from the cloud's measured cost (the addendum's numbers are placeholders). Bring him options; never pick.

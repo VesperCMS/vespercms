@@ -96,7 +96,7 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **`cloud` stays, for the site's own pages.** `<Form>` needs the project ID at build; editors don't.
 - **The accessibility check, search and the schedule no longer skip `admin/index.html`.** With no studio shell in the build, a page there is the site's own.
 - **The end-to-end tests run GitHub mode and the cloud in a stand-in for the hosted studio** (`scripts/hosted-studio.mjs`): `studio.localhost` beside each test site, serving core's page, `@vespercms/admin`'s hosted build and the site's `_vesper/` files, as the cloud does. Chromium maps `studio.localhost` to 127.0.0.1 through a launch argument, and the relay template accepts plain http from `*.localhost`, which browsers keep on this machine.
-- **This can't ship until the hosted studio is live,** since thosegeeks.com, washcofair.com, wcpl.net and vespercms.com are edited at their `/admin` today. The docs move with it: they describe only what's built and live.
+- **It shipped with the hosted studio, on 2026-12-11.** Jeremy chose to go live without a staging check, since no one edits through Vesper yet, and vespercms.com moved to its hosted studio the same day. The docs moved with it: they describe only what's built and live.
 
 ### 2026-11-15: Phase 6a is pulled ahead of Phase 5, for wcpl.net
 
