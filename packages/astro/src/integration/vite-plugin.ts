@@ -97,6 +97,10 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           include: [
             'react',
             'react/jsx-runtime',
+            // Custom widgets compile with React's development runtime in dev
+            // (widget-jsx.ts). Found late, it was bundled with a second
+            // React, and the widget's hooks failed (wcpl.net's gap 10).
+            'react/jsx-dev-runtime',
             'react-dom/client',
             // Declared MDX components' props schemas reach the studio through vesper.config.ts.
             'astro/zod',
