@@ -146,7 +146,10 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
         return contentModule({
           dev: options.command === 'dev',
           helpers: toPosix(options.helpersEntry),
-          data: helperData(model, options.root),
+          data: {
+            ...helperData(model, options.root),
+            ...(options.command === 'dev' ? {} : { instant: options.instant.toISOString() }),
+          },
           schedule:
             Object.keys(schedules).length > 0 || drafts.length > 0
               ? {
@@ -319,6 +322,7 @@ function contentModule(options: {
     'export const getBreadcrumbs = helpers.getBreadcrumbs;',
     'export const getUrl = helpers.getUrl;',
     'export const getSingleton = helpers.getSingleton;',
+    'export const getBuildTime = helpers.getBuildTime;',
   ];
   if (!options.dev && options.schedule) {
     return [

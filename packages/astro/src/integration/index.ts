@@ -482,6 +482,8 @@ const VESPER_CONTENT_TYPES = `declare module 'vesper:content' {
   export function getUrl(entry: { collection: string; id: string; data?: unknown }): string | undefined;
   /** A singleton collection's one entry, whatever its file is called. Throws for a collection that isn't one. */
   export function getSingleton<C extends CollectionKey>(collection: C): Promise<CollectionEntry<C> | undefined>;
+  /** The time the page is built as: the build's one instant (VESPER_BUILD_TIME, or when the build started), which also decides which scheduled entries it keeps. The current time in astro dev. */
+  export function getBuildTime(): Date;
 }
 /** Internal: the site's aspect ratios, for <Img> in vespercms/components. */
 declare module 'virtual:vesper/images' {
