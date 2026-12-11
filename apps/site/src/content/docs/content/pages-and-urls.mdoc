@@ -74,7 +74,7 @@ A move is one change, saved together:
 - every link to those addresses, in every content file
 - `vercel.json`, when the site has one
 
-In GitHub mode, that's one commit. Before anything is written, the studio says what will happen: "This moves “Nursing” and its 3 pages to the top level. Its address becomes /nursing/. 8 links on other pages will be updated. Visitors to the old addresses will be sent to the new ones."
+In the hosted studio, that's one commit. Before anything is written, the studio says what will happen: "This moves “Nursing” and its 3 pages to the top level. Its address becomes /nursing/. 8 links on other pages will be updated. Visitors to the old addresses will be sent to the new ones."
 
 A move is refused, in plain words, when the new address belongs to another page or to a file in `src/pages`, is under `/admin` or `/_vesper`, would put the page inside itself, or goes past `maxDepth`. A page whose frontmatter sets its own `slug` can't be moved, because its address doesn't follow its file.
 

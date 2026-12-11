@@ -28,7 +28,7 @@ export default defineConfig({
 });
 ```
 
-The studio is built with React, so npm installs `react` and `react-dom` beside it. They load only at `/admin`, never on your site's own pages. If your package manager doesn't install peer dependencies, add them yourself.
+The studio is built with React, so npm installs `react` and `react-dom` beside it. They load only in the studio, never on your site's own pages. If your package manager doesn't install peer dependencies, add them yourself.
 
 ## Open the studio
 
@@ -54,5 +54,5 @@ Import `z` from `astro/zod` in your config, as Astro's docs do. A second copy of
 ## Next steps
 
 - [Make your first edit](/docs/getting-started/first-edit/) and see what the studio does with each file.
-- [Publish](/docs/getting-started/publishing/) from the deployed site, with GitHub or the cloud.
+- [Publish](/docs/getting-started/publishing/) from the site's hosted studio, signed in with GitHub or with Vesper.
 - Give the studio labels, URLs and icons with [vesper.config.ts](/docs/reference/integration/).

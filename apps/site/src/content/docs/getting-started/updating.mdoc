@@ -41,12 +41,12 @@ A new release can describe fields, tags or rules differently, so the section in 
 
 ## Deploy, so editors get the new studio
 
-The studio at `/admin` is built with your site. Editors keep the studio they have until you deploy: on GitHub mode and the cloud, after your next push and build; for a site edited only locally, the next time you run `astro dev`.
+The hosted studio is Vesper's, and always the latest: Vesper updates it, not you. What it reads from your site comes from your last deploy: your collections, your schemas, your custom widgets and your `url` functions, all under `_vesper/`. A change to them reaches editors after your next push and build. In local mode, the studio at `/admin` is the one your installed `vespercms` brings, the next time you run `astro dev`.
 
-The cloud itself is updated by Vesper, not by you. The relay you deployed for GitHub mode is your own copy of `templates/oauth-relay`, and updating `vespercms` doesn't change it.
+If you deployed the GitHub sign-in relay (`templates/oauth-relay`) for an earlier version, the hosted studio doesn't use it, and you can take it down.
 
 ## Astro and React
 
 - **Astro:** Vesper supports the current major version of Astro and the one before it, 7 and 6 today. Before moving your site to a new major version, check that your Vesper version supports it.
-- **React:** the studio needs React 19, the copy your site installs. With an older one, `astro dev`, and `astro build` when it builds `/admin`, stop with a message that says which version to install.
+- **React:** the studio needs React 19, the copy your site installs. With an older one, `astro dev` stops with a message that says which version to install. The hosted studio brings its own React.
 - **Optional packages:** `lucide` is needed only for icons, when `vesper.config.ts` names collection icons or your schema has a `fields.icon()` field, and `sharp` is the copy Astro's own image service already uses. Update them as you would any other dependency.

@@ -1,13 +1,13 @@
 ---
 title: Hosting
-summary: The built site and the studio are plain static files, so they work on any host, from Netlify to a shared host you upload to by FTP.
+summary: The built site is plain static files, so it works on any host, from Netlify to a shared host you upload to by FTP.
 ---
 
-`astro build` makes ordinary static output in `dist/`, and the studio is part of it. There's no adapter, no server and no function to deploy. Copy `dist/` to anything that serves files, and every Vesper feature works there.
+`astro build` makes ordinary static output in `dist/`, with what the hosted studio reads from your site beside your pages. There's no adapter, no server and no function to deploy. Copy `dist/` to anything that serves files, and every Vesper feature works there.
 
 ## Any host
 
-The built site and the studio work on Netlify, Cloudflare Pages, Cloudflare Workers, Vercel, Amazon S3 (with or without CloudFront), GitHub Pages, and a shared host you upload to by FTP or SFTP.
+The built site works on Netlify, Cloudflare Pages, Cloudflare Workers, Vercel, Amazon S3 (with or without CloudFront), GitHub Pages, and a shared host you upload to by FTP or SFTP.
 
 No feature depends on a host's rewrites, headers, functions or image service. Where a host has something better, such as its own redirect rules, Vesper uses it as an extra, and the plain version still works everywhere else.
 
@@ -15,12 +15,13 @@ No feature depends on a host's rewrites, headers, functions or image service. Wh
 
 | Path | What it is |
 |---|---|
-| `admin/` | The studio. |
 | `_vesper/manifest.json` | Your collections and their fields, as the studio and the cloud read them. It holds no entries and no secrets. |
 | `_vesper/search/` | The [search](/docs/site/search/) index, once a page uses `<Search>`. |
 | `search/` | The search page, once a page uses `<Search>`, unless you have your own. |
 | `opensearch.xml` | So browsers can offer your search, when Astro's `site` is set. |
-| `_vesper/schemas.js` | With GitHub mode or the cloud: your content schemas, built for the browser so the studio checks entries as your build does. A schema that imports Node-only code can't be built, and the build log says why. |
+| `_vesper/schemas.js` | Your content schemas, built for the browser so the hosted studio checks entries as your build does. A schema that imports Node-only code can't be built, and the build log says why. |
+| `_vesper/studio.js` | When you have a `vesper.config.ts`: your custom widgets and `url` functions, built for the hosted studio. |
+| `_vesper/routes.json` | Your site's own pages, so the hosted studio refuses a page address one of them already has. |
 | A page at each old address | Your redirects, below. |
 | `_vesper/redirects.json` | The cleaned list of redirects, when there are any. |
 
@@ -28,9 +29,7 @@ The [accessibility report](/docs/site/accessibility/) goes to `.vesper/` in your
 
 ## Subfolders and trailing slashes
 
-Vesper follows Astro's `base`, `trailingSlash` and `build.format`. A site with `base: '/college/'` gets its studio at `/college/admin/`, and every address Vesper writes, from links to redirects to search results, has the base and the trailing slash your site uses. That's what a subfolder on a shared host needs, and what a GitHub Pages project site needs too.
-
-The studio's own screens use addresses after a `#`, such as `/admin/#/c/blog`. That part never reaches the server, so a link to any screen survives a reload on a host with no rewrite rules.
+Vesper follows Astro's `base`, `trailingSlash` and `build.format`. On a site with `base: '/college/'`, every address Vesper writes, from links to redirects to search results, has the base and the trailing slash your site uses. That's what a subfolder on a shared host needs, and what a GitHub Pages project site needs too.
 
 ## Redirects
 
@@ -92,30 +91,6 @@ export default defineConfig({
 });
 ```
 
-The studio is files in `dist/` like the rest of the site, so `/admin` needs nothing more: no Worker script and no other setting.
-
 ## How a publish goes live
 
-In GitHub mode and the cloud, a publish is a commit to your repository. A host connected to the repository, such as Netlify, Cloudflare Pages, Cloudflare Workers Builds or Vercel, or a GitHub Actions workflow, builds on every commit, so there's nothing to set up. On a host you upload to yourself, the change goes live after your next build and upload, and the studio says so: "Published. It will be live after the site is next built." [`vesper deploy init`](/docs/reference/cli/) writes a GitHub Actions workflow that does both on every commit, by SFTP or FTP, and can rebuild the site when a [scheduled change](/docs/site/scheduling/) is due.
-
-## Notes for GitHub mode
-
-**Hosts that check commit authors.** In GitHub mode each editor is the author of their own commits. On private repositories, Vercel builds only commits by members of your team, and Netlify holds commits from unknown authors for approval. Add your editors there, or build with GitHub Actions or Cloudflare Pages.
-
-**A Content Security Policy for `/admin`.** If your host sets headers and you give `/admin` a policy, it needs:
-
-- `connect-src` for `https://api.github.com` and your sign-in relay
-- `img-src blob:` for image previews
-
-With the cloud, the studio's requests go to `https://api.vespercms.com` instead of GitHub. A custom widget, or the map in a `fields.geo()` field, loads from its own servers too.
-
-## Leave the studio off the live site
-
-`/admin` deploys with the site by default. It's a static page that shows nothing until someone signs in, and it asks search engines not to index it. A site edited only on your computer can leave it out of production builds:
-
-```js
-// astro.config.mjs
-vesper({ studio: { deploy: false } });
-```
-
-The studio is still at `/admin` in `astro dev`.
+From the hosted studio, a publish is a commit to your repository. A host connected to the repository, such as Netlify, Cloudflare Pages, Cloudflare Workers Builds or Vercel, or a GitHub Actions workflow, builds on every commit, so there's nothing to set up. On a host you upload to yourself, the change goes live after your next build and upload, and the studio says so: "Published. It will be live after the site is next built." [`vesper deploy init`](/docs/reference/cli/) writes a GitHub Actions workflow that does both on every commit, by SFTP or FTP, and can rebuild the site when a [scheduled change](/docs/site/scheduling/) is due.
