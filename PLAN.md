@@ -24,7 +24,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Gap 14 (in "Dogfooding thosegeeks.com", below): the Hostinger copy's studio, "Playground on SFTP", often says "Vesper couldn't reach GitHub" while its Netlify twin doesn't. The API logs GitHub's answer as `site.github` since its redeploy on 2026-10-29 (`vesper-cloud` at `77cf8f9`): bring the error up a few times, then read Workers Logs for GitHub's status.
 - [ ] Gap 12 in Safari on a Mac: the Schedule dialog's empty "Comes down" should stay blank until it's used. Checked only in Chromium.
 - [ ] Before choosing more studio or cloud work, bring any new items from thosegeeks-vesper's `docs/vesper-gaps.md` across and put them to Jeremy.
-- [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed 2026-12-11; put the rest to Jeremy one at a time.
+- [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed and 3 built (2026-12-11 to 15); put the rest to Jeremy one at a time.
 
 **Loose ends**
 - [ ] In the cloud, Publish (or Schedule…) pressed while a draft is saving does nothing, with no word ("Phase 4.5: progress", step 5). Have Publish wait for the save in flight, then save what's left.
@@ -470,16 +470,16 @@ With asset hashes set aside, every built page matched the build before, except t
 
 Started 2026-11-15: the Washington County Public Library's site (wcpl.net), ported from WordPress, in `C:\code\wcpl-vesper` on Jeremy's desktop, on `vespercms@0.1.0-next.2`. Its gaps are in its `docs/vesper-gaps.md`, numbered as below, and each is a product call for Jeremy. On 2026-12-11 he chose to work through them before more cloud work, small bugs first.
 
-**Fixed (2026-12-11):**
+**Fixed and built (2026-12-11 to 15):**
 
 1. **A redirect to a file got a trailing slash**, a 404 with `trailingSlash: 'always'`. `formatUrl` follows Astro's own test for a file (`hasFileExtension`), and a file in `public/` counts as somewhere a redirect leads, in the build and on the Redirects screen.
 7. **`fields.select()` typed its value as `string`.** It's typed by its values, as `fields.icon()` is.
 10. **Custom widgets broke in `astro dev`.** React's development JSX runtime is pre-bundled with React, so a widget no longer gets a second React.
+3. **The build's instant for templates** (Jeremy's call, 2026-12-15): `getBuildTime()` from `vesper:content`, the moment the build's scheduled entries are filtered by, and the current time in `astro dev`.
 
 **Open, put to Jeremy one at a time:**
 
 2. **Pattern redirects** (`/event/:slug/:date/`, `/wp-content/uploads/*`), and one slash form per redirect where the host normalizes slashes (Workers static assets allow 2,000 plain rules). The site keeps them in `public/_redirects`, which the Redirects screen doesn't show.
-3. **The build's instant for templates**, for "upcoming events" and "today's hours". The site reads `VESPER_BUILD_TIME` itself. washcofair's 16 is close to it.
 4. **A nightly rebuild whatever `schedule.json` says**, on a schedule in the site's `timeZone`. The site edits the generated workflow.
 5. **A recurrence field**, `fields.recurrence()`, from the site's own rule, engine and widget (`src/content.config.ts`, `src/lib/recurrence.ts`, `src/cms/Recurrence.tsx`). washcofair's events could use it too.
 6. **Taking an event down after its last date**, which comes from its rule; follows 5.
