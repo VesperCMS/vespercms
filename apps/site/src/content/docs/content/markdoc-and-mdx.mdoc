@@ -142,6 +142,16 @@ export default defineMarkdocConfig({
 
 Editors write links as before, in the link dialog. The page changes only how they open.
 
+## A heading's own anchor
+
+A heading's anchor comes from its words: `## Library cards` is `#library-cards`. To keep an anchor that other pages already link to, such as one from the site you moved from, give the heading its own with a Markdoc annotation, in the source view:
+
+```md {% process=false %}
+## Library cards {% #LIBRARYCARDS %}
+```
+
+A link to `#LIBRARYCARDS` then lands on the heading. In the writing view the annotation is a chip at the end of the heading, kept as written, and its settings hold the anchor.
+
 ## Partials and conditionals
 
 Markdoc's `partial` tag is a card with a file picker. It lists `.mdoc` files whose names start with `_` or that sit in a `partials` folder, nearest the entry first, and stores the path relative to the entry, as Astro resolves it.
