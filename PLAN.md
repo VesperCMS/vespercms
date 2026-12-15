@@ -24,7 +24,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Gap 14 (in "Dogfooding thosegeeks.com", below): the Hostinger copy's studio, "Playground on SFTP", often says "Vesper couldn't reach GitHub" while its Netlify twin doesn't. The API logs GitHub's answer as `site.github` since its redeploy on 2026-10-29 (`vesper-cloud` at `77cf8f9`): bring the error up a few times, then read Workers Logs for GitHub's status.
 - [ ] Gap 12 in Safari on a Mac: the Schedule dialog's empty "Comes down" should stay blank until it's used. Checked only in Chromium.
 - [ ] Before choosing more studio or cloud work, bring any new items from thosegeeks-vesper's `docs/vesper-gaps.md` across and put them to Jeremy.
-- [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed and 3 built (2026-12-11 to 15); put the rest to Jeremy one at a time.
+- [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed, 3 and 11 built (2026-12-11 to 15); put the rest to Jeremy one at a time.
 
 **Loose ends**
 - [ ] In the cloud, Publish (or Schedule…) pressed while a draft is saving does nothing, with no word ("Phase 4.5: progress", step 5). Have Publish wait for the save in flight, then save what's left.
@@ -476,6 +476,7 @@ Started 2026-11-15: the Washington County Public Library's site (wcpl.net), port
 7. **`fields.select()` typed its value as `string`.** It's typed by its values, as `fields.icon()` is.
 10. **Custom widgets broke in `astro dev`.** React's development JSX runtime is pre-bundled with React, so a widget no longer gets a second React.
 3. **The build's instant for templates** (Jeremy's call, 2026-12-15): `getBuildTime()` from `vesper:content`, the moment the build's scheduled entries are filtered by, and the current time in `astro dev`.
+11. **A custom widget's dates were written quoted** (Jeremy's call, 2026-12-15: Vesper converts them). Where the schema has a date and the file didn't hold text there, a widget's `2026-11-24` is saved as a date, as the date control saves it.
 
 **Open, put to Jeremy one at a time:**
 
@@ -484,7 +485,6 @@ Started 2026-11-15: the Washington County Public Library's site (wcpl.net), port
 5. **A recurrence field**, `fields.recurrence()`, from the site's own rule, engine and widget (`src/content.config.ts`, `src/lib/recurrence.ts`, `src/cms/Recurrence.tsx`). washcofair's events could use it too.
 6. **Taking an event down after its last date**, which comes from its rule; follows 5.
 8. **A heading's own id**, for old anchors such as `#LIBRARYCARDS`.
-11. **A custom widget's dates are written quoted.** The widget hands strings, and the writer quotes a date-like string so older Astro reads it as text. Writing it plain where the schema is a date would match the date control.
 12. **A custom widget sees only its own field.** Read-only access to the site's other content would let the recurrence editor mark the days a branch is closed.
 
 **Kept for Phase 9, no call:** 9, the WordPress importer's lessons: the public REST APIs are enough, a recurring event's dates share its slug, missing uploads are listed but 404, Gutenberg and Stackable blocks map to a few Markdoc tags, Canva's PNGs need resizing, and attachment pages need redirects to their files.
