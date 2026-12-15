@@ -259,6 +259,7 @@ export default defineConfig({
 - Vesper picks a control in this order: the widget a field names, then a custom widget whose `match` claims it, then the control its type implies, then a raw YAML field.
 - The file's default export is the component. It receives `WidgetProps` (`import type { WidgetProps } from 'vespercms/config'`): `value`, `onChange`, `field`, `id`, `describedBy`, `invalid` and `disabled`.
 - The editor draws the label, help text and errors. Your control takes `id`, passes `describedBy` and `invalid` on to `aria-describedby` and `aria-invalid`, works with the keyboard, and never validates: the schema does.
+- `value` is what the file holds: a date arrives as a `Date`. Hand one back as a `Date` or as text such as `2026-11-24`; where the schema says date, Vesper saves either as the date control does, `date: 2026-11-24`.
 - Vesper compiles widget files as React, so your site needs no `@astrojs/react`. Start each file with `/** @jsxImportSource react */` so TypeScript checks it as React.
 - If a widget fails to load, the field falls back to its built-in control, with a note.
 
