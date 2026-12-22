@@ -67,7 +67,7 @@ function ConditionalField(props: FieldProps) {
 
 function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
   const editor = useEditor();
-  const { widgets } = useStudio();
+  const { widgets, widgetContent } = useStudio();
   const id = fieldId(path, editor.idPrefix);
   const errors = editor.issues.get(pathKey(path)) ?? [];
   const Custom = field.widget ? widgets[field.widget] : undefined;
@@ -94,6 +94,7 @@ function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
     describedBy,
     invalid: errors.length > 0,
     disabled: editor.disabled || field.readOnly === true,
+    content: widgetContent,
     path,
   };
 

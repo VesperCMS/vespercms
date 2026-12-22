@@ -1,4 +1,4 @@
-import type { CollectionManifest, Manifest } from '@vespercms/core';
+import type { CollectionManifest, Manifest, WidgetContent } from '@vespercms/core';
 import { createContext, useContext } from 'react';
 import type { Account, WidgetComponent } from '../types.ts';
 import type { CloudConnection } from '../cloud/connection.ts';
@@ -9,6 +9,8 @@ export type Studio = {
   api: StudioApi;
   /** Custom widgets, as lazy components: each loads the first time a field uses it. */
   widgets: Record<string, WidgetComponent>;
+  /** The site's content for widgets to read, one object for the visit so a widget's effects can depend on it. */
+  widgetContent: WidgetContent;
   /** Loads declared MDX components' Zod props schemas, from vesper.config.ts (spec §6.5.2). */
   loadMdxProps: () => Promise<Readonly<Record<string, unknown>>>;
   siteName: string;

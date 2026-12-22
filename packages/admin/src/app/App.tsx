@@ -6,6 +6,7 @@ import { ChangesProvider } from '../cloud/changes.tsx';
 import { CloudGate } from '../cloud/CloudGate.tsx';
 import { GitHubGate } from '../github/GitHubGate.tsx';
 import { readSession } from '../github/session.ts';
+import { widgetContent } from '../editor/widget-content.ts';
 import type { StudioOptions, WidgetComponent, WidgetLoader } from '../types.ts';
 import { StudioContext, VESPER_NAME, type Studio } from './context.tsx';
 import { useMediaQuery } from './media.ts';
@@ -43,6 +44,7 @@ export function App({
       manifest,
       api,
       widgets: lazyWidgets(widgets),
+      widgetContent: widgetContent(api),
       loadMdxProps,
       siteName,
       siteUrl,

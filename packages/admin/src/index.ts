@@ -8,4 +8,11 @@
 export { mountStudio } from './mount.tsx';
 export { mountHostedStudio, type HostedStudioSettings } from './hosted.ts';
 export { createLocalApi, ApiError, STUDIO_HEADER, type StudioApi } from './app/api.ts';
-export type { StudioOptions, WidgetProps, WidgetComponent, WidgetLoader } from './types.ts';
+export type {
+  StudioOptions,
+  WidgetContent,
+  WidgetEntry,
+  WidgetProps,
+  WidgetComponent,
+  WidgetLoader,
+} from './types.ts';
