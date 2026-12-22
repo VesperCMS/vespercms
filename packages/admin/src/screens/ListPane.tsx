@@ -255,13 +255,23 @@ export function ListPane({
     visible.length === entries.length;
   const [problem, setProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const announcing = useRef<number | undefined>(undefined);
   const announce = (text: string) => {
     // A repeated message must still be read out: clear, then set.
     setAnnouncement('');
-    window.setTimeout(() => {
+    window.clearTimeout(announcing.current);
+    announcing.current = window.setTimeout(() => {
       setAnnouncement(text);
     }, 50);
   };
+  // A pane closed within the pause sets nothing: in the tests, a timer that
+  // outlived its pane fired after the page was gone and failed the run.
+  useEffect(
+    () => () => {
+      window.clearTimeout(announcing.current);
+    },
+    [],
+  );
 
   const move = useCallback(
     async (row: Row, after: string | null, how: string) => {
