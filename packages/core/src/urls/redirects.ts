@@ -47,6 +47,12 @@ export type CleanResult = {
 export type CleanOptions = {
   /** Whether a key belongs to a real page (content or a static route). */
   isPage: (key: string) => boolean;
+  /**
+   * Whether a key is a file the site serves as it is, from `public/`: a
+   * redirect may send visitors to one, such as a PDF. A file never stops a
+   * redirect from it, as a page does.
+   */
+  isFile?: (key: string) => boolean;
 };
 
 const PERMANENT = new Set<number>([301, 308]);
@@ -202,7 +208,12 @@ export function cleanRedirects(list: readonly unknown[], options: CleanOptions):
   for (const redirect of redirects) {
     if (!isRedirect(redirect) || isExternal(redirect.to)) continue;
     const key = redirectKey(redirect.to);
-    if (!options.isPage(key) && !sources.has(key) && !isReservedPath(key)) {
+    if (
+      !options.isPage(key) &&
+      !options.isFile?.(key) &&
+      !sources.has(key) &&
+      !isReservedPath(key)
+    ) {
       warnings.push({
         kind: 'missing-target',
         from: redirect.from,

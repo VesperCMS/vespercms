@@ -532,6 +532,23 @@ describe('redirects', () => {
     expect(doc.warnings).toEqual([]);
   });
 
+  it('counts a file in public/ as somewhere a redirect can lead', async () => {
+    const { pages } = await setup({
+      extra: {
+        'public/files/agenda.pdf': '%PDF-1.7\n',
+        'vesper.redirects.yaml': [
+          '- { from: /agenda, to: /files/agenda.pdf, status: 301 }',
+          '- { from: /minutes, to: /files/minutes.pdf, status: 301 }',
+          '',
+        ].join('\n'),
+      },
+    });
+    const doc = await pages.redirects();
+    expect(doc.warnings.map((w) => w.message)).toEqual([
+      '/minutes redirects to /files/minutes.pdf, which isn’t a page on this site.',
+    ]);
+  });
+
   it('saves a new list cleaned, keeping untouched lines byte for byte', async () => {
     const { pages, text } = await setup();
     const doc = await pages.redirects();

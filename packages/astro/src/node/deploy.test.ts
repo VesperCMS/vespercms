@@ -11,6 +11,7 @@ import {
   DEPLOY_TARGETS,
   deployWorkflow,
   DUE_SCRIPT,
+  NIGHTLY_CRON,
   REBUILD_INTERVALS,
   secretsFor,
   type WorkflowOptions,
@@ -209,6 +210,57 @@ describe('deployWorkflow', () => {
 
   it('needs the live site’s address for a schedule', () => {
     expect(() => deployWorkflow({ ...base, siteUrl: undefined })).toThrow(/address/);
+  });
+
+  it('builds every night just after midnight in the site’s time zone, whatever is due', () => {
+    const nightly = { ...base, nightly: true, timeZone: 'America/New_York' };
+    expect(
+      deployWorkflow({
+        ...nightly,
+        target: 'hook',
+        command: 'vesper deploy init --target hook --nightly',
+      }),
+    ).toMatchSnapshot('hook, every hour and nightly');
+
+    const sftp = read(nightly);
+    expect(sftp.on.schedule).toEqual([
+      { cron: '7 * * * *' },
+      { cron: NIGHTLY_CRON, timezone: 'America/New_York' },
+    ]);
+    // The nightly run skips the check, and builds whatever it would have said.
+    expect(sftp.jobs.due?.if).toBe(
+      `github.event_name == 'schedule' && github.event.schedule != '${NIGHTLY_CRON}'`,
+    );
+    expect(sftp.jobs.deploy?.needs).toBe('due');
+    expect(sftp.jobs.deploy?.if).toBe(
+      `\${{ !cancelled() && (github.event_name != 'schedule' || github.event.schedule == '${NIGHTLY_CRON}' || needs.due.outputs.due == 'true') }}`,
+    );
+
+    // Alone, it needs no check and no address.
+    const alone = read({ ...nightly, rebuildEvery: undefined, siteUrl: undefined });
+    expect(alone.on.schedule).toEqual([{ cron: NIGHTLY_CRON, timezone: 'America/New_York' }]);
+    expect(alone.env).toBeUndefined();
+    expect(Object.keys(alone.jobs)).toEqual(['deploy']);
+    expect(alone.jobs.deploy?.if).toBeUndefined();
+
+    // A daily check would run at the same time as the nightly build, which builds anyway.
+    const daily = read({ ...nightly, target: 'hook', rebuildEvery: 1440 });
+    expect(daily.on.schedule).toEqual(alone.on.schedule);
+    expect(Object.keys(daily.jobs)).toEqual(['rebuild']);
+
+    expect(() => deployWorkflow({ ...nightly, timeZone: undefined })).toThrow(/time zone/);
+  });
+
+  it('keeps a daily check in the site’s time zone, and the others in UTC', () => {
+    const zoned = { ...base, timeZone: 'Europe/London' };
+    expect(read({ ...zoned, rebuildEvery: 1440 }).on.schedule).toEqual([
+      { cron: '7 0 * * *', timezone: 'Europe/London' },
+    ]);
+    expect(read(zoned).on.schedule).toEqual([{ cron: '7 * * * *' }]);
+    expect(read({ ...base, rebuildEvery: 1440 }).on.schedule).toEqual([{ cron: '7 0 * * *' }]);
+    expect(deployWorkflow({ ...zoned, rebuildEvery: 1440 })).toContain(
+      '# - every night at 00:07 in Europe/London, but only when a scheduled change',
+    );
   });
 });
 

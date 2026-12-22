@@ -140,7 +140,8 @@ function keyOf(path: string): string {
 /**
  * The URL a visitor requests for a key: Astro's `base` in front, and a
  * trailing slash when `trailingSlash` is `always`, or `ignore` with
- * directory-style output (the default). Query and hash are kept as given.
+ * directory-style output (the default). A path to a file (`/files/agenda.pdf`)
+ * never gets the slash. Query and hash are kept as given.
  */
 export function formatUrl(key: string, settings: UrlSettings = DEFAULT_URL_SETTINGS): string {
   const { path, rest } = splitSuffix(key);
@@ -151,8 +152,15 @@ export function formatUrl(key: string, settings: UrlSettings = DEFAULT_URL_SETTI
     // The home page: the base itself.
     return (base === '/' || slash ? base : base.replace(/\/$/, '')) + rest;
   }
-  return `${base}${relative}${slash ? '/' : ''}${rest}`;
+  return `${base}${relative}${slash && !FILE_LIKE.test(`/${relative}`) ? '/' : ''}${rest}`;
 }
+
+/*
+ * Astro's own test for a path to a file (`hasFileExtension` in
+ * @astrojs/internal-helpers), which `trailingSlash: 'always'` leaves alone:
+ * `/agenda.pdf/` is a 404 on every host.
+ */
+const FILE_LIKE = /\/[^/]+\.\w+$/;
 
 function wantsTrailingSlash(settings: UrlSettings): boolean {
   if (settings.trailingSlash === 'always') return true;

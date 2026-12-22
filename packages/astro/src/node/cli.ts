@@ -11,7 +11,8 @@ import { generateManifest, writeManifest } from './manifest.ts';
 const HELP = `Usage: vesper manifest [--root <site>] [--src-dir <dir>] [--out <file>]
        vesper agents [--root <site>] [--src-dir <dir>] [--file <file>] [--check]
        vesper deploy init --target sftp|ftp|workers|hook [--rebuild-every <minutes>]
-                          [--url <live site>] [--branch <name>] [--root <site>] [--force]
+                          [--nightly] [--url <live site>] [--branch <name>] [--root <site>]
+                          [--force]
 
 manifest     Reads the site's content.config.ts, vesper.config.ts and forms.config.ts
              and writes Vesper's manifest. It prints the manifest when --out is omitted.
@@ -26,8 +27,9 @@ deploy init  Writes a GitHub Actions workflow, .github/workflows/vesper-deploy.y
              deploys it to Cloudflare Workers with wrangler, or, for a host that
              builds from git, calls its build hook. With --rebuild-every (minutes;
              an hour for hook) it also rebuilds on a schedule, whenever a scheduled
-             change is due. It lists the secrets to add, and never replaces a
-             workflow without --force.`;
+             change is due. With --nightly it also builds every night just after
+             midnight in vesper.config.ts's timeZone, whatever is due. It lists the
+             secrets to add, and never replaces a workflow without --force.`;
 
 async function main(argv: string[]): Promise<number> {
   const { positionals, values } = parseArgs({
@@ -41,6 +43,7 @@ async function main(argv: string[]): Promise<number> {
       check: { type: 'boolean', default: false },
       target: { type: 'string' },
       'rebuild-every': { type: 'string' },
+      nightly: { type: 'boolean', default: false },
       url: { type: 'string' },
       branch: { type: 'string' },
       force: { type: 'boolean', default: false },
@@ -97,6 +100,7 @@ async function deployInit(values: {
   root: string;
   target?: string | undefined;
   'rebuild-every'?: string | undefined;
+  nightly: boolean;
   url?: string | undefined;
   branch?: string | undefined;
   force: boolean;
@@ -118,6 +122,7 @@ async function deployInit(values: {
     'vesper deploy init',
     `--target ${target}`,
     ...(every !== undefined ? [`--rebuild-every ${every}`] : []),
+    ...(values.nightly ? ['--nightly'] : []),
     ...(values.url ? [`--url ${values.url}`] : []),
     ...(values.branch ? [`--branch ${values.branch}`] : []),
   ].join(' ');
@@ -129,6 +134,7 @@ async function deployInit(values: {
       target,
       command,
       ...(rebuildEvery !== undefined ? { rebuildEvery } : {}),
+      ...(values.nightly ? { nightly: true } : {}),
       ...(values.url ? { url: values.url } : {}),
       ...(values.branch ? { branch: values.branch } : {}),
     });

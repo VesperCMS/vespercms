@@ -38,6 +38,7 @@ import {
   activeRedirects,
   calendarDate,
   cleanRedirects,
+  isExternal,
   isRedirect,
   redirectKey,
   withMoveRedirects,
@@ -742,11 +743,42 @@ export class PageService {
     const file = await this.storage.read(REDIRECTS_FILE);
     const list = file ? readList(file) : [];
     const site = await this.pageKeys();
-    const { warnings } = cleanRedirects(list ?? [], { isPage: (key) => site.has(key) });
+    const isPage = (key: string) => site.has(key);
+    const { warnings } = cleanRedirects(list ?? [], {
+      isPage,
+      isFile: await this.publicFiles(list ?? [], isPage),
+    });
     return {
       version: file?.version ?? null,
       redirects: (list ?? []).map((item) => encodeValue(item as DataValue)),
       warnings,
+    };
+  }
+
+  /**
+   * Which keys are files in `public/`, for `cleanRedirects`: a redirect to a
+   * PDF there leads somewhere. The folder is listed only when a redirect
+   * points at something that isn't a page.
+   */
+  private async publicFiles(
+    list: readonly unknown[],
+    isPage: (key: string) => boolean,
+  ): Promise<(key: string) => boolean> {
+    const unknown = list.some(
+      (item) => isRedirect(item) && !isExternal(item.to) && !isPage(redirectKey(item.to)),
+    );
+    if (!unknown) return () => false;
+    const files = new Set(
+      (await this.storage.list({ prefix: 'public/' })).map((entry) =>
+        entry.path.slice('public'.length),
+      ),
+    );
+    return (key) => {
+      try {
+        return files.has(decodeURIComponent(key));
+      } catch {
+        return false;
+      }
     };
   }
 

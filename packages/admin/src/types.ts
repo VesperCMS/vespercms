@@ -1,4 +1,4 @@
-import type { Manifest, UrlEntry, WidgetProps } from '@vespercms/core';
+import type { Manifest, UrlEntry, WidgetContent, WidgetEntry, WidgetProps } from '@vespercms/core';
 import type { CloudConnection } from './cloud/connection.ts';
 import type { CloudSettings } from './cloud/session.ts';
 import type { GitHubStudioSettings } from './github/session.ts';
@@ -6,7 +6,7 @@ import type { ComponentType } from 'react';
 import type { StudioApi } from './app/api.ts';
 
 /** What a widget receives (spec §6.3.3); defined in core so sites can type widgets without the studio. */
-export type { WidgetProps };
+export type { WidgetContent, WidgetEntry, WidgetProps };
 
 // Widgets are registered by name and receive values of many shapes, so the
 // registry's component type can't be narrower than this.

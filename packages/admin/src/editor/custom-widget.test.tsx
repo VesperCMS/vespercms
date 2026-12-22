@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { EntryDocument, SaveRequest, WidgetProps } from '@vespercms/core';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { expectNoViolations, fakeApi, renderStudio } from '../test/helpers.tsx';
@@ -77,5 +78,67 @@ describe('custom widgets', () => {
     expect(await screen.findByText(/The “store-hours” control couldn’t load/)).toBeInTheDocument();
     // The list editor the field's type implies.
     expect(screen.getByRole('button', { name: 'Add hour' })).toBeInTheDocument();
+  });
+});
+
+/** Lists the events on the calendar beside the hours, as wcpl.net's recurrence editor marks closures. */
+function HoursWithEvents({ id, describedBy, content }: WidgetProps<Row[]>) {
+  const [events, setEvents] = useState<string[] | null>(null);
+  useEffect(() => {
+    void content.getCollection('events').then((entries) => {
+      setEvents(
+        entries.map(
+          (entry) =>
+            `${String(entry.data.title)} on ${(entry.data.date as Date).toISOString().slice(0, 10)}`,
+        ),
+      );
+    });
+  }, [content]);
+  return (
+    <div>
+      <input id={id} aria-describedby={describedBy} />
+      <ul aria-label="Events">
+        {(events ?? []).map((event) => (
+          <li key={event}>{event}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+describe('a custom widget reading the site', () => {
+  it('reads another collection’s entries through its props, with dates as dates', async () => {
+    const launch: EntryDocument = {
+      collection: 'events',
+      id: 'launch',
+      path: 'src/content/events/launch.md',
+      version: 'v1',
+      format: 'md',
+      status: 'editable',
+      data: { title: 'Launch night', date: { $date: '2026-11-24T00:00:00.000Z' } },
+      body: '',
+    };
+    const api = fakeApi({
+      documents: { 'locations/main-campus': mainCampus, 'events/launch': launch },
+      entries: {
+        events: [
+          {
+            id: 'launch',
+            path: launch.path,
+            title: 'Launch night',
+            status: 'editable',
+            fields: {},
+          },
+        ],
+      },
+    });
+    renderStudio('#/c/locations/e/main-campus', {
+      api,
+      widgets: { 'store-hours': () => Promise.resolve({ default: HoursWithEvents }) },
+    });
+    const list = await screen.findByRole('list', { name: 'Events' });
+    expect(await within(list).findByText('Launch night on 2026-11-24')).toBeInTheDocument();
+    expect(api.readEntry).toHaveBeenCalledWith('events', 'launch');
+    expect(api.saveEntry).not.toHaveBeenCalled();
   });
 });

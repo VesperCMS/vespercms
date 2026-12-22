@@ -257,10 +257,30 @@ export default defineConfig({
 
 - A field uses the widget when its `.meta({ widget: 'store-hours' })` names it, or when `match` returns true for it. `accepts` limits which fields it can edit.
 - Vesper picks a control in this order: the widget a field names, then a custom widget whose `match` claims it, then the control its type implies, then a raw YAML field.
-- The file's default export is the component. It receives `WidgetProps` (`import type { WidgetProps } from 'vespercms/config'`): `value`, `onChange`, `field`, `id`, `describedBy`, `invalid` and `disabled`.
+- The file's default export is the component. It receives `WidgetProps` (`import type { WidgetProps } from 'vespercms/config'`): `value`, `onChange`, `field`, `id`, `describedBy`, `invalid`, `disabled` and `content`.
 - The editor draws the label, help text and errors. Your control takes `id`, passes `describedBy` and `invalid` on to `aria-describedby` and `aria-invalid`, works with the keyboard, and never validates: the schema does.
+- `value` is what the file holds: a date arrives as a `Date`. Hand one back as a `Date` or as text such as `2026-11-24`; where the schema says date, Vesper saves either as the date control does, `date: 2026-11-24`.
+- `content` reads the rest of the site, and can't change it. `content.getCollection('closures')` gives every entry in a collection and `content.getEntry('closures', 'snow-day')` one, or `undefined`, each as `{ id, collection, data }`. You see what the studio's lists show the editor, drafts included. `data` is what the file holds, dates as `Date`s, without the schema's defaults. `getCollection` reads each entry, so in a large collection ask for the ones you need with `getEntry`.
 - Vesper compiles widget files as React, so your site needs no `@astrojs/react`. Start each file with `/** @jsxImportSource react */` so TypeScript checks it as React.
 - If a widget fails to load, the field falls back to its built-in control, with a note.
+
+A widget that marks the days a branch is closed on its calendar reads them once, when it's drawn:
+
+```tsx
+/** @jsxImportSource react */
+import { useEffect, useState } from 'react';
+import type { WidgetProps } from 'vespercms/config';
+
+export default function Recurrence({ value, onChange, id, content }: WidgetProps) {
+  const [closed, setClosed] = useState<Date[]>([]);
+  useEffect(() => {
+    void content.getCollection('closures').then((entries) => {
+      setClosed(entries.map((entry) => entry.data.date as Date));
+    });
+  }, [content]);
+  // …the calendar, with `closed` marked
+}
+```
 
 ## Collections in the studio
 

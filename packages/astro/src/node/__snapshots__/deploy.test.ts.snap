@@ -1,5 +1,109 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`deployWorkflow > builds every night just after midnight in the site’s time zone, whatever is due > hook, every hour and nightly 1`] = `
+"# Written by \`vesper deploy init --target hook --nightly\`.
+# It’s yours to read and change: Vesper never deploys a site itself.
+#
+# It asks the host to build the site, through its build hook. The host
+# builds on every push already, so this runs only:
+# - when the Vesper cloud asks, at a scheduled change’s exact time;
+# - when someone runs it from the Actions tab;
+# - every hour, but only when a scheduled change is due. It reads
+#   https://example.com/_vesper/schedule.json first, and when it can't, that
+#   run fails without building.
+# - every night at 00:07 in America/New_York, whatever is scheduled, so
+#   pages that show the day's events or hours stay current.
+#
+# Its secrets are under Settings > Secrets and variables > Actions:
+# VESPER_BUILD_HOOK.
+
+name: Vesper rebuild
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+    - cron: '7 0 * * *'
+      timezone: America/New_York
+  repository_dispatch:
+    types: [vesper-rebuild]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VESPER_SITE_URL: 'https://example.com/'
+
+jobs:
+  # Scheduled checks only: the nightly build and every other run build.
+  due:
+    if: github.event_name == 'schedule' && github.event.schedule != '7 0 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: \${{ steps.check.outputs.due }}
+    steps:
+      - name: Check whether a scheduled change is due
+        id: check
+        run: |
+          node --input-type=module <<'EOF'
+          import { appendFileSync } from 'node:fs';
+
+          const url = new URL('_vesper/schedule.json', process.env.VESPER_SITE_URL);
+          const address = url.href;
+          url.searchParams.set('at', String(Date.now()));
+          // Actions reads a workflow command's message with these three escaped.
+          const command = (text) => text.replace(/%/g, '%25').replace(/\\r/g, '%0D').replace(/\\n/g, '%0A');
+          let due;
+          let reason;
+          try {
+            const response = await fetch(url, {
+              headers: { 'cache-control': 'no-cache' },
+              signal: AbortSignal.timeout(20000),
+            });
+            if (!response.ok) throw new Error(\`it answered \${response.status}\`);
+            const schedule = await response.json().catch(() => null);
+            const next = schedule && schedule.version === 1 ? schedule.next : undefined;
+            if (next === null) {
+              due = false;
+              reason = 'Nothing is scheduled.';
+            } else if (typeof next === 'string' && !Number.isNaN(Date.parse(next))) {
+              due = Date.parse(next) <= Date.now();
+              reason = due ? \`A change was due at \${next}.\` : \`Nothing is due until \${next}.\`;
+            } else {
+              throw new Error('it is not a schedule this workflow knows');
+            }
+          } catch (error) {
+            const why = error instanceof Error ? error.message : String(error);
+            reason = \`::error::\${command(
+              \`\${address} could not be read (\${why}), so nothing was built. Check VESPER_SITE_URL in this workflow, and that the live site was built with Vesper. The next scheduled run tries again.\`,
+            )}\`;
+            process.exitCode = 1;
+          }
+          console.log(reason);
+          // Without an output, the deploy skips a scheduled run.
+          if (due !== undefined) appendFileSync(process.env.GITHUB_OUTPUT, \`due=\${due}\\n\`);
+          EOF
+
+  rebuild:
+    needs: due
+    if: \${{ !cancelled() && (github.event_name != 'schedule' || github.event.schedule == '7 0 * * *' || needs.due.outputs.due == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the build hook
+        env:
+          BUILD_HOOK: \${{ secrets.VESPER_BUILD_HOOK }}
+        run: |
+          if [ -z "$BUILD_HOOK" ]; then
+            echo "::error::Add the repository secret VESPER_BUILD_HOOK, the host's build hook URL."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --retry 3 --max-time 30 \\
+            -X POST -H 'Content-Type: application/json' -d '{}' "$BUILD_HOOK"
+"
+`;
+
 exports[`deployWorkflow > writes each target as it ships > ftp, unscheduled, pnpm at the root 1`] = `
 "# Written by \`vesper deploy init --target ftp\`.
 # It’s yours to read and change: Vesper never deploys a site itself.

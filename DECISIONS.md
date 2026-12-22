@@ -1474,6 +1474,15 @@ Why: Jeremy found no way to take an entry off the site by hand (gap 17). Of thre
 
 What changes for a site: a draft that a site's own templates showed with a marker (the playground's blog said "· Draft") is no longer built, once its pages read `vesper:content`. Such a site wanting drafts on its live pages would read `astro:content` there, and the build would warn. No redirect is written for an unpublished draft: its address is simply gone.
 
+### 2026-12-22: A nightly build, by choice, whatever is due
+
+**`vesper deploy init --nightly` adds a second schedule to the workflow: a build every night at 00:07 in the site's `timeZone` (`vesper.config.ts`), whatever `schedule.json` says. A daily check (`--rebuild-every 1440`) runs at that time too, in the same zone; with `--nightly` it's left out, since the nightly build builds anyway. Shorter checks stay in UTC.** Jeremy's call (2026-12-22), from wcpl.net's gap 4: its pages show today's events and whether each branch is open today, which change at midnight with nothing scheduled, so it had edited the generated workflow by hand.
+- **The time zone is GitHub's.** Since March 2026 an `on.schedule` entry takes an IANA `timezone` beside its `cron`, and GitHub keeps the time through daylight saving time (docs.github.com, "Workflow syntax", `on.schedule`, checked 2026-12-22). Rejected: two UTC schedules, one per offset, with a step that keeps the one that's midnight today, which a late run could get wrong.
+- **The nightly run is told apart by `github.event.schedule`,** the cron that started it. The `due` job skips it, and the deploy builds on it as it does on a push. Its cron, `7 0 * * *`, is a daily check's, which is why the two never run side by side.
+- **It needs `timeZone`, and refuses without it.** Midnight in UTC is the evening before in the Americas, which is the bug it fixes.
+- **What it costs:** about 30 builds a month, more than some free plans' allowance (Netlify's was about 20 production deploys in 2026-10). It's off unless asked for, and "A free site rebuilds on a schedule only when something is due" still holds for the checks.
+- A check that runs at 00:07 beside the nightly build (an hourly one, say) can build too, if something was due; two builds that night, at most.
+
 ## GitHub mode
 
 ### 2026-10-19: GitHub mode runs core's services in the browser

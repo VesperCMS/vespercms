@@ -97,6 +97,10 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           include: [
             'react',
             'react/jsx-runtime',
+            // Custom widgets compile with React's development runtime in dev
+            // (widget-jsx.ts). Found late, it was bundled with a second
+            // React, and the widget's hooks failed (wcpl.net's gap 10).
+            'react/jsx-dev-runtime',
             'react-dom/client',
             // Declared MDX components' props schemas reach the studio through vesper.config.ts.
             'astro/zod',
@@ -142,7 +146,10 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
         return contentModule({
           dev: options.command === 'dev',
           helpers: toPosix(options.helpersEntry),
-          data: helperData(model, options.root),
+          data: {
+            ...helperData(model, options.root),
+            ...(options.command === 'dev' ? {} : { instant: options.instant.toISOString() }),
+          },
           schedule:
             Object.keys(schedules).length > 0 || drafts.length > 0
               ? {
@@ -315,6 +322,7 @@ function contentModule(options: {
     'export const getBreadcrumbs = helpers.getBreadcrumbs;',
     'export const getUrl = helpers.getUrl;',
     'export const getSingleton = helpers.getSingleton;',
+    'export const getBuildTime = helpers.getBuildTime;',
   ];
   if (!options.dev && options.schedule) {
     return [

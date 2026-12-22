@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   ContentService,
@@ -75,6 +75,8 @@ export async function buildRedirects(options: {
   env: Readonly<Record<string, string | undefined>>;
   existing: Readonly<Record<string, unknown>>;
   at: Date;
+  /** The site's `public` folder: a redirect may send visitors to a file there, such as a PDF. */
+  publicDir?: string;
 }): Promise<BuildRedirects> {
   const { root, model } = options;
   const settings = urlSettings(model);
@@ -120,7 +122,11 @@ export async function buildRedirects(options: {
   }
   // Only pages this build has win over a redirect, so an unpublished one's isn't dropped.
   const keys = await pages.pageKeys({ at: options.at });
-  const cleaned = cleanRedirects([...unpublished, ...file], { isPage: (key) => keys.has(key) });
+  const { publicDir } = options;
+  const cleaned = cleanRedirects([...unpublished, ...file], {
+    isPage: (key) => keys.has(key),
+    ...(publicDir !== undefined ? { isFile: (key: string) => isPublicFile(publicDir, key) } : {}),
+  });
   warnings.push(...cleaned.warnings);
   const redirects = activeRedirects(cleaned.redirects);
 
@@ -142,6 +148,21 @@ export async function buildRedirects(options: {
     };
   }
   return { redirects, warnings, targets, astro };
+}
+
+/** Whether a key names a file in `public/`, which the build copies into the site as it is. */
+function isPublicFile(publicDir: string, key: string): boolean {
+  let path: string;
+  try {
+    path = decodeURIComponent(key);
+  } catch {
+    return false;
+  }
+  try {
+    return statSync(join(publicDir, path)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /**

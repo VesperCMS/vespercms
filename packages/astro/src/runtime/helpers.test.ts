@@ -90,4 +90,17 @@ describe('vesper:content site helpers', () => {
     expect(await custom.getSingleton('empty')).toBeUndefined();
     await expect(custom.getSingleton('blog')).rejects.toThrow("blog isn't a singleton");
   });
+
+  it('getBuildTime is the build’s one instant, and now in astro dev', () => {
+    const built = createHelpers({ ...data, instant: '2026-10-26T16:00:00.000Z' }, () =>
+      Promise.resolve([]),
+    );
+    expect(built.getBuildTime().toISOString()).toBe('2026-10-26T16:00:00.000Z');
+    // A fresh Date each time, so a page can't change the next page's.
+    expect(built.getBuildTime()).not.toBe(built.getBuildTime());
+    const before = Date.now();
+    const now = helpers.getBuildTime().getTime();
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(Date.now());
+  });
 });

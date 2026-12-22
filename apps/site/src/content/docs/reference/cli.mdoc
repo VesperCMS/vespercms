@@ -62,6 +62,7 @@ Every workflow also runs when the cloud starts it at a [scheduled time](/docs/si
 |---|---|---|
 | `--target <target>` | none | `sftp`, `ftp`, `workers` or `hook`. |
 | `--rebuild-every <minutes>` | none; 60 for `hook` | Also run on a schedule, and rebuild when a [scheduled change](/docs/site/scheduling/) is due: 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440. |
+| `--nightly` | off | Also build every night at 00:07 in the site's `timeZone` (`vesper.config.ts`), whatever is scheduled, for pages that show the day's events or hours. |
 | `--url <address>` | Astro's `site` | The live site's address, where a scheduled run reads `_vesper/schedule.json`. |
 | `--branch <name>` | your repository's default branch | The branch whose pushes deploy. |
 | `--root <folder>` | the current folder | The site's folder, for a site inside a larger repository. |

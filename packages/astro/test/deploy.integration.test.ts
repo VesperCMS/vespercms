@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { planDeploy } from '../src/node/deploy-init.ts';
-import { loadAstroSettings } from '../src/node/load-site.ts';
+import { loadSiteSettings } from '../src/node/load-site.ts';
 
 // `vesper deploy init` on this repository's own sites: astro.config read
 // through the site's Vite, as the other configs are.
@@ -12,9 +12,9 @@ const site = join(repo, 'apps', 'site');
 const playground = join(repo, 'apps', 'playground');
 
 describe('vesper deploy init on real sites', () => {
-  it('reads the live address and output folder from astro.config', async () => {
-    expect(await loadAstroSettings(site)).toEqual({ site: 'https://vespercms.com' });
-    expect(await loadAstroSettings(playground)).toEqual({});
+  it('reads the live address and output folder from astro.config, and the time zone from vesper.config', async () => {
+    expect(await loadSiteSettings(site)).toEqual({ site: 'https://vespercms.com' });
+    expect(await loadSiteSettings(playground)).toEqual({ timeZone: 'America/New_York' });
   });
 
   it('plans vespercms.com’s scheduled rebuild from the repository’s root', async () => {

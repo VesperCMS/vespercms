@@ -271,7 +271,7 @@ export {
   rootReference,
   type MediaServiceOptions,
 } from './studio/media.ts';
-export type { WidgetProps } from './studio/widget.ts';
+export type { WidgetContent, WidgetEntry, WidgetProps } from './studio/widget.ts';
 
 // URLs, page trees and redirects (spec §6.15). Also `@vespercms/core/urls`, without the parsers.
 export * from './urls/index.ts';

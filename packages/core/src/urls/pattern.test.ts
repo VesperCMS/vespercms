@@ -103,6 +103,19 @@ describe('formatUrl', () => {
     expect(formatUrl('/', { ...sub, trailingSlash: 'never' })).toBe('/college');
     expect(formatUrl('/admissions/apply#steps', sub)).toBe('/college/admissions/apply/#steps');
   });
+
+  it('never puts a slash after a file, as Astro does', () => {
+    const always = settings({ trailingSlash: 'always' });
+    expect(formatUrl('/files/2026/06/Agenda-June-2026.pdf', always)).toBe(
+      '/files/2026/06/Agenda-June-2026.pdf',
+    );
+    expect(formatUrl('/rss.xml', settings())).toBe('/rss.xml');
+    expect(formatUrl('/files/menu.pdf?v=2', settings({ base: '/college/' }))).toBe(
+      '/college/files/menu.pdf?v=2',
+    );
+    // A dot in a folder's name isn't a file.
+    expect(formatUrl('/v1.5/notes', always)).toBe('/v1.5/notes/');
+  });
 });
 
 describe('urlKey and parseSiteUrl', () => {

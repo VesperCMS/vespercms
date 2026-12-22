@@ -179,6 +179,7 @@ export function UnionWidget(props: UnionProps) {
         describedBy={[describedBy, `${id}-unknown`].filter(Boolean).join(' ')}
         invalid={invalid}
         disabled={disabled}
+        content={props.content}
       />
     </div>
   ) : null;

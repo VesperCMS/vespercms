@@ -7,6 +7,7 @@ import { builtinWidget } from '../widgets/registry.ts';
 import { FieldNotes } from '../a11y/FieldNotes.tsx';
 import { useEditor } from './context.tsx';
 import { fieldId, getIn, pathKey, type ValuePath } from './values.ts';
+import { widgetDates } from './widget-dates.ts';
 
 export type FieldProps = {
   field: FieldModel;
@@ -66,7 +67,7 @@ function ConditionalField(props: FieldProps) {
 
 function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
   const editor = useEditor();
-  const { widgets } = useStudio();
+  const { widgets, widgetContent } = useStudio();
   const id = fieldId(path, editor.idPrefix);
   const errors = editor.issues.get(pathKey(path)) ?? [];
   const Custom = field.widget ? widgets[field.widget] : undefined;
@@ -93,14 +94,22 @@ function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
     describedBy,
     invalid: errors.length > 0,
     disabled: editor.disabled || field.readOnly === true,
+    content: widgetContent,
     path,
   };
 
   const own = item === 'row' ? { ...props, inRow: true } : props;
+  // A site's widget may hand back dates as text; they're stored as the date control stores them.
+  const custom: typeof props = {
+    ...props,
+    onChange: (value) => {
+      editor.setValue(path, widgetDates(field, value, getIn(editor.values, path)) as never);
+    },
+  };
   const control = Custom ? (
     <WidgetBoundary fallback={<builtin.component {...own} />} name={field.widget ?? ''}>
       <Suspense fallback={<p className="text-small text-content-muted">Loading…</p>}>
-        <Custom {...props} />
+        <Custom {...custom} />
       </Suspense>
     </WidgetBoundary>
   ) : (

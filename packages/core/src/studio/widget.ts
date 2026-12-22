@@ -26,4 +26,32 @@ export type WidgetProps<T = unknown> = {
   describedBy: string | undefined;
   invalid: boolean;
   disabled: boolean;
+  /** The site's other content, to read and never change. */
+  content: WidgetContent;
+};
+
+/**
+ * The site's content as a widget reads it: what the studio's lists show the
+ * editor, drafts and scheduled entries included. A widget can't change it,
+ * and each call hands back a copy of its own.
+ */
+export type WidgetContent = {
+  /**
+   * Every entry in a collection, as `getCollection` names them in Astro. It
+   * reads each entry, so in a large collection ask for one with `getEntry`.
+   * Rejects when the site has no such collection.
+   */
+  getCollection: (collection: string) => Promise<WidgetEntry[]>;
+  /** One entry, or `undefined` when the collection has none by that id. */
+  getEntry: (collection: string, id: string) => Promise<WidgetEntry | undefined>;
+};
+
+/**
+ * An entry as its file holds it: dates arrive as `Date`s, and nothing the
+ * schema adds (defaults, transforms) is applied.
+ */
+export type WidgetEntry = {
+  id: string;
+  collection: string;
+  data: Record<string, unknown>;
 };

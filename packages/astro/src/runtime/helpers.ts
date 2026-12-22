@@ -23,6 +23,8 @@ import {
 
 export type HelperData = {
   settings: UrlSettings;
+  /** The build's one instant (spec §6.17), as ISO 8601. Absent in `astro dev`, where it's the current time. */
+  instant?: string;
   collections: Record<
     string,
     {
@@ -103,5 +105,15 @@ export function createHelpers<E extends Entry>(
     return first ? getEntry(collection, first.id) : undefined;
   }
 
-  return { getTree, getChildren, getBreadcrumbs, getUrl, getSingleton };
+  /**
+   * The time a page is built as: the build's one instant (`VESPER_BUILD_TIME`,
+   * or when the build started), which also decides what scheduled entries
+   * the build keeps, so "upcoming" on a page can't disagree with them. In
+   * `astro dev`, the current time.
+   */
+  function getBuildTime(): Date {
+    return data.instant === undefined ? new Date() : new Date(data.instant);
+  }
+
+  return { getTree, getChildren, getBreadcrumbs, getUrl, getSingleton, getBuildTime };
 }
