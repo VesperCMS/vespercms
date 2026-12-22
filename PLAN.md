@@ -24,7 +24,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Gap 14 (in "Dogfooding thosegeeks.com", below): the Hostinger copy's studio, "Playground on SFTP", often says "Vesper couldn't reach GitHub" while its Netlify twin doesn't. The API logs GitHub's answer as `site.github` since its redeploy on 2026-10-29 (`vesper-cloud` at `77cf8f9`): bring the error up a few times, then read Workers Logs for GitHub's status.
 - [ ] Gap 12 in Safari on a Mac: the Schedule dialog's empty "Comes down" should stay blank until it's used. Checked only in Chromium.
 - [ ] Before choosing more studio or cloud work, bring any new items from thosegeeks-vesper's `docs/vesper-gaps.md` across and put them to Jeremy.
-- [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed, 3, 11 and 12 built, 8 documented (2026-12-11 to 22); put the rest to Jeremy one at a time.
+- [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed, 3, 4, 11 and 12 built, 8 documented (2026-12-11 to 22); put the rest to Jeremy one at a time.
 
 **Loose ends**
 - [ ] In the cloud, Publish (or Schedule…) pressed while a draft is saving does nothing, with no word ("Phase 4.5: progress", step 5). Have Publish wait for the save in flight, then save what's left.
@@ -478,12 +478,12 @@ Started 2026-11-15: the Washington County Public Library's site (wcpl.net), port
 3. **The build's instant for templates** (Jeremy's call, 2026-12-15): `getBuildTime()` from `vesper:content`, the moment the build's scheduled entries are filtered by, and the current time in `astro dev`.
 11. **A custom widget's dates were written quoted** (Jeremy's call, 2026-12-15: Vesper converts them). Where the schema has a date and the file didn't hold text there, a widget's `2026-11-24` is saved as a date, as the date control saves it.
 8. **A heading's own anchor** (Jeremy's call, 2026-12-22: document what already works). `## Library cards {% #LIBRARYCARDS %}` sets the id, and the writing view keeps the annotation as a chip; the docs say so under Markdoc and MDX.
+4. **A nightly build whatever `schedule.json` says** (Jeremy's call, 2026-12-22). `vesper deploy init --nightly` builds every night at 00:07 in `vesper.config.ts`'s `timeZone`, on GitHub's own time-zone schedules, and a daily check runs then too ("A nightly build, by choice, whatever is due").
 12. **A custom widget saw only its own field** (Jeremy's call, 2026-12-22: read-only). A widget's props carry `content`, with `getCollection` and `getEntry`, read through the studio's own back end: what the lists show the editor, drafts included, with dates as `Date`s and nothing to write with. wcpl.net's recurrence editor can mark the days a branch is closed.
 
 **Open, put to Jeremy one at a time:**
 
 2. **Pattern redirects** (`/event/:slug/:date/`, `/wp-content/uploads/*`), and one slash form per redirect where the host normalizes slashes (Workers static assets allow 2,000 plain rules). The site keeps them in `public/_redirects`, which the Redirects screen doesn't show.
-4. **A nightly rebuild whatever `schedule.json` says**, on a schedule in the site's `timeZone`. The site edits the generated workflow.
 5. **A recurrence field**, `fields.recurrence()`, from the site's own rule, engine and widget (`src/content.config.ts`, `src/lib/recurrence.ts`, `src/cms/Recurrence.tsx`). washcofair's events could use it too.
 6. **Taking an event down after its last date**, which comes from its rule; follows 5.
 
