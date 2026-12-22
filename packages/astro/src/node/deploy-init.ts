@@ -10,7 +10,7 @@ import {
   secretsFor,
   WORKFLOW_PATH,
 } from './deploy.ts';
-import { type AstroSettings, loadAstroSettings } from './load-site.ts';
+import { loadSiteSettings, type SiteSettings } from './load-site.ts';
 
 /*
  * What `vesper deploy init` learns from the site's repository before it
@@ -25,6 +25,8 @@ export type DeployInitOptions = {
   target: DeployTarget;
   /** Minutes between scheduled checks. The `hook` target defaults to an hour. */
   rebuildEvery?: number;
+  /** Also build every night just after midnight in the site's time zone, whatever is scheduled. */
+  nightly?: boolean;
   /** The live site's address, when astro.config's `site` isn't it. */
   url?: string;
   /** The default branch, when git can't say. */
@@ -54,7 +56,7 @@ const LOCKFILES: [string, PackageManager | 'bun'][] = [
 
 export async function planDeploy(
   options: DeployInitOptions,
-  load: (root: string) => Promise<AstroSettings> = loadAstroSettings,
+  load: (root: string) => Promise<SiteSettings> = loadSiteSettings,
 ): Promise<DeployPlan> {
   const siteRoot = resolve(options.root);
   const repoRoot = findUp(siteRoot, (dir) => existsSync(join(dir, '.git')));
@@ -73,7 +75,17 @@ export async function planDeploy(
   }
 
   const settings = await load(siteRoot);
-  const siteUrl = rebuildEvery === undefined ? undefined : liveAddress(options.url, settings);
+  const nightly = options.nightly === true;
+  if (nightly && !settings.timeZone) {
+    throw new DeployInitError(
+      settings.vesperProblem
+        ? `A nightly build runs just after midnight in the site’s time zone, and vesper.config.ts couldn’t be read on its own (${settings.vesperProblem}).`
+        : "A nightly build runs just after midnight in the site’s time zone. Set `timeZone` in vesper.config.ts, such as `timeZone: 'America/New_York'`.",
+    );
+  }
+  // The nightly build runs at a daily check's time, and builds anyway.
+  const checkEvery = nightly && rebuildEvery === 1440 ? undefined : rebuildEvery;
+  const siteUrl = checkEvery === undefined ? undefined : liveAddress(options.url, settings);
 
   const lock = findLockfile(siteRoot, repoRoot);
   const nodeVersionFile = findUp(
@@ -105,9 +117,21 @@ export async function planDeploy(
         }
       : {}),
     outDir,
+    ...(nightly ? { nightly } : {}),
+    ...(settings.timeZone ? { timeZone: settings.timeZone } : {}),
   });
 
-  const every = rebuildEvery === undefined ? '' : capitalize(everyText(rebuildEvery));
+  const every =
+    checkEvery === undefined
+      ? ''
+      : checkEvery === 1440 && settings.timeZone
+        ? `Every night at 00:07 in ${settings.timeZone}`
+        : capitalize(everyText(checkEvery));
+  const night = nightly
+    ? [
+        `Every night at 00:07 in ${settings.timeZone ?? ''} it ${options.target === 'hook' ? 'asks the host to build the site' : 'builds the site'}, whatever is scheduled, so pages that show the day’s events or hours stay current.`,
+      ]
+    : [];
   const what =
     options.target === 'hook'
       ? [
@@ -128,7 +152,9 @@ export async function planDeploy(
   const secrets = secretsFor(options.target);
   const width = Math.max(...secrets.map((secret) => secret.name.length));
   const next = [
-    [...what, 'It also runs when the Vesper cloud asks, and from the Actions tab.'].join(' '),
+    [...what, ...night, 'It also runs when the Vesper cloud asks, and from the Actions tab.'].join(
+      ' ',
+    ),
     '',
     'Add these repository secrets (Settings > Secrets and variables > Actions):',
     ...secrets.map((secret) => `  ${secret.name.padEnd(width)}  ${secret.what}`),
@@ -227,7 +253,7 @@ function dependsOnWrangler(siteRoot: string, installDir: string): boolean {
 }
 
 /** The live site's address, ending in `/`: `--url`, or astro.config's `site` and `base`. */
-function liveAddress(url: string | undefined, settings: AstroSettings): string {
+function liveAddress(url: string | undefined, settings: SiteSettings): string {
   const given = url ?? (settings.site ? withBase(settings.site, settings.base) : undefined);
   if (!given) {
     throw new DeployInitError(

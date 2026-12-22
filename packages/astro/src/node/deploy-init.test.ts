@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { DeployInitError, type DeployInitOptions, planDeploy } from './deploy-init.ts';
-import type { AstroSettings } from './load-site.ts';
+import type { SiteSettings } from './load-site.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -27,9 +27,9 @@ function repo(files: Record<string, string>): string {
   return dir;
 }
 
-const settings = (value: AstroSettings) => (): Promise<AstroSettings> => Promise.resolve(value);
+const settings = (value: SiteSettings) => (): Promise<SiteSettings> => Promise.resolve(value);
 
-const plan = (root: string, options: Partial<DeployInitOptions>, astro: AstroSettings = {}) =>
+const plan = (root: string, options: Partial<DeployInitOptions>, astro: SiteSettings = {}) =>
   planDeploy(
     { root, target: 'sftp', command: 'vesper deploy init', branch: 'main', ...options },
     settings(astro),
@@ -188,7 +188,7 @@ describe('planDeploy', () => {
 
   it('says what it needs, in words', async () => {
     const root = repo({ '.git/': '', 'package-lock.json': '{}' });
-    const cases: [Partial<DeployInitOptions>, AstroSettings, RegExp][] = [
+    const cases: [Partial<DeployInitOptions>, SiteSettings, RegExp][] = [
       [{ rebuildEvery: 45 }, {}, /--rebuild-every takes 5, 6, 10/],
       [{ rebuildEvery: 60 }, {}, /Set `site` in astro.config, or pass --url/],
       [{ rebuildEvery: 60, url: 'example.com' }, {}, /example.com isn’t a web address/],
@@ -206,6 +206,34 @@ describe('planDeploy', () => {
     await expect(plan(unlocked, {})).rejects.toThrow(/commit the lockfile/);
     const bun = repo({ '.git/': '', 'bun.lock': '' });
     await expect(plan(bun, {})).rejects.toThrow(/uses Bun/);
+  });
+
+  it('builds nightly in vesper.config.ts’s time zone, and says so', async () => {
+    const root = repo({ '.git/': '', 'package-lock.json': '{}' });
+    const result = await plan(
+      root,
+      { target: 'hook', rebuildEvery: 60, nightly: true },
+      { site: 'https://wcpl.net', timeZone: 'America/New_York' },
+    );
+    expect((parse(result.contents) as { on: { schedule: unknown } }).on.schedule).toEqual([
+      { cron: '7 * * * *' },
+      { cron: '7 0 * * *', timezone: 'America/New_York' },
+    ]);
+    expect(result.next).toContain(
+      'Every night at 00:07 in America/New_York it asks the host to build the site, whatever is scheduled',
+    );
+
+    // Nightly alone reads no schedule, so it needs no address.
+    const alone = await plan(root, { nightly: true }, { timeZone: 'America/New_York' });
+    expect((parse(alone.contents) as Workflow).env).toBeUndefined();
+    expect(alone.next).toContain('Every night at 00:07 in America/New_York it builds the site');
+
+    await expect(plan(root, { nightly: true })).rejects.toThrow(
+      /Set `timeZone` in vesper.config.ts/,
+    );
+    await expect(
+      plan(root, { nightly: true }, { vesperProblem: 'Cannot find module ./widgets' }),
+    ).rejects.toThrow(/vesper.config.ts couldn’t be read on its own \(Cannot find module/);
   });
 
   it('notes an astro.config it couldn’t read', async () => {

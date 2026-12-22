@@ -232,30 +232,47 @@ export async function loadSite(options: LoadSiteOptions): Promise<LoadedSite> {
   }
 }
 
-export type AstroSettings = {
+export type SiteSettings = {
   /** `site`, `base` and `outDir` as astro.config writes them. */
   site?: string;
   base?: string;
   outDir?: string;
   /** Why astro.config couldn't be read on its own, when it couldn't. */
   problem?: string;
+  /** vesper.config.ts's `timeZone`, for a nightly build and a daily check. */
+  timeZone?: string;
+  /** Why vesper.config.ts couldn't be read on its own, when it couldn't. */
+  vesperProblem?: string;
 };
 
 /**
- * The few settings `vesper deploy init` needs from astro.config: where the
- * live site is and where the build goes. Read as written, without Astro's
- * defaults, through the same isolated Vite as the site's other configs.
+ * The few settings `vesper deploy init` needs: where the live site is and
+ * where the build goes, from astro.config, and the site's time zone, from
+ * vesper.config.ts. Read as written, without Astro's defaults, through the
+ * same isolated Vite as the site's other configs.
  */
-export async function loadAstroSettings(siteRoot: string): Promise<AstroSettings> {
+export async function loadSiteSettings(siteRoot: string): Promise<SiteSettings> {
   const root = resolve(siteRoot);
   const path = astroConfigFile(root);
-  if (!path) return {};
+  const { vesperConfig } = siteConfigFiles(root);
+  if (!path && !vesperConfig) return {};
   let server: ViteDevServer;
   try {
     server = await createIsolatedServer(root);
   } catch (error) {
     return { problem: messageOf(error) };
   }
+  try {
+    return {
+      ...(path ? await astroSettings(server, path) : {}),
+      ...(vesperConfig ? await vesperSettings(server, vesperConfig) : {}),
+    };
+  } finally {
+    await server.close();
+  }
+}
+
+async function astroSettings(server: ViteDevServer, path: string): Promise<SiteSettings> {
   try {
     const module = (await server.ssrLoadModule(path)) as { default?: unknown };
     const config = (
@@ -274,8 +291,24 @@ export async function loadAstroSettings(siteRoot: string): Promise<AstroSettings
     };
   } catch (error) {
     return { problem: messageOf(error) };
-  } finally {
-    await server.close();
+  }
+}
+
+async function vesperSettings(server: ViteDevServer, path: string): Promise<SiteSettings> {
+  try {
+    const module = (await server.ssrLoadModule(path)) as { default?: unknown };
+    const config = (
+      typeof module.default === 'object' && module.default !== null ? module.default : {}
+    ) as { timeZone?: unknown };
+    if (config.timeZone === undefined) return {};
+    if (typeof config.timeZone === 'string') {
+      // Throws for a name the runtime doesn't know, as checkConfig's own test does.
+      new Intl.DateTimeFormat('en', { timeZone: config.timeZone });
+      return { timeZone: config.timeZone };
+    }
+    throw new Error('its timeZone isn’t a time zone name');
+  } catch (error) {
+    return { vesperProblem: messageOf(error) };
   }
 }
 

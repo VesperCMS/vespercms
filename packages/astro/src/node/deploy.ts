@@ -53,7 +53,18 @@ export type WorkflowOptions = {
   nodeVersionFile?: string;
   /** Astro's `outDir` from the site's folder, ending in `/`. */
   outDir: string;
+  /** Also build every night just after midnight in `timeZone`, whatever is scheduled. */
+  nightly?: boolean;
+  /** The site's IANA time zone (vesper.config.ts), where the nightly build and a daily check keep time. */
+  timeZone?: string;
 };
+
+/**
+ * The nightly build's schedule, kept in the site's time zone: a few minutes
+ * past midnight, as the checks run a few minutes past the hour. It's also a
+ * daily check's, which the nightly build makes redundant.
+ */
+export const NIGHTLY_CRON = '7 0 * * *';
 
 /**
  * The schedule for a check every `minutes`. Runs start a few minutes past
@@ -179,12 +190,24 @@ export function secretsFor(target: DeployTarget): { name: string; what: string }
 
 /** The workflow `vesper deploy init` writes, as text. */
 export function deployWorkflow(options: WorkflowOptions): string {
-  if (options.rebuildEvery !== undefined && !options.siteUrl) {
+  const nightly = options.nightly === true;
+  if (nightly && !options.timeZone) {
+    throw new Error('A nightly build needs the site’s time zone, to know when midnight is.');
+  }
+  // A daily check would run beside the nightly build, which builds anyway.
+  const every = nightly && options.rebuildEvery === 1440 ? undefined : options.rebuildEvery;
+  if (every !== undefined && !options.siteUrl) {
     throw new Error('A scheduled rebuild needs the live site’s address, to read its schedule.');
   }
-  const scheduled = options.rebuildEvery !== undefined;
+  const scheduled = every !== undefined;
+  const schedules = [
+    ...(every !== undefined
+      ? scheduleEntry(cronFor(every), every === 1440 ? options.timeZone : undefined)
+      : []),
+    ...(nightly ? scheduleEntry(NIGHTLY_CRON, options.timeZone) : []),
+  ];
   const lines = [
-    ...header(options),
+    ...header(options, every),
     '',
     `name: ${options.target === 'hook' ? 'Vesper rebuild' : 'Vesper deploy'}`,
     '',
@@ -192,7 +215,7 @@ export function deployWorkflow(options: WorkflowOptions): string {
     ...(options.target === 'hook'
       ? []
       : ['  push:', `    branches: [${yamlString(options.branch)}]`]),
-    ...(scheduled ? ['  schedule:', `    - cron: '${cronFor(options.rebuildEvery ?? 0)}'`] : []),
+    ...(schedules.length > 0 ? ['  schedule:', ...schedules] : []),
     '  repository_dispatch:',
     `    types: [${DISPATCH_TYPE}]`,
     '  workflow_dispatch:',
@@ -219,13 +242,23 @@ export function deployWorkflow(options: WorkflowOptions): string {
     '',
     ...(scheduled ? ['env:', `  VESPER_SITE_URL: ${yamlString(options.siteUrl ?? '')}`, ''] : []),
     'jobs:',
-    ...(scheduled ? [...dueJob(), ''] : []),
-    ...(options.target === 'hook' ? hookJob(scheduled) : deployJob(options, scheduled)),
+    ...(scheduled ? [...dueJob(nightly), ''] : []),
+    ...(options.target === 'hook'
+      ? hookJob(scheduled, nightly)
+      : deployJob(options, scheduled, nightly)),
   ];
   return `${lines.join('\n')}\n`;
 }
 
-function header(options: WorkflowOptions): string[] {
+/** One entry of `on.schedule`, kept in a time zone when it's given one (GitHub Actions, since March 2026). */
+function scheduleEntry(cron: string, timeZone: string | undefined): string[] {
+  return [
+    `    - cron: '${cron}'`,
+    ...(timeZone ? [`      timezone: ${yamlString(timeZone)}`] : []),
+  ];
+}
+
+function header(options: WorkflowOptions, every: number | undefined): string[] {
   const how =
     options.target === 'hook'
       ? [
@@ -245,12 +278,15 @@ function header(options: WorkflowOptions): string[] {
     ...how.map((line) => `# ${line}`),
     '# - when the Vesper cloud asks, at a scheduled change’s exact time;',
     '# - when someone runs it from the Actions tab;',
-    ...(options.rebuildEvery !== undefined
-      ? [
-          `# - ${everyText(options.rebuildEvery)}, but only when a scheduled change is due. It reads`,
-          `#   ${options.siteUrl ?? ''}_vesper/schedule.json first, and when it can't, that`,
-          '#   run fails without building.',
-        ]
+    ...(every !== undefined
+      ? item(
+          `${every === 1440 && options.timeZone ? `every night at 00:07 in ${options.timeZone}` : everyText(every)}, but only when a scheduled change is due. It reads ${options.siteUrl ?? ''}_vesper/schedule.json first, and when it can't, that run fails without building.`,
+        )
+      : []),
+    ...(options.nightly
+      ? item(
+          `every night at 00:07 in ${options.timeZone ?? ''}, whatever is scheduled, so pages that show the day's events or hours stay current.`,
+        )
       : []),
     '#',
     '# Its secrets are under Settings > Secrets and variables > Actions:',
@@ -262,12 +298,17 @@ function header(options: WorkflowOptions): string[] {
   ];
 }
 
-/** Words in lines of at most 76 characters, for comments. */
-function wrap(text: string): string[] {
+/** A list item in the header's comment, wrapped under its dash. */
+function item(text: string): string[] {
+  return wrap(`- ${text}`, 74).map((line, index) => (index === 0 ? `# ${line}` : `#   ${line}`));
+}
+
+/** Words in lines of at most `width` characters, for comments. */
+function wrap(text: string, width = 76): string[] {
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(' ')) {
-    if (line && line.length + 1 + word.length > 76) {
+    if (line && line.length + 1 + word.length > width) {
       lines.push(line);
       line = word;
     } else {
@@ -277,11 +318,15 @@ function wrap(text: string): string[] {
   return line ? [...lines, line] : lines;
 }
 
-function dueJob(): string[] {
+function dueJob(nightly: boolean): string[] {
   return [
-    '  # Scheduled runs only: every other run builds.',
+    nightly
+      ? '  # Scheduled checks only: the nightly build and every other run build.'
+      : '  # Scheduled runs only: every other run builds.',
     '  due:',
-    "    if: github.event_name == 'schedule'",
+    nightly
+      ? `    if: github.event_name == 'schedule' && github.event.schedule != '${NIGHTLY_CRON}'`
+      : "    if: github.event_name == 'schedule'",
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
     '    outputs:',
@@ -297,22 +342,26 @@ function dueJob(): string[] {
 }
 
 /**
- * Every run builds but a scheduled one with nothing due, or whose `due` job
- * failed and so has no output; a skipped `due` job doesn't stop it.
+ * Every run builds but a scheduled check with nothing due, or whose `due`
+ * job failed and so has no output; a skipped `due` job doesn't stop it. The
+ * nightly run is told apart by its schedule, which Actions hands the run.
  */
-function needsDue(scheduled: boolean): string[] {
+function needsDue(scheduled: boolean, nightly: boolean): string[] {
+  const always = nightly
+    ? `github.event_name != 'schedule' || github.event.schedule == '${NIGHTLY_CRON}'`
+    : "github.event_name != 'schedule'";
   return scheduled
     ? [
         '    needs: due',
-        "    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.due.outputs.due == 'true') }}",
+        `    if: \${{ !cancelled() && (${always} || needs.due.outputs.due == 'true') }}`,
       ]
     : [];
 }
 
-function hookJob(scheduled: boolean): string[] {
+function hookJob(scheduled: boolean, nightly: boolean): string[] {
   return [
     '  rebuild:',
-    ...needsDue(scheduled),
+    ...needsDue(scheduled, nightly),
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
     '    steps:',
@@ -329,7 +378,7 @@ function hookJob(scheduled: boolean): string[] {
   ];
 }
 
-function deployJob(options: WorkflowOptions, scheduled: boolean): string[] {
+function deployJob(options: WorkflowOptions, scheduled: boolean, nightly: boolean): string[] {
   const at = (dir: string) =>
     dir === '.' ? [] : [`        working-directory: ${yamlString(dir)}`];
   const cache =
@@ -347,7 +396,7 @@ function deployJob(options: WorkflowOptions, scheduled: boolean): string[] {
   const run = RUN[options.packageManager];
   return [
     '  deploy:',
-    ...needsDue(scheduled),
+    ...needsDue(scheduled, nightly),
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 30',
     '    steps:',
