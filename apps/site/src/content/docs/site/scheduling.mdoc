@@ -152,6 +152,15 @@ Each scheduled run reads the live site's `_vesper/schedule.json`. That file says
 - `--rebuild-every` takes 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440 minutes: the intervals a schedule keeps exactly. The `hook` target checks every hour unless you say otherwise.
 - The run needs the live site's address: Astro's `site`, or `--url`.
 - GitHub can start a scheduled run late, especially at the top of the hour, so the workflow's runs start a few minutes past it.
+- With `timeZone` in `vesper.config.ts`, a daily check (`--rebuild-every 1440`) runs at 00:07 there. Otherwise it runs at 00:07 UTC.
+
+A page that shows today's events, or whether the library is open today, changes at midnight with nothing scheduled. Add `--nightly` and the workflow also builds the site every night at 00:07 in the site's `timeZone`, whatever `schedule.json` says:
+
+```sh
+npx vesper deploy init --target hook --nightly
+```
+
+It needs `timeZone` in `vesper.config.ts`. GitHub keeps the time in that zone through daylight saving time. It's one build a night, about 30 a month from your host's build allowance, which is more than some free plans include.
 
 `deploy init` prints a line for `vesper.config.ts`. Add it, so the studio can say how often the site rebuilds:
 
