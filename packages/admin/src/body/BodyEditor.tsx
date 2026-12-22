@@ -34,7 +34,15 @@ import {
   Toolbar,
   cx,
 } from '@vespercms/ui';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { NoteText } from '../a11y/FieldNotes.tsx';
 import { useStudio } from '../app/context.tsx';
 import { pageSuggestions, usePages } from '../editor/PagePicker.tsx';
@@ -115,6 +123,8 @@ export type BodyEditorProps = {
 export type BodyApi = {
   /** Puts the cursor on the place a note points at, in whichever view is open, and focuses it. */
   reveal: (note: A11yNote) => void;
+  /** The same for an offset in the body's text: a block chosen in the preview. */
+  revealAt: (offset: number) => void;
 };
 
 const FORMAT_NAMES: Record<BodyFormat, string> = { md: 'Markdown', mdx: 'MDX', mdoc: 'Markdoc' };
@@ -139,29 +149,31 @@ export function BodyEditor(props: BodyEditorProps) {
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
-  const reveal = (note: A11yNote) => {
-    if (note.target.kind !== 'body') return;
+  const revealRange = useCallback((start: number, end: number) => {
     const textarea = document.getElementById('entry-body');
     if (modeRef.current === 'source' && textarea instanceof HTMLTextAreaElement)
-      revealInSource(textarea, note.target.start, note.target.end);
-    else writingReveal.current?.(note.target.start);
-  };
-  const revealRef = useRef(reveal);
-  useEffect(() => {
-    revealRef.current = reveal;
-  });
+      revealInSource(textarea, start, end);
+    else writingReveal.current?.(start);
+  }, []);
+  const reveal = useCallback(
+    (note: A11yNote) => {
+      if (note.target.kind === 'body') revealRange(note.target.start, note.target.end);
+    },
+    [revealRange],
+  );
   const { apiRef } = props;
   useEffect(() => {
     if (!apiRef) return;
     apiRef.current = {
-      reveal: (note) => {
-        revealRef.current(note);
+      reveal,
+      revealAt: (offset) => {
+        revealRange(offset, offset);
       },
     };
     return () => {
       apiRef.current = null;
     };
-  }, [apiRef]);
+  }, [apiRef, reveal, revealRange]);
 
   return (
     // A region named "Body": the text's own headings stay real headings, so

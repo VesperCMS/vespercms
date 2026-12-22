@@ -35,6 +35,7 @@ import {
   Tabs,
   TextArea,
   TextField,
+  ToggleButton,
   type MenuItem,
 } from '@vespercms/ui';
 import {
@@ -51,6 +52,9 @@ import {
 } from 'react';
 import { ApiError } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
+import { useMediaQuery } from '../app/media.ts';
+import { PREVIEW, setChosen, setPreviewEntry, setPreviewOn, usePreview } from '../preview/store.ts';
+import { findInSource, textsOf } from '../preview/text.ts';
 import { formatCount, formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
 import { usePane } from '../app/pane-context.ts';
@@ -201,7 +205,7 @@ function EntryForm({
   onReload: () => void;
   parent?: string;
 }) {
-  const { api, siteUrl, manifest, loadMdxProps, account, cloud } = useStudio();
+  const { api, siteUrl, manifest, loadMdxProps, account, cloud, preview: hasPreview } = useStudio();
   // GitHub mode publishes on save: the button and its words say so (spec §6.8).
   const publishes = api.publishesOnSave();
   /** The entry being edited: none yet for a new one, a copy included. */
@@ -837,6 +841,47 @@ function EntryForm({
         ? pageUrl(collection, entryId, saved.values, manifest)
         : functionUrl
       : null;
+
+  // The site's page beside the form (spec §6.12): what it shows, and what's chosen on it.
+  const preview = usePreview();
+  const previewable = useMediaQuery(PREVIEW) && hasPreview === true && !isNew && pane !== null;
+  useEffect(() => {
+    if (!previewable || !preview.on || entryId === null) return;
+    setPreviewEntry({
+      collection: collection.name,
+      id: entryId,
+      url: viewUrl,
+      text: textsOf(values),
+      saved: textsOf(saved.values),
+    });
+  }, [previewable, preview.on, entryId, collection.name, viewUrl, values, saved.values]);
+  const bodyRef = useRef(body);
+  useEffect(() => {
+    bodyRef.current = body;
+  }, [body]);
+  const chosen = preview.chosen;
+  useEffect(() => {
+    if (!chosen || chosen.field.collection !== collection.name || chosen.field.id !== entryId)
+      return;
+    let tries = 40;
+    let timer = setTimeout(function go() {
+      // The page's frame has the keyboard until the studio's window takes it back.
+      window.focus();
+      if (chosen.field.path.length > 0) {
+        focusWhenShown(issueTarget(collection.fields ?? [], chosen.field.path).focusId);
+      } else if (bodyApi.current && document.getElementById('entry-body')) {
+        bodyApi.current.revealAt(findInSource(bodyRef.current, chosen.text ?? '') ?? 0);
+      } else if (tries-- > 0) {
+        // The body editor loads the first time an entry with a body is opened.
+        timer = setTimeout(go, 50);
+        return;
+      }
+      setChosen(null);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [chosen, collection, entryId]);
   const editingLink = !isNew && entryId ? editingLinkOf(collection.name, entryId) : null;
   /** A link to copy that the clipboard refused: shown, selected, to copy by hand. */
   const [copyByHand, setCopyByHand] = useState<{ label: string; text: string } | null>(null);
@@ -1144,6 +1189,11 @@ function EntryForm({
         </Button>
       )}
       <div className="flex shrink-0 items-center gap-2">
+        {previewable && (
+          <ToggleButton isSelected={preview.on} onChange={setPreviewOn}>
+            Preview
+          </ToggleButton>
+        )}
         {editable && !cloud && (
           <Button
             id={SAVE_ID}
