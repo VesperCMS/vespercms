@@ -8,8 +8,10 @@ import {
   resolveTimeZone,
   siteRatios,
 } from '@vespercms/core';
-import type { Plugin, ViteDevServer } from 'vite';
+import type { Connect, Plugin, ViteDevServer } from 'vite';
+import { newPreviewStore, preview } from '../runtime/preview-marks.ts';
 import { createDevApi } from './dev-api.ts';
+import { markPlan, type MarkPlan } from './mark-plan.ts';
 import type { StaticRoutes } from '@vespercms/core';
 import type { SiteModel } from '../node/manifest.ts';
 import type { HelperData } from '../runtime/helpers.ts';
@@ -27,6 +29,8 @@ import type { SiteModelCache } from './site-model.ts';
  *   `component` imports from vesper.config.ts (spec §6.3.3). They're bundled
  *   by the site's own Vite.
  * - `virtual:vesper/page` gives the page its title.
+ * - `virtual:vesper/preview-overlay` is the script a page in the studio's
+ *   preview runs (spec §6.12).
  * - `virtual:vesper/images` gives `<Img>` the site's aspect ratios (spec §6.6.3).
  */
 
@@ -53,6 +57,10 @@ export type StudioPluginOptions = {
   helpersEntry: string;
   /** The scheduled loaders' runtime (runtime/schedule), likewise. */
   scheduleEntry: string;
+  /** The preview's runtimes (runtime/preview-*), likewise: `astro dev` only. */
+  previewEntry: string;
+  previewBodyEntry: string;
+  overlayEntry: string;
   /** The build's one instant (spec §6.17), which filters scheduled collections. */
   instant: Date;
 };
@@ -77,8 +85,9 @@ const MANIFEST = 'virtual:vesper/manifest';
 const WIDGETS = 'virtual:vesper/widgets';
 const PAGE = 'virtual:vesper/page';
 const IMAGES = 'virtual:vesper/images';
+const OVERLAY = 'virtual:vesper/preview-overlay';
 const CONTENT = 'vesper:content';
-const IDS = new Set([STUDIO, MANIFEST, WIDGETS, PAGE, IMAGES, CONTENT]);
+const IDS = new Set([STUDIO, MANIFEST, WIDGETS, PAGE, IMAGES, OVERLAY, CONTENT]);
 
 const toPosix = (path: string) => path.split('\\').join('/');
 
@@ -146,6 +155,13 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
         return contentModule({
           dev: options.command === 'dev',
           helpers: toPosix(options.helpersEntry),
+          preview: {
+            marks: toPosix(options.previewEntry),
+            body: toPosix(options.previewBodyEntry),
+            plans: Object.fromEntries(
+              model.manifest.collections.map((c) => [c.name, markPlan(c.fields)]),
+            ),
+          },
           data: {
             ...helperData(model, options.root),
             ...(options.command === 'dev' ? {} : { instant: options.instant.toISOString() }),
@@ -209,8 +225,10 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
         return [
           `export const siteName = ${JSON.stringify(options.siteName)};`,
           `export const adminUrl = ${JSON.stringify(`${options.siteUrl}admin/`)};`,
+          `export const overlayUrl = ${JSON.stringify(`${options.siteUrl}@id/${OVERLAY}`)};`,
         ].join('\n');
       }
+      if (name === OVERLAY) return `import ${JSON.stringify(toPosix(options.overlayEntry))};`;
       if (name === STUDIO) {
         // /admin is astro dev's only (Phase 4.6): local mode, always.
         return [
@@ -230,6 +248,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           '    github: null,',
           '    cloud: null,',
           '    routes: [],',
+          '    preview: true,',
           '    loadUrlFunctions,',
           '  });',
           '}',
@@ -250,6 +269,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
       return null;
     },
     configureServer(server) {
+      server.middlewares.use(previewRequests(server, `${options.siteUrl}admin`));
       server.middlewares.use(
         createDevApi({
           root: options.root,
@@ -293,6 +313,41 @@ function reloadStudio(server: ViteDevServer): void {
 }
 
 /**
+ * Marks the requests that draw a page for the studio's preview: the ones a
+ * browser makes for a frame on this same site. The page is told through the
+ * async context, because Astro hides a request's headers and query from a
+ * prerendered page, which most pages are.
+ */
+function previewRequests(server: ViteDevServer, admin: string): Connect.NextHandleFunction {
+  return (request, _response, next) => {
+    const framed =
+      request.headers['sec-fetch-dest'] === 'iframe' &&
+      request.headers['sec-fetch-site'] === 'same-origin' &&
+      !(request.url ?? '').startsWith(admin);
+    if (!framed) {
+      next();
+      return;
+    }
+    const run = () => {
+      preview.storage.run(newPreviewStore(), () => {
+        next();
+      });
+    };
+    if (preview.active) {
+      run();
+      return;
+    }
+    // The first preview: entries are wrapped from here on, so what Astro kept
+    // from getStaticPaths before, unwrapped, has to be read again.
+    preview.active = true;
+    for (const [name, environment] of Object.entries(server.environments)) {
+      if (name !== 'client') environment.hot.send('astro:content-changed', {});
+    }
+    setImmediate(run);
+  };
+}
+
+/**
  * `vesper:content` (spec §6.11): Astro's own `astro:content`, re-exported.
  * In dev, the loaders also note each entry a page reads, for the toolbar's
  * "Edit this page": `shown` for `render()` and `getEntry()`, `listed` for
@@ -300,10 +355,15 @@ function reloadStudio(server: ViteDevServer): void {
  * every page of a route). In builds nothing is recorded: the loaders leave
  * out scheduled entries outside their window at the build's instant (spec
  * §6.17), and a site with no scheduled collection gets a plain re-export.
+ *
+ * In dev, for the studio's preview, entries' text and bodies are also marked
+ * with where they came from (runtime/preview-marks.ts).
  */
 function contentModule(options: {
   dev: boolean;
   helpers: string;
+  /** The preview's runtimes, and what each collection's text fields are. */
+  preview: { marks: string; body: string; plans: Record<string, MarkPlan> };
   data: HelperData;
   schedule: { entry: string; data: ScheduleData; zone: string } | undefined;
   vesperConfig: string | undefined;
@@ -316,7 +376,7 @@ function contentModule(options: {
           "const urlFunctions = Object.fromEntries(Object.entries(vesperConfig?.collections ?? {}).flatMap(([name, c]) => typeof c?.url === 'function' ? [[name, c.url]] : []));",
         ]
       : ['const urlFunctions = {};']),
-    `const helpers = createHelpers(${JSON.stringify(options.data)}, (name) => getCollection(name), urlFunctions, (name, id) => getEntry(name, id));`,
+    `const helpers = createHelpers(${JSON.stringify(options.data)}, (name) => getCollection(name), urlFunctions, (name, id) => getEntry(name, id)${options.dev ? ', withoutMarks' : ''});`,
     'export const getTree = helpers.getTree;',
     'export const getChildren = helpers.getChildren;',
     'export const getBreadcrumbs = helpers.getBreadcrumbs;',
@@ -354,21 +414,25 @@ function contentModule(options: {
     "import * as content from 'astro:content';",
     "export * from 'astro:content';",
     ...schedule,
+    `import { markEntry, withoutMarks } from ${JSON.stringify(options.preview.marks)};`,
+    `import { markBody } from ${JSON.stringify(options.preview.body)};`,
+    `const plans = ${JSON.stringify(options.preview.plans)};`,
+    'const marked = (entry) => (entry ? markEntry(entry, plans) : entry);',
     "const store = () => globalThis[Symbol.for('vesper.pageEntries')]?.getStore();",
     'function note(entry, kind) {',
     '  const entries = store();',
     "  if (!entries || !entry || typeof entry.collection !== 'string' || typeof entry.id !== 'string') return entry;",
     '  const data = entry.data ?? {};',
-    "  const title = [data.title, data.name, data.label].find((t) => typeof t === 'string' && t.trim() !== '');",
+    "  const title = withoutMarks(() => [data.title, data.name, data.label].find((t) => typeof t === 'string' && t.trim() !== ''));",
     "  const key = entry.collection + '/' + entry.id;",
     "  const shown = kind === 'shown' || entries.get(key)?.kind === 'shown';",
     "  entries.set(key, { collection: entry.collection, id: entry.id, kind: shown ? 'shown' : 'listed', ...(title ? { title } : {}), ...scheduleNote(entry, schedules) });",
     '  return entry;',
     '}',
-    "export async function getEntry(...args) { return note(await content.getEntry(...args), 'shown'); }",
-    "export async function getEntries(...args) { const list = await content.getEntries(...args); list.forEach((e) => note(e, 'listed')); return list; }",
-    "export async function getCollection(...args) { const list = await content.getCollection(...args); list.forEach((e) => note(e, 'listed')); return list; }",
-    "export async function render(entry, ...rest) { note(entry, 'shown'); return content.render(entry, ...rest); }",
+    "export async function getEntry(...args) { return marked(note(await content.getEntry(...args), 'shown')); }",
+    "export async function getEntries(...args) { const list = await content.getEntries(...args); list.forEach((e) => note(e, 'listed')); return list.map(marked); }",
+    "export async function getCollection(...args) { const list = await content.getCollection(...args); list.forEach((e) => note(e, 'listed')); return list.map(marked); }",
+    "export async function render(entry, ...rest) { note(entry, 'shown'); return markBody(entry, await content.render(entry, ...rest)); }",
     ...helpers,
   ].join('\n');
 }
