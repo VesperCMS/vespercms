@@ -63,7 +63,13 @@ import { hasUnsavedChanges, hrefFor, navigate, setLeaveGuard } from '../app/rout
 import { Screen, useMeasure } from '../app/Screen.tsx';
 import { arrangeFields } from '../editor/arrange.ts';
 import { copiedValues } from '../editor/copy.ts';
-import { EditorContext, useEditor, type EditorState } from '../editor/context.tsx';
+import {
+  EditorContext,
+  useEditor,
+  useEntryValues,
+  ValuesContext,
+  type EditorState,
+} from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
 import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
 import { issuePlace, issueTarget } from '../editor/target.ts';
@@ -456,7 +462,6 @@ function EntryForm({
   const editor = useMemo<EditorState>(
     () => ({
       collection,
-      values,
       setValue,
       issues: issueMap,
       notes: noteMap,
@@ -465,18 +470,7 @@ function EntryForm({
       entryId,
       entryPath,
     }),
-    [
-      collection,
-      values,
-      setValue,
-      issueMap,
-      noteMap,
-      editable,
-      sourceOnly,
-      isNew,
-      entryId,
-      entryPath,
-    ],
+    [collection, setValue, issueMap, noteMap, editable, sourceOnly, isNew, entryId, entryPath],
   );
 
   /**
@@ -843,10 +837,11 @@ function EntryForm({
       : null;
 
   // The site's page beside the form (spec §6.12): what it shows, and what's chosen on it.
-  const preview = usePreview();
+  const previewOn = usePreview((state) => state.on);
+  const chosen = usePreview((state) => state.chosen);
   const previewable = useMediaQuery(PREVIEW) && hasPreview === true && !isNew && pane !== null;
   useEffect(() => {
-    if (!previewable || !preview.on || entryId === null) return;
+    if (!previewable || !previewOn || entryId === null) return;
     setPreviewEntry({
       collection: collection.name,
       id: entryId,
@@ -854,12 +849,11 @@ function EntryForm({
       text: textsOf(values),
       saved: textsOf(saved.values),
     });
-  }, [previewable, preview.on, entryId, collection.name, viewUrl, values, saved.values]);
+  }, [previewable, previewOn, entryId, collection.name, viewUrl, values, saved.values]);
   const bodyRef = useRef(body);
   useEffect(() => {
     bodyRef.current = body;
   }, [body]);
-  const chosen = preview.chosen;
   useEffect(() => {
     if (!chosen || chosen.field.collection !== collection.name || chosen.field.id !== entryId)
       return;
@@ -1190,7 +1184,7 @@ function EntryForm({
       )}
       <div className="flex shrink-0 items-center gap-2">
         {previewable && (
-          <ToggleButton isSelected={preview.on} onChange={setPreviewOn}>
+          <ToggleButton isSelected={previewOn} onChange={setPreviewOn}>
             Preview
           </ToggleButton>
         )}
@@ -1309,132 +1303,138 @@ function EntryForm({
   return (
     <Screen title={heading} hideTitle={Boolean(arranged.title) && !sourceOnly} bar={bar} column>
       <EditorContext.Provider value={editor}>
-        <div className="mx-auto flex max-w-editor flex-col gap-6">
-          {doc?.message && (
-            <p className="rounded-md border border-warning bg-surface-raised p-4">{doc.message}</p>
-          )}
-          {notice?.kind === 'conflict' && (
-            <div role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
-              <p className="mb-3">{notice.text}</p>
-              <Button onPress={onReload}>Reload this entry</Button>
-            </div>
-          )}
-          {notice?.kind === 'error' && (
-            <p role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
-              {publishes ? 'Nothing was published.' : 'Nothing was saved.'} {notice.text}
-            </p>
-          )}
-          {notice?.kind === 'expired' && account && (
-            <div role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
-              <p className="mb-3">{notice.text} Your changes are kept.</p>
-              <Button
-                onPress={() => {
-                  dirtyRef.current = false;
-                  account.signInAgain();
-                }}
-              >
-                Sign in again
-              </Button>
-            </div>
-          )}
-          {kept && dirty && !notice && (
-            <p className="text-small text-content-muted">
-              Your unsaved changes were kept while you signed in again.
-            </p>
-          )}
-          {cloud && (
-            <CloudNotices
-              notice={cloudNotice}
-              restored={restored && dirty}
-              offline={offline}
-              canEdit={editable}
-              review={review}
-              onKeep={async () => {
-                if (!entryDraft || cloudNotice?.kind !== 'conflict') return;
-                await cloud.drafts.keepMine(entryDraft.id, [cloudNotice.path]);
-                setCloudNotice({
-                  kind: 'kept',
-                  text: 'Your draft is kept, now based on the published version. Publish it when you’re ready.',
-                });
-              }}
-              onDiscard={() => void discardDraft()}
-              draft={entryDraft}
-            />
-          )}
-          {notice?.kind === 'saved' && publishes && (
-            <p className="text-small text-content-muted">
-              Published. It will be live after the site is next built.
-            </p>
-          )}
-          {notice?.kind === 'saved' && notice.reformatted && (
-            <p className="text-small text-content-muted">
-              Saved. This file uses YAML features Vesper can’t edit in place, so its frontmatter was
-              rewritten in a standard layout.
-            </p>
-          )}
-          <ErrorSummary
-            title={publishes ? 'The entry wasn’t published' : 'The entry wasn’t saved'}
-            errors={errors}
-            focusKey={refusals}
-            onGo={(fieldId) => {
-              // A field on another tab is shown first (editor/reveal.ts).
-              focusWhenShown(fieldId);
-            }}
-          />
-          {gateRefused && blocking.length > 0 && !api.publishesOnSave() && !cloud && (
-            <div className="flex flex-col items-start gap-3">
-              <p>
-                This site doesn’t publish an entry with these notes. Saving here only changes the
-                file on this computer, so you can save anyway and fix them before it’s published.
+        <ValuesContext.Provider value={values}>
+          <div className="mx-auto flex max-w-editor flex-col gap-6">
+            {doc?.message && (
+              <p className="rounded-md border border-warning bg-surface-raised p-4">
+                {doc.message}
               </p>
-              <Button onPress={() => void save({ pastGate: true })}>Save anyway</Button>
-            </div>
-          )}
-          {isNew && parent !== undefined && <ParentNote collection={collection} parent={parent} />}
-
-          {/* Drawn again from the saved values by Discard changes. */}
-          <Fragment key={drawn}>
-            {sourceOnly ? (
-              <TextArea
-                label="Frontmatter (YAML)"
-                description="Vesper can’t show this frontmatter as fields, so it’s edited as text. It’s checked against the site’s schema when you save."
-                value={raw}
-                onChange={setRaw}
-                rows={Math.min(24, raw.split('\n').length + 2)}
-                isDisabled={!editable}
-                className="font-mono"
+            )}
+            {notice?.kind === 'conflict' && (
+              <div role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
+                <p className="mb-3">{notice.text}</p>
+                <Button onPress={onReload}>Reload this entry</Button>
+              </div>
+            )}
+            {notice?.kind === 'error' && (
+              <p role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
+                {publishes ? 'Nothing was published.' : 'Nothing was saved.'} {notice.text}
+              </p>
+            )}
+            {notice?.kind === 'expired' && account && (
+              <div role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
+                <p className="mb-3">{notice.text} Your changes are kept.</p>
+                <Button
+                  onPress={() => {
+                    dirtyRef.current = false;
+                    account.signInAgain();
+                  }}
+                >
+                  Sign in again
+                </Button>
+              </div>
+            )}
+            {kept && dirty && !notice && (
+              <p className="text-small text-content-muted">
+                Your unsaved changes were kept while you signed in again.
+              </p>
+            )}
+            {cloud && (
+              <CloudNotices
+                notice={cloudNotice}
+                restored={restored && dirty}
+                offline={offline}
+                canEdit={editable}
+                review={review}
+                onKeep={async () => {
+                  if (!entryDraft || cloudNotice?.kind !== 'conflict') return;
+                  await cloud.drafts.keepMine(entryDraft.id, [cloudNotice.path]);
+                  setCloudNotice({
+                    kind: 'kept',
+                    text: 'Your draft is kept, now based on the published version. Publish it when you’re ready.',
+                  });
+                }}
+                onDiscard={() => void discardDraft()}
+                draft={entryDraft}
               />
-            ) : (
-              arranged.title && <TitleField field={arranged.title} />
+            )}
+            {notice?.kind === 'saved' && publishes && (
+              <p className="text-small text-content-muted">
+                Published. It will be live after the site is next built.
+              </p>
+            )}
+            {notice?.kind === 'saved' && notice.reformatted && (
+              <p className="text-small text-content-muted">
+                Saved. This file uses YAML features Vesper can’t edit in place, so its frontmatter
+                was rewritten in a standard layout.
+              </p>
+            )}
+            <ErrorSummary
+              title={publishes ? 'The entry wasn’t published' : 'The entry wasn’t saved'}
+              errors={errors}
+              focusKey={refusals}
+              onGo={(fieldId) => {
+                // A field on another tab is shown first (editor/reveal.ts).
+                focusWhenShown(fieldId);
+              }}
+            />
+            {gateRefused && blocking.length > 0 && !api.publishesOnSave() && !cloud && (
+              <div className="flex flex-col items-start gap-3">
+                <p>
+                  This site doesn’t publish an entry with these notes. Saving here only changes the
+                  file on this computer, so you can save anyway and fix them before it’s published.
+                </p>
+                <Button onPress={() => void save({ pastGate: true })}>Save anyway</Button>
+              </div>
+            )}
+            {isNew && parent !== undefined && (
+              <ParentNote collection={collection} parent={parent} />
             )}
 
-            {tabbed ? (
-              // Going to a field on another tab (the error summary, Go to field) chooses that tab first.
-              <TabsRevealing onReveal={setTab}>
-                <Tabs
-                  label={titleText}
-                  selected={shownTab}
-                  onSelectedChange={setTab}
-                  tabs={panels.map((panel) => ({
-                    id: panel.id,
-                    label: tabLabel(panel),
-                    children: (
-                      <>
-                        {fieldsOf(panel.fields)}
-                        {panel.id === 'main' && bodyEditor}
-                      </>
-                    ),
-                  }))}
+            {/* Drawn again from the saved values by Discard changes. */}
+            <Fragment key={drawn}>
+              {sourceOnly ? (
+                <TextArea
+                  label="Frontmatter (YAML)"
+                  description="Vesper can’t show this frontmatter as fields, so it’s edited as text. It’s checked against the site’s schema when you save."
+                  value={raw}
+                  onChange={setRaw}
+                  rows={Math.min(24, raw.split('\n').length + 2)}
+                  isDisabled={!editable}
+                  className="font-mono"
                 />
-              </TabsRevealing>
-            ) : (
-              <>
-                {!sourceOnly && fieldsOf(arranged.main)}
-                {bodyEditor}
-              </>
-            )}
-          </Fragment>
-        </div>
+              ) : (
+                arranged.title && <TitleField field={arranged.title} />
+              )}
+
+              {tabbed ? (
+                // Going to a field on another tab (the error summary, Go to field) chooses that tab first.
+                <TabsRevealing onReveal={setTab}>
+                  <Tabs
+                    label={titleText}
+                    selected={shownTab}
+                    onSelectedChange={setTab}
+                    tabs={panels.map((panel) => ({
+                      id: panel.id,
+                      label: tabLabel(panel),
+                      children: (
+                        <>
+                          {fieldsOf(panel.fields)}
+                          {panel.id === 'main' && bodyEditor}
+                        </>
+                      ),
+                    }))}
+                  />
+                </TabsRevealing>
+              ) : (
+                <>
+                  {!sourceOnly && fieldsOf(arranged.main)}
+                  {bodyEditor}
+                </>
+              )}
+            </Fragment>
+          </div>
+        </ValuesContext.Provider>
       </EditorContext.Provider>
 
       <NotesDrawer
@@ -1745,10 +1745,11 @@ function ParentNote({ collection, parent }: { collection: CollectionManifest; pa
 /** The title field, styled as the document's heading (spec §10.3). */
 function TitleField({ field }: { field: FieldModel }) {
   const editor = useEditor();
+  const values = useEntryValues();
   const path = [keyOf(field)];
   const id = fieldId(path);
   const errors = editor.issues.get(pathKey(path)) ?? [];
-  const value = getIn(editor.values, path);
+  const value = getIn(values, path);
   const text = typeof value === 'string' ? value : '';
   // A title wraps rather than being cut off mid-word with no sign there's
   // more: a one-line box at title size showed "…and who it'" of a 59-character

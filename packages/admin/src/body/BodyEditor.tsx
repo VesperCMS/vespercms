@@ -35,6 +35,7 @@ import {
   cx,
 } from '@vespercms/ui';
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -136,7 +137,7 @@ const FORMAT_NAMES: Record<BodyFormat, string> = { md: 'Markdown', mdx: 'MDX', m
  * tags and declared MDX components are blocks with settings (spec §6.5.1,
  * §6.5.2); everything else it can't show is a protected source block.
  */
-export function BodyEditor(props: BodyEditorProps) {
+export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
   const [mode, setMode] = useState<'writing' | 'source'>('writing');
   // Each switch back to the writing view rebuilds it from the current text.
   const [generation, setGeneration] = useState(0);
@@ -232,7 +233,7 @@ export function BodyEditor(props: BodyEditorProps) {
       <BodyNotes notes={notes} lines={mode === 'source'} onShow={reveal} />
     </section>
   );
-}
+});
 
 /**
  * The body's accessibility notes (spec §6.18), under the body: each names

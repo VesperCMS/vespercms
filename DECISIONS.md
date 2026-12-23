@@ -79,6 +79,17 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **D14's dashboard half stands:** `app.{{domain}}` still never hosts the editor. Where the hosted studio lives, and what it runs, are the design's calls 1 and 2.
 - **He asked whether a client's own domain can point at the hosted studio.** It can, through Cloudflare for SaaS custom hostnames; which tier gets it is call 5.
 
+### 2026-12-23: A key draws again only the field it's typed in
+
+**The entry's values are in a context of their own (`ValuesContext`), each `Field` reads its own value out of it, and what draws the field is memoized on that value, its problems and its notes. List rows are memoized on what they show.** Jeremy tried the preview on December 23 and found typing "extremely slow".
+
+- **Measured** on vespercms.com's home page (142 list rows), with the preview open, in `astro dev` from source: a key took about 530 ms to show in the field and on the page, and now takes about 40. The first key after a click went from about 310 ms, once the rest was fixed, to about 115.
+- **The cause was older than the preview:** every field read one context that changed on every key, so every key drew the whole form. The preview made it worse, because the form also subscribed to the text it was sending, and so was drawn twice.
+- **The preview's text goes to the page straight from its store,** and the page reads only the places whose text changed.
+- **A row's drag is set up in its handle:** React Aria draws whatever uses `useDrag` again when someone goes from the pointer to the keyboard, which was every row at the first key after each click.
+
+Rejected: sending text to the page only once typing pauses, which would hide the delay on the page and leave it in the field; and React's deferred values, which keep the field quick but still draw the whole form behind it.
+
 ### 2026-12-22: The preview marks text, not templates
 
 **In `astro dev`, a page drawn for the studio's preview has invisible characters around each of its entries' plain-text fields, which carry the field's number. `vesper:content` puts them there as a template reads the text, and the server turns them into comments (`<!--vesper:3-->…<!--/vesper:3-->`) before the page is sent. A click finds the comments around it and opens that field.** Jeremy asked for click-to-edit ahead of Phase 7 on December 22, 2026; this is its first slice, in local mode.

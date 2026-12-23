@@ -63,14 +63,23 @@ export function setChosen(chosen: Chosen | null): void {
   set({ chosen });
 }
 
-export function usePreview(): State {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => state,
-  );
+export function previewState(): State {
+  return state;
+}
+
+export function onPreviewChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * One part of it. The entry's text changes with every key, so whatever read
+ * the whole state would be drawn again each time, the form included.
+ */
+export function usePreview<T extends string | boolean | Chosen | null>(
+  pick: (state: State) => T,
+): T {
+  return useSyncExternalStore(onPreviewChange, () => pick(state));
 }

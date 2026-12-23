@@ -166,7 +166,7 @@ export function PaneShell({
   const keep = opened?.key === routeKey ? opened.pane : null;
   const last = panes.at(-1);
   // The preview takes the lists' place while it's on: the form and the page (spec §10.3).
-  const { on } = usePreview();
+  const on = usePreview((state) => state.on);
   const previewing =
     useMediaQuery(PREVIEW) && wide && on && studio.preview === true && route.screen === 'edit';
   const fold = previewing

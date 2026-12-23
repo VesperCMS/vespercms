@@ -2,10 +2,13 @@ import type { A11yNote, CollectionManifest, DataObject, DataValue } from '@vespe
 import { createContext, useContext } from 'react';
 import type { ValuePath } from './values.ts';
 
-/** What every field in the open entry shares. */
+/**
+ * What every field in the open entry shares. Its values aren't here: they
+ * change with every key, and whatever reads this context would be drawn
+ * again each time (DECISIONS.md, "A key draws again only the field it's typed in").
+ */
 export type EditorState = {
   collection: CollectionManifest;
-  values: DataObject;
   setValue: (path: ValuePath, value: DataValue) => void;
   /** Validation messages by `pathKey`, from the last save. */
   issues: ReadonlyMap<string, readonly string[]>;
@@ -23,6 +26,15 @@ export type EditorState = {
 };
 
 export const EditorContext = createContext<EditorState | null>(null);
+
+/** The entry's values. Only what depends on another field's value reads them; a widget has its own. */
+export const ValuesContext = createContext<DataObject | null>(null);
+
+export function useEntryValues(): DataObject {
+  const values = useContext(ValuesContext);
+  if (!values) throw new Error('useEntryValues() must be used inside an entry editor.');
+  return values;
+}
 
 export function useEditor(): EditorState {
   const editor = useContext(EditorContext);

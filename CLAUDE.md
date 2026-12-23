@@ -228,6 +228,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Decide whether a conditional field shows with core's `conditionMet`, in `Field`, never in a widget of its own.** Every place a field is drawn then agrees, and the field keeps its value while hidden (DECISIONS.md, "Fields can show only when a sibling has a value").
 
+**A widget takes its value from its props, and only what depends on another field reads `useEntryValues()`; never put the values back into `EditorState`.** Whatever reads them is drawn again on every key, and that made typing take half a second on a long page (DECISIONS.md, "A key draws again only the field it's typed in").
+
 **Move focus to a field with `focusWhenShown` (`editor/reveal.ts`), never `element.focus()` alone.** A field inside a closed list item, or on a tab that isn't chosen, is in the page but hidden; it asks every item around the field to open first (DECISIONS.md, "Top-level groups are sections, and list items are rows that open in place").
 
 **A drag in the studio carries its own type (`application/x-vesper-…`), never `text/plain`, and its drop target accepts only that type.** A Markdown field takes the plain text of any drag dropped on it, and the outline beside the entry took a list's row for a page (DECISIONS.md, "List rows drag by a handle").

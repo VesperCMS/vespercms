@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { navigate, parseRoute } from '../app/router.ts';
 import { useMeasure } from '../app/Screen.tsx';
-import { setChosen, usePreview } from './store.ts';
+import { onPreviewChange, previewState, setChosen, usePreview } from './store.ts';
 
 /*
  * The site's own page beside the entry's form (spec §6.12, §10.3), where a
@@ -18,7 +18,6 @@ const PHONE = 390;
 
 export function PreviewPane() {
   const { siteUrl = '/', siteName } = useStudio();
-  const { entry } = usePreview();
   const frame = useRef<HTMLIFrameElement>(null);
   const [editing, setEditing] = useState(true);
   const [phone, setPhone] = useState(false);
@@ -40,8 +39,8 @@ export function PreviewPane() {
   // The page follows the entry someone opens from a list or a link. Choosing
   // text on the page opens an entry too, and then the page stays. The frame is
   // sent there directly, replacing its page, so the browser's Back stays the studio's.
-  const key = entry ? `${entry.collection}\n${entry.id}` : null;
-  const url = entry?.url ?? null;
+  const key = usePreview(({ entry }) => (entry ? `${entry.collection}\n${entry.id}` : null));
+  const url = usePreview(({ entry }) => entry?.url ?? null);
   /** The entry and address last followed, and the entry chosen on the page itself. */
   const followed = useRef<string | null>(null);
   const fromPage = useRef<string | null>(null);
@@ -62,9 +61,9 @@ export function PreviewPane() {
     frame.current?.contentWindow?.location.replace(next);
   }, [key, url, siteUrl]);
 
-  const latest = useRef(entry);
+  // Sent as it's typed, without drawing this pane again.
   const sendText = useCallback(() => {
-    const now = latest.current;
+    const now = previewState().entry;
     if (!now) return;
     send({
       vesper: 'preview-text',
@@ -75,9 +74,15 @@ export function PreviewPane() {
     });
   }, [send]);
   useEffect(() => {
-    latest.current = entry;
+    let last = previewState().entry;
     sendText();
-  }, [entry, sendText]);
+    return onPreviewChange(() => {
+      const { entry } = previewState();
+      if (entry === last) return;
+      last = entry;
+      sendText();
+    });
+  }, [sendText]);
   const mode = useRef(editing);
   useEffect(() => {
     mode.current = editing;
