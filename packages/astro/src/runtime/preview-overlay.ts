@@ -222,6 +222,8 @@ function applyText(message: typeof latest): void {
     const next = message.text[key];
     const saved = message.saved[key];
     if (field.path.length === 0 || next === undefined || saved === undefined) continue;
+    // Nearly every place, on every key: decided before the page is read.
+    if (next === (place.live ?? saved)) continue;
     const shown = range.toString();
     if (shown === next || shown.trim() !== (place.live ?? saved).trim()) continue;
     // One run of plain text, with no markup inside it.
