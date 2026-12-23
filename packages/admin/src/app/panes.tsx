@@ -24,7 +24,10 @@ import { collectionIcon } from './collection-icon.ts';
 import type { Studio } from './context.tsx';
 import { useLoad } from './load.ts';
 import { hrefFor, type Route } from './router.ts';
+import { useMediaQuery } from './media.ts';
 import { PaneContext, usePane, type PaneInfo } from './pane-context.ts';
+import { PreviewPane } from '../preview/PreviewPane.tsx';
+import { PREVIEW, usePreview } from '../preview/store.ts';
 import { PaneFrame, Screen, StudioHeader, useLeadHeading, useMeasure } from './Screen.tsx';
 
 /*
@@ -161,8 +164,16 @@ export function PaneShell({
   const panes = wide ? all : all.slice(-1);
   // A strip the studio folded, opened by hand, stays open until the next navigation.
   const keep = opened?.key === routeKey ? opened.pane : null;
-  const fold = wide ? folded(panes, room, collapsed, keep) : new Set<string>();
   const last = panes.at(-1);
+  // The preview takes the lists' place while it's on: the form and the page (spec §10.3).
+  const on = usePreview((state) => state.on);
+  const previewing =
+    useMediaQuery(PREVIEW) && wide && on && studio.preview === true && route.screen === 'edit';
+  const fold = previewing
+    ? new Set(panes.filter((pane) => pane !== last && pane.id !== keep).map((pane) => pane.id))
+    : wide
+      ? folded(panes, room, collapsed, keep)
+      : new Set<string>();
   const home = route.screen === 'home' || route.screen === 'changes';
 
   // Collapsing removes the button that was pressed, so focus goes to the strip in its place,
@@ -182,7 +193,7 @@ export function PaneShell({
 
   return (
     <div
-      className={wide ? 'relative h-dvh overflow-hidden' : undefined}
+      className={wide ? 'relative h-dvh overflow-clip' : undefined}
       style={wide ? ({ '--studio-bar': `${String(barHeight)}px` } as CSSProperties) : undefined}
     >
       {wide && (
@@ -191,8 +202,10 @@ export function PaneShell({
         </div>
       )}
       {/* Positioned and clipped: screen-reader-only text deep in a pane's scrolling content is
-          positioned absolutely, and with no positioned ancestor it lengthened the page itself. */}
-      <div ref={row} className={wide ? 'relative flex h-full overflow-hidden' : undefined}>
+          positioned absolutely, and with no positioned ancestor it lengthened the page itself.
+          `clip`, not `hidden`: a page in the preview that scrolls something into view scrolls
+          every scroller around its frame too, and `hidden` is still one. */}
+      <div ref={row} className={wide ? 'relative flex h-full overflow-clip' : undefined}>
         {panes.map((pane) => {
           const deepest = pane === last;
           const kind = pane.kind;
@@ -228,13 +241,20 @@ export function PaneShell({
               key={pane.id}
               data-pane={pane.id}
               className={
-                wide ? cx('flex min-h-0 flex-col', paneEdge, widthClass[pane.width]) : undefined
+                wide
+                  ? cx(
+                      'flex min-h-0 flex-col',
+                      paneEdge,
+                      previewing && deepest ? 'w-120 shrink-0' : widthClass[pane.width],
+                    )
+                  : undefined
               }
             >
               <PaneContext.Provider value={info}>{pane.content}</PaneContext.Provider>
             </div>
           );
         })}
+        {previewing && <PreviewPane />}
         {wide && last && last.width !== 'flex' && (home ? <WaitingPane /> : <Filler />)}
       </div>
     </div>

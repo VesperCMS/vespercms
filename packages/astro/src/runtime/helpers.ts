@@ -47,13 +47,15 @@ export function createHelpers<E extends Entry>(
   functions: Readonly<Record<string, UrlPattern | undefined>> = {},
   getEntry: (collection: string, id: string) => Promise<E | undefined> = async (collection, id) =>
     (await getCollection(collection)).find((entry) => entry.id === id),
+  /** Runs what needs an entry's text exactly as written: in a preview, its text carries marks. */
+  plainly: <T>(run: () => T) => T = (run) => run(),
 ) {
   const patternOf = (collection: string): UrlPattern | undefined =>
     functions[collection] ?? data.collections[collection]?.url;
 
   /** The entry's URL on the site, from its collection's `url` pattern; undefined for data-only collections. */
   function getUrl(entry: Entry): string | undefined {
-    const key = entryUrlKey(patternOf(entry.collection), entry, data.settings);
+    const key = plainly(() => entryUrlKey(patternOf(entry.collection), entry, data.settings));
     return key === null ? undefined : formatUrl(key, data.settings);
   }
 

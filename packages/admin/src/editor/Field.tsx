@@ -1,11 +1,11 @@
-import { conditionMet, type FieldModel } from '@vespercms/core';
+import { conditionMet, type A11yNote, type DataValue, type FieldModel } from '@vespercms/core';
 import { cx, OptionalMark } from '@vespercms/ui';
-import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, memo, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStudio } from '../app/context.tsx';
 import type { WidgetProps } from '../types.ts';
 import { builtinWidget } from '../widgets/registry.ts';
 import { FieldNotes } from '../a11y/FieldNotes.tsx';
-import { useEditor } from './context.tsx';
+import { useEditor, useEntryValues } from './context.tsx';
 import { fieldId, getIn, pathKey, type ValuePath } from './values.ts';
 import { widgetDates } from './widget-dates.ts';
 
@@ -32,7 +32,7 @@ export type FieldProps = {
  * is the label. Errors are linked to the control with aria-describedby.
  */
 export function Field(props: FieldProps) {
-  return props.field.showWhen ? <ConditionalField {...props} /> : <FieldBody {...props} />;
+  return props.field.showWhen ? <ConditionalField {...props} /> : <FieldWithValue {...props} />;
 }
 
 /**
@@ -43,10 +43,10 @@ export function Field(props: FieldProps) {
  * can show only when a sibling has a value").
  */
 function ConditionalField(props: FieldProps) {
-  const editor = useEditor();
+  const values = useEntryValues();
   const { field, path } = props;
   const condition = field.showWhen;
-  const sibling = condition ? getIn(editor.values, [...path.slice(0, -1), condition.field]) : null;
+  const sibling = condition ? getIn(values, [...path.slice(0, -1), condition.field]) : null;
   const shown = condition ? conditionMet(condition, sibling) : true;
   const was = useRef(shown);
   const [message, setMessage] = useState('');
@@ -60,22 +60,74 @@ function ConditionalField(props: FieldProps) {
       <p role="status" className="sr-only">
         {message}
       </p>
-      {shown && <FieldBody {...props} />}
+      {shown && <FieldWithValue {...props} />}
     </>
   );
 }
 
-function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
+type FieldBodyProps = FieldProps & {
+  value: DataValue;
+  errors: readonly string[];
+  allNotes: readonly A11yNote[];
+};
+
+const NO_ERRORS: readonly string[] = [];
+const NO_NOTES: readonly A11yNote[] = [];
+
+/**
+ * Reads what's this field's own out of the entry, and nothing more: every
+ * field does this on every key, and only one whose value, problems or notes
+ * changed is drawn again (DECISIONS.md, "A key draws again only the field
+ * it's typed in").
+ */
+function FieldWithValue(props: FieldProps) {
+  const editor = useEditor();
+  const values = useEntryValues();
+  const key = pathKey(props.path);
+  return (
+    <FieldBody
+      {...props}
+      value={getIn(values, props.path)}
+      errors={editor.issues.get(key) ?? NO_ERRORS}
+      allNotes={editor.notes?.get(key) ?? NO_NOTES}
+    />
+  );
+}
+
+/** Paths are written anew on each render, so they're compared by what they say. */
+function sameField(before: FieldBodyProps, after: FieldBodyProps): boolean {
+  return (
+    before.value === after.value &&
+    before.field === after.field &&
+    before.label === after.label &&
+    before.item === after.item &&
+    before.asSection === after.asSection &&
+    before.errors === after.errors &&
+    before.allNotes === after.allNotes &&
+    before.path.length === after.path.length &&
+    before.path.every((segment, i) => segment === after.path[i])
+  );
+}
+
+const FieldBody = memo(function FieldBody({
+  field,
+  path,
+  label,
+  item,
+  asSection = true,
+  value: current,
+  errors,
+  allNotes,
+}: FieldBodyProps) {
   const editor = useEditor();
   const { widgets, widgetContent } = useStudio();
   const id = fieldId(path, editor.idPrefix);
-  const errors = editor.issues.get(pathKey(path)) ?? [];
   const Custom = field.widget ? widgets[field.widget] : undefined;
   const builtin = builtinWidget(field);
   // Notes about a child the widget draws its own control for (an image's alt
   // text) are shown by the widget, beside that control.
   const childControls = Custom ? undefined : builtin.childControls;
-  const notes = (editor.notes?.get(pathKey(path)) ?? []).filter((note) => {
+  const notes = allNotes.filter((note) => {
     const child = note.target.kind === 'field' ? note.target.path[path.length] : undefined;
     return !(typeof child === 'string' && childControls && child in childControls);
   });
@@ -85,7 +137,7 @@ function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
   const describedBy = [helpId, errorId, notesId].filter(Boolean).join(' ') || undefined;
 
   const props: WidgetProps & { path: ValuePath } = {
-    value: getIn(editor.values, path),
+    value: current,
     onChange: (value) => {
       editor.setValue(path, value as never);
     },
@@ -103,7 +155,7 @@ function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
   const custom: typeof props = {
     ...props,
     onChange: (value) => {
-      editor.setValue(path, widgetDates(field, value, getIn(editor.values, path)) as never);
+      editor.setValue(path, widgetDates(field, value, current) as never);
     },
   };
   const control = Custom ? (
@@ -195,7 +247,7 @@ function FieldBody({ field, path, label, item, asSection = true }: FieldProps) {
       {noteList}
     </div>
   );
-}
+}, sameField);
 
 /**
  * A custom widget that throws falls back to the built-in control for the

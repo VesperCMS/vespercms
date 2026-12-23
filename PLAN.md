@@ -61,6 +61,10 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`.
 - [ ] Proposed by Jeremy, to see first (2026-12-10): site settings (people, forms, keys, the domain) move into the studio for its admins, and app.vespercms.com shrinks to sign-in, the list of sites and billing.
 
+**Click-to-edit (Jeremy, 2026-12-22)**
+- [x] The first slice, in local mode: "Phase 7, first slice", below.
+- [ ] Its next steps, listed there, are Jeremy's calls. Self-serve sign-up is paused meanwhile.
+
 **Next phase**
 - [ ] Phase 5, Billing and ops. Before it starts, Jeremy decides spec §13.4: the final prices, from the cloud's measured cost (the addendum's numbers are placeholders). Bring him options; never pick.
 
@@ -95,6 +99,29 @@ Blocks (proposed, decided and built 2026-10-26): "Blocks: lists of different kin
 **Before choosing the next studio or cloud work, put any open items in "Dogfooding thosegeeks.com", below, to Jeremy.** Its first nine gaps were decided and built 2026-10-28, but the importer (Phase 9), and the packages are on npm as `vespercms@next`. The tenth (GitHub mode's message when the app isn't installed) was built 2026-10-28. The three Jeremy raised 2026-10-29 were built and deployed the same day, the studio's two in `vespercms@0.1.0-next.1` and the cloud's in the app. Of five more the same day (14 to 18), four are built and one is open: why the cloud fails so often for the Hostinger site (14), which the API now logs. Jeremy asked that new gaps come up whenever this work resumes.
 
 **Phase 6a (2026-11-15):** forms, ahead of Phase 5, for wcpl.net. The design is below, and nothing is built until Jeremy has answered its calls.
+
+## Phase 7, first slice: click-to-edit in local mode
+
+Started 2026-12-22 at Jeremy's request, ahead of its phase, to test the hard part (knowing which text is which field) before deciding where a hosted preview would run. Self-serve sign-up waits for it.
+
+**Built:** in `astro dev`, wide (72rem and up), an entry's bar has a Preview button. It folds the lists and shows the site's page beside the form, drawn 1,200 pixels wide and scaled to fit, or as a phone.
+- A click on a field's text or picture opens that field, inside closed list items and other tabs too. A paragraph of the body puts the cursor in that paragraph. Text from another entry opens that entry, and the page stays.
+- Plain text shows on the page as it's typed. Everything else (the body, Markdown, pictures, dates) shows once it's saved, when the page is drawn again.
+- By keyboard, each place on the page has its own Edit button. With "Click to edit" off, the page works as it does for a visitor; so does a Ctrl- or ⌘-click.
+- Tests: unit tests for the marks, what's marked and finding a paragraph; `e2e/studio/preview.spec.ts`, axe included.
+
+**Limits known:**
+- Only pages that read through `vesper:content` can be clicked, not `astro:content`.
+- Text built from several fields, cut short or changed by a template can be clicked at best, and waits for the save.
+- Dates, choices and pictures with no alt text can't be clicked.
+- A template that compares a text field with a fixed value sees the marks in the preview.
+- Pages rendered outside Node (Astro's Cloudflare adapter in dev) show, but probably can't be clicked: not tried.
+
+**Next, each Jeremy's call:**
+- [ ] Try it on a real site in `astro dev`: wcpl.net, washcofair.com or thosegeeks.com.
+- [ ] Where a hosted preview runs: a container the cloud starts (which amends D9 and D17), or a second deployment on the customer's host (spec §6.11). A trial of one site in a container would give its starting time, speed and cost.
+- [ ] A way to turn marking off for one field, and one to name what can't be marked, if real sites need them.
+- [ ] The docs, once it's settled.
 
 ## Phase 4.6: The hosted studio (design)
 

@@ -13,7 +13,7 @@ import {
 } from '@vespercms/core';
 import { Button, Dialog, Select, TextArea, TextField } from '@vespercms/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { EditorContext, useEditor, type EditorState } from '../editor/context.tsx';
+import { EditorContext, useEditor, ValuesContext, type EditorState } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
 import { pathKey, setIn, type ValuePath } from '../editor/values.ts';
 import { fallbackLabel, type BlockKind } from './catalog.ts';
@@ -252,7 +252,6 @@ function TagForm({ editor, target, kind }: { editor: Editor; target: Target; kin
     kind.builtin === 'partial' ? kind.fields.filter((f) => f.path[0] !== 'file') : kind.fields;
   const state: EditorState = {
     ...outer,
-    values: display,
     issues: issueMap,
     disabled: ui.disabled,
     idPrefix: `block${String(target.pos)}`,
@@ -279,48 +278,51 @@ function TagForm({ editor, target, kind }: { editor: Editor; target: Target; kin
 
   return (
     <EditorContext.Provider value={state}>
-      {kind.description && <p className="text-small text-content-muted">{kind.description}</p>}
-      {problem && (
-        <p role="alert" className="text-small text-danger">
-          {problem}
-        </p>
-      )}
-      {kind.builtin === 'partial' && (
-        <PartialFile
-          value={typeof values.file === 'string' ? values.file : ''}
-          message={issues.find((i) => i.code === 'partial-missing')?.message}
-          onChange={(file) => {
-            const edited = editMarkdocTag(parts.open, [['file', file]], kind.order);
-            if (edited) applyOpening(editor, target, edited);
-          }}
-        />
-      )}
-      {fields.map((field: FieldModel) => (
-        <Field key={field.path.join('.')} field={field} path={field.path} />
-      ))}
-      {target.type === 'vesperInline' && parts.close !== '' && (
-        <TextField
-          label="Text"
-          description="What the reader sees."
-          value={parts.inner ?? ''}
-          isDisabled={ui.disabled}
-          onChange={(inner) => {
-            setAttrs(editor, target, { source: parts.open + inner + (parts.close ?? '') });
-          }}
-        />
-      )}
-      {Object.keys(code).length > 0 && (
-        <div className="text-small text-content-muted">
-          <p>Set in the page’s code, so kept as written:</p>
-          <ul className="list-disc pl-6">
-            {Object.entries(code).map(([key, text]) => (
-              <li key={key}>
-                <code className="font-mono">{key}</code>: <code className="font-mono">{text}</code>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ValuesContext.Provider value={display}>
+        {kind.description && <p className="text-small text-content-muted">{kind.description}</p>}
+        {problem && (
+          <p role="alert" className="text-small text-danger">
+            {problem}
+          </p>
+        )}
+        {kind.builtin === 'partial' && (
+          <PartialFile
+            value={typeof values.file === 'string' ? values.file : ''}
+            message={issues.find((i) => i.code === 'partial-missing')?.message}
+            onChange={(file) => {
+              const edited = editMarkdocTag(parts.open, [['file', file]], kind.order);
+              if (edited) applyOpening(editor, target, edited);
+            }}
+          />
+        )}
+        {fields.map((field: FieldModel) => (
+          <Field key={field.path.join('.')} field={field} path={field.path} />
+        ))}
+        {target.type === 'vesperInline' && parts.close !== '' && (
+          <TextField
+            label="Text"
+            description="What the reader sees."
+            value={parts.inner ?? ''}
+            isDisabled={ui.disabled}
+            onChange={(inner) => {
+              setAttrs(editor, target, { source: parts.open + inner + (parts.close ?? '') });
+            }}
+          />
+        )}
+        {Object.keys(code).length > 0 && (
+          <div className="text-small text-content-muted">
+            <p>Set in the page’s code, so kept as written:</p>
+            <ul className="list-disc pl-6">
+              {Object.entries(code).map(([key, text]) => (
+                <li key={key}>
+                  <code className="font-mono">{key}</code>:{' '}
+                  <code className="font-mono">{text}</code>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </ValuesContext.Provider>
     </EditorContext.Provider>
   );
 }
