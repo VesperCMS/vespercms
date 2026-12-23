@@ -329,6 +329,8 @@ test('by keyboard: panes, full width: the collections, the list and the entry, f
 
   // Any pane but the deepest collapses into a strip, and stays collapsed until it's shown again.
   await page.goto('/admin/#/c/blog/e/harbor-at-dawn');
+  // An entry takes focus once it has loaded, so that comes first or it takes it from the button.
+  await expect(page.getByRole('heading', { level: 1, name: /^Harbor at dawn/ })).toBeFocused();
   await structure.getByRole('button', { name: 'Collapse Content' }).focus();
   await page.keyboard.press('Enter');
   const show = page.getByRole('button', { name: 'Show Content' });
