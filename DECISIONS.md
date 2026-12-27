@@ -100,6 +100,8 @@ Rejected: sending text to the page only once typing pauses, which would hide the
 - **As it's read, by a proxy, not once:** Astro keeps what `getStaticPaths` returned from one request to the next, so an entry marked for a preview would show its marks to a plain visit. Entries aren't wrapped at all until the first preview is asked for.
 - **A page whose code can't take marked text is drawn again without marks,** and the studio says it can't be clicked. A comparison that goes quietly wrong (`title === 'About'`) isn't caught; that's the main risk, and only in the preview.
 - **How a page knows it's for the preview:** `Sec-Fetch-Dest: iframe` from the same site, passed through the async context, since Astro hides a request's headers and query from prerendered pages.
+- **The marks stop at the last letter, and the page knows it (2026-12-27).** A title's "!" is outside its marks, so Markdown stays Markdown. The page compares texts without those edges (`mark-edges.ts`, shared with the server), and takes them in on the first change, so what's typed replaces the whole text.
+- **In a body, a click means the closest paragraph, heading, list item or table row (2026-12-27),** or else the outermost element inside whatever wraps the body. Markdoc draws every body in one `<article>`, which the first version took for a single block: on wcpl.net every click went to the top.
 - **The form keeps the editing.** Typing on the page itself would need its own validation, undo and accessibility for every kind of field.
 
 Rejected: reading the page's text and matching it to values, which can't tell two equal titles apart; and marking the whole site in dev all the time, which would change what every developer's page does.
