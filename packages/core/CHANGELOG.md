@@ -1,5 +1,17 @@
 # @vespercms/core
 
+## 0.1.0-next.4
+
+### Minor Changes
+
+- 5bcf33b: A deployed site is edited in its hosted studio, and the build no longer includes `/admin` (`astro dev` keeps it). Every build publishes what the hosted studio reads under `_vesper/`. `vesper({ github })` and `studio.deploy` now only warn.
+
+### Patch Changes
+
+- 8d0676c: In `astro dev`, an entry's Preview button shows the site's own page beside its form. Click text or a picture on the page to open its field; plain text changes on the page as you type, and the rest once you save. It works with pages that read their content through `vesper:content`, with no change to their templates, and nothing of it is in a build.
+- 76cf075: A redirect to a file, such as `/files/agenda.pdf`, no longer gets the site's trailing slash, which made it a 404 with `trailingSlash: 'always'`. A file in `public/` also counts as somewhere a redirect can lead, so the build and the Redirects screen stop saying it "isn't a page on this site".
+- 0267df4: A custom widget can read the site's other content, and never change it: `content.getCollection(name)` and `content.getEntry(name, id)` in its props give entries as `{ id, collection, data }`, as the studio's lists show them to the editor, with dates as `Date`s. `WidgetContent` and `WidgetEntry` are exported beside `WidgetProps`.
+
 ## 0.1.0-next.3
 
 ### Patch Changes
