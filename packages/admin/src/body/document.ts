@@ -152,6 +152,23 @@ export function dedent(text: string, indent: string): string | null {
 }
 
 /**
+ * Tiptap reads a paragraph that's only a picture as the picture alone, for
+ * editors whose pictures are blocks. Here they're part of the text, so each
+ * goes back into a paragraph; left alone it fit nowhere, and a picture on a
+ * line of its own was kept as source.
+ */
+function picturesInText(nodes: readonly JSONContent[]): JSONContent[] {
+  const holdsBlocks = (type: string | undefined) =>
+    type === 'blockquote' || type === 'listItem' || type === 'bulletList' || type === 'orderedList';
+  return nodes.map((node) => {
+    if (node.type === 'image') return { type: 'paragraph', content: [node] };
+    return holdsBlocks(node.type) && node.content
+      ? { ...node, content: picturesInText(node.content) }
+      : node;
+  });
+}
+
+/**
  * The one editor node a Markdown block becomes, or null when the writing
  * view can't own it: it isn't exactly one supported node, or saving it would
  * read back differently (a lossy parse would show the editor something
@@ -159,11 +176,12 @@ export function dedent(text: string, indent: string): string | null {
  */
 function writableNode(markdown: MarkdownManager, text: string): JSONContent | null {
   try {
-    const nodes = markdown.parse(text).content ?? [];
+    const nodes = picturesInText(markdown.parse(text).content ?? []);
     const [node] = nodes;
     if (nodes.length !== 1 || !node?.type || !WRITABLE_NODES.has(node.type)) return null;
-    const again =
-      markdown.parse(markdown.serialize({ type: 'doc', content: [node] })).content ?? [];
+    const again = picturesInText(
+      markdown.parse(markdown.serialize({ type: 'doc', content: [node] })).content ?? [],
+    );
     return again.length === 1 && JSON.stringify(again[0]) === JSON.stringify(node) ? node : null;
   } catch {
     return null;

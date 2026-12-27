@@ -225,3 +225,28 @@ test('replacing the image drops its focal point and crops, and asks about its al
   await page.keyboard.type(' ');
   await expect(hero.getByText(note)).toBeHidden();
 });
+
+test('pictures in the text show, one that can’t is named, and a save leaves both as written', async ({
+  page,
+}) => {
+  touches(entry);
+  const { frontmatter } = /^(?<frontmatter>---\n[\s\S]*?\n---\n)/.exec(read(entry))?.groups ?? {};
+  const pictures =
+    '![](../../assets/blog/harbor-at-dawn.jpg)Boats leave early.\n\n![The old pier](./gone.jpg)\n';
+  writeFileSync(`${site}${entry}`, `${frontmatter ?? ''}\n${pictures}\nLast words.\n`);
+  await page.goto('/admin/#/c/blog/e/harbor-at-dawn');
+  const body = page.locator('#entry-body');
+  const shown = body.getByRole('img', { name: 'Decorative image' });
+  await expect(shown).toBeVisible();
+  await expect
+    .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(body.getByText('Image: The old pier')).toBeVisible();
+  await expectAccessible(page);
+  await body.getByText('Boats leave early.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Very.');
+  await page.keyboard.press(keys.save);
+  await expect(page.getByText('Saved just now')).toBeVisible();
+  expect(read(entry)).toContain(pictures.replace('early.', 'early. Very.'));
+});

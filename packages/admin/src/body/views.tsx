@@ -4,9 +4,10 @@ import {
   useEditorState,
   type ReactNodeViewProps,
 } from '@tiptap/react';
-import type { BodyIssue } from '@vespercms/core';
+import { resolveMediaPath, type BodyIssue } from '@vespercms/core';
 import { Button, cx } from '@vespercms/ui';
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { useFileUrl } from '../app/file-url.tsx';
 import { fallbackLabel } from './catalog.ts';
 import { chipInfo, tagValues } from './chips.ts';
 import { sourceLabel } from './document.ts';
@@ -217,6 +218,38 @@ export function InlineView({ node, selected }: ReactNodeViewProps) {
       {text}
       {issues.length > 0 && (
         <span className="text-danger"> ({issues.map((i) => i.message).join(' ')})</span>
+      )}
+    </NodeViewWrapper>
+  );
+}
+
+/**
+ * A picture in the text. The body stores its file's path relative to the
+ * entry, which isn't an address the studio can load, so its file is fetched
+ * as a field's is. One that can't be shown is named, never left invisible.
+ */
+export function ImageView({ node, selected }: ReactNodeViewProps) {
+  const ui = useBodyUi();
+  const src = String(node.attrs.src ?? '');
+  const alt = String(node.attrs.alt ?? '').trim();
+  const path = resolveMediaPath(src, ui.entryPath);
+  const fileUrl = useFileUrl(path);
+  const url = path ? fileUrl : /^(?:https?:)?\/\//i.test(src) ? src : '';
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <NodeViewWrapper as="span" className={cx('inline-block rounded-sm', selected && SELECTED)}>
+      {url && failed !== url ? (
+        <img
+          src={url}
+          alt={alt || 'Decorative image'}
+          onError={() => {
+            setFailed(url);
+          }}
+        />
+      ) : (
+        <span className="rounded-sm border border-border-strong bg-surface-sunken px-1 py-0.5 text-small">
+          {alt ? `Image: ${alt}` : `Image: ${src.split('/').at(-1) ?? src}`}
+        </span>
       )}
     </NodeViewWrapper>
   );

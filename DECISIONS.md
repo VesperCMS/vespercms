@@ -367,6 +367,10 @@ Why all three: Vite's default CORS policy allows every localhost origin, so anot
 
 Since 2026-10-26 the conversions live in core (`schedule/time.ts`), for Phase 4.5's status words, the build and the cloud. Moving them, the DST tests found that a time the clocks skip moved back by the gap, not forward: 2:30 AM on 14 March 2027 was saved as 1:30 AM EST. It moves forward now, to 3:30 AM EDT, as the clocks do, and a repeated time takes the first in zones east of Greenwich too, where it had taken the second. Each is read against the zone's offsets a day either side of the time.
 
+### 2026-12-27: Pictures in the text show in the writing view
+
+**A picture in the body is drawn from its file, through `resolveMediaPath` and `useFileUrl` as an image field's is; one that can't be shown is a chip with its alt text or file name.** The body stores a path relative to the entry, and the writing view had given that to the browser as an address, so no picture in any body loaded, and one with no alt text was invisible: an editor could type around it, or delete it, without knowing. wcpl.net has 23 bodies with one. What's saved is unchanged. A picture alone on its line is a paragraph too: Tiptap reads it as a bare picture, which the writing view had kept as source.
+
 ### 2026-10-17: The body editor loads on first use
 
 **Tiptap, its Markdown support and the body editor load as a separate chunk the first time an entry with a body (or a Markdown field) is opened, behind a short "Loading the body editor…" status.** They were over half of the `/admin` script: the first load went from 1,818 KB to 843 KB minified. The home screen, lists and data-only entries never need them.
