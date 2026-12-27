@@ -1,5 +1,13 @@
 # vespercms
 
+## 0.1.0-next.5
+
+### Patch Changes
+
+- Updated dependencies [a67c7e5]
+  - @vespercms/admin@0.1.0-next.5
+  - @vespercms/core@0.1.0-next.5
+
 ## 0.1.0-next.4
 
 ### Minor Changes
