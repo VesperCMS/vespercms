@@ -134,7 +134,14 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
                   'react/jsx-dev-runtime',
                   ...CORE_DEPENDENCIES.map((dep) => `vespercms > @vespercms/core > ${dep}`),
                 ]
-              : ['vespercms > @vespercms/admin > @vespercms/core']),
+              : [
+                  'vespercms > @vespercms/admin > @vespercms/core',
+                  // What vesper.config.ts imports, which reaches the studio with a
+                  // custom widget or a url function. Found late, they reloaded the
+                  // studio, and what wasn't saved was lost (wcpl.net's trial).
+                  'vespercms/config',
+                  'vespercms/fields',
+                ]),
           ],
         },
       };
