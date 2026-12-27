@@ -1,4 +1,5 @@
 import type { PreviewField, PreviewPageMessage, PreviewStudioMessage } from '@vespercms/core';
+import { markedPart, markEdges } from './mark-edges.ts';
 
 /*
  * What makes a page in the studio's preview clickable (spec §6.12): dev
@@ -127,21 +128,41 @@ function scan(): void {
   });
 }
 
-/** Everything the element says is this one field, so all of it, padding included, is the place. */
+/**
+ * Everything the element says is this one field, so all of it, padding
+ * included, is the place. Its last full stop is outside the marks.
+ */
 function fills(place: Place): boolean {
-  return place.range === null || place.range.toString().trim() === place.element.textContent.trim();
+  return (
+    place.range === null ||
+    markedPart(place.range.toString()) === markedPart(place.element.textContent)
+  );
 }
 
-/** The part of a body under the pointer: the block, not the whole text. */
+/** What holds words of its own, so a click in it means those words. */
+const BLOCKS = 'p, h1, h2, h3, h4, h5, h6, li, dt, dd, tr, pre, figure, summary';
+
+/**
+ * The part of a body under the pointer: the closest paragraph, heading or
+ * list item, not the whole text. What has none, such as a tag's button, is
+ * the outermost element inside whatever wraps the body: Markdoc draws it in
+ * an <article>, and a template may add its own.
+ */
 function blockAt(place: Place, target: Element): Element | null {
-  if (!place.range) return null;
-  let block: Element | null = target;
-  while (block && block !== place.element) {
-    if (block.parentElement === place.element)
-      return place.range.intersectsNode(block) ? block : null;
-    block = block.parentElement;
-  }
-  return null;
+  const { range } = place;
+  if (!range || target === place.element || !range.intersectsNode(target)) return null;
+  const closest = target.closest(BLOCKS);
+  if (closest && closest !== place.element && place.element.contains(closest)) return closest;
+  const words = range.toString().trim();
+  let block = target;
+  for (
+    let up = target.parentElement;
+    up && up !== place.element && up.textContent.trim() !== words;
+    up = up.parentElement
+  )
+    block = up;
+  // The wrapper itself: a click between two blocks.
+  return block.childElementCount > 1 && block.textContent.trim() === words ? null : block;
 }
 
 type Hit = { place: Place; rect: DOMRect; block?: Element };
@@ -208,6 +229,34 @@ function choose(place: Place, block?: Element): void {
   });
 }
 
+/** The comments at a place's ends. */
+function marksOf(range: Range): { open: Node | null; close: Node | null } {
+  return {
+    open: range.startContainer.childNodes[range.startOffset - 1] ?? null,
+    close: range.endContainer.childNodes[range.endOffset] ?? null,
+  };
+}
+
+/**
+ * Takes away what a text has outside its marks ("Book Club!" is marked up to
+ * its "b"), so the whole text can be written between them. False where the
+ * page doesn't show it, since a template then changed the text.
+ */
+function takeEdges(range: Range, text: string): boolean {
+  const edges = markEdges(text);
+  if (!edges) return false;
+  const before = text.slice(0, edges.start);
+  const after = text.slice(edges.end);
+  const { open, close } = marksOf(range);
+  const left = open?.previousSibling;
+  const right = close?.nextSibling;
+  if (before && !(left instanceof Text && left.data.endsWith(before))) return false;
+  if (after && !(right instanceof Text && right.data.startsWith(after))) return false;
+  if (before && left instanceof Text) left.data = left.data.slice(0, -before.length);
+  if (after && right instanceof Text) right.data = right.data.slice(after.length);
+  return true;
+}
+
 /**
  * Shows an entry's text as it's typed. Only where the page shows the saved
  * text just as it is: text a template cut short or formatted waits for the
@@ -224,10 +273,11 @@ function applyText(message: typeof latest): void {
     if (field.path.length === 0 || next === undefined || saved === undefined) continue;
     // Nearly every place, on every key: decided before the page is read.
     if (next === (place.live ?? saved)) continue;
-    const shown = range.toString();
-    if (shown === next || shown.trim() !== (place.live ?? saved).trim()) continue;
+    // Until its first change a place holds the text without its edges, and then all of it.
+    if (range.toString().trim() !== (place.live ?? markedPart(saved)).trim()) continue;
     // One run of plain text, with no markup inside it.
     if (range.cloneContents().childElementCount > 0) continue;
+    if (place.live === undefined && !takeEdges(range, saved.trim())) continue;
     // Never emptied: a place with no text couldn't be found again.
     const value = next === '' ? '\u200b' : next;
     range.deleteContents();

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { PreviewField } from '@vespercms/core';
 import type { MarkPlan } from '../integration/mark-plan.ts';
+import { markEdges } from './mark-edges.ts';
 
 /*
  * Knowing which text on a page came from which field, for the studio's
@@ -77,18 +78,14 @@ export function markIndex(bits: string): number {
 /** Text that code is likely to read rather than people: an address, a path, a time zone, an HTML entity's end. */
 const FOR_CODE = /^(?:[a-z][\w+.-]*:|[/#?.]|[\w+-]+(?:\/[\w+-]+)+$)|&#?\w+;$/i;
 
-/**
- * Marks a text. The marks go just outside its first and last letter or
- * digit, so Markdown around them (`**Free!**`, `- item`) still reads the same.
- */
+/** Marks a text, just outside its first and last letter or digit (mark-edges.ts). */
 export function markText(text: string, index: number): string {
   if (FOR_CODE.test(text.trim()) || text.includes(EDGE)) return text;
-  const first = /[\p{L}\p{N}]/u.exec(text);
-  if (!first) return text;
-  const last = /[\p{L}\p{N}]\p{M}*(?=[^\p{L}\p{N}]*$)/u.exec(text);
-  const end = last ? last.index + last[0].length : text.length;
+  const edges = markEdges(text);
+  if (!edges) return text;
+  const { start, end } = edges;
   const id = code(index);
-  return `${text.slice(0, first.index)}${EDGE}${id}${EDGE}${text.slice(first.index, end)}${EDGE}${id}${END}${text.slice(end)}`;
+  return `${text.slice(0, start)}${EDGE}${id}${EDGE}${text.slice(start, end)}${EDGE}${id}${END}${text.slice(end)}`;
 }
 
 /** The number of a place on this page, giving it one the first time. */
