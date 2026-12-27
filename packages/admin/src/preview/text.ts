@@ -36,8 +36,9 @@ export function findInSource(source: string, words: string): number | null {
     .filter((c) => /[\p{L}\p{N}]/u.test(c))
     .map((c) => c.toLowerCase());
   // One item per character on both sides, so an index in one is an index in the other.
-  for (const length of [80, 40, 20, 10, 4]) {
-    if (wanted.length < length && length > 4) continue;
+  // All of a short block first: "Astro 6 or 7" isn't the first "Astro" in the text.
+  for (const length of [Math.min(wanted.length, 80), 40, 20, 10, 4]) {
+    if (wanted.length < length) continue;
     const part = wanted.slice(0, length);
     if (part.length === 0) return null;
     const last = letters.length - part.length;

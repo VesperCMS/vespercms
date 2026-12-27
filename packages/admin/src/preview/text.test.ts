@@ -25,6 +25,11 @@ describe('findInSource', () => {
   it('falls back to a shorter beginning where a link interrupts it', () => {
     expect(findInSource(source, 'Start with Nursing, our largest.')).toBe(source.indexOf('Start'));
   });
+  it('looks for all of a short block before its first letters', () => {
+    const list = 'In your Astro project:\n\n- Astro 6 or 7\n- Go\n';
+    expect(findInSource(list, 'Astro 6 or 7')).toBe(list.indexOf('Astro 6'));
+    expect(findInSource(list, 'Go')).toBe(list.indexOf('Go'));
+  });
   it('says so when the words aren’t there', () => {
     expect(findInSource(source, 'Something else entirely')).toBeNull();
     expect(findInSource(source, '…')).toBeNull();
