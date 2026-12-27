@@ -10,7 +10,7 @@ import {
 import { RadioGroup, cx } from '@vespercms/ui';
 import { useEffect, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
-import { useEditor } from '../editor/context.tsx';
+import { useEditor, useEntryValues } from '../editor/context.tsx';
 import { ChoosePageButton } from '../editor/PagePicker.tsx';
 import type { WidgetProps } from '../types.ts';
 import { inputClass } from './basic.tsx';
@@ -131,8 +131,9 @@ export function SlugWidget({
   disabled,
 }: WidgetProps<string>) {
   const editor = useEditor();
+  const values = useEntryValues();
   const from = typeof field.widgetOptions?.from === 'string' ? field.widgetOptions.from : undefined;
-  const source = from ? editor.values[from] : undefined;
+  const source = from ? values[from] : undefined;
   const sourceText = typeof source === 'string' ? source : '';
   const current = typeof value === 'string' ? value : '';
   const [following, setFollowing] = useState(

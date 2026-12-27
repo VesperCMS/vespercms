@@ -30,6 +30,7 @@ export function App({
   account,
   cloud,
   connection,
+  preview = false,
 }: StudioOptions) {
   const { route, pending, leave, stay } = useRouter();
   const panes = useMediaQuery(PANES);
@@ -48,11 +49,12 @@ export function App({
       loadMdxProps,
       siteName,
       siteUrl,
+      ...(preview && siteUrl !== undefined ? { preview } : {}),
       collection: (name) => byName.get(name),
       ...(account ? { account } : {}),
       ...(connection ? { cloud: connection } : {}),
     };
-  }, [manifest, api, widgets, loadMdxProps, siteName, siteUrl, account, connection]);
+  }, [manifest, api, widgets, loadMdxProps, siteName, siteUrl, account, connection, preview]);
 
   // Stable, so the gate keeps one GitHub API for the whole visit.
   const gateOptions = useMemo(

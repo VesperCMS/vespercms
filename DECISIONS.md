@@ -79,6 +79,31 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 - **D14's dashboard half stands:** `app.{{domain}}` still never hosts the editor. Where the hosted studio lives, and what it runs, are the design's calls 1 and 2.
 - **He asked whether a client's own domain can point at the hosted studio.** It can, through Cloudflare for SaaS custom hostnames; which tier gets it is call 5.
 
+### 2026-12-23: A key draws again only the field it's typed in
+
+**The entry's values are in a context of their own (`ValuesContext`), each `Field` reads its own value out of it, and what draws the field is memoized on that value, its problems and its notes. List rows are memoized on what they show.** Jeremy tried the preview on December 23 and found typing "extremely slow".
+
+- **Measured** on vespercms.com's home page (142 list rows), with the preview open, in `astro dev` from source: a key took about 530 ms to show in the field and on the page, and now takes about 40. The first key after a click went from about 310 ms, once the rest was fixed, to about 115.
+- **The cause was older than the preview:** every field read one context that changed on every key, so every key drew the whole form. The preview made it worse, because the form also subscribed to the text it was sending, and so was drawn twice.
+- **The preview's text goes to the page straight from its store,** and the page reads only the places whose text changed.
+- **A row's drag is set up in its handle:** React Aria draws whatever uses `useDrag` again when someone goes from the pointer to the keyboard, which was every row at the first key after each click.
+
+Rejected: sending text to the page only once typing pauses, which would hide the delay on the page and leave it in the field; and React's deferred values, which keep the field quick but still draw the whole form behind it.
+
+### 2026-12-22: The preview marks text, not templates
+
+**In `astro dev`, a page drawn for the studio's preview has invisible characters around each of its entries' plain-text fields, which carry the field's number. `vesper:content` puts them there as a template reads the text, and the server turns them into comments (`<!--vesper:3-->…<!--/vesper:3-->`) before the page is sent. A click finds the comments around it and opens that field.** Jeremy asked for click-to-edit ahead of Phase 7 on December 22, 2026; this is its first slice, in local mode.
+
+- **Why not `editable(entry, 'field')`, as spec §6.12 had it:** every template of every site would need it before anything could be clicked. Sanity marks text the same way ("stega"). On vespercms.com's own home page, which was written with no thought of this, 75 pieces of text and 12 pictures could be clicked with no change to it. The helper may still come, for what marks can't reach.
+- **Why comments, and not the characters in the page:** Sanity leaves them for the browser to find. Here they'd break the site's own scripts, its copied text and its search, so they're gone before the page is sent. Where a comment can't go (attributes, the title, scripts) they're dropped, and an `<img>` whose alt text held one is named by an attribute.
+- **What's marked comes from the schema** (`mark-plan.ts`): text, long text and Markdown fields, with no format or pattern. Dates, choices, addresses, slugs, icons, colours, references and lists of words aren't. Text that looks like an address, a path or a time zone isn't either.
+- **As it's read, by a proxy, not once:** Astro keeps what `getStaticPaths` returned from one request to the next, so an entry marked for a preview would show its marks to a plain visit. Entries aren't wrapped at all until the first preview is asked for.
+- **A page whose code can't take marked text is drawn again without marks,** and the studio says it can't be clicked. A comparison that goes quietly wrong (`title === 'About'`) isn't caught; that's the main risk, and only in the preview.
+- **How a page knows it's for the preview:** `Sec-Fetch-Dest: iframe` from the same site, passed through the async context, since Astro hides a request's headers and query from prerendered pages.
+- **The form keeps the editing.** Typing on the page itself would need its own validation, undo and accessibility for every kind of field.
+
+Rejected: reading the page's text and matching it to values, which can't tell two equal titles apart; and marking the whole site in dev all the time, which would change what every developer's page does.
+
 ### 2026-12-10: Phase 4.6's calls
 
 **Jeremy answered the hosted studio's six calls on December 10, 2026 (PLAN.md, "Phase 4.6: The hosted studio (design)").**

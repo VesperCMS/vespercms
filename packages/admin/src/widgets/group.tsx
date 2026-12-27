@@ -8,7 +8,15 @@ import {
   type FieldVariant,
 } from '@vespercms/core';
 import { Button, Chevron, cx, Dialog, focusRing, Icon, Menu, type MenuItem } from '@vespercms/ui';
-import { useEffect, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type RefObject,
+} from 'react';
 import {
   Button as RACButton,
   Disclosure,
@@ -20,7 +28,7 @@ import {
 } from 'react-aria-components';
 import { useFileUrl } from '../app/file-url.tsx';
 import { formatCount } from '../app/format.ts';
-import { useEditor, type EditorState } from '../editor/context.tsx';
+import { useEditor } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
 import { REVEAL_EVENT } from '../editor/reveal.ts';
 import { keyOf, pathKey, type ValuePath } from '../editor/values.ts';
@@ -437,18 +445,6 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
       if (at && from !== -1) move(from, at.slot > from ? at.slot - 1 : at.slot);
     },
   });
-  const drag = disabled
-    ? undefined
-    : (itemId: string) => ({
-        onStart: () => {
-          setDragged(itemId);
-        },
-        onEnd: () => {
-          setDragged(null);
-          setLanding(null);
-        },
-      });
-
   /** Moves an item to another kind; one that would remove content waits for a confirmation. */
   const changeTo = (index: number, to: FieldVariant, confirmed = false) => {
     const itemId = ids[index];
@@ -467,53 +463,6 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     announce(`Changed to ${to.label}. ${changeSummary(change)}`.trim());
     focusLater(rowButton(itemId));
   };
-  /** The kinds as menu items, each with its description: "Add below" and "Change to" open these. */
-  const kindItems = (prefix: string, except?: string): MenuItem[] =>
-    (kinds ?? [])
-      .filter((kind) => kind.value !== except)
-      .map((kind) => ({
-        id: `${prefix}:${kind.value}`,
-        label: kind.label,
-        ...(kind.description ? { description: kind.description } : {}),
-      }));
-  const actions = (index: number): MenuItem[] => {
-    const moves: MenuItem[] = [
-      { id: 'up', label: 'Move up', icon: 'move-up', isDisabled: disabled || index === 0 },
-      {
-        id: 'down',
-        label: 'Move down',
-        icon: 'move-down',
-        isDisabled: disabled || index === items.length - 1,
-      },
-    ];
-    const last: MenuItem[] = [
-      { id: 'duplicate', label: 'Duplicate', icon: 'duplicate', isDisabled: disabled || full },
-      { id: 'remove', label: 'Remove', icon: 'delete', isDanger: true, isDisabled: disabled },
-    ];
-    if (!kinds || !item) return [...moves, ...last];
-    const [only] = kinds;
-    const below: MenuItem =
-      kinds.length === 1 && only
-        ? { id: `below:${only.value}`, label: 'Add below', icon: 'add' }
-        : { id: 'below', label: 'Add below', icon: 'add', items: kindItems('below') };
-    const others = kindItems('change', variantFor(item, items[index] ?? null)?.value);
-    return [
-      ...moves,
-      { ...below, isDisabled: disabled || full },
-      ...(others.length > 0
-        ? [
-            {
-              id: 'change',
-              label: 'Change to',
-              icon: 'change-kind' as const,
-              isDisabled: disabled,
-              items: others,
-            },
-          ]
-        : []),
-      ...last,
-    ];
-  };
   const act = (index: number) => (action: string) => {
     if (action === 'up') move(index, index - 1);
     if (action === 'down') move(index, index + 1);
@@ -524,18 +473,25 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     const change = action.startsWith('change:') ? kindNamed(action.slice(7)) : undefined;
     if (change) changeTo(index, change);
   };
-  const itemMenu = (index: number, itemId: string, spoken: string) => (
-    <ItemMenu
-      id={`${id}-more-${itemId}`}
-      label={`Actions for ${spoken}`}
-      items={actions(index)}
-      onAction={act(index)}
-      isOpen={menuFor === itemId}
-      onOpenChange={(isOpen) => {
-        setMenuFor(isOpen ? itemId : null);
-      }}
-    />
-  );
+  // Rows are drawn again only when something they show changes, so they reach what the list
+  // does now through this, never through a function made when they were last drawn.
+  const now: ListActions = {
+    move,
+    act: (index, action) => {
+      act(index)(action);
+    },
+    toggle,
+    menu: setMenuFor,
+    dragStart: setDragged,
+    dragEnd: () => {
+      setDragged(null);
+      setLanding(null);
+    },
+  };
+  const actions = useRef(now);
+  useLayoutEffect(() => {
+    actions.current = now;
+  });
 
   const addLabel = `Add ${names.one}`;
   const allOpen = items.length > 0 && ids.every((itemId) => open.has(itemId));
@@ -561,6 +517,19 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
           // Several rows can share a kind ("Card grid"), so its words go into the menu's name.
           const spoken = kinds && detail ? `${name}, ${detail}` : name;
           if (!item) return null;
+          const menu: ItemMenuProps = {
+            id,
+            itemId,
+            index,
+            count: items.length,
+            spoken,
+            kinds,
+            kind: kinds ? variantFor(item, entry)?.value : undefined,
+            full,
+            disabled,
+            isOpen: menuFor === itemId,
+            actions,
+          };
           if (!asRows) {
             return (
               <li key={itemId} className="flex items-end gap-2">
@@ -572,7 +541,7 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
                     item="inline"
                   />
                 </div>
-                {itemMenu(index, itemId, spoken)}
+                <ItemMenu {...menu} />
               </li>
             );
           }
@@ -580,42 +549,18 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
           return (
             <li key={itemId}>
               <ItemRow
-                id={id}
-                itemId={itemId}
+                {...menu}
+                field={item}
+                at={at}
+                path={path}
                 name={name}
                 detail={detail}
                 problems={countUnder(editor.issues, at)}
                 notes={countUnder(editor.notes, at)}
                 image={isImageItem(item) ? imageSource(entry) : null}
-                headingLevel={path.length === 1 ? 3 : null}
-                isOpen={open.has(itemId)}
-                onOpenChange={(expanded) => {
-                  toggle(itemId, expanded);
-                }}
-                onKeyDown={(event) => {
-                  if (event.altKey && event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    move(index, index - 1);
-                  } else if (event.altKey && event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    move(index, index + 1);
-                  } else if (
-                    (event.shiftKey && event.key === 'F10') ||
-                    event.key === 'ContextMenu'
-                  ) {
-                    event.preventDefault();
-                    setMenuFor(itemId);
-                  } else {
-                    // React Aria stops a button's keys unless told otherwise, and ⌘S listens on the window.
-                    event.continuePropagation();
-                  }
-                }}
-                menu={itemMenu(index, itemId, spoken)}
-                drag={drag?.(itemId)}
-                editor={editor}
-              >
-                <Field field={item} path={[...path, index]} label={name} item="row" />
-              </ItemRow>
+                isExpanded={open.has(itemId)}
+                entryPath={editor.entryPath}
+              />
             </li>
           );
         })}
@@ -637,7 +582,7 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
                 {addLabel}
               </Button>
             }
-            items={kindItems('add')}
+            items={kindItems(kinds, 'add')}
             onAction={(action) => {
               const kind = kindNamed(action.slice(4));
               if (kind) insertAt(items.length, kind);
@@ -704,23 +649,105 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
   );
 }
 
-/** An item's "…": named for the item, so a list of them reads as "Actions for No second schema". */
-function ItemMenu(props: {
+/** What a list's rows can ask of it, as it is when they ask. */
+type ListActions = {
+  move: (from: number, to: number) => void;
+  act: (index: number, action: string) => void;
+  toggle: (itemId: string, expanded: boolean) => void;
+  /** Opens an item's menu, or closes the open one. */
+  menu: (itemId: string | null) => void;
+  dragStart: (itemId: string) => void;
+  dragEnd: () => void;
+};
+
+/** The kinds as menu items, each with its description: "Add below" and "Change to" open these. */
+function kindItems(kinds: readonly FieldVariant[], prefix: string, except?: string): MenuItem[] {
+  return kinds
+    .filter((kind) => kind.value !== except)
+    .map((kind) => ({
+      id: `${prefix}:${kind.value}`,
+      label: kind.label,
+      ...(kind.description ? { description: kind.description } : {}),
+    }));
+}
+
+type ItemMenuProps = {
+  /** The list's own id, and the item's. */
   id: string;
-  label: string;
-  items: MenuItem[];
-  onAction: (action: string) => void;
+  itemId: string;
+  index: number;
+  count: number;
+  /** The item's name, as its menu says it. */
+  spoken: string;
+  /** In a list of kinds, the kinds and the item's own. */
+  kinds: readonly FieldVariant[] | null;
+  kind: string | undefined;
+  full: boolean;
+  disabled: boolean;
   isOpen: boolean;
-  onOpenChange: (isOpen: boolean) => void;
-}) {
-  const { id, ...menu } = props;
+  actions: RefObject<ListActions>;
+};
+
+function menuItems(props: ItemMenuProps): MenuItem[] {
+  const { index, count, kinds, kind, full, disabled } = props;
+  const moves: MenuItem[] = [
+    { id: 'up', label: 'Move up', icon: 'move-up', isDisabled: disabled || index === 0 },
+    {
+      id: 'down',
+      label: 'Move down',
+      icon: 'move-down',
+      isDisabled: disabled || index === count - 1,
+    },
+  ];
+  const last: MenuItem[] = [
+    { id: 'duplicate', label: 'Duplicate', icon: 'duplicate', isDisabled: disabled || full },
+    { id: 'remove', label: 'Remove', icon: 'delete', isDanger: true, isDisabled: disabled },
+  ];
+  if (!kinds) return [...moves, ...last];
+  const [only] = kinds;
+  const below: MenuItem =
+    kinds.length === 1 && only
+      ? { id: `below:${only.value}`, label: 'Add below', icon: 'add' }
+      : { id: 'below', label: 'Add below', icon: 'add', items: kindItems(kinds, 'below') };
+  const others = kindItems(kinds, 'change', kind);
+  return [
+    ...moves,
+    { ...below, isDisabled: disabled || full },
+    ...(others.length > 0
+      ? [
+          {
+            id: 'change',
+            label: 'Change to',
+            icon: 'change-kind' as const,
+            isDisabled: disabled,
+            items: others,
+          },
+        ]
+      : []),
+    ...last,
+  ];
+}
+
+/** An item's "…": named for the item, so a list of them reads as "Actions for No second schema". */
+const ItemMenu = memo(function ItemMenu(props: ItemMenuProps) {
+  const { id, itemId, index, spoken, isOpen, actions } = props;
   // The kit's "…" button takes no id, so the wrapper carries one to find it by.
   return (
-    <span id={id} className="flex shrink-0">
-      <Menu {...menu} />
+    <span id={`${id}-more-${itemId}`} className="flex shrink-0">
+      <Menu
+        label={`Actions for ${spoken}`}
+        items={menuItems(props)}
+        onAction={(action) => {
+          actions.current.act(index, action);
+        }}
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          actions.current.menu(open ? itemId : null);
+        }}
+      />
     </span>
   );
-}
+});
 
 function RowThumbnail({ src, entryPath }: { src: string; entryPath: string }) {
   const url = useFileUrl(src ? resolveMediaPath(src, entryPath) : null);
@@ -735,14 +762,35 @@ function RowThumbnail({ src, entryPath }: { src: string; entryPath: string }) {
  * A row's drag handle, for the pointer only: no Tab stop, and hidden from
  * screen readers, which move items with Alt+↑/↓ and the "…" menu. Those say
  * where the item lands; a drag mode would only add a stop to every row.
+ *
+ * The drag is set up here and not in the row: React Aria draws whatever uses
+ * it again at the first key after a click, which was every row in the entry.
  */
 function DragHandle({
-  dragProps,
+  itemId,
   header,
+  actions,
+  onDragging,
 }: {
-  dragProps: ReturnType<typeof useDrag>['dragProps'];
+  itemId: string;
   header: RefObject<HTMLDivElement | null>;
+  actions: RefObject<ListActions>;
+  onDragging: (dragging: boolean) => void;
 }) {
+  const { dragProps } = useDrag({
+    // No drag button: the keyboard moves items with Alt+↑/↓ and the menu instead.
+    hasDragButton: true,
+    getItems: () => [{ [DRAG_TYPE]: itemId }],
+    getAllowedDropOperations: () => ['move'],
+    onDragStart: () => {
+      onDragging(true);
+      actions.current.dragStart(itemId);
+    },
+    onDragEnd: () => {
+      onDragging(false);
+      actions.current.dragEnd();
+    },
+  });
   return (
     <span
       {...dragProps}
@@ -762,56 +810,58 @@ function DragHandle({
   );
 }
 
-/** One item: a row that names it and opens in place, with its "…" menu beside it. */
-function ItemRow({
-  id,
-  itemId,
-  name,
-  detail,
-  problems,
-  notes,
-  image,
-  headingLevel,
-  isOpen,
-  onOpenChange,
-  onKeyDown,
-  menu,
-  drag,
-  editor,
-  children,
-}: {
-  id: string;
-  itemId: string;
+type ItemRowProps = ItemMenuProps & {
+  /** The item's field, the list's path, and the item's own path as a key. */
+  field: FieldModel;
+  path: ValuePath;
+  at: string;
   name: string;
   detail: string;
   problems: number;
   notes: number;
   image: string | null;
-  headingLevel: 3 | null;
-  isOpen: boolean;
-  onOpenChange: (expanded: boolean) => void;
-  onKeyDown: (event: KeyboardEvent) => void;
-  menu: ReactNode;
-  /** Its handle's start and end; none while the list can't change. */
-  drag: { onStart: () => void; onEnd: () => void } | undefined;
-  editor: EditorState;
-  children: ReactNode;
-}) {
+  isExpanded: boolean;
+  entryPath: string;
+};
+
+/** Everything a row shows. Its list's path is written anew on each render, and `at` says the same. */
+function sameRow(before: ItemRowProps, after: ItemRowProps): boolean {
+  return (Object.keys(after) as (keyof ItemRowProps)[]).every(
+    (key) => key === 'path' || before[key] === after[key],
+  );
+}
+
+/**
+ * One item: a row that names it and opens in place, with its "…" menu beside
+ * it. Its fields read their own values, so typing in one draws a row again
+ * only when the row's own words change.
+ */
+const ItemRow = memo(function ItemRow(props: ItemRowProps) {
+  const { field, path, at, name, detail, problems, notes, image, isExpanded, entryPath, ...menu } =
+    props;
+  const { id, itemId, index, disabled, actions } = menu;
+  const headingLevel = path.length === 1 ? 3 : null;
   const header = useRef<HTMLDivElement>(null);
-  const { dragProps, isDragging } = useDrag({
-    isDisabled: !drag,
-    // No drag button: the keyboard moves items with Alt+↑/↓ and the menu instead.
-    hasDragButton: true,
-    getItems: () => [{ [DRAG_TYPE]: itemId }],
-    getAllowedDropOperations: () => ['move'],
-    onDragStart: () => drag?.onStart(),
-    onDragEnd: () => drag?.onEnd(),
-  });
+  const [isDragging, setDragging] = useState(false);
   const trigger = (
     <RACButton
       slot="trigger"
       id={`${id}-row-${itemId}`}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.altKey && event.key === 'ArrowUp') {
+          event.preventDefault();
+          actions.current.move(index, index - 1);
+        } else if (event.altKey && event.key === 'ArrowDown') {
+          event.preventDefault();
+          actions.current.move(index, index + 1);
+        } else if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+          event.preventDefault();
+          actions.current.menu(itemId);
+        } else {
+          // React Aria stops a button's keys unless told otherwise, and ⌘S listens on the window.
+          event.continuePropagation();
+        }
+      }}
       className={cx(
         'flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md py-1 pl-2 text-left text-body text-content',
         focusRing,
@@ -819,7 +869,7 @@ function ItemRow({
     >
       {/* Turned at once: a transition here would hold back React Aria's focus moves. */}
       <Chevron className="shrink-0 -rotate-90 group-data-[expanded]:rotate-0" />
-      {image !== null && <RowThumbnail src={image} entryPath={editor.entryPath} />}
+      {image !== null && <RowThumbnail src={image} entryPath={entryPath} />}
       {/* The name wins the room; the detail takes what's left. */}
       <span className="max-w-2/3 min-w-0 shrink-0 truncate">{name}</span>
       {/* Spoken as "No second schema, 3 points": the parts are apart on screen, not in words. */}
@@ -843,8 +893,10 @@ function ItemRow({
   return (
     <Disclosure
       id={itemId}
-      isExpanded={isOpen}
-      onExpandedChange={onOpenChange}
+      isExpanded={isExpanded}
+      onExpandedChange={(expanded) => {
+        actions.current.toggle(itemId, expanded);
+      }}
       className={cx(
         'group rounded-md border border-border bg-surface-raised',
         isDragging && 'opacity-50',
@@ -858,10 +910,12 @@ function ItemRow({
         ref={header}
         className={cx(
           'flex items-center gap-1 rounded-md bg-surface-raised pr-1',
-          !isOpen && 'hover:bg-surface-sunken',
+          !isExpanded && 'hover:bg-surface-sunken',
         )}
       >
-        {drag && <DragHandle dragProps={dragProps} header={header} />}
+        {!disabled && (
+          <DragHandle itemId={itemId} header={header} actions={actions} onDragging={setDragging} />
+        )}
         {headingLevel ? (
           <Heading level={headingLevel} className="m-0 min-w-0 flex-1">
             {trigger}
@@ -869,13 +923,13 @@ function ItemRow({
         ) : (
           <div className="min-w-0 flex-1">{trigger}</div>
         )}
-        {menu}
+        <ItemMenu {...menu} />
       </div>
       <DisclosurePanel>
         <div id={`${id}-panel-${itemId}`} className="border-t border-border px-4 pt-3 pb-4">
-          {children}
+          <Field field={field} path={[...path, index]} label={name} item="row" />
         </div>
       </DisclosurePanel>
     </Disclosure>
   );
-}
+}, sameRow);

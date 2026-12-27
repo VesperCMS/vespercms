@@ -3,7 +3,7 @@ import type { EntryDocument, SaveRequest, WidgetProps } from '@vespercms/core';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { userEvent } from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoViolations, fakeApi, renderStudio } from '../test/helpers.tsx';
 
 afterEach(() => {
@@ -78,6 +78,31 @@ describe('custom widgets', () => {
     expect(await screen.findByText(/The “store-hours” control couldn’t load/)).toBeInTheDocument();
     // The list editor the field's type implies.
     expect(screen.getByRole('button', { name: 'Add hour' })).toBeInTheDocument();
+  });
+});
+
+describe('typing', () => {
+  it('draws again only the field typed in, never the rest of the entry', async () => {
+    const drawn = vi.fn();
+    const Counted = (props: WidgetProps<Row[]>) => {
+      drawn();
+      return <FirstDays {...props} />;
+    };
+    renderStudio('#/c/locations/e/main-campus', {
+      api: fakeApi({ documents: { 'locations/main-campus': mainCampus } }),
+      widgets: { 'store-hours': () => Promise.resolve({ default: Counted }) },
+    });
+    const user = userEvent.setup();
+    const days = await screen.findByRole('textbox', { name: 'Hours (optional)' });
+    const before = drawn.mock.calls.length;
+    const address = screen.getByRole('textbox', { name: /^Address/ });
+    await user.type(address, ', Suite 4');
+    expect(address).toHaveValue('100 College Drive, Suite 4');
+    expect(drawn).toHaveBeenCalledTimes(before);
+    // And its own keys still reach it.
+    await user.type(days, '!');
+    expect(days).toHaveValue('Mon–Fri!');
+    expect(drawn.mock.calls.length).toBeGreaterThan(before);
   });
 });
 

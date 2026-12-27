@@ -31,6 +31,11 @@ export type StudioOptions = {
    * first use: Zod stays out of the studio's first load.
    */
   loadMdxProps?: () => Promise<Record<string, unknown>>;
+  /**
+   * The site's pages can be shown beside the editor and clicked to edit
+   * (spec §6.12): `astro dev`, where the site is on this same origin.
+   */
+  preview?: boolean;
   /** Shown in the top bar and the page title. */
   siteName?: string;
   /** The site's home page, for "View site". */

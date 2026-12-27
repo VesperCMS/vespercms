@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { defineMiddleware } from 'astro:middleware';
+import { overlayUrl } from 'virtual:vesper/page';
+import { dropMarks, marksToComments } from './preview-html.ts';
+import { preview, type PreviewStore } from './preview-marks.ts';
 
 /*
  * Dev only: which entries does this page read? (spec §6.10.) The
@@ -7,6 +10,9 @@ import { defineMiddleware } from 'astro:middleware';
  * this middleware opens for the request, and the list is added to the page
  * for the dev toolbar's "Edit this page". Production builds never include
  * this middleware, and `vesper:content` is plain `astro:content` there.
+ *
+ * A page rendered for the studio's preview also gets its marks turned into
+ * comments, and the script that makes them clickable (spec §6.12).
  */
 
 /** `shown`: rendered or fetched by ID. `listed`: part of a collection the page reads. */
@@ -44,22 +50,45 @@ const storage = (registry[KEY] ??= new AsyncLocalStorage<Map<string, PageEntry>>
 
 export const onRequest = defineMiddleware(async (context, next) => {
   if (context.request.method !== 'GET') return next();
+  const forPreview = preview.storage.getStore();
   const entries = new Map<string, PageEntry>();
   // Rendering streams, so the page is read inside the store's context too.
-  const result = await storage.run(entries, async () => {
-    const response = await next();
-    const type = response.headers.get('content-type') ?? '';
-    if (!type.includes('text/html')) return { response, html: null };
-    return { response, html: await response.text() };
-  });
+  const draw = () =>
+    storage.run(entries, async () => {
+      const response = await next();
+      const type = response.headers.get('content-type') ?? '';
+      if (!type.includes('text/html')) return { response, html: null };
+      return { response, html: await response.text() };
+    });
+  let result;
+  try {
+    result = await draw();
+  } catch (error) {
+    // A page whose own code can't take marked text (a string field it parses)
+    // is drawn again without marks: it can't be clicked, but it's shown.
+    if (!forPreview || forPreview.fields.length === 0) throw error;
+    forPreview.paused = true;
+    forPreview.fields = [];
+    entries.clear();
+    result = await draw();
+  }
   if (result.html === null) return result.response;
 
   const list = JSON.stringify([...entries.values()]).replaceAll('<', '\\u003c');
   const tag = `${scheduleNote([...entries.values()])}<script type="application/json" id="vesper-page-entries">${list}</script>`;
-  const html = result.html.includes('</body>')
-    ? result.html.replace('</body>', `${tag}</body>`)
-    : result.html + tag;
+  // Outside a preview there are none, but for text getStaticPaths took out of an entry during one.
+  const page = forPreview ? marksToComments(result.html) : dropMarks(result.html);
+  const end = forPreview ? tag + previewScript(forPreview) : tag;
+  // A function, so `$` in the page's data isn't read as a replacement pattern.
+  const html = page.includes('</body>')
+    ? page.replace('</body>', () => `${end}</body>`)
+    : page + end;
   const headers = new Headers(result.response.headers);
   headers.delete('content-length');
   return new Response(html, { status: result.response.status, headers });
 });
+
+function previewScript(store: PreviewStore): string {
+  const data = JSON.stringify({ fields: store.fields, unmarked: store.paused });
+  return `<script type="application/json" id="vesper-preview-fields">${data.replaceAll('<', '\\u003c')}</script><script type="module" src="${overlayUrl}"></script>`;
+}

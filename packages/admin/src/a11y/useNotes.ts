@@ -1,9 +1,10 @@
-import type {
-  A11yNote,
-  BodyFormat,
-  CollectionManifest,
-  DataObject,
-  Manifest,
+import {
+  deepEqual,
+  type A11yNote,
+  type BodyFormat,
+  type CollectionManifest,
+  type DataObject,
+  type Manifest,
 } from '@vespercms/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { a11yChecker } from './run.ts';
@@ -47,8 +48,10 @@ export function useEntryNotes(options: {
     let live = true;
     const timer = setTimeout(() => {
       void load().then((check) => {
-        if (live)
-          setFound(check(collection, { values, ...(body !== undefined ? { body } : {}), format }));
+        if (!live) return;
+        const next = check(collection, { values, ...(body !== undefined ? { body } : {}), format });
+        // The same notes stay the same list, so a pause in typing draws nothing again.
+        setFound((now) => (deepEqual(now.notes, next.notes) ? now : next));
       });
     }, 300);
     return () => {

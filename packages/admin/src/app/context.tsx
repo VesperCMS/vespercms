@@ -15,6 +15,8 @@ export type Studio = {
   loadMdxProps: () => Promise<Readonly<Record<string, unknown>>>;
   siteName: string;
   siteUrl: string | undefined;
+  /** The site's pages can be shown beside the editor (spec §6.12). Absent, so is the Preview button. */
+  preview?: boolean;
   collection: (name: string) => CollectionManifest | undefined;
   /** The signed-in editor, in GitHub mode or the cloud. */
   account?: Account;
