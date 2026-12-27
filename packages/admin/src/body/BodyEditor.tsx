@@ -96,7 +96,7 @@ import { useFileUrl } from '../app/file-url.tsx';
 import { bodyChecks } from './checks.ts';
 import { BodyUiContext, type BodyUi } from './ui.ts';
 import { TableView } from './TableView.tsx';
-import { CardView, ContainerView, InlineView, SourceView } from './views.tsx';
+import { CardView, ContainerView, ImageView, InlineView, SourceView } from './views.tsx';
 
 export type BodyEditorProps = {
   /** The body text, LF line endings, without the line breaks after the frontmatter. */
@@ -300,6 +300,11 @@ const ReactCard = VesperCard.extend({
 const ReactInline = VesperInline.extend({
   addNodeView() {
     return ReactNodeViewRenderer(InlineView, { as: 'span' });
+  },
+});
+const ReactImage = Image.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageView, { as: 'span' });
   },
 });
 const ReactTable = VesperTable.extend({
@@ -524,7 +529,7 @@ function WritingView({
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
       }),
       LineBreak,
-      Image.configure({ inline: true }),
+      ReactImage.configure({ inline: true }),
       Markdown,
       BlockIndex,
       ReactSourceBlock,

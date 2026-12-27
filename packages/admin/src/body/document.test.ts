@@ -107,6 +107,21 @@ describe('the body document', () => {
     ]);
   });
 
+  it('keeps a picture on its own line in a paragraph, so text can go beside it', () => {
+    const body = '![A pier](./pier.jpg)\n\n- ![](./boat.jpg)\n- two\n\n> ![](./gull.jpg)\n';
+    const { built, save, editor: e } = open(body);
+    expect(built.doc.content?.map((n) => n.type)).toEqual([
+      'paragraph',
+      'bulletList',
+      'blockquote',
+    ]);
+    e.state.doc.check();
+    expect(save()).toBe(body);
+    const pier = find(e, 'image', ({ src }) => src === './pier.jpg');
+    e.commands.insertContentAt(pier + 1, ' At dawn.');
+    expect(save()).toBe(body.replace('pier.jpg)', 'pier.jpg) At dawn.'));
+  });
+
   it('writes back every byte when nothing changed', () => {
     const { save } = open(BODY);
     expect(save()).toBe(BODY);
