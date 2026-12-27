@@ -10,12 +10,14 @@
 
 - 33fd397: `vesper agents` no longer tells agents that the studio is at `/admin`.
 - a3d67d1: `getBuildTime()` from `vesper:content` returns the moment the build is built as (`VESPER_BUILD_TIME`, or when the build started), the one its scheduled entries are filtered by, so a page that lists upcoming events agrees with them. In `astro dev` it's the current time.
+- In the preview, a click in a Markdoc body opens it at the paragraph, list item or tag under the pointer rather than at the top, and text that ends in punctuation ("Book Club!") changes on the page as you type. In `astro dev`, the studio no longer reloads the first time it loads a site's custom widgets.
 - 8d0676c: In `astro dev`, an entry's Preview button shows the site's own page beside its form. Click text or a picture on the page to open its field; plain text changes on the page as you type, and the rest once you save. It works with pages that read their content through `vesper:content`, with no change to their templates, and nothing of it is in a build.
 - c450b3d: `vesper deploy init --nightly` also builds the site every night at 00:07 in `vesper.config.ts`'s `timeZone`, whatever is scheduled, for pages that show the day's events or hours. A daily check (`--rebuild-every 1440`) now runs at that time in that zone too, rather than at midnight UTC.
 - 76cf075: A redirect to a file, such as `/files/agenda.pdf`, no longer gets the site's trailing slash, which made it a 404 with `trailingSlash: 'always'`. A file in `public/` also counts as somewhere a redirect can lead, so the build and the Redirects screen stop saying it "isn't a page on this site".
 - 5d7414f: `fields.select()` is typed by its values, as `fields.icon()` is: `fields.select({ news: 'News', events: 'Events' })` reads as `'news' | 'events'`, not `string`.
 - 0267df4: A custom widget can read the site's other content, and never change it: `content.getCollection(name)` and `content.getEntry(name, id)` in its props give entries as `{ id, collection, data }`, as the studio's lists show them to the editor, with dates as `Date`s. `WidgetContent` and `WidgetEntry` are exported beside `WidgetProps`.
 - 58f9546: Custom widgets work in `astro dev` on the first visit: Vite now bundles React's development JSX runtime up front, where it used to find it late and bundle a second React, so the widget's hooks failed and the studio showed plain fields.
+- Updated dependencies
 - Updated dependencies [8d0676c]
 - Updated dependencies [5bcf33b]
 - Updated dependencies [76cf075]

@@ -8,6 +8,7 @@
 
 ### Patch Changes
 
+- In the preview, a click in a Markdoc body opens it at the paragraph, list item or tag under the pointer rather than at the top, and text that ends in punctuation ("Book Club!") changes on the page as you type. In `astro dev`, the studio no longer reloads the first time it loads a site's custom widgets.
 - 8d0676c: In `astro dev`, an entry's Preview button shows the site's own page beside its form. Click text or a picture on the page to open its field; plain text changes on the page as you type, and the rest once you save. It works with pages that read their content through `vesper:content`, with no change to their templates, and nothing of it is in a build.
 - 0267df4: A custom widget can read the site's other content, and never change it: `content.getCollection(name)` and `content.getEntry(name, id)` in its props give entries as `{ id, collection, data }`, as the studio's lists show them to the editor, with dates as `Date`s. `WidgetContent` and `WidgetEntry` are exported beside `WidgetProps`.
 - 26b63fa: A custom widget that hands back a date as text, such as `2026-11-24`, for a field whose schema is a date now saves it as the date control does, `date: 2026-11-24`, instead of as quoted text. A date the file keeps as quoted text stays text.

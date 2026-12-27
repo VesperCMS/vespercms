@@ -12,11 +12,12 @@ import { keys } from './keys.ts';
 const site = fileURLToPath(new URL('../.studio-site/', import.meta.url));
 const ACADEMICS = 'src/content/pages/academics/index.md';
 const STRICT = 'src/pages/strict.astro';
+const DOC = 'src/content/docs/getting-started.mdoc';
 const before = new Map<string, Buffer | null>();
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.beforeEach(() => {
-  for (const path of [ACADEMICS, STRICT])
+  for (const path of [ACADEMICS, STRICT, DOC])
     before.set(path, existsSync(site + path) ? readFileSync(site + path) : null);
 });
 test.afterEach(() => {
@@ -78,6 +79,57 @@ test('a paragraph opens the body there, and a link’s text opens the page it na
   await expect(page).toHaveURL(/#\/c\/pages\/e\/academics%2Fnursing$/);
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
   await expect(frameOf(page).getByRole('heading', { level: 1 })).toHaveText('Academics');
+});
+
+test('in Markdoc, a click goes to the paragraph or tag under it, not the top of the body', async ({
+  page,
+}) => {
+  await page.goto('/admin/#/c/docs/e/getting-started');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const frame = frameOf(page);
+  await expect(frame.getByRole('button', { name: /^Edit Body/ })).toBeAttached();
+  // Markdoc draws the whole body inside one <article>.
+  const paragraph = frame.getByText('Run one command in your Astro project');
+  const outline = frame.locator('vesper-preview-overlay .box');
+  const cursorIn = () =>
+    page.evaluate(() => {
+      const at = window.getSelection()?.anchorNode;
+      return (at instanceof Element ? at : at?.parentElement)?.closest('p, li, h2')?.textContent;
+    });
+  await paragraph.hover();
+  const [around, words] = [await outline.boundingBox(), await paragraph.boundingBox()];
+  expect(around?.height).toBeLessThan((words?.height ?? 0) + 20);
+  await paragraph.click();
+  await expect(page.locator('#entry-body')).toBeFocused();
+  await expect.poll(cursorIn).toContain('Run one command');
+  await frame.getByText('Astro 6 or 7').click();
+  await expect.poll(cursorIn).toContain('Astro 6 or 7');
+});
+
+test('text that ends in punctuation is outlined whole and still changes as it’s typed', async ({
+  page,
+}) => {
+  writeFileSync(
+    site + ACADEMICS,
+    readFileSync(site + ACADEMICS, 'utf8').replace(/^title: .*$/m, 'title: Learn with us!'),
+  );
+  await page.goto('/admin/#/c/pages/e/academics');
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const heading = frameOf(page).getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Learn with us!');
+  await expect(
+    frameOf(page).getByRole('button', { name: 'Edit Title: Learn with us' }).first(),
+  ).toBeAttached();
+  // Its far end is past the words, and still the heading's own.
+  const size = await heading.boundingBox();
+  await heading.click({ position: { x: (size?.width ?? 0) - 5, y: 5 } });
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await expect(title).toBeFocused();
+  await title.press('End');
+  await title.pressSequentially(' Today');
+  await expect(heading).toHaveText('Learn with us! Today');
+  await title.fill('Learn with us?');
+  await expect(heading).toHaveText('Learn with us?');
 });
 
 test('by keyboard: each place has a button; and with clicking off, links work', async ({

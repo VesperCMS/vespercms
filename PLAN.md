@@ -120,7 +120,8 @@ Started 2026-12-22 at Jeremy's request, ahead of its phase, to test the hard par
 - Pages rendered outside Node (Astro's Cloudflare adapter in dev) show, but probably can't be clicked: not tried.
 
 **Next, each Jeremy's call:**
-- [ ] Try it on a real site in `astro dev`: wcpl.net, washcofair.com or thosegeeks.com.
+- [x] Try it on a real site in `astro dev`: wcpl.net, on a copy (2026-12-27). No template changed, and 111 pages drew the same in the preview as on the site. Of the main text on 14 sample pages, 97% opened a field, and 93% opened the entry that holds it. Recurring events had 29%, since most of their text is dates. A key took about 15 ms. Three bugs found and fixed: clicks in a Markdoc body, text ending in punctuation, and the studio reloading when custom widgets first load.
+- [ ] Whether a click on a date or on opening hours opens its schedule or branch. On /hours/ only 42% of the text opened the entry that holds it, because the `hours` tag draws branches and a click there opens the page's body.
 - [ ] Where a hosted preview runs: a container the cloud starts (which amends D9 and D17), or a second deployment on the customer's host (spec §6.11). A trial of one site in a container would give its starting time, speed and cost.
 - [ ] A way to turn marking off for one field, and one to name what can't be marked, if real sites need them.
 - [ ] The docs, once it's settled.
