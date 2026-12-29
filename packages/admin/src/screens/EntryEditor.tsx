@@ -23,6 +23,7 @@ import {
   type PageTreeNode,
   type Review,
   type SaveRequest,
+  type SaveResponse,
 } from '@vespercms/core';
 import {
   Button,
@@ -62,6 +63,7 @@ import { entriesChanged, onEntriesRewritten } from '../app/entries-changed.ts';
 import { hasUnsavedChanges, hrefFor, navigate, setLeaveGuard } from '../app/router.ts';
 import { Screen, useMeasure } from '../app/Screen.tsx';
 import { arrangeFields } from '../editor/arrange.ts';
+import { ClashNotice, listed, someone } from '../editor/ClashNotice.tsx';
 import { copiedValues } from '../editor/copy.ts';
 import {
   EditorContext,
@@ -71,6 +73,14 @@ import {
   type EditorState,
 } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
+import {
+  formStateOf,
+  reconcile,
+  type Clash,
+  type FormState,
+  type Reconciled,
+  type StartedFrom,
+} from '../editor/reconcile.ts';
 import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
 import { issuePlace, issueTarget } from '../editor/target.ts';
 import {
@@ -99,6 +109,7 @@ import {
   keptChanges,
   keptKey,
   useEntryDraft,
+  type KeptChanges,
 } from '../cloud/editor.tsx';
 import { NotesDrawer, notesCount, type NoteGroup } from '../a11y/NotesDrawer.tsx';
 
@@ -184,7 +195,6 @@ export function EntryEditor({
   );
 }
 
-type Saved = { values: DataObject; body: string; raw: string };
 type Notice =
   | { kind: 'saved'; at: Date; reformatted: boolean }
   | { kind: 'conflict' | 'error' | 'expired'; text: string }
@@ -233,27 +243,45 @@ function EntryForm({
   // without those leading line breaks, and saves add them back.
   const bodyPrefix = /^(?:\r?\n)+/.exec(doc?.body ?? '')?.[0] ?? '';
   const bodyEol = lineEndings(doc?.body ?? '').dominant;
-  const initial = useMemo<Saved>(
-    () => ({
-      values: doc
-        ? copy
-          ? copiedValues(collection, decodeData(doc.data))
-          : decodeData(doc.data)
-        : initialValues(collection.fields),
-      body: (doc?.body ?? '').slice(bodyPrefix.length).replace(/\r\n/g, '\n'),
-      raw: (doc?.rawFrontmatter ?? '').replace(/^\r?\n/, ''),
-    }),
-    [doc, copy, collection, bodyPrefix.length],
-  );
+  const initial = useMemo<FormState>(() => {
+    if (!doc) return { values: initialValues(collection.fields), body: '', raw: '' };
+    const form = formStateOf(doc);
+    return copy ? { ...form, values: copiedValues(collection, form.values) } : form;
+  }, [doc, copy, collection]);
 
   /** Where unsaved changes are kept: by entry, with a copy apart from its original and from new entries. */
   const keptId = copy && doc ? `${doc.id}\ncopy` : (entry?.id ?? null);
   // Changes kept across a sign-in that expired mid-edit, put back once.
   const [kept] = useState(() => takeKept(collection.name, keptId));
-  const [values, setValues] = useState<DataObject>(kept?.values ?? initial.values);
-  const [body, setBody] = useState(kept?.body ?? initial.body);
-  const [raw, setRaw] = useState(kept?.raw ?? initial.raw);
-  const [saved, setSaved] = useState<Saved>(initial);
+  // If someone else changed the entry meanwhile, the two are put together, never one over the other.
+  const [opened] = useState(() => (kept && entry ? putBack(collection, entry, kept) : null));
+  const start = opened?.form ?? kept ?? initial;
+  const [values, setValues] = useState<DataObject>(start.values);
+  const [body, setBody] = useState(start.body);
+  const [raw, setRaw] = useState(start.raw);
+  const [saved, setSaved] = useState<FormState>(initial);
+  /**
+   * What someone else and this editor both changed. Saving waits until each
+   * is settled. `from` is what the edits began from before the two met: a copy
+   * kept on this device goes by it, so a reload asks again rather than
+   * forgetting there was a choice.
+   */
+  const [clash, setClash] = useState<{
+    items: Clash[];
+    by: string | undefined;
+    from: StartedFrom;
+  } | null>(
+    opened && kept?.from && opened.clashes.length > 0
+      ? { items: opened.clashes, by: undefined, from: kept.from }
+      : null,
+  );
+  const clashHeading = useRef<HTMLHeadingElement>(null);
+  /** Someone else's changes that are now in the form, in words. */
+  const [merged, setMerged] = useState<string | null>(null);
+  /** Bumped by field when a value comes from someone else: some widgets keep their own text. */
+  const [redraws, setRedraws] = useState<Record<string, number>>({});
+  /** Where the cursor was in a field about to be drawn again. */
+  const cursor = useRef<{ id: string; start: number | null; end: number | null } | null>(null);
   const [version, setVersion] = useState<string | null>(entry?.version ?? null);
   const [entryId, setEntryId] = useState<string | null>(entry?.id ?? null);
   const [saving, setSaving] = useState(false);
@@ -289,6 +317,23 @@ function EntryForm({
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty]);
+  /** The form as it is now, for a save that finds someone else's changes while the editor types on. */
+  const formRef = useRef<FormState>({ values, body, raw });
+  useLayoutEffect(() => {
+    formRef.current = { values, body, raw };
+  }, [values, body, raw]);
+  useLayoutEffect(() => {
+    const at = cursor.current;
+    cursor.current = null;
+    const element = at && document.getElementById(at.id);
+    if (!at || !element || element === document.activeElement) return;
+    element.focus();
+    if (
+      at.start !== null &&
+      (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
+    )
+      element.setSelectionRange(at.start, at.end);
+  }, [redraws]);
 
   const arranged = useMemo(() => arrangeFields(collection), [collection]);
   // As local mode has always had it; the cloud's draft lookups use `filePath`.
@@ -474,6 +519,60 @@ function EntryForm({
   );
 
   /**
+   * Puts someone else's version of the entry together with this form, and says
+   * whether it can be saved: not while something both changed is unsettled.
+   */
+  const meet = useCallback(
+    (found: Reconciled, from: StartedFrom, theirVersion: string) => {
+      const active = document.activeElement;
+      if (active?.id) {
+        // Reading the selection of an email or number field throws or gives null.
+        const text = active instanceof HTMLTextAreaElement || isTextInput(active) ? active : null;
+        cursor.current = {
+          id: active.id,
+          start: text?.selectionStart ?? null,
+          end: text?.selectionEnd ?? null,
+        };
+      }
+      formRef.current = found.form;
+      setValues(found.form.values);
+      setBody(found.form.body);
+      setRaw(found.form.raw);
+      setSaved(found.saved);
+      setVersion(theirVersion);
+      const keys = [...found.taken.fields, ...(found.taken.body ? [''] : [])];
+      if (keys.length > 0) {
+        setRedraws((now) => ({
+          ...now,
+          ...Object.fromEntries(keys.map((key) => [key, (now[key] ?? 0) + 1])),
+        }));
+      }
+      // The latest draft names who saved it; a change published elsewhere names nobody here.
+      const last = cloud?.drafts.draftOf(pathRef.current ?? filePath)?.updatedBy;
+      const by = !last
+        ? undefined
+        : last.id === cloud.user.id
+          ? 'You, in another window,'
+          : last.name;
+      const names = [
+        ...found.taken.fields.map(
+          (key) => (collection.fields ?? []).find((field) => keyOf(field) === key)?.label ?? key,
+        ),
+        ...(found.taken.body ? ['Body'] : []),
+        ...(found.taken.raw ? ['Frontmatter'] : []),
+      ];
+      setMerged(
+        names.length > 0
+          ? `${someone(by)} changed ${listed(names)} while you were editing. That’s in the form now, with your own changes.`
+          : null,
+      );
+      setClash(found.clashes.length > 0 ? { items: found.clashes, by, from } : null);
+      return found.clashes.length === 0;
+    },
+    [cloud, collection.fields, filePath],
+  );
+
+  /**
    * Saves the entry, and says whether it was. In the cloud a save is a
    * draft: `auto` is the save a moment after typing stops, which is quiet
    * about problems (the status names them) and tries again while the cloud
@@ -490,8 +589,11 @@ function EntryForm({
       /** Values to save in place of the form's, set in the same step (a schedule's times). */
       override?: DataObject;
     } = {}) => {
-      const current = override ?? values;
       if (!editable || saving) return false;
+      if (clash) {
+        if (!auto) clashHeading.current?.focus();
+        return false;
+      }
       setSaving(true);
       if (!auto) setNotice(null);
       // The publish gate, on the values as they are now (spec §6.18). Where Save
@@ -510,37 +612,65 @@ function EntryForm({
         return false;
       }
       setGateRefused(false);
-      const bodyChanged = body !== saved.body;
-      // A body the site couldn't be built with isn't saved (spec §6.5.1).
-      if (isContent && (bodyChanged || isNew)) {
-        const found = await checks.validate(body);
-        setBodyIssues(found);
-        if (found.some((issue) => issue.level === 'error')) {
-          if (auto) setDraftBlocked(true);
-          else setRefusals((n) => n + 1);
-          setSaving(false);
-          return false;
+      /** What's being saved, and the saved entry it changes: both move on if someone else got there first. */
+      let sent: FormState = { values: override ?? values, body, raw };
+      let from = saved;
+      let fromVersion = version;
+      const send = async (): Promise<SaveResponse | 'body'> => {
+        const bodyChanged = sent.body !== from.body;
+        // A body the site couldn't be built with isn't saved (spec §6.5.1).
+        if (isContent && (bodyChanged || isNew)) {
+          const found = await checks.validate(sent.body);
+          setBodyIssues(found);
+          if (found.some((issue) => issue.level === 'error')) return 'body';
         }
-      }
-      const request: SaveRequest = {
-        collection: collection.name,
-        id: entryId ?? '',
-        version,
-        ...(sourceOnly
-          ? { rawFrontmatter: `\n${raw.endsWith('\n') ? raw : `${raw}\n`}` }
-          : { data: encodeValue(current) }),
-        ...(isContent && (bodyChanged || isNew)
-          ? { body: bodyPrefix + (bodyEol === '\r\n' ? body.replace(/\n/g, '\r\n') : body) }
-          : {}),
-        ...(isNew && parent !== undefined ? { parent } : {}),
-        ...(copy && doc && version === null ? { copyOf: { id: doc.id } } : {}),
+        const request: SaveRequest = {
+          collection: collection.name,
+          id: entryId ?? '',
+          version: fromVersion,
+          ...(sourceOnly
+            ? { rawFrontmatter: `\n${sent.raw.endsWith('\n') ? sent.raw : `${sent.raw}\n`}` }
+            : { data: encodeValue(sent.values) }),
+          ...(isContent && (bodyChanged || isNew)
+            ? {
+                body:
+                  bodyPrefix + (bodyEol === '\r\n' ? sent.body.replace(/\n/g, '\r\n') : sent.body),
+              }
+            : {}),
+          ...(isNew && parent !== undefined ? { parent } : {}),
+          ...(copy && doc && fromVersion === null ? { copyOf: { id: doc.id } } : {}),
+        };
+        return api.saveEntry(request);
       };
       try {
-        const result = await api.saveEntry(request);
+        let result = await send();
+        // Someone else saved it since: their changes and these are put together
+        // and saved, a few times over at most, or the editor is asked.
+        for (let tries = 0; tries < 3; tries++) {
+          if (result === 'body' || result.ok || result.reason !== 'conflict') break;
+          if (!entryId || !fromVersion) break;
+          const latest = await api.readEntry(collection.name, entryId).catch((error: unknown) => {
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          });
+          // Gone, or no longer edited the same way: the notice says what to do.
+          if (latest?.status !== status || latest.version === fromVersion) break;
+          const began = { version: fromVersion, saved: from };
+          const found = reconcile(collection.fields ?? [], from, formRef.current, latest);
+          if (!meet(found, began, latest.version)) return false;
+          sent = found.form;
+          from = found.saved;
+          fromVersion = latest.version;
+          result = await send();
+        }
         setOffline(false);
+        if (result === 'body') {
+          if (auto) setDraftBlocked(true);
+          else setRefusals((n) => n + 1);
+          return false;
+        }
         if (result.ok) {
-          const snapshot = { values: current, body, raw };
-          setSaved(snapshot);
+          setSaved(sent);
           dirtyRef.current = false;
           setVersion(result.version);
           setEntryId(result.id);
@@ -582,7 +712,10 @@ function EntryForm({
           if (!auto) setNotice({ kind: 'error', text: error.message });
         } else if (error instanceof ApiError && error.status === 401 && account) {
           // Kept for after the sign-in redirect, which would otherwise lose them.
-          keep(collection.name, entryId ?? keptId, { values: current, body, raw });
+          keep(collection.name, entryId ?? keptId, {
+            ...sent,
+            ...(fromVersion ? { from: { version: fromVersion, saved: from } } : {}),
+          });
           setNotice({ kind: 'expired', text: error.message });
         } else {
           setNotice({
@@ -600,8 +733,9 @@ function EntryForm({
       editable,
       saving,
       body,
-      saved.body,
+      saved,
       collection.name,
+      collection.fields,
       entryId,
       version,
       sourceOnly,
@@ -620,8 +754,30 @@ function EntryForm({
       copy,
       doc,
       keptId,
+      clash,
+      meet,
+      status,
     ],
   );
+
+  /** Settles something both people changed. Saving goes on once nothing is left to settle. */
+  const settle = (item: Clash, take: boolean) => {
+    if (!clash) return;
+    if (take) {
+      if (item.kind === 'body') setBody(item.theirs);
+      else if (item.kind === 'raw') setRaw(item.theirs);
+      else setValues((now) => setIn(now, item.path, item.theirs));
+      const key = item.kind === 'field' ? (item.path[0] ?? '') : '';
+      setRedraws((now) => ({ ...now, [key]: (now[key] ?? 0) + 1 }));
+    }
+    const left = clash.items.filter((other) => other !== item);
+    setClash(left.length > 0 ? { ...clash, items: left } : null);
+    // The buttons just pressed are gone: on to the next choice, or to the field itself.
+    if (left.length > 0) clashHeading.current?.focus();
+    else if (item.kind === 'field')
+      focusWhenShown(issueTarget(collection.fields ?? [], item.path).focusId);
+    else if (item.kind === 'body') focusWhenShown('entry-body');
+  };
 
   // Ctrl+S / ⌘S saves; unsaved changes are protected from navigation and reloads.
   useEffect(() => {
@@ -648,13 +804,13 @@ function EntryForm({
   // from the title, and a half-typed title would make a poor one. While the
   // cloud can't be reached, saving tries again, waiting longer each time.
   useEffect(() => {
-    if (!cloud || isNew || !editable || !dirty || saving) return;
+    if (!cloud || isNew || !editable || !dirty || saving || clash) return;
     const wait = offline ? Math.min(60_000, 5_000 * 2 ** Math.max(0, retries - 1)) : 1_000;
     const timer = setTimeout(() => void save({ auto: true }), wait);
     return () => {
       clearTimeout(timer);
     };
-  }, [cloud, isNew, editable, dirty, saving, save, offline, retries]);
+  }, [cloud, isNew, editable, dirty, saving, save, offline, retries, clash]);
 
   // Unsaved changes are kept on this device as they're typed (spec §6.9), and
   // put back if the page reloads before they reach the cloud.
@@ -668,13 +824,15 @@ function EntryForm({
       void keptChanges().delete(keptAt);
       return;
     }
+    // With what they began from: put back later, they mustn't undo what someone else saved since.
+    const from = clash?.from ?? (version ? { version, saved } : null);
     const timer = setTimeout(() => {
-      void keptChanges().put(keptAt, { values: encodeValue(values), body, raw });
+      void keptChanges().put(keptAt, encodeKept({ values, body, raw, ...(from ? { from } : {}) }));
     }, 300);
     return () => {
       clearTimeout(timer);
     };
-  }, [keptAt, keptChecked, dirty, values, body, raw]);
+  }, [keptAt, keptChecked, dirty, values, body, raw, saved, version, clash]);
   useEffect(() => {
     if (!keptAt) return;
     let live = true;
@@ -683,9 +841,14 @@ function EntryForm({
       .then((found) => {
         if (!live) return;
         if (found && !kept) {
-          setValues(decodeData(found.values));
-          setBody(found.body);
-          setRaw(found.raw);
+          const mine = decodeKept(found);
+          const both = entry ? putBack(collection, entry, mine) : null;
+          if (both && mine.from && entry) meet(both, mine.from, entry.version);
+          else {
+            setValues(mine.values);
+            setBody(mine.body);
+            setRaw(mine.raw);
+          }
           setRestored(true);
         }
         setKeptChecked(true);
@@ -709,6 +872,8 @@ function EntryForm({
     setRaw(saved.raw);
     setIssues([]);
     setNotice(null);
+    setClash(null);
+    setMerged(null);
     setGateRefused(false);
     setDrawn((n) => n + 1);
     if (keptAt) void keptChanges().delete(keptAt);
@@ -967,6 +1132,7 @@ function EntryForm({
         publishing,
         offline,
         dirty,
+        clash: clash !== null,
         draftBlocked,
         isNew,
         draft: entryDraft,
@@ -1076,7 +1242,9 @@ function EntryForm({
     let summarized = false;
     return fields.flatMap((field) => {
       if (!scheduledKeys.has(keyOf(field))) {
-        return [<Field key={keyOf(field)} field={field} path={[keyOf(field)]} />];
+        // Drawn again when its value came from someone else's save.
+        const key = `${keyOf(field)}:${String(redraws[keyOf(field)] ?? 0)}`;
+        return [<Field key={key} field={field} path={[keyOf(field)]} />];
       }
       if (summarized) return [];
       summarized = true;
@@ -1280,6 +1448,7 @@ function EntryForm({
       }
     >
       <BodyEditor
+        key={redraws[''] ?? 0}
         value={body}
         onChange={setBody}
         format={format}
@@ -1310,6 +1479,34 @@ function EntryForm({
                 {doc.message}
               </p>
             )}
+            {clash && (
+              <ClashNotice
+                by={clash.by}
+                items={clash.items.map((item) =>
+                  item.kind === 'field'
+                    ? {
+                        key: pathKey(item.path),
+                        label: issuePlace(collection.fields ?? [], item.path, values),
+                        clash: item,
+                        mine: getIn(values, item.path),
+                      }
+                    : item.kind === 'body'
+                      ? { key: ':body', label: 'Body', clash: item, mine: body }
+                      : { key: ':raw', label: 'Frontmatter', clash: item, mine: raw },
+                )}
+                headingRef={clashHeading}
+                onKeep={(item) => {
+                  settle(item, false);
+                }}
+                onTake={(item) => {
+                  settle(item, true);
+                }}
+              />
+            )}
+            {/* Here before its words are, so a screen reader says them when they come. */}
+            <div role="status" className={merged ? undefined : 'sr-only'}>
+              {merged && <p className="m-0 text-small text-content-muted">{merged}</p>}
+            </div>
             {notice?.kind === 'conflict' && (
               <div role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
                 <p className="mb-3">{notice.text}</p>
@@ -1633,6 +1830,7 @@ function cloudStatus(state: {
   publishing: boolean;
   offline: boolean;
   dirty: boolean;
+  clash: boolean;
   draftBlocked: boolean;
   isNew: boolean;
   draft: Draft | undefined;
@@ -1642,6 +1840,7 @@ function cloudStatus(state: {
   if (state.publishing) return 'Publishing…';
   if (state.saving) return 'Saving draft…';
   if (state.offline) return 'Can’t reach Vesper. Kept on this device';
+  if (state.clash) return 'Not saved yet: choose which changes to keep';
   if (state.dirty && state.draftBlocked) return 'Not saved yet: some fields need attention';
   if (state.dirty) return state.isNew ? 'Not saved yet' : 'Unsaved changes';
   if (state.reviewState === 'open') return 'Waiting for review';
@@ -1920,15 +2119,54 @@ function bodyFormat(doc: EntryDocument | null, collection: CollectionManifest): 
 
 const KEPT_KEY = 'vesper.kept';
 
-type Kept = { values: DataObject; body: string; raw: string };
+/** Unsaved changes, with what they began from (nothing, for a new entry). */
+type Kept = FormState & { from?: StartedFrom };
+
+/** Kept changes as they're stored: dates and the like don't survive JSON on their own. */
+function encodeKept({ values, body, raw, from }: Kept): KeptChanges {
+  const form = (state: FormState) => ({ ...state, values: encodeValue(state.values) });
+  return {
+    ...form({ values, body, raw }),
+    ...(from ? { from: { version: from.version, saved: form(from.saved) } } : {}),
+  };
+}
+
+function decodeKept({ values, body, raw, from }: KeptChanges): Kept {
+  const form = (state: KeptChanges) => ({
+    values: decodeData(state.values),
+    body: state.body,
+    raw: state.raw,
+  });
+  return {
+    ...form({ values, body, raw }),
+    ...(from ? { from: { version: from.version, saved: form(from.saved) } } : {}),
+  };
+}
+
+/**
+ * Kept changes put together with the entry, when someone else has changed it
+ * since they began. Null when nobody has, and they go back as they were.
+ */
+function putBack(
+  collection: CollectionManifest,
+  entry: EntryDocument,
+  kept: Kept,
+): Reconciled | null {
+  if (!kept.from || kept.from.version === entry.version) return null;
+  return reconcile(collection.fields ?? [], kept.from.saved, kept, entry);
+}
+
+/** An input whose selection can be read and set: not an email, number or date. */
+function isTextInput(element: Element): element is HTMLInputElement {
+  return (
+    element instanceof HTMLInputElement && ['text', 'search', 'url', 'tel'].includes(element.type)
+  );
+}
 
 /** Keeps an entry's unsaved changes in this tab while the editor signs in again. */
 function keep(collection: string, id: string | null, changes: Kept): void {
   try {
-    sessionStorage.setItem(
-      KEPT_KEY,
-      JSON.stringify({ collection, id, ...changes, values: encodeValue(changes.values) }),
-    );
+    sessionStorage.setItem(KEPT_KEY, JSON.stringify({ collection, id, ...encodeKept(changes) }));
   } catch {
     // Without sessionStorage they can't be kept; the notice still explains.
   }
@@ -1939,14 +2177,10 @@ function takeKept(collection: string, id: string | null): Kept | null {
   try {
     const raw = sessionStorage.getItem(KEPT_KEY);
     if (!raw) return null;
-    const found = JSON.parse(raw) as Omit<Kept, 'values'> & {
-      collection: string;
-      id: string | null;
-      values: Parameters<typeof decodeData>[0];
-    };
+    const found = JSON.parse(raw) as KeptChanges & { collection: string; id: string | null };
     if (found.collection !== collection || found.id !== id) return null;
     sessionStorage.removeItem(KEPT_KEY);
-    return { values: decodeData(found.values), body: found.body, raw: found.raw };
+    return decodeKept(found);
   } catch {
     return null;
   }

@@ -398,9 +398,11 @@ describe('the entry editor', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This entry changed since you opened it.',
     );
+    // Read again already, to put the two together. It hadn't changed after all, so the editor is told.
+    const reads = api.readEntry.mock.calls.length;
     await user.click(screen.getByRole('button', { name: 'Reload this entry' }));
     await waitFor(() => {
-      expect(api.readEntry).toHaveBeenCalledTimes(2);
+      expect(api.readEntry).toHaveBeenCalledTimes(reads + 1);
     });
   });
 
