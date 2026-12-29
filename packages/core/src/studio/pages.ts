@@ -68,7 +68,7 @@ import {
 
 export const REDIRECTS_FILE = 'vesper.redirects.yaml';
 export const ORDER_FILE = '_order.yaml';
-const VERCEL_FILE = 'vercel.json';
+export const VERCEL_FILE = 'vercel.json';
 
 /** Static routes from `src/pages`, keyed by URL key, with the file that owns each. */
 export type StaticRoutes = ReadonlyMap<string, string>;

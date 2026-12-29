@@ -169,6 +169,44 @@ describe('a change set', () => {
     expect(changeAccess({ role: 'viewer' }, manifest, [upload]).ok).toBe(false);
   });
 
+  it('covers the site’s content, media and redirects for editors, and its code only for admins', () => {
+    const editor: Member = { role: 'editor' };
+    const may = (member: Member, path: string, version: string | null = 'abc') =>
+      changeAccess(member, manifest, [put(path, version)]).ok;
+    for (const path of [
+      'src/content/pages/about.md',
+      'src/content/pages/_order.yaml',
+      'src/assets/campus.jpg',
+      'public/logo.svg',
+      'vesper.redirects.yaml',
+      'vercel.json',
+    ])
+      expect(may(editor, path), path).toBe(true);
+    for (const path of [
+      'astro.config.mjs',
+      'package.json',
+      '.github/workflows/deploy.yml',
+      'src/pages/index.astro',
+      'src/content/pages/helper.ts',
+      'public/_headers',
+      'public/page.html',
+      'public/_worker.js',
+    ]) {
+      expect(may(editor, path), path).toBe(false);
+      expect(may(editor, path, null), path).toBe(false);
+      expect(may(blogger, path, null), path).toBe(false);
+      expect(may({ role: 'contributor' }, path, null), path).toBe(false);
+      expect(may({ role: 'admin' }, path, null), path).toBe(true);
+    }
+  });
+
+  it('reads a path as storage will write it', () => {
+    expect(changeAccess(admissions, manifest, [put('./src/content/pages/about.md', 'a')]).ok).toBe(
+      false,
+    );
+    expect(changeAccess({ role: 'admin' }, manifest, [put('../outside.md', null)]).ok).toBe(false);
+  });
+
   it('publishes only when every file may be published', () => {
     const both: Member = {
       role: 'editor',
@@ -212,5 +250,6 @@ describe('forms made in the studio', () => {
       path: 'src/forms/booking.yaml',
       message: 'Only a site admin can change this site’s forms.',
     });
+    expect(changeAccess(editor, withForms, [put('./src/forms/booking.yaml', null)]).ok).toBe(false);
   });
 });
