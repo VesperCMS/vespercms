@@ -47,6 +47,8 @@ export const PEOPLE = [
     grants: [{ collection: 'pages', match: 'academics/nursing/**' }],
   },
   { id: 'u_viewer', name: 'Vi Viewer', email: 'vi@example.edu', role: 'viewer' },
+  // Not on the site: they only read what people send with the contact form.
+  { id: 'u_desk', name: 'Dee Desk', email: 'dee@example.edu', forms: ['contact'] },
 ];
 
 rmSync(target, { recursive: true, force: true });

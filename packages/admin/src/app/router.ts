@@ -19,6 +19,8 @@ export type Route =
   | { screen: 'forms' }
   | { screen: 'form'; name: string }
   | { screen: 'form-new' }
+  /** One of the things people sent with a form, beside the form's list of them. */
+  | { screen: 'submission'; form: string; id: string }
   /** Every change still to come across the site (spec §6.17). */
   | { screen: 'scheduled' }
   /** Home with the cloud's Changes open: review emails link here. Home alone elsewhere. */
@@ -38,6 +40,8 @@ export function parseRoute(hash: string): Route {
     if (parts[1] === 'new' && parts.length === 2) return { screen: 'form-new' };
     if (parts[1] === 'f' && parts[2] !== undefined && parts.length === 3)
       return { screen: 'form', name: parts[2] };
+    if (parts[1] === 'f' && parts[2] !== undefined && parts[3] === 's' && parts.length === 5)
+      return { screen: 'submission', form: parts[2], id: parts[4] ?? '' };
   }
   if (parts[0] === 'scheduled' && parts.length === 1) return { screen: 'scheduled' };
   if (parts[0] === 'changes' && parts.length === 1) return { screen: 'changes' };
@@ -73,6 +77,8 @@ export function hrefFor(route: KnownRoute): string {
       return `#/forms/f/${enc(route.name)}`;
     case 'form-new':
       return '#/forms/new';
+    case 'submission':
+      return `#/forms/f/${enc(route.form)}/s/${enc(route.id)}`;
     case 'scheduled':
       return '#/scheduled';
     case 'changes':

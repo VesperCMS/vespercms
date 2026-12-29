@@ -31,7 +31,7 @@ import {
   TextField,
   type MenuItem,
 } from '@vespercms/ui';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
 import { entriesChanged } from '../app/entries-changed.ts';
@@ -39,7 +39,7 @@ import { formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
 import { useMediaQuery } from '../app/media.ts';
 import { usePane } from '../app/pane-context.ts';
-import { hrefFor, navigate, setLeaveGuard } from '../app/router.ts';
+import { hrefFor, navigate, parseRoute, setLeaveGuard, type Route } from '../app/router.ts';
 import { Screen } from '../app/Screen.tsx';
 import { keptChanges, keptKey, useEntryDraft } from '../cloud/editor.tsx';
 import { HeadingField } from '../editor/HeadingField.tsx';
@@ -52,7 +52,7 @@ import {
   type CloudNotice,
 } from '../screens/EntryEditor.tsx';
 import { StateWords, isNewInDraft } from '../screens/status.tsx';
-import { FORMS } from './access.ts';
+import { FORMS, buildsForms } from './access.ts';
 import { FormPreview } from './FormPreview.tsx';
 import {
   DEFAULT_BUTTON,
@@ -66,8 +66,10 @@ import {
   toFile,
   type Form,
 } from './model.ts';
+import { Inbox } from './Inbox.tsx';
+import { inboxMenu, runInboxMenu, useSubmissions, waitingWords } from './inbox.ts';
 import { Questions, questionId, type QuestionIssues } from './Questions.tsx';
-import { setFormPreview, type FormPreviewState } from './store.ts';
+import { setFormPreview, setFormTab, useFormTab, type FormPreviewState } from './store.ts';
 
 /*
  * The form builder (DECISIONS.md, "The Forms screen"). It saves, drafts and
@@ -78,6 +80,20 @@ import { setFormPreview, type FormPreviewState } from './store.ts';
 
 /** Opens a form, or starts a new one when `name` is null. */
 export function FormEditor({ name }: { name: string | null }) {
+  const builds = buildsForms(useStudio());
+  // The panes forget which tab a form was on once it's closed.
+  useEffect(
+    () => () => {
+      if (name !== null) setFormTab(name, null);
+    },
+    [name],
+  );
+  // Someone who handles forms and doesn't build them sees what people sent, and nothing else.
+  if (!builds && name !== null) return <InboxOnly name={name} />;
+  return <FormOf name={name} />;
+}
+
+function FormOf({ name }: { name: string | null }) {
   const { api, manifest } = useStudio();
   const inCode = manifest.forms.find((form) => form.name === name && form.fromFile !== true);
   const [load, reload] = useLoad<FormDocument | null>(
@@ -156,7 +172,9 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   const [form, setForm] = useState(opened);
   const [saved, setSaved] = useState(() => formFileData(toFile(opened)));
   const [version, setVersion] = useState(doc?.version ?? null);
-  const [tab, setTab] = useState('questions');
+  const { store } = useSubmissions();
+  const [tab, setTab] = useTab(name, store && !isNew && !unpublished ? 'submissions' : 'questions');
+  const [exportProblem, setExportProblem] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -272,7 +290,15 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [save]);
-  useEffect(() => setLeaveGuard(() => dirtyRef.current), []);
+  // Beside the list, a submission opens and closes with the form still here, unsaved changes and all.
+  const stays = pane !== null;
+  useEffect(
+    () =>
+      setLeaveGuard(
+        (next) => dirtyRef.current && !(stays && next !== undefined && formOf(next) === name),
+      ),
+    [stays, name],
+  );
 
   // The cloud: a draft saves itself a moment after typing stops, once the form has
   // its first save by hand, since its name comes from its title (as a new entry's does).
@@ -428,7 +454,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       setOpen(key);
       focusWhenShown(questionId(key, 'label'));
     },
-    [names],
+    [names, setTab],
   );
   const preview = useMemo<FormPreviewState>(
     () => ({
@@ -447,27 +473,39 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   );
   usePreviewOf(preview);
   const shownTab = beside && tab === 'preview' ? 'questions' : tab;
+  const inbox = shownTab === 'submissions';
 
   const emails = form.questions.filter((one) => one.kind === 'email');
   const editable = !review;
-  const menuItems: MenuItem[] = [
-    ...(dirty
-      ? [
-          {
-            id: 'discard',
-            label: 'Discard changes…',
-            icon: 'discard-changes' as const,
-            isDanger: true,
-          },
-        ]
-      : []),
-    ...(cloud && draft
-      ? [{ id: 'discard-draft', label: 'Discard draft…', icon: 'delete' as const, isDanger: true }]
-      : []),
-    ...(!isNew
-      ? [{ id: 'delete', label: 'Delete…', icon: 'delete' as const, isDanger: true }]
-      : []),
-  ];
+  const menuItems: MenuItem[] = inbox
+    ? unpublished
+      ? []
+      : inboxMenu(true)
+    : [
+        ...(dirty
+          ? [
+              {
+                id: 'discard',
+                label: 'Discard changes…',
+                icon: 'discard-changes' as const,
+                isDanger: true,
+              },
+            ]
+          : []),
+        ...(cloud && draft
+          ? [
+              {
+                id: 'discard-draft',
+                label: 'Discard draft…',
+                icon: 'delete' as const,
+                isDanger: true,
+              },
+            ]
+          : []),
+        ...(!isNew
+          ? [{ id: 'delete', label: 'Delete…', icon: 'delete' as const, isDanger: true }]
+          : []),
+      ];
   const status = cloud
     ? cloudStatus({
         saving,
@@ -505,13 +543,17 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
         ) : (
           <BackLink className="self-start text-small" />
         )}
-        <InlineStatus busy={saving || publishing} className="h-5 min-w-0">
-          <span className="min-w-0 truncate">
-            <StateWords state={state} />
-            {state ? ' · ' : ''}
-            <span>{status || 'No changes'}</span>
-          </span>
-        </InlineStatus>
+        {inbox && !dirty ? (
+          <Waiting name={name} />
+        ) : (
+          <InlineStatus busy={saving || publishing} className="h-5 min-w-0">
+            <span className="min-w-0 truncate">
+              <StateWords state={state} />
+              {state ? ' · ' : ''}
+              <span>{status || 'No changes'}</span>
+            </span>
+          </InlineStatus>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {!cloud && (
@@ -529,7 +571,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
             Save draft
           </Button>
         )}
-        {cloud && editable && (dirty || isNew || draft) && (
+        {cloud && editable && !inbox && (dirty || isNew || draft) && (
           <Button
             variant="primary"
             onPress={() => void publish()}
@@ -544,6 +586,19 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
             label={`More actions for ${title}`}
             items={menuItems}
             onAction={(action) => {
+              if (
+                store &&
+                cloud &&
+                name !== null &&
+                runInboxMenu(action, {
+                  store,
+                  dashboardUrl: cloud.dashboardUrl,
+                  form: name,
+                  title,
+                  onProblem: setExportProblem,
+                })
+              )
+                return;
               setConfirming(action as 'delete' | 'discard' | 'discard-draft');
             }}
           />
@@ -567,6 +622,22 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   });
 
   const tabs = [
+    ...(store && name !== null
+      ? [
+          {
+            id: 'submissions',
+            label: 'Submissions',
+            // Read only while it shows: each reading of the list is on the site's record.
+            children: !inbox ? null : unpublished ? (
+              <p className="text-content-muted">
+                Submissions show here once the form is published and on a page.
+              </p>
+            ) : (
+              <Inbox form={name} current={openIn()} problem={exportProblem} />
+            ),
+          },
+        ]
+      : []),
     {
       id: 'questions',
       label: 'Questions',
@@ -729,17 +800,21 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
             focusWhenShown(id);
           }}
         />
-        <HeadingField
-          id={TITLE_ID}
-          label="Form name"
-          required
-          value={form.title}
-          onChange={(next) => {
-            setForm((now) => ({ ...now, title: next }));
-          }}
-          errors={titleIssue ? [titleIssue] : []}
-          placeholder={isNew ? 'New form' : 'Untitled form'}
-        />
+        {inbox ? (
+          <p className="py-1 text-title text-content">{title}</p>
+        ) : (
+          <HeadingField
+            id={TITLE_ID}
+            label="Form name"
+            required
+            value={form.title}
+            onChange={(next) => {
+              setForm((now) => ({ ...now, title: next }));
+            }}
+            errors={titleIssue ? [titleIssue] : []}
+            placeholder={isNew ? 'New form' : 'Untitled form'}
+          />
+        )}
         <TabsRevealing onReveal={setTab}>
           <Tabs
             label="Parts of the form"
@@ -893,6 +968,115 @@ function OnPages({ usedBy, name }: { usedBy: readonly FormUse[]; name: string | 
   );
 }
 
+/** The form a route is about, if it's about one. */
+function formOf(route: Route): string | null {
+  return route.screen === 'form' ? route.name : route.screen === 'submission' ? route.form : null;
+}
+
+/** The submission open beside the form. The shell draws the form again as that changes. */
+function openIn(): string | null {
+  const route = parseRoute(window.location.hash);
+  return route.screen === 'submission' ? route.id : null;
+}
+
+/**
+ * The form's tab, shared with the panes beside it. `first` is only where it
+ * opens: a form published while its questions are open stays on them.
+ */
+function useTab(name: string | null, first: string): [string, (tab: string) => void] {
+  const [own, setOwn] = useState(first);
+  const shared = useFormTab(name);
+  const tab = shared ?? own;
+  const set = useCallback(
+    (next: string) => {
+      setOwn(next);
+      if (name !== null) setFormTab(name, next);
+    },
+    [name],
+  );
+  useLayoutEffect(() => {
+    if (name !== null && shared === undefined) setFormTab(name, own);
+  }, [name, shared, own]);
+  return [tab, set];
+}
+
+/** Beneath the form's name: how many of its submissions are still to handle. */
+function Waiting({ name }: { name: string | null }) {
+  const { snapshot } = useSubmissions();
+  return (
+    <InlineStatus className="h-5 min-w-0" live={false}>
+      <span className="min-w-0 truncate">
+        {waitingWords(snapshot.forms?.find((form) => form.name === name))}
+      </span>
+    </InlineStatus>
+  );
+}
+
+/** What people sent with a form, for someone who handles it and doesn't build it. */
+function InboxOnly({ name }: { name: string }) {
+  const { manifest, cloud } = useStudio();
+  const { store, snapshot } = useSubmissions();
+  const pane = usePane();
+  const [problem, setProblem] = useState<string | null>(null);
+  const inSite = manifest.forms.find((form) => form.name === name);
+  const title =
+    snapshot.forms?.find((form) => form.name === name)?.title ??
+    (inSite ? formTitle(inSite) : 'Form');
+  const bar = (
+    <InboxBar
+      name={name}
+      title={title}
+      admin={false}
+      onProblem={setProblem}
+      dashboardUrl={cloud?.dashboardUrl ?? ''}
+    />
+  );
+  return (
+    <Screen title={title} hideTitle={pane !== null} bar={bar} column>
+      <div className="mx-auto flex max-w-editor flex-col gap-6">
+        {store && <Inbox form={name} current={openIn()} problem={problem} />}
+      </div>
+    </Screen>
+  );
+}
+
+/** The bar of a form with nothing in it to save. */
+function InboxBar({
+  name,
+  title,
+  admin,
+  dashboardUrl,
+  onProblem,
+}: {
+  name: string;
+  title: string;
+  admin: boolean;
+  dashboardUrl: string;
+  onProblem: (message: string) => void;
+}) {
+  const { store } = useSubmissions();
+  const pane = usePane();
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {pane ? (
+          <span className="truncate font-semibold text-content">{title}</span>
+        ) : (
+          <BackLink className="self-start text-small" />
+        )}
+        <Waiting name={name} />
+      </div>
+      <Menu
+        label={`More actions for ${title}`}
+        items={inboxMenu(admin)}
+        onAction={(action) => {
+          if (store) runInboxMenu(action, { store, dashboardUrl, form: name, title, onProblem });
+        }}
+      />
+    </div>
+  );
+}
+
 /** A form in the site's code: what it asks, read only. */
 function CodeForm({ form }: { form: FormManifest }) {
   const pane = usePane();
@@ -900,34 +1084,80 @@ function CodeForm({ form }: { form: FormManifest }) {
   const preview = useMemo<FormPreviewState>(() => ({ form, sent: false, open: null }), [form]);
   usePreviewOf(preview);
   const title = formTitle(form);
+  const { cloud } = useStudio();
+  const { store } = useSubmissions();
+  const [tab, setTab] = useTab(form.name, store ? 'submissions' : 'questions');
+  const [problem, setProblem] = useState<string | null>(null);
+  const questions = (
+    <>
+      <p className="text-content-muted">
+        A developer wrote this form in the site’s code, so its questions can’t be changed here. You
+        can still add it to pages and see what people send.
+      </p>
+      <ol className="flex flex-col gap-2">
+        {formLeaves(form.fields).map((leaf) => (
+          <li
+            key={fieldName(leaf)}
+            className="rounded-md border border-border bg-surface-raised px-4 py-2"
+          >
+            <span className="block font-semibold">{leaf.label}</span>
+            <span className="block text-small text-content-muted">
+              {kindLabel(formControl(leaf))}
+              {leaf.kind !== 'boolean' && !answerRequired(leaf) && ' · optional'}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {!beside && (
+        <section className="flex flex-col gap-3">
+          <h2 className="m-0 text-heading-3 text-content">Preview</h2>
+          <FormPreview state={preview} />
+        </section>
+      )}
+    </>
+  );
+  if (!store || !cloud) {
+    return (
+      <Screen title={title} column>
+        <div className="mx-auto flex max-w-editor flex-col gap-6">
+          {!pane && <BackLink className="self-start text-small" />}
+          {questions}
+        </div>
+      </Screen>
+    );
+  }
   return (
-    <Screen title={title} column>
+    <Screen
+      title={title}
+      hideTitle={pane !== null}
+      column
+      bar={
+        <InboxBar
+          name={form.name}
+          title={title}
+          admin
+          dashboardUrl={cloud.dashboardUrl}
+          onProblem={setProblem}
+        />
+      }
+    >
       <div className="mx-auto flex max-w-editor flex-col gap-6">
-        {!pane && <BackLink className="self-start text-small" />}
-        <p className="text-content-muted">
-          A developer wrote this form in the site’s code, so its questions can’t be changed here.
-          You can still add it to pages and see what people send.
-        </p>
-        <ol className="flex flex-col gap-2">
-          {formLeaves(form.fields).map((leaf) => (
-            <li
-              key={fieldName(leaf)}
-              className="rounded-md border border-border bg-surface-raised px-4 py-2"
-            >
-              <span className="block font-semibold">{leaf.label}</span>
-              <span className="block text-small text-content-muted">
-                {kindLabel(formControl(leaf))}
-                {leaf.kind !== 'boolean' && !answerRequired(leaf) && ' · optional'}
-              </span>
-            </li>
-          ))}
-        </ol>
-        {!beside && (
-          <section className="flex flex-col gap-3">
-            <h2 className="m-0 text-heading-3 text-content">Preview</h2>
-            <FormPreview state={preview} />
-          </section>
-        )}
+        <Tabs
+          label="Parts of the form"
+          tabs={[
+            {
+              id: 'submissions',
+              label: 'Submissions',
+              children:
+                tab === 'submissions' ? (
+                  <Inbox form={form.name} current={openIn()} problem={problem} />
+                ) : null,
+            },
+            { id: 'questions', label: 'Questions', children: questions },
+          ]}
+          selected={tab}
+          onSelectedChange={setTab}
+        />
       </div>
     </Screen>
   );

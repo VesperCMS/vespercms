@@ -12,6 +12,7 @@ import {
   type CommitTrailers,
   type DeployStatus,
   type Draft,
+  type FormsAccess,
   type HoldResponse,
   type Manifest,
   type Member,
@@ -26,6 +27,7 @@ import { keyValueStore } from '../app/idb.ts';
 import { LivePeople, type OpenLiveSocket } from './live.ts';
 import type { CloudSettings } from './session.ts';
 import { CloudStorage } from './storage.ts';
+import { SubmissionsStore } from './submissions.ts';
 
 /*
  * The studio connected to the cloud (spec §6.9): its back end, the drafts
@@ -44,6 +46,8 @@ export type CloudConnection = {
   drafts: DraftsStore;
   /** Who else is here, and where. */
   live: LivePeople;
+  /** What people sent with the forms this person may handle; absent when they handle none. */
+  submissions?: SubmissionsStore;
   /** What the member may do to a file. */
   access: (path: string) => { edit: boolean; publish: boolean };
   /** What the member may do with a whole draft: the API refuses the same (spec §7.5). */
@@ -262,6 +266,8 @@ export type ConnectOptions = {
   user: CloudUser;
   member: Member;
   siteName: string;
+  /** Which forms' submissions they may read; absent when none. */
+  forms?: FormsAccess;
   manifest: Manifest;
   loadMdxProps: () => Promise<Readonly<Record<string, unknown>>>;
   loadUrlFunctions?: Parameters<typeof createBrowserApi>[0]['loadUrlFunctions'];
@@ -320,6 +326,13 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     storage,
     drafts,
     live,
+    ...(options.forms
+      ? {
+          submissions: new SubmissionsStore(options.client, options.forms, (error) =>
+            cloudApiError(error, options.onExpired),
+          ),
+        }
+      : {}),
     access: (path) => fileAccess(member, options.manifest, path),
     draftAccess: (draft) => {
       const result = changeAccess(

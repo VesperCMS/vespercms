@@ -40,3 +40,27 @@ export function useFormPreview(): FormPreviewState | null {
 export function useHasFormPreview(): boolean {
   return useSyncExternalStore(subscribe, () => state !== null);
 }
+
+/*
+ * Which tab each open form is on, for the panes: a submission shows beside
+ * the Submissions tab, and the preview beside the others. By name, and
+ * forgotten when the form closes.
+ */
+const tabs = new Map<string, string>();
+const tabListeners = new Set<() => void>();
+
+export function setFormTab(form: string, tab: string | null): void {
+  if (tab === null) tabs.delete(form);
+  else tabs.set(form, tab);
+  for (const listener of tabListeners) listener();
+}
+
+export function useFormTab(form: string | null): string | undefined {
+  return useSyncExternalStore(
+    (listener) => {
+      tabListeners.add(listener);
+      return () => tabListeners.delete(listener);
+    },
+    () => (form === null ? undefined : tabs.get(form)),
+  );
+}

@@ -28,6 +28,12 @@ async function signIn(page: Page, person: string, route: string): Promise<void> 
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeAttached();
 }
 
+/** The room form in the builder: in the cloud a form opens on what people sent. */
+async function openQuestions(page: Page): Promise<void> {
+  await signIn(page, 'u_admin', '#/forms/f/room-booking');
+  await page.getByRole('tab', { name: 'Questions' }).click();
+}
+
 test('an editor has no Forms, and its address leads nowhere', async ({ page }) => {
   await signIn(page, 'u_viewer', '#/');
   await expect(page.getByRole('link', { name: 'Media' })).toBeVisible();
@@ -37,7 +43,7 @@ test('an editor has no Forms, and its address leads nowhere', async ({ page }) =
 });
 
 test('a change to a form is a draft until it’s published', async ({ page }) => {
-  await signIn(page, 'u_admin', '#/forms/f/room-booking');
+  await openQuestions(page);
   const before = text(ROOM);
   await page.locator('[data-question] h3 button').first().click();
   const question = page.getByRole('textbox', { name: 'Question', exact: true });
@@ -61,9 +67,9 @@ test('someone else’s newer form is never saved over, even after a reload', asy
   page: ada,
   browser,
 }) => {
-  await signIn(ada, 'u_admin', '#/forms/f/room-booking');
+  await openQuestions(ada);
   const late = await (await browser.newContext()).newPage();
-  await signIn(late, 'u_admin', '#/forms/f/room-booking');
+  await openQuestions(late);
   const lateName = late.getByRole('textbox', { name: 'Form name' });
   await expect(lateName).toBeVisible();
   await ada.getByRole('textbox', { name: 'Form name' }).fill('Book a room, from Ada');
@@ -76,6 +82,7 @@ test('someone else’s newer form is never saved over, even after a reload', asy
   await late.waitForTimeout(500);
   late.on('dialog', (dialog) => void dialog.accept());
   await late.reload();
+  await late.getByRole('tab', { name: 'Questions' }).click();
   await expect(lateName).toHaveValue('Book a room, from the old version');
   await expect(reload).toBeVisible();
   await reload.click();
