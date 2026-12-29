@@ -1477,6 +1477,10 @@ Hosts that check authors: Netlify holds a private repository's deploys from auth
 
 **Jeremy chose on 2026-10-21 to keep refusing a page move by someone whose grant is a folder.** A move writes a redirect for every page that moved into `vesper.redirects.yaml`, a file of the whole site. Rejected: the API checking each redirect a move adds against the grant. That needs every page's URL on the server, and a function-form `url` from `vesper.config.ts` can't run there. Revisit if an agency's folder editors need to move their own pages.
 
+### 2026-12-29: Editors change content, and site admins the site's code
+
+**Through the cloud, `fileAccess` and `changeAccess` give everyone but a site admin only what the studio writes for them: entries and their order files, media of the types the studio uploads, `vesper.redirects.yaml`, and `vercel.json` for its redirects. Everything else in the repository, and source files inside a collection's folder, is a site admin's. A path is checked as storage will write it, so `./x` and `x` are one file.** The rules said "the whole site" for an editor without grants, which meant every file, though the studio never offers one that isn't content. An MDX collection's entries stay an editor's: MDX is code by nature, so who edits one is the site admin's choice. Rejected: checking what changed inside `vercel.json`, since the rules see a change and never the file it replaces.
+
 ### 2026-10-21: A publish credits every draft's author
 
 **Jeremy chose on 2026-10-21: when one publish carries several people's drafts, its commit names each of them in its own `Co-authored-by` trailer, not only the person who published.** GitHub shows every co-author on the commit, and history then says who wrote what.
