@@ -11,6 +11,7 @@ import type { MarkdocAttributeManifest, MarkdocTagHint, MarkdocTagManifest } fro
  * | String with an array matches | Radio group (4 or fewer), else select    |
  * | String with a RegExp matches | Text field with pattern validation       |
  * | String, or a custom class    | Text field (the class validates on save) |
+ * | String that names a form     | A choice of the site's forms             |
  * | Number                       | Number field                             |
  * | Boolean                      | Switch                                   |
  * | Array, Object, with a schema | The frontmatter's widgets for that shape |
@@ -41,6 +42,15 @@ function fieldOf(
   const single = others.length === 0 ? only : undefined;
   const matches = attribute.matches;
 
+  // Its choices, with the forms' titles, come with its widget (`resolveWidgets`).
+  if (attribute.form) {
+    return {
+      ...base,
+      label: hint?.label ?? 'Which form',
+      kind: 'string',
+      widget: hint?.widget ?? 'form',
+    };
+  }
   if ((single === 'String' || single === undefined) && matches && 'values' in matches) {
     const values = matches.values.filter((v): v is string => typeof v === 'string');
     if (values.length === matches.values.length && values.length > 0) {

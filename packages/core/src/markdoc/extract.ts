@@ -23,6 +23,8 @@ type AttributeLike = {
   matches?: unknown;
   errorLevel?: unknown;
   description?: unknown;
+  /** `{ kind: 'form' }` on an attribute that names one of the site's forms (`form()` in vespercms/markdoc). */
+  vesper?: unknown;
 };
 
 type SchemaLike = {
@@ -60,6 +62,8 @@ export type ExtractOptions = {
   options?: { allowHTML?: boolean; ignoreIndentation?: boolean };
   hints?: Record<string, MarkdocTagHint>;
   diagnostics?: Diagnostic[];
+  /** The site's forms by name, the only values an attribute that names a form may have. */
+  forms?: readonly string[];
   /** Turns a tag's attributes into settings fields (resolving widgets is the caller's business). */
   fields?: (
     tag: Omit<MarkdocTagManifest, 'fields'>,
@@ -77,7 +81,7 @@ export function extractMarkdocSchema(
   for (const [name, schema] of Object.entries(config.tags ?? {})) {
     if (!schema || INTERNAL_TAGS.has(name)) continue;
     const hint = hints[name];
-    const tag = tagOf(name, schema, hint);
+    const tag = tagOf(name, schema, hint, extract.forms ?? []);
     tags.push({ ...tag, fields: extract.fields?.(tag, hint) ?? [] });
     checkHint(name, tag, hint, diagnostics);
   }
@@ -109,8 +113,11 @@ function tagOf(
   name: string,
   schema: SchemaLike,
   hint: MarkdocTagHint | undefined,
+  forms: readonly string[],
 ): Omit<MarkdocTagManifest, 'fields'> {
-  const attributes = attributesOf(schema.attributes ?? {});
+  const attributes = attributesOf(schema.attributes ?? {}, forms);
+  // A form's block says which form it is.
+  const summary = hint?.summary ?? attributes.find((attribute) => attribute.form)?.name;
   const render = renderName(schema.render);
   const children = Array.isArray(schema.children)
     ? schema.children.filter((c): c is string => typeof c === 'string')
@@ -120,7 +127,7 @@ function tagOf(
   return {
     name,
     label: hint?.label ?? humanize(name),
-    ...(hint?.summary ? { summary: hint.summary } : {}),
+    ...(summary ? { summary } : {}),
     ...(description ? { description } : {}),
     ...(render ? { render } : {}),
     selfClosing: schema.selfClosing === true,
@@ -132,10 +139,15 @@ function tagOf(
   };
 }
 
-function attributesOf(attributes: Record<string, AttributeLike>): MarkdocAttributeManifest[] {
+function attributesOf(
+  attributes: Record<string, AttributeLike>,
+  forms: readonly string[] = [],
+): MarkdocAttributeManifest[] {
   return Object.entries(attributes).map(([name, attribute]) => {
     const { types, customType } = typesOf(attribute.type);
-    const matches = matchesOf(attribute.matches);
+    const form = (attribute.vesper as { kind?: unknown } | undefined)?.kind === 'form';
+    const matches =
+      form && forms.length > 0 ? { values: [...forms] } : matchesOf(attribute.matches);
     const fallback = plainJson(attribute.default);
     return {
       name,
@@ -144,6 +156,7 @@ function attributesOf(attributes: Record<string, AttributeLike>): MarkdocAttribu
       required: attribute.required === true,
       ...(fallback !== undefined ? { default: fallback } : {}),
       ...(matches ? { matches } : {}),
+      ...(form ? { form: true as const } : {}),
       ...(typeof attribute.errorLevel === 'string' ? { errorLevel: attribute.errorLevel } : {}),
       ...(typeof attribute.description === 'string' ? { description: attribute.description } : {}),
     };

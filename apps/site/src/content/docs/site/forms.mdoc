@@ -75,6 +75,37 @@ import { Form } from 'vespercms/components';
 
 It inherits your site's font and colours. Theme it with `--vesper-form-error` (error text and the summary's border), `--vesper-form-border` (the fields' borders) and `--vesper-form-radius`.
 
+## Let editors add a form
+
+An editor can put any form you've defined on a page and choose which one by its title.
+
+**In a Markdoc body,** add the `form` tag to `markdoc.config.mjs`. The studio's Insert menu and its "/" list then have **Form**:
+
+```js
+import { defineMarkdocConfig } from '@astrojs/markdoc/config';
+import { form } from 'vespercms/markdoc';
+
+export default defineMarkdocConfig({
+  tags: { form: form() },
+});
+```
+
+The file holds `{% form name="contact" /%}`, which draws the same `<Form>`.
+
+**In a page section,** give the section a `fields.form()` field and draw the form it names:
+
+```ts
+z.object({ type: z.literal('form'), form: fields.form() }).meta({ label: 'Form' }),
+```
+
+```astro
+{block.type === 'form' && <Form name={block.form} />}
+```
+
+**In MDX,** declare `Form` in `vesper.config.ts` with `props: z.object({ name: fields.form() })`, and pass it to your pages' `<Content components={{ Form }} />`.
+
+Plain Markdown can't hold a form. A page that names a form you've since removed can't be saved until another is chosen, because the build would stop on it.
+
 ## What visitors get
 
 - Every field has a real label, and a required field says "(required)" in words. Help and errors are joined to their field for screen readers, and choices are grouped under their question.

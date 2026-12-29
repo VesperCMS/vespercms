@@ -1,5 +1,5 @@
 import { component, defineMarkdocConfig } from '@astrojs/markdoc/config';
-import { links } from 'vespercms/markdoc';
+import { form, links } from 'vespercms/markdoc';
 
 // The studio reads this file to build each tag's editing interface, the same
 // way it reads content.config.ts (spec §6.5.1). Nothing Vesper-specific goes
@@ -29,6 +29,8 @@ export default defineMarkdocConfig({
         captions: { type: Boolean },
       },
     },
+    // One of src/forms.config.ts's forms, from the Insert menu.
+    form: form(),
     abbr: {
       render: component('./src/components/Abbr.astro'),
       inline: true,

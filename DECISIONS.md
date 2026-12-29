@@ -165,6 +165,16 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 
 **`<Form>`'s script posts the same `application/x-www-form-urlencoded` body a plain form does, with `Accept: application/json`, and the cloud answers it in JSON.** It's a simple request, so there's no CORS preflight, and the endpoint has one parser. The plan's JSON submit would have needed a preflight on every post.
 
+### 2026-12-29: An editor puts a form on a page by choosing it from the site's forms
+
+**A field that names a form is a string in the file and a choice in the studio. `fields.form()` makes one in a schema (a page section, an MDX prop), and `form()` from `vespercms/markdoc` is a ready `{% form name="contact" /%}` tag, which puts Form in the Insert menu. Jeremy asked for a way to insert a form on 2026-12-29, as the first of three steps: this, a form builder, then the inbox in the studio.**
+- **The manifest makes it an `enum`,** its options the forms' names with their titles (`resolveWidgets`). The studio's radio buttons and lists, its checks before a save and `vesper agents` then need nothing of their own, and the preview never puts a mark in a form's name. The site's schema stays `z.string()`, since `content.config.ts` can't see the manifest.
+- **A form that doesn't exist stops the save,** because `<Form>` stops the build. In Markdoc the tag's `matches` lists the forms, in the manifest only.
+- **The tag is one line in `markdoc.config`, not added by the integration.** @astrojs/markdoc reads that file itself, and a tag nobody declared would surprise a site that has a `form` tag already.
+- **Not in plain Markdown,** which has no way to hold a component. The Insert menu doesn't offer it there.
+- **A site with no forms** gets a text field and a warning, not an empty list nobody can choose from.
+- Decided with it (Jeremy, 2026-12-29), for the builder: its forms are saved as files in the site's repository, like other content, and go live with a publish; only site admins build forms at first.
+
 ### 2026-11-15: <Form>'s script redraws nothing as a field is left
 
 **Errors are added, and the summary changes, only when the form is sent; a field's error goes as soon as its answer is fixed, while it's typed or chosen.** The first version checked each field on blur. Fixing the last answer and clicking Send moved focus off the field on mousedown, the redraw shifted the page, and the mouseup landed beside the button: the click never happened and nothing was sent (the e2e tests found it, 2026-11-15). A screen reader user meets the same problems from the summary either way.

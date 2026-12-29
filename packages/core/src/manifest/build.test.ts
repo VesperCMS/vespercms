@@ -722,3 +722,75 @@ describe('listSort', () => {
     );
   });
 });
+
+describe('fields that choose a form', () => {
+  const section = z.discriminatedUnion('type', [
+    z.object({ type: z.literal('form'), form: z.string().meta({ widget: 'form' }) }),
+  ]);
+  const site = (forms: ManifestInput['forms']): ManifestInput => ({
+    site: { srcDir: 'src' },
+    collections: [
+      {
+        name: 'pages',
+        loader: { kind: 'glob', base: 'src/content/pages', pattern: '**/*.mdoc', customId: false },
+        schema: z.object({ blocks: z.array(section) }),
+      },
+    ],
+    config: {
+      mdx: {
+        components: { Form: { props: z.object({ name: z.string().meta({ widget: 'form' }) }) } },
+      },
+    },
+    markdoc: {
+      config: {
+        tags: {
+          form: {
+            selfClosing: true,
+            attributes: { name: { type: String, required: true, vesper: { kind: 'form' } } },
+          },
+        },
+      },
+      options: {},
+    },
+    ...(forms ? { forms } : {}),
+  });
+  const contact = {
+    name: 'contact',
+    schema: z.object({ email: z.email() }),
+    options: { title: 'Contact us' },
+  };
+
+  it('offers the site’s forms by title, in a section, a Markdoc tag and an MDX prop', async () => {
+    const manifest = await buildManifest(
+      site([contact, { name: 'cards', schema: z.object({ name: z.string() }) }]),
+    );
+    const choice = {
+      kind: 'enum',
+      widget: 'radio',
+      required: true,
+      constraints: { options: [{ value: 'contact', label: 'Contact us' }, { value: 'cards' }] },
+    };
+    const blocks = manifest.collections[0]?.fields?.[0];
+    expect(blocks?.children?.[0]?.variants?.[0]?.children.at(-1)).toMatchObject(choice);
+    expect(manifest.mdx?.components[0]?.fields?.[0]).toMatchObject(choice);
+    const tag = manifest.markdoc?.tags[0];
+    expect(tag?.fields[0]).toMatchObject({ ...choice, label: 'Which form' });
+    expect(tag).toMatchObject({
+      summary: 'name',
+      attributes: [{ name: 'name', matches: { values: ['contact', 'cards'] } }],
+    });
+    expect(manifest.diagnostics).toEqual([]);
+  });
+
+  it('is a text field, with a warning, on a site with no forms', async () => {
+    const manifest = await buildManifest(site(undefined));
+    const tag = manifest.markdoc?.tags[0];
+    expect(tag?.fields[0]).toMatchObject({ kind: 'string', widget: 'text' });
+    expect(tag?.attributes[0]).not.toHaveProperty('matches');
+    expect(manifest.diagnostics.map((d) => [d.level, d.code])).toEqual([
+      ['warning', 'no-forms'],
+      ['warning', 'no-forms'],
+      ['warning', 'no-forms'],
+    ]);
+  });
+});

@@ -1,5 +1,5 @@
 ---
-import { Img } from 'vespercms/components';
+import { Form, Img } from 'vespercms/components';
 import { getBreadcrumbs, getChildren, getCollection, render } from 'vesper:content';
 import Callout from '../components/Callout.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -62,6 +62,13 @@ const children = await getChildren('pages', page);
               <p>{item.answer}</p>
             </details>
           ))}
+        </section>
+      );
+    if (block.type === 'form')
+      return (
+        <section>
+          {block.heading && <h2>{block.heading}</h2>}
+          <Form name={block.form} />
         </section>
       );
     return (

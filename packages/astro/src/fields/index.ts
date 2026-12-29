@@ -290,6 +290,19 @@ export function reference(collection: string) {
 }
 
 /**
+ * One of the site's forms (src/forms.config.ts), by its name: a page section
+ * that shows a form, or an MDX component's prop. The editor chooses from the
+ * forms' titles, and the page draws the one chosen with
+ * `<Form name={section.form} />`. In a Markdoc body, use `form()` from
+ * `vespercms/markdoc`.
+ *
+ * Raw equivalent: `z.string().meta({ widget: 'form' })`.
+ */
+export function form() {
+  return z.string().meta({ widget: 'form' });
+}
+
+/**
  * Keeps the entry's page out of the site's own search (spec §6.19). The page
  * stays on the site; the studio shows a "Hide from site search" switch in
  * Details. The site's layout can read the same value for
@@ -328,5 +341,6 @@ export const fields = {
   file,
   image,
   reference,
+  form,
   hideFromSearch,
 };

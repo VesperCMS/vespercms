@@ -1,6 +1,7 @@
 import Markdoc from '@markdoc/markdoc';
 import { describe, expect, it } from 'vitest';
-import { isExternal, links } from './index.ts';
+import { component } from '@astrojs/markdoc/config';
+import { form, isExternal, links } from './index.ts';
 
 const html = (source: string, options?: Parameters<typeof links>[0]) =>
   Markdoc.renderers.html(
@@ -43,5 +44,11 @@ describe('isExternal', () => {
     expect(isExternal('https://washcofair.com/x')).toBe(true);
     expect(isExternal('//cdn.example.com/a')).toBe(true);
     expect(isExternal('/files/a.pdf')).toBe(false);
+  });
+});
+
+describe('form', () => {
+  it('renders the package’s <Form>, as Astro’s own component() would say it', () => {
+    expect(form().render).toEqual(component('vespercms/components', 'Form'));
   });
 });

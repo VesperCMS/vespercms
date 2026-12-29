@@ -870,6 +870,45 @@
                       "widget": "text"
                     }
                   ]
+                },
+                {
+                  "value": "form",
+                  "label": "Form",
+                  "description": "One of the site’s forms.",
+                  "children": [
+                    {
+                      "path": [
+                        "blocks",
+                        "[]",
+                        "heading"
+                      ],
+                      "kind": "string",
+                      "required": false,
+                      "label": "Heading",
+                      "inferredWidget": "text",
+                      "widget": "text"
+                    },
+                    {
+                      "path": [
+                        "blocks",
+                        "[]",
+                        "form"
+                      ],
+                      "kind": "enum",
+                      "required": true,
+                      "label": "Form",
+                      "inferredWidget": "radio",
+                      "constraints": {
+                        "options": [
+                          {
+                            "value": "contact",
+                            "label": "Contact us"
+                          }
+                        ]
+                      },
+                      "widget": "radio"
+                    }
+                  ]
                 }
               ],
               "inferredWidget": "union",
@@ -2192,6 +2231,48 @@
         ]
       },
       {
+        "name": "form",
+        "label": "Form",
+        "summary": "name",
+        "render": "vespercms/components#Form",
+        "selfClosing": true,
+        "attributes": [
+          {
+            "name": "name",
+            "types": [
+              "String"
+            ],
+            "required": true,
+            "matches": {
+              "values": [
+                "contact"
+              ]
+            },
+            "form": true
+          }
+        ],
+        "fields": [
+          {
+            "path": [
+              "name"
+            ],
+            "required": true,
+            "label": "Which form",
+            "kind": "enum",
+            "inferredWidget": "radio",
+            "constraints": {
+              "options": [
+                {
+                  "value": "contact",
+                  "label": "Contact us"
+                }
+              ]
+            },
+            "widget": "radio"
+          }
+        ]
+      },
+      {
         "name": "abbr",
         "label": "Abbreviation",
         "summary": "title",
@@ -2587,5 +2668,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "163fd49906a08e9c06a7dbda299780fed6701186efacc31058d8019650333b61"
+  "hash": "49bb4a857d7d101600c9d56e4181f44c4463c60e6c32ac2b258616b6238d0ca5"
 }

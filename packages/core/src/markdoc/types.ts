@@ -26,6 +26,8 @@ export type MarkdocAttributeManifest = {
   /** The default, when it's plain JSON. */
   default?: unknown;
   matches?: MarkdocMatches;
+  /** It names one of the site's forms, which `matches` then lists. */
+  form?: true;
   errorLevel?: string;
   description?: string;
 };

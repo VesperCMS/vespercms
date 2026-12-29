@@ -286,6 +286,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Draw a form only with core's `formHtml`, and read a post only with `readSubmission` and `routeSubmission`.** `<Form>`, the cloud's page after a failed post, the fake cloud, the dev API and the script must agree on markup and on what they refuse (DECISIONS.md, "A form is drawn by core's `formHtml`…").
 
+**A field that names a form is `fields.form()`, or `form()` from `vespercms/markdoc` in a Markdoc body, never a list of names typed into a schema.** The manifest offers the site's forms by title and refuses one that's gone, which would fail the build (DECISIONS.md, "An editor puts a form on a page by choosing it from the site's forms").
+
 **A confirmation repeats back only what `mergeConfirmation` fills: fields `safeToEcho` says are safe.** D20; a template can't be made to send a stranger the sender's words.
 
 **`<Form>`'s script adds errors and changes the summary only on submit.** A redraw as a field is left moved Send under a click, and the click missed (DECISIONS.md, "<Form>'s script redraws nothing as a field is left").
