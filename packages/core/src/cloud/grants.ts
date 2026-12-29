@@ -2,7 +2,9 @@ import picomatch from 'picomatch/posix.js';
 import type { CollectionManifest, Manifest } from '../manifest/types.ts';
 import type { FileChange } from '../storage/types.ts';
 import { formOfPath } from '../forms/file.ts';
-import { REDIRECTS_FILE } from '../studio/pages.ts';
+import { MEDIA_TYPES, extensionOf } from '../studio/media.ts';
+import { REDIRECTS_FILE, VERCEL_FILE } from '../studio/pages.ts';
+import { InvalidPathError, normalizePath } from '../storage/paths.ts';
 
 /*
  * Who may change what on a cloud site (spec §7.5). The API and the studio
@@ -120,11 +122,33 @@ export function collectionOf(
   return null;
 }
 
+/** Source code: what a build or a page runs, wherever it sits. */
+const CODE = /\.(astro|[cm]?[jt]sx?|vue|svelte)$/i;
+
+/** A file under the media folders of a type the studio uploads. */
+function isMedia(manifest: Manifest, path: string): boolean {
+  return (
+    MEDIA_TYPES[extensionOf(path)] !== undefined &&
+    mediaRoots(manifest).some((root) => path.startsWith(root))
+  );
+}
+
+/**
+ * What the studio writes: entries and their order files, media, and the
+ * redirects. The rest of the repository is the site's code and settings,
+ * which only a site admin may change through the cloud.
+ */
+function isContent(manifest: Manifest, path: string): boolean {
+  if (path === REDIRECTS_FILE || path === VERCEL_FILE || isMedia(manifest, path)) return true;
+  return collectionOf(manifest, path) !== null && !CODE.test(path);
+}
+
 /** What a member may do to one file of the site. */
 export function fileAccess(member: Member, manifest: Manifest, path: string): FileAccess {
   if (changesNothing(member)) return NONE;
   // Forms decide what's asked of the public, so they're an admin's to make (DECISIONS.md).
   if (member.role !== 'admin' && formOfPath(manifest, path) !== null) return NONE;
+  if (member.role !== 'admin' && !isContent(manifest, path)) return NONE;
   if (wholeSite(member)) return { edit: true, publish: rolePublishes(member) };
   const owner = collectionOf(manifest, path);
   // Outside every collection (the redirects file, settings, media): the whole site's to change.
@@ -190,12 +214,13 @@ export function changeAccess(
     };
   }
   let publish = rolePublishes(member);
-  const roots = mediaRoots(manifest);
-  const isMedia = (path: string) => roots.some((root) => path.startsWith(root));
   for (const change of changes) {
     const paths = change.op === 'move' ? [change.from, change.to] : [change.path];
-    for (const path of paths) {
-      if (change.op === 'put' && change.expectedVersion === null && isMedia(path)) {
+    for (const given of paths) {
+      // Checked as storage will write it: `./x` and `x` are one file.
+      const path = storedPath(given);
+      if (path === null) return refuse(manifest, given);
+      if (change.op === 'put' && change.expectedVersion === null && isMedia(manifest, path)) {
         if (!editsAnything(member)) return refuse(manifest, path);
         publish &&= publishesAnything(member);
         continue;
@@ -206,6 +231,16 @@ export function changeAccess(
     }
   }
   return { ok: true, publish };
+}
+
+/** The path storage will use, or `null` for one it won't take. */
+function storedPath(path: string): string | null {
+  try {
+    return normalizePath(path);
+  } catch (error) {
+    if (error instanceof InvalidPathError) return null;
+    throw error;
+  }
 }
 
 function refuse(manifest: Manifest, path: string): ChangeAccess {
