@@ -965,6 +965,43 @@ describe('scheduling in the cloud', () => {
     expect(cloud.state.schedule.holds.filter((h) => h.state === 'held')).toEqual([]);
   });
 
+  it('changes a time from the Scheduled view without publishing a draft that was waiting', async () => {
+    const admin = await clientAs('u_admin');
+    await draftEvent(admin, 'book-sale', 'Book sale', minute(Date.now() + 2 * DAY));
+    await admin.publish((await admin.drafts()).drafts.map((d) => d.id));
+    const published = github.files()[eventPath('book-sale')];
+    await draftOf(
+      admin,
+      eventPath('book-sale'),
+      (t) => t.replace('Book sale.\n', 'Not finished yet.\n'),
+      'Update “Book sale” in Events',
+    );
+    await returnFromSignIn('u_admin', '#/scheduled');
+    render(gate());
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Actions for Book sale, going live' },
+        { timeout: 10_000 },
+      ),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Reschedule…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Schedule' });
+    await user.click(within(dialog).getByRole('button', { name: 'Schedule' }));
+    expect(
+      await screen.findByText(
+        /It’s with this entry’s other changes, which aren’t published yet\.$/,
+        undefined,
+        {
+          timeout: 10_000,
+        },
+      ),
+    ).toBeInTheDocument();
+    expect(github.files()[eventPath('book-sale')]).toEqual(published);
+    expect(cloud.state.drafts.drafts).toHaveLength(1);
+  });
+
   it('leaves a held draft out of Changes’ Publish, and says when it goes out', async () => {
     cloud.setSchedule({ holdScheduledDrafts: true });
     const admin = await clientAs('u_admin');

@@ -68,11 +68,17 @@ export function ScheduledView() {
   const mayChange = (row: Row) =>
     collectionOf(row.collection)?.editable === true && (cloud?.access(row.path).edit ?? true);
 
-  /** Saves new times into the entry; in the cloud, publishes the draft where the member may. */
+  /**
+   * Saves new times into the entry; in the cloud, publishes them where the
+   * member may. An entry with a draft waiting keeps it a draft: publishing it
+   * from here would put words live that nobody on this screen has seen.
+   */
   const apply = async (row: Row, doc: EntryDocument, times: ScheduleTimes, done: string) => {
     const collection = collectionOf(row.collection);
     if (!collection) return;
     setOutcome('');
+    const before = cloud?.drafts.draftOf(row.path);
+    const waiting = before !== undefined && before.held === undefined;
     const next = withTimes(collection, decodeData(doc.data), times);
     const result = await api.saveEntry({
       collection: row.collection,
@@ -91,7 +97,9 @@ export function ScheduledView() {
       await cloud.drafts.refresh();
       const draft = cloud.drafts.draftOf(result.path);
       const until = holdUntil(cloud.drafts.get().schedule, times.publishAt);
-      if (draft && cloud.access(result.path).publish) {
+      if (draft && waiting) {
+        text = `${done} It’s with this entry’s other changes, which aren’t published yet.`;
+      } else if (draft && cloud.access(result.path).publish) {
         const sent = until
           ? await cloud.drafts.hold([draft.id], until)
           : await cloud.drafts.publish([draft.id]);
