@@ -137,8 +137,11 @@ export function useLeadHeading(title: string, heading: RefObject<HTMLElement | n
   }, [title, siteName, leads]);
 
   useEffect(() => {
-    if (leads && navigation.count > 0) heading.current?.focus({ preventScroll: false });
-  }, [navigation.count, leads, heading]);
+    if (leads && navigation.count > 0) {
+      // A pane's heading stays in view, and a scroll to it moved a list from where it was left.
+      heading.current?.focus({ preventScroll: pane !== null });
+    }
+  }, [navigation.count, leads, pane, heading]);
 }
 
 /**
