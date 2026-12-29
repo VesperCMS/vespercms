@@ -4,6 +4,7 @@ import type { Member } from './grants.ts';
 import { CloudClient, CloudError, authorizeUrl, createPkce } from './client.ts';
 import { createDpopKey } from './dpop.ts';
 import { formsContract, type FormsFixture } from './forms-contract.ts';
+import { liveContract, type LiveFixture } from './live-contract.ts';
 import {
   encodeChange,
   fromBase64,
@@ -75,9 +76,12 @@ export type CloudFixture = {
   rebuilds: () => Promise<{ at: string }[]>;
   /** The site's forms (`forms-contract.ts`): its deployed manifest has `CONTACT_FORM`. */
   forms: FormsFixture;
+  /** WebSockets, for who's here (`live-contract.ts`). */
+  live: LiveFixture;
 };
 
 export { CONTACT_FORM, type FormsFixture, type SentFormEmail } from './forms-contract.ts';
+export type { LiveFixture } from './live-contract.ts';
 
 const encoder = new TextEncoder();
 const text = (value: string) => encoder.encode(value);
@@ -693,5 +697,6 @@ export function runCloudContract(
     });
 
     formsContract(create, t);
+    liveContract(create, signIn, t);
   });
 }

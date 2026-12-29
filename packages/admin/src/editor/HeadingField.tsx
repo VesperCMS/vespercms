@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 /** A title, styled as the document's heading (spec §10.3): an entry's, or a form's. */
 export function HeadingField({
   id,
   label,
   required = false,
+  aside,
   value,
   onChange,
   errors,
@@ -14,6 +15,8 @@ export function HeadingField({
   id: string;
   label: string;
   required?: boolean;
+  /** Beside the label: who else is in the field. */
+  aside?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   errors: readonly string[];
@@ -43,15 +46,18 @@ export function HeadingField({
   }, [value]);
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-small font-semibold text-content-muted">
-        {label}
-        {!required && (
-          <>
-            {' '}
-            <span className="font-normal">(optional)</span>
-          </>
-        )}
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <label htmlFor={id} className="text-small font-semibold text-content-muted">
+          {label}
+          {!required && (
+            <>
+              {' '}
+              <span className="font-normal">(optional)</span>
+            </>
+          )}
+        </label>
+        {aside}
+      </div>
       <textarea
         ref={area}
         id={id}

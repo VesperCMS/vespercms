@@ -1,4 +1,5 @@
 import { base64url, createDpopProof } from './dpop.ts';
+import { LIVE_PROTOCOL, type LiveTicket } from './live.ts';
 import type {
   BlobsResponse,
   CloudErrorBody,
@@ -298,6 +299,13 @@ export class CloudClient {
   /** Where the preview stands, starting nothing. */
   preview(): Promise<PreviewResponse> {
     return this.site('GET', '/preview');
+  }
+
+  /** What opens the site's live connection, once: its address, and the subprotocols that carry the ticket. */
+  async live(): Promise<{ url: string; protocols: string[] }> {
+    const { ticket } = await this.site<LiveTicket>('POST', '/live');
+    const url = this.api(`/sites/${encodeURIComponent(this.settings.project)}/live`);
+    return { url: url.replace(/^http/, 'ws'), protocols: [LIVE_PROTOCOL, ticket] };
   }
 
   /** Ends the sign-in here and in the cloud. */
