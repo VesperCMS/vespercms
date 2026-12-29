@@ -55,3 +55,35 @@ export function links(options: LinksOptions = {}): Schema {
     },
   };
 }
+
+/** How @astrojs/markdoc knows a component from an element's name (its own `component()`). */
+const COMPONENT = Symbol.for('@astrojs/markdoc/component-config');
+
+/**
+ * A tag that puts one of the site's forms in a Markdoc body, drawn by
+ * `<Form>`:
+ *
+ *   import { form } from 'vespercms/markdoc';
+ *   export default defineMarkdocConfig({ tags: { form: form() } });
+ *
+ * The studio's Insert menu then has "Form", which asks which form, and the
+ * file holds `{% form name="contact" /%}`.
+ */
+export function form() {
+  // Astro's `component()` spelled out, so a site that uses only `links()`
+  // or no Markdoc at all needs nothing of @astrojs/markdoc here.
+  const render = {
+    type: 'package' as const,
+    path: 'vespercms/components',
+    namedExport: 'Form',
+    [COMPONENT]: true as const,
+  };
+  return {
+    render,
+    selfClosing: true,
+    attributes: {
+      // `vesper` is for the studio, which offers the site's forms; Markdoc ignores it.
+      name: { type: String, required: true, vesper: { kind: 'form' } },
+    },
+  };
+}

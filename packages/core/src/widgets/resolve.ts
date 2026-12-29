@@ -50,6 +50,8 @@ export const BUILTIN_WIDGETS: Record<string, WidgetCheck> = {
   radio: (f) => f.kind === 'enum',
   // An enum of Lucide names (`fields.icon`), each drawn beside its name.
   icon: (f) => f.kind === 'enum',
+  // The name of one of the site's forms (`fields.form()`): resolved to a choice of them.
+  form: isString,
   multiselect: (f) => f.kind === 'array' && childKinds(f)[0] === 'enum',
   tags: (f) => f.kind === 'array' && childKinds(f)[0] === 'string',
   group: (f) => f.kind === 'object',
@@ -123,7 +125,11 @@ export type ResolveOptions = {
   collection?: string;
   /** The fields are a form's, which may name the form-only widgets. */
   form?: boolean;
+  /** The site's forms, by name with their titles, which a `form` field offers. */
+  forms?: readonly FormChoice[];
 };
+
+export type FormChoice = { value: string; label: string };
 
 function safeCheck(check: WidgetCheck | undefined, field: FieldModel): boolean | 'error' {
   if (!check) return true;
@@ -177,6 +183,27 @@ function resolveField(
 
   // 1. An explicit widget.
   const requested = field.widget;
+  if (requested === 'form' && field.kind === 'string' && !Object.hasOwn(custom, 'form')) {
+    const forms = options.forms ?? [];
+    if (forms.length === 0) {
+      warn(
+        'no-forms',
+        `Field "${where}" chooses one of the site's forms, but there are none in src/forms.config.ts. It's a text field until there are.`,
+      );
+      return { ...resolved, widget: inferred };
+    }
+    // From here on it's a choice like any other, so the studio's controls, its
+    // checks and the agent guide need no word of forms. A name that isn't
+    // among them is refused, as the site's build would fail on it.
+    const { widget: _form, ...rest } = resolved;
+    const choice: FieldModel = {
+      ...rest,
+      kind: 'enum',
+      constraints: { options: forms.map((form) => ({ ...form })) },
+    };
+    const control = inferWidget(choice);
+    return { ...choice, inferredWidget: control, widget: control };
+  }
   if (requested !== undefined) {
     if (FORM_WIDGETS.has(requested) && options.form !== true && !Object.hasOwn(custom, requested)) {
       warn(

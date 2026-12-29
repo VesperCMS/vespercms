@@ -185,8 +185,8 @@ test('a YouTube video: inserted from the toolbar, configured by Enter, moved and
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'YouTube video' })).toBeVisible();
   await expectAccessible(page);
-  // Past Abbreviation, Callout, Partial, Picture gallery and Table, in the menu's order.
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+  // Past Abbreviation, Callout, Form, Partial, Picture gallery and Table, in the menu's order.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: 'YouTube video' })).toBeFocused();
   await page.keyboard.press('Enter');
 
@@ -328,6 +328,50 @@ test('abbreviations mid-line: ⇧⌘← and ⇧⌘→ select past them to the en
   await moveCaret(page, 'Shift+Meta+ArrowRight');
   await page.keyboard.type('Y');
   await save(page, before.replace(line, 'X to Y'));
+});
+
+test('a form: inserted, chosen by its title, drawn on the page, and removed', async ({ page }) => {
+  const before = read(DOC);
+  await openOnNewLine(page);
+  await page.keyboard.type('/form');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Form settings' });
+  const contact = dialog.getByRole('radio', { name: 'Contact us' });
+  await expect(contact).toBeFocused();
+  await expectAccessible(page);
+
+  // No form chosen: the save stops, since the site's build would.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  const card = page.getByRole('group', { name: 'Form', exact: true });
+  await expect(card).toContainText('Form: Which form is required.');
+  await page.keyboard.press(keys.save);
+  const summary = page.getByRole('alert');
+  await expect(summary).toContainText('The entry wasn’t saved');
+  // The save moves focus to what's wrong; only then is the page still.
+  await expect(summary).toBeFocused();
+  expect(read(DOC)).toBe(before);
+
+  await page.getByRole('button', { name: 'Settings for Form' }).click();
+  await expect(contact).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(contact).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await save(page, `${before}\n{% form name="contact" /%}\n`);
+  await expect(page.getByRole('group', { name: 'Form · Contact us' })).toBeVisible();
+
+  // The site draws it.
+  const visitor = await page.context().newPage();
+  await visitor.goto('/docs/guides/writing-callouts/');
+  await expect(visitor.getByRole('textbox', { name: /^Your name/ })).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'Send' })).toBeVisible();
+  await expectAccessible(visitor);
+  await visitor.close();
+
+  await selected(page, 'Form');
+  await page.keyboard.press('Delete');
+  await save(page, before);
 });
 
 test('a gallery’s captioned pictures are added several at once', async ({ page }) => {

@@ -105,6 +105,13 @@ const pages = defineCollection({
                 caption: z.string().optional(),
               })
               .meta({ label: 'Figure', description: 'One picture, with a caption.' }),
+            z
+              .object({
+                type: z.literal('form'),
+                heading: z.string().optional(),
+                form: fields.form(),
+              })
+              .meta({ label: 'Form', description: 'One of the site’s forms.' }),
           ]),
         )
         .optional(),

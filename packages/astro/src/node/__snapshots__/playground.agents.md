@@ -50,6 +50,8 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
   - `captions` (The video has captions): `true` or `false`. Optional.
 - `{% pictures /%}` (Picture gallery): self-closing.
   - `items` (Pictures): a list. Required.
+- `{% form /%}` (Form): self-closing.
+  - `name` (Which form): one of `contact` (Contact us). Required.
 - `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text.
   - `title` (Full form): text. Required. What the abbreviation stands for.
 
@@ -127,6 +129,9 @@ Markdown (`.md`) or MDX (`.mdx`) files in `src/content/pages/`, matching `**/[^_
   - `type: figure`: One picture, with a caption.
     - `image`: an image (see Images). Required.
     - `caption`: text. Optional.
+  - `type: form`: One of the site’s forms.
+    - `heading`: text. Optional.
+    - `form`: one of `contact` (Contact us). Required.
 - `brochure`: a path to a file. Optional.
 - `hideFromSearch` (Hide from site search): `true` or `false`. Default `false`. The page stays on the site. It just won’t show up in the site’s own search.
 

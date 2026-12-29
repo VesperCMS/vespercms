@@ -19,9 +19,10 @@ import { globMatcher } from '../collections/entries.ts';
 import type { NativeTarget } from '../urls/hosts.ts';
 import { DEFAULT_URL_SETTINGS, type UrlEntry, type UrlSettings } from '../urls/pattern.ts';
 import { formDiagnostics } from '../forms/diagnostics.ts';
+import { formTitle } from '../forms/fields.ts';
 import { walkSchema } from '../schema/walk.ts';
 import { searchHiddenField } from '../search/fields.ts';
-import { resolveWidgets, type WidgetDefinition } from '../widgets/resolve.ts';
+import { resolveWidgets, type FormChoice, type WidgetDefinition } from '../widgets/resolve.ts';
 import { manifestHash } from './hash.ts';
 import type {
   IconNode,
@@ -166,6 +167,11 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
     }
   }
 
+  // What a field that chooses a form offers (`fields.form()`).
+  const formChoices = (input.forms ?? []).map((form) => ({
+    value: form.name,
+    label: formTitle({ name: form.name, fields: null, options: form.options ?? {} }),
+  }));
   const icons = iconSetOf(input.icons);
   if (!icons && Object.values(configured).some((c) => typeof c.icon === 'string')) {
     diagnostics.push({
@@ -176,7 +182,14 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
     });
   }
   const collections = input.collections.map((collection) =>
-    buildCollection(collection, configured[collection.name] ?? {}, widgets, diagnostics, icons),
+    buildCollection(
+      collection,
+      configured[collection.name] ?? {},
+      widgets,
+      diagnostics,
+      icons,
+      formChoices,
+    ),
   );
 
   const forms: FormManifest[] = (input.forms ?? []).map((form) => {
@@ -202,8 +215,8 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
   const a11y = a11yOf(input.config?.a11y);
   diagnostics.push(...contrastDiagnostics(collections, a11y));
 
-  const markdoc = input.markdoc ? markdocOf(input, widgets, diagnostics) : undefined;
-  const mdx = mdxOf(input.config?.mdx?.components, widgets, diagnostics);
+  const markdoc = input.markdoc ? markdocOf(input, widgets, diagnostics, formChoices) : undefined;
+  const mdx = mdxOf(input.config?.mdx?.components, widgets, diagnostics, formChoices);
   const offered = fieldIcons(
     [
       ...collections.map((c) => ({ owner: c.name, fields: c.fields ?? [] })),
@@ -249,6 +262,7 @@ function markdocOf(
   input: ManifestInput,
   widgets: Record<string, WidgetDefinition>,
   diagnostics: Diagnostic[],
+  forms: readonly FormChoice[],
 ): MarkdocManifest {
   const { config, options } = input.markdoc ?? { config: {}, options: {} };
   return extractMarkdocSchema(config, {
@@ -259,7 +273,9 @@ function markdocOf(
       resolveWidgets(markdocFields(tag, hint), diagnostics, {
         custom: widgets,
         collection: `markdoc:${tag.name}`,
+        forms,
       }),
+    forms: forms.map((form) => form.value),
   });
 }
 
@@ -268,6 +284,7 @@ function mdxOf(
   components: Record<string, MdxComponentConfig> | undefined,
   widgets: Record<string, WidgetDefinition>,
   diagnostics: Diagnostic[],
+  forms: readonly FormChoice[],
 ): MdxManifest | undefined {
   if (!components) return undefined;
   return {
@@ -277,7 +294,11 @@ function mdxOf(
         const walk = walkSchema(component.props, { collection: `mdx:${name}` });
         diagnostics.push(...walk.diagnostics);
         fields = walk.fields
-          ? resolveWidgets(walk.fields, diagnostics, { custom: widgets, collection: `mdx:${name}` })
+          ? resolveWidgets(walk.fields, diagnostics, {
+              custom: widgets,
+              collection: `mdx:${name}`,
+              forms,
+            })
           : null;
       }
       return {
@@ -454,6 +475,7 @@ function buildCollection(
   widgets: Record<string, WidgetDefinition>,
   diagnostics: Diagnostic[],
   icons: IconSet | null,
+  forms: readonly FormChoice[],
 ): CollectionManifest {
   const source = sourceOf(input.loader);
   const formats =
@@ -493,7 +515,11 @@ function buildCollection(
     diagnostics.push(...walk.diagnostics);
     fields = walk.fields
       ? withPlacement(
-          resolveWidgets(walk.fields, diagnostics, { custom: widgets, collection: input.name }),
+          resolveWidgets(walk.fields, diagnostics, {
+            custom: widgets,
+            collection: input.name,
+            forms,
+          }),
           config,
           diagnostics,
           input.name,

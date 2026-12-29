@@ -171,6 +171,7 @@ describe('playground manifest (Phase 1: every collection produces a correct mani
       ['callout', 'Callout', 'type', './src/components/Callout.astro'],
       ['youtube', 'YouTube video', 'title', './src/components/YouTube.astro'],
       ['pictures', 'Picture gallery', undefined, './src/components/Pictures.astro'],
+      ['form', 'Form', 'name', 'vespercms/components#Form'],
       ['abbr', 'Abbreviation', 'title', './src/components/Abbr.astro'],
     ]);
     const youtube = markdoc?.tags[1];
@@ -180,7 +181,11 @@ describe('playground manifest (Phase 1: every collection produces a correct mani
       ['title', 'Title', 'text', true],
       ['captions', 'The video has captions', 'switch', false],
     ]);
-    expect(markdoc?.tags[3]).toMatchObject({ inline: true });
+    // form() from vespercms/markdoc: one of src/forms.config.ts's forms, by title.
+    expect(markdoc?.tags[3]?.fields[0]?.constraints).toEqual({
+      options: [{ value: 'contact', label: 'Contact us' }],
+    });
+    expect(markdoc?.tags[4]).toMatchObject({ inline: true });
     // Astro's own heading node (with ids) comes from its setupConfig, merged in, and
     // the playground's link node from vespercms/markdoc's links(), with Markdoc's attributes.
     expect(markdoc?.nodes.map((n) => n.name)).toEqual(['heading', 'link']);
