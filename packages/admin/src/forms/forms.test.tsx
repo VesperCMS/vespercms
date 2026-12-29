@@ -103,6 +103,53 @@ describe('the builder', () => {
     });
   });
 
+  it('keeps what’s typed while it saves: unsaved, saved by the next save, and carried into a new form’s own page', async () => {
+    const user = userEvent.setup();
+    const api = open();
+    let finish: (version: string) => void = () => undefined;
+    const slowly = (name: string) =>
+      api.saveForm.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = (version) => {
+              resolve({ ok: true, name, path: `src/forms/${name}.yaml`, version });
+            };
+          }),
+      );
+    slowly('room');
+    const title = await screen.findByRole('textbox', { name: 'Form name' });
+    await user.type(title, ' today');
+    await user.keyboard('{Control>}s{/Control}');
+    await user.type(title, ', please');
+    // A save asked for meanwhile waits its turn, then saves the rest.
+    await user.keyboard('{Control>}s{/Control}');
+    expect(api.saveForm).toHaveBeenCalledTimes(1);
+    act(() => {
+      finish('v2');
+    });
+    await waitFor(() => {
+      expect(api.saveForm).toHaveBeenCalledTimes(2);
+    });
+    expect(api.saveForm).toHaveBeenLastCalledWith(expect.objectContaining({ version: 'v2' }));
+    expect(saved(api).title).toBe('Book a room today, please');
+    cleanup();
+
+    slowly('room');
+    renderStudio('#/forms/new', { api });
+    const name = await screen.findByRole('textbox', { name: 'Form name' });
+    await user.type(name, 'Book');
+    await user.keyboard('{Control>}s{/Control}');
+    await user.type(name, ' a kayak');
+    act(() => {
+      finish('v1');
+    });
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/forms/f/room');
+    });
+    expect(await screen.findByDisplayValue('Book a kayak')).toBeVisible();
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+  });
+
   it('adds a question, opens it and goes to its words', async () => {
     const user = userEvent.setup();
     const api = open();

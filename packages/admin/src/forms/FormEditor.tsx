@@ -155,6 +155,9 @@ function BackLink({ className }: { className?: string }) {
 type Notice =
   { kind: 'saved'; at: Date } | { kind: 'conflict' | 'error' | 'expired'; text: string } | null;
 
+/** What was typed while a new form's first save ran, by the name it got, for the editor that opens it there. */
+const handedOver = new Map<string, Form>();
+
 const TITLE_ID = 'form-title';
 const EMPTY_ISSUES: ReadonlyMap<string, QuestionIssues> = new Map();
 
@@ -171,7 +174,14 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   // Its first publish: from then on people are asked these questions.
   const [wasUnpublished, setWasUnpublished] = useState(unpublished);
   const [opened] = useState<Form>(() => (doc ? fromFile(doc.file, unpublished) : newForm()));
-  const [form, setForm] = useState(opened);
+  const [form, setForm] = useState(() => {
+    const typed = name === null ? undefined : handedOver.get(name);
+    if (!typed) return opened;
+    return unpublished ? typed : settled(typed);
+  });
+  useEffect(() => {
+    if (name !== null) handedOver.delete(name);
+  }, [name]);
   const [saved, setSaved] = useState(() => formFileData(toFile(opened)));
   const [version, setVersion] = useState(doc?.version ?? null);
   const { store } = useSubmissions();
@@ -220,6 +230,22 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     }
     return map;
   }, [issues, form.questions]);
+  // The form as it is now, for a save that waited for another, and for what a new form hands over.
+  const latest = useRef({ form, file, wrong, version });
+  useLayoutEffect(() => {
+    latest.current = { form, file, wrong, version };
+  }, [form, file, wrong, version]);
+  const underWay = useRef<Promise<string | null> | null>(null);
+  const movedTo = useRef<string | null>(null);
+  const savedFile = useRef<ReturnType<typeof formFileData> | null>(null);
+  useEffect(
+    () => () => {
+      const { form: typed, file: now } = latest.current;
+      if (movedTo.current !== null && !deepEqual(formFileData(now), savedFile.current))
+        handedOver.set(movedTo.current, typed);
+    },
+    [],
+  );
   const titleIssue = issues.find((issue) => issue.path[0] === 'title')?.message;
   const questionsIssue = issues.find(
     (issue) => issue.path[0] === 'questions' && issue.path.length === 1,
@@ -229,10 +255,10 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   // Where unsaved changes are kept on this device (spec §6.9).
   const keptAt = cloud ? keptKey(cloud.client.settings.project, FORMS, name) : null;
 
-  /** Saves the form and returns its file, or null if it wasn't. `auto` is the cloud's save a moment after typing stops. */
-  const save = useCallback(
-    async (auto = false): Promise<string | null> => {
-      if (saving) return null;
+  /** One save, of the form as it is now. */
+  const saveNow = useCallback(
+    async (auto: boolean): Promise<string | null> => {
+      const { file, wrong, version } = latest.current;
       if (wrong.length > 0) {
         if (!auto) setRefusals((n) => n + 1);
         return null;
@@ -245,7 +271,10 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
         if (result.ok) {
           setSaved(formFileData(file));
           setVersion(result.version);
-          dirtyRef.current = false;
+          savedFile.current = formFileData(file);
+          latest.current = { ...latest.current, version: result.version };
+          // What was typed while it saved is still unsaved.
+          dirtyRef.current = !deepEqual(formFileData(latest.current.file), savedFile.current);
           setRefusals(0);
           setRetries(0);
           setNotice({ kind: 'saved', at: new Date() });
@@ -255,6 +284,8 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
           entriesChanged(FORMS);
           if (isNew) {
             if (keptAt) void keptChanges().delete(keptAt);
+            movedTo.current = result.name;
+            dirtyRef.current = false;
             navigate({ screen: 'form', name: result.name }, { replace: true });
           }
           return result.path;
@@ -276,7 +307,29 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
         setSaving(false);
       }
     },
-    [api, account, cloud, name, file, isNew, keptAt, saving, version, wrong.length],
+    [api, account, cloud, name, isNew, keptAt],
+  );
+  /**
+   * Saves the form and returns its file, or null if it wasn't. `auto` is the
+   * cloud's save a moment after typing stops. One pressed while another runs
+   * waits for it, then saves what that one missed.
+   */
+  const save = useCallback(
+    async (auto = false): Promise<string | null> => {
+      while (underWay.current) {
+        if (auto) return null;
+        const at = await underWay.current;
+        if (at !== null && !dirtyRef.current) return at;
+      }
+      const run = saveNow(auto);
+      underWay.current = run;
+      try {
+        return await run;
+      } finally {
+        underWay.current = null;
+      }
+    },
+    [saveNow],
   );
 
   // Ctrl+S / ⌘S saves; unsaved changes are protected from navigation and reloads.
