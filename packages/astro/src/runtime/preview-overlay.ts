@@ -52,18 +52,23 @@ buttons.setAttribute('aria-label', 'Edit this page');
 root.append(style, box, nameTag, buttons);
 hide();
 
-function send(message: PreviewPageMessage): void {
-  window.parent.postMessage(message, window.location.origin);
-}
+type PageData = { fields: PreviewField[]; unmarked: boolean; studio?: string | null };
 
-function pageData(): { fields: PreviewField[]; unmarked: boolean } {
+function pageData(): PageData {
   try {
     const text = document.getElementById('vesper-preview-fields')?.textContent;
-    if (text) return JSON.parse(text) as { fields: PreviewField[]; unmarked: boolean };
+    if (text) return JSON.parse(text) as PageData;
   } catch {
     // Shown, but not clickable.
   }
   return { fields: [], unmarked: true };
+}
+
+/** The studio's origin: this page's own in local mode, another when the preview is hosted. */
+const studio = pageData().studio ?? window.location.origin;
+
+function send(message: PreviewPageMessage): void {
+  window.parent.postMessage(message, studio);
 }
 
 /** Finds every marked place, in the order the page shows them. */
@@ -310,7 +315,7 @@ window.addEventListener(
   { capture: true },
 );
 window.addEventListener('message', (event: MessageEvent<PreviewStudioMessage | null>) => {
-  if (event.source !== window.parent || event.origin !== window.location.origin) return;
+  if (event.source !== window.parent || event.origin !== studio) return;
   const message = event.data;
   if (message?.vesper === 'preview-mode') {
     editing = message.edit;

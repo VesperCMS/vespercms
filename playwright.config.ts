@@ -25,7 +25,11 @@ const SITE_PORT = 4409;
  * (scripts/hosted-studio.mjs). Chromium resolves `*.localhost` to loopback
  * itself, which can be ::1; this keeps it on 127.0.0.1, where the servers listen.
  */
-const HOSTED_STUDIO = { args: ['--host-resolver-rules=MAP studio.localhost 127.0.0.1'] };
+const HOSTED_STUDIO = {
+  args: [
+    '--host-resolver-rules=MAP studio.localhost 127.0.0.1, MAP preview.studio.localhost 127.0.0.1',
+  ],
+};
 
 export default defineConfig({
   testDir: 'e2e',

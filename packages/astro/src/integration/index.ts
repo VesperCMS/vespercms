@@ -92,6 +92,16 @@ const ADMIN_PAGE = new URL('../../pages/admin.astro', import.meta.url);
 /** The /search page, injected unless the site has its own (spec §6.19). */
 const SEARCH_PAGE = new URL('../../pages/search.astro', import.meta.url);
 
+/** VESPER_PREVIEW_STUDIO as an origin, or null: the one page allowed to talk to a hosted preview. */
+export function previewStudio(value: string | undefined): string | null {
+  if (!value) return null;
+  const url = URL.canParse(value) ? new URL(value) : null;
+  if (!url || !/^https?:$/.test(url.protocol)) {
+    throw new Error(`VESPER_PREVIEW_STUDIO must be the studio’s address, not “${value}”.`);
+  }
+  return url.origin;
+}
+
 /**
  * The Vesper integration (spec §6.1). Zero config:
  *
@@ -117,6 +127,8 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
   let cloud: CloudStudioSettings | null = null;
   let contentConfig: string | undefined;
   let vesperConfig: string | undefined;
+  /** The studio's origin when this `astro dev` is the cloud's copy of the site for its preview. */
+  let hostedStudio: string | null = null;
   /** The build's one instant (spec §6.17): every scheduled check in the build uses it. */
   let instant = new Date();
   const staticRoutes = () =>
@@ -138,6 +150,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
         root = fileURLToPath(config.root);
         srcDir = relative(root, fileURLToPath(config.srcDir)).split(sep).join('/') || 'src';
         command = astroCommand;
+        hostedStudio = command === 'dev' ? previewStudio(process.env.VESPER_PREVIEW_STUDIO) : null;
         instant = buildInstant(process.env.VESPER_BUILD_TIME);
         if (command === 'build' && process.env.VESPER_BUILD_TIME) {
           logger.info(`Building the site as of ${instant.toISOString()} (VESPER_BUILD_TIME).`);
@@ -182,7 +195,8 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
         siteName = options.siteName ?? siteNameOf(config.site, root);
         // Local mode, on this machine. A deployed site is edited in its hosted
         // studio (Phase 4.6), so the build has no /admin.
-        if (command === 'dev') {
+        // Nor has the cloud's running copy of the site: its editor is the hosted studio.
+        if (command === 'dev' && !hostedStudio) {
           injectRoute({ pattern: '/admin', entrypoint: ADMIN_PAGE, prerender: true });
         }
         searchInjected =
@@ -200,6 +214,8 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             entrypoint: runtimeFile('toolbar-app'),
           });
         }
+        // The toolbar is a developer's, and would sit over the page an editor is looking at.
+        if (hostedStudio) updateConfig({ devToolbar: { enabled: false } });
         // Widgets come from vesper.config.ts, so a change to it restarts the dev server.
         if (files.vesperConfig) addWatchFile(files.vesperConfig);
 
@@ -246,6 +262,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             previewEntry: fileURLToPath(runtimeFile('preview-marks')),
             previewBodyEntry: fileURLToPath(runtimeFile('preview-body')),
             overlayEntry: fileURLToPath(runtimeFile('preview-overlay')),
+            hostedStudio,
             instant,
             siteName,
             siteUrl: base,
