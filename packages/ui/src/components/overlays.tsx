@@ -33,6 +33,14 @@ export const glassOverlay = 'glass-raised shadow-glass-overlay';
 /** The open list of a menu, select or combobox. */
 export const popoverClass = cx('rounded-lg p-1', glassOverlay);
 
+/**
+ * A popover whose list scrolls (`overflow-y-auto`) where the window has less
+ * room than the list needs. React Aria caps only the popover's height, and
+ * items spilling out of it covered the button: letting go of the mouse that
+ * opened the menu then chose the item beneath it.
+ */
+export const listPopoverClass = cx('flex flex-col', popoverClass);
+
 export type DialogProps = {
   title: string;
   isOpen: boolean;
@@ -268,7 +276,7 @@ function renderItem(
   return (
     <SubmenuTrigger>
       {entry}
-      <Popover offset={-4} className={cx('max-w-sm min-w-56', popoverClass)}>
+      <Popover offset={-4} className={cx('max-w-sm min-w-56', listPopoverClass)}>
         <RACMenu
           aria-label={item.label}
           onAction={(key: Key) => {
@@ -276,7 +284,7 @@ function renderItem(
           }}
           items={sub}
           disabledKeys={sub.filter((one) => one.isDisabled).map((one) => one.id)}
-          className="outline-none"
+          className="overflow-y-auto outline-none"
         >
           {(one) => renderItem(sub, one, false, onAction)}
         </RACMenu>
@@ -363,10 +371,10 @@ export function Menu({
       {/* A caller's button sits at the start of its row ("Add section"); the "…" at the end. */}
       <Popover
         placement={trigger ? 'bottom start' : 'bottom end'}
-        className={cx('min-w-56', popoverClass)}
+        className={cx('min-w-56', listPopoverClass)}
       >
         {header && (
-          <div aria-hidden="true" className="mb-1 border-b border-border px-3 pt-2 pb-3">
+          <div aria-hidden="true" className="mb-1 shrink-0 border-b border-border px-3 pt-2 pb-3">
             {header}
           </div>
         )}
@@ -379,7 +387,7 @@ export function Menu({
             }}
             items={groups}
             disabledKeys={items.filter((item) => item.isDisabled).map((item) => item.id)}
-            className="outline-none"
+            className="overflow-y-auto outline-none"
           >
             {(group) =>
               group.id === 'choice' ? (
@@ -433,7 +441,7 @@ export function Menu({
             }}
             items={items}
             disabledKeys={items.filter((item) => item.isDisabled).map((item) => item.id)}
-            className="outline-none"
+            className="overflow-y-auto outline-none"
           >
             {/*
              * Rendered from `items`, not as static children: opened from the

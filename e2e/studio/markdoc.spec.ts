@@ -227,6 +227,37 @@ test('a YouTube video: inserted from the toolbar, configured by Enter, moved and
   await save(page, before);
 });
 
+test('Insert with little room around it: a click opens its menu, clear of the button, and it scrolls', async ({
+  page,
+}) => {
+  // Too short a window for the whole menu above the button or below it.
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.goto('/admin/#/c/docs/e/guides%2Fwriting-callouts');
+  page.on('load', () => reloaded.add(page));
+  const insert = page
+    .getByRole('toolbar', { name: 'Formatting' })
+    .getByRole('button', { name: /Insert/ });
+  await insert.evaluate((button) => {
+    button.scrollIntoView({ block: 'center' });
+  });
+  await insert.hover();
+  // Held a moment, as a hand does: the menu opens on the press, and what lay
+  // beneath the pointer at the release was once chosen.
+  await page.mouse.down();
+  const menu = page.getByRole('menu', { name: /^Insert/ });
+  await expect(menu).toBeVisible();
+  const button = await insert.boundingBox();
+  const list = await menu.boundingBox();
+  if (!button || !list) throw new Error('no box');
+  expect(list.y + list.height <= button.y || list.y >= button.y + button.height).toBe(true);
+  await page.mouse.up();
+  await expect(menu).toBeVisible();
+
+  // Its last item is out of sight until it's scrolled to, and can still be chosen.
+  await menu.getByRole('menuitem', { name: 'YouTube video' }).click();
+  await expect(page.getByRole('dialog', { name: 'YouTube video settings' })).toBeVisible();
+});
+
 test('an abbreviation: inserted inline, configured, moved with cut and paste, and removed', async ({
   page,
   context,
