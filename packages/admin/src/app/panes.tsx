@@ -28,6 +28,7 @@ import { NotFound } from '../screens/NotFound.tsx';
 import { PageTree } from '../screens/PageTree.tsx';
 import { Redirects } from '../screens/Redirects.tsx';
 import { ScheduledLine, ScheduledView } from '../schedule/ScheduledView.tsx';
+import { Boundary } from './Boundary.tsx';
 import { collectionIcon } from './collection-icon.ts';
 import type { Studio } from './context.tsx';
 import { useLoad } from './load.ts';
@@ -373,7 +374,11 @@ export function PaneShell({
                   }
                 >
                   <FormPlaceContext.Provider value={placeOf(depth, item, shared, deepest, covered)}>
-                    <PaneContext.Provider value={info}>{pane.content}</PaneContext.Provider>
+                    <PaneContext.Provider value={info}>
+                      <Boundary place={routeKey} fallback={paneFailed}>
+                        {pane.content}
+                      </Boundary>
+                    </PaneContext.Provider>
                   </FormPlaceContext.Provider>
                 </div>
               </Fragment>
@@ -410,13 +415,25 @@ export function PaneShell({
                     : undefined
                 }
               >
-                <PaneContext.Provider value={info}>{pane.content}</PaneContext.Provider>
+                <PaneContext.Provider value={info}>
+                  <Boundary place={routeKey} fallback={paneFailed}>
+                    {pane.content}
+                  </Boundary>
+                </PaneContext.Provider>
               </div>
             </Fragment>
           );
         })}
-        {previewing && <PreviewPane />}
-        {formPreview && <FormPreviewPane />}
+        {previewing && (
+          <Boundary place={routeKey} fallback={previewFailed}>
+            <PreviewPane />
+          </Boundary>
+        )}
+        {formPreview && (
+          <Boundary place={routeKey} fallback={previewFailed}>
+            <FormPreviewPane />
+          </Boundary>
+        )}
         {toRead && <ToRead />}
         {wide && last && last.width !== 'flex' && (home ? <WaitingPane /> : <Filler />)}
       </div>
@@ -461,6 +478,25 @@ const paneEdge = cx(
   // Sliced only at the right, so the line's top lands exactly on the bar's height.
   '[border-image:linear-gradient(transparent_var(--studio-bar),var(--color-border)_var(--studio-bar))_0_1_0_0]',
   'forced-colors:[border-image:none]',
+);
+
+/** A pane that failed to draw: the others, and the way out of it, still work. */
+const paneFailed = (again: () => void) => (
+  <Screen title="This part stopped working">
+    <div role="alert" className="flex flex-col items-start gap-4">
+      <p>Something went wrong in the studio. Opening it again usually helps.</p>
+      <Button onPress={again}>Open it again</Button>
+    </div>
+  </Screen>
+);
+
+const previewFailed = (again: () => void) => (
+  <div className="flex min-w-0 flex-1 items-center justify-center bg-surface-sunken p-6">
+    <div role="alert" className="flex flex-col items-start gap-4">
+      <p>The preview stopped working. Your changes in the form are still there.</p>
+      <Button onPress={again}>Open the preview again</Button>
+    </div>
+  </div>
 );
 
 /** Room for the entry a list opens: empty until one is chosen. */

@@ -47,6 +47,7 @@ import {
 } from 'react';
 import { FieldPeople } from '../cloud/people.tsx';
 import { NoteText } from '../a11y/FieldNotes.tsx';
+import { Boundary } from '../app/Boundary.tsx';
 import { useStudio } from '../app/context.tsx';
 import { pageSuggestions, usePages } from '../editor/PagePicker.tsx';
 import { LineBreak } from './hard-break.ts';
@@ -221,13 +222,29 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
         </Button>
       </div>
       {mode === 'writing' ? (
-        <WritingView
-          key={`${String(generation)}:${String(props.drawn ?? 0)}`}
-          {...props}
-          revealRef={writingReveal}
-          editorRef={writing}
-          heldRef={held}
-        />
+        // The text is the entry form's, outside this, so a failure in here can't lose it.
+        <Boundary
+          fallback={(again) => (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-4 rounded-md border border-border p-4"
+            >
+              <p>
+                The writing view stopped working. Your text is still here: open it again, or choose
+                Edit as {formatName}.
+              </p>
+              <Button onPress={again}>Open it again</Button>
+            </div>
+          )}
+        >
+          <WritingView
+            key={`${String(generation)}:${String(props.drawn ?? 0)}`}
+            {...props}
+            revealRef={writingReveal}
+            editorRef={writing}
+            heldRef={held}
+          />
+        </Boundary>
       ) : (
         <>
           <textarea
@@ -685,9 +702,11 @@ function WritingView({
       range,
       defaultsFor(choice),
     );
-    // A new tag with attributes opens its settings straight away (spec §6.5.1).
-    if (pos !== null && (choice.kind.fields.length > 0 || choice.shape === 'inline'))
-      setSettingsAt(pos);
+    // A new tag with attributes opens its settings straight away (spec §6.5.1), or
+    // its first part's do: an accordion has nothing to set, but its first item has a title.
+    if (pos === null) return;
+    if (choice.kind.fields.length > 0 || choice.shape === 'inline') setSettingsAt(pos);
+    else if (containers.partOf(choice.kind)?.fields.length) setSettingsAt(pos + 1);
   }
 
   /** A new partial starts out pointing at the first partial file, so it's valid from the start. */

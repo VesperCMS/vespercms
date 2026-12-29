@@ -538,6 +538,20 @@ Amended in Phase 2.5: body checks (Markdoc, micromark and the validation around 
 
 Rejected: one generic container node type with the allowed children checked by a plugin. It can't stop a paste, and an insert would "fit" by splitting the frame.
 
+### 2026-12-29: A new frame starts with what its tag allows
+
+**A new container starts with an empty line only where its tag takes text. One whose `children` is only `tag` starts with its part, found by name: `columns` with two `column`s, `accordion` with one `accordion-item`. Others start with the first block they allow, such as a list. Where nothing is known to fit, the tag is inserted empty, as a card.** Every new block used to start with an empty paragraph, and ProseMirror throws on content its schema doesn't allow, so wcpl.net's Columns and Accordion couldn't be inserted at all.
+- A part is the container's name without its "s", or that name followed by `-`, `_` or a capital. Markdoc's `children` can only say "tag", never which one.
+- A container with nothing to set opens its first part's settings when that has any, since an accordion section's title is required.
+- An empty tag that takes no text is also a card when a body with one is opened: its frame would hold nothing it may hold.
+
+Rejected: allowing an empty line in every frame (text typed there would be saved where the site doesn't expect it), and a new setting naming a tag's parts (every site would need it before Insert worked).
+
+### 2026-12-29: One failure never blanks the studio
+
+**Each pane, the previews, the body's writing view and the studio as a whole have an error boundary (`app/Boundary.tsx`): what failed says so and offers to open again, and the rest keeps working. A menu's action that throws is reported, as an event handler's error is, and nothing else happens.** The kit's `Menu` runs its action in an effect, once it has closed, and React takes the whole page down for an error thrown in an effect. So one item in the Insert menu blanked the studio.
+- The writing view's boundary sits inside the entry form, which holds the text, so an error there loses nothing. A pane's boundary draws the form again, from the last save or, in the cloud, from the copy kept on the device.
+
 ### 2026-10-17: Inline chips travel through the Markdown serializer as placeholders
 
 **For Tiptap's Markdown parser and serializer, each chip is one private-use placeholder (`U+E000`, the chip's source as hex, `U+E001`). The editor node's only real attribute is that source. After serializing, placeholders become each chip's current source.** Marks can span chips, nothing is ever escaped or rewrapped inside one, and the writing view's round-trip check (parse, serialize, parse again) still applies to the whole block. A block whose only change is inside its chips (an inline tag's settings, a variable edited as text) doesn't go through the serializer at all: the chips' new text is spliced into the block's original text, so Markdown the editor would restyle (`__strong__`) stays as written. Found by the jazzy corpus, where `affiliateLink` sits inline 69 times.
