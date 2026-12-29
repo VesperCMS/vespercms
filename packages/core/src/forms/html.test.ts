@@ -95,6 +95,47 @@ describe('formHtml (spec §6.13)', () => {
     expect(body.querySelector('.vesper-form')?.getAttribute('data-pagefind-ignore')).toBe('all');
   });
 
+  it('asks for files with what it takes said first, and asks again after a problem', async () => {
+    const { form, diagnostics } = await formOf(
+      z.object({
+        photos: z
+          .array(z.string())
+          .optional()
+          .meta({
+            label: 'Photos',
+            widget: 'upload',
+            widgetOptions: { kinds: ['images', 'pdf'], files: 3, megabytes: 5 },
+          }),
+      }),
+    );
+    expect(diagnostics).toEqual([]);
+    const body = render(form);
+    expect(body.querySelector('form')?.enctype).toBe('multipart/form-data');
+    const input = body.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input?.labels?.[0]?.textContent).toBe('Photos');
+    expect([input?.multiple, input?.accept]).toEqual([
+      true,
+      '.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.pdf',
+    ]);
+    const described = (input?.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(described).toEqual(['Up to 3 files, 5 MB each. JPG, PNG, GIF, WebP, HEIC or PDF.']);
+    // The answers come before the files, so the cloud knows the form before any file arrives.
+    const names = [...body.querySelectorAll('input')].map((one) => one.name);
+    expect(names.indexOf('_vesper_manifest')).toBeLessThan(names.indexOf('photos'));
+    expect(names.indexOf('_vesper_manifest')).toBeGreaterThan(-1);
+
+    const again = render(form, {
+      values: { photos: [{ id: 'x', name: 'a.pdf', size: 9, type: 'application/pdf' }] },
+      issues: [{ field: 'photos', message: 'Too big.' }],
+    });
+    expect(again.textContent).toContain('Choose your files again');
+    expect(render((await formOf(schema)).form).querySelector('form')?.enctype).not.toContain(
+      'multipart',
+    );
+  });
+
   it('draws a failed post back filled in, each error linked from the summary', async () => {
     const { form } = await formOf(schema);
     const body = render(form, {

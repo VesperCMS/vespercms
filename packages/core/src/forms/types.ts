@@ -128,7 +128,7 @@ export const FORM_REFUSALS: Record<FormRefusal, string> = {
   refused: 'This form can only be sent from its own site.',
   unavailable: 'Your message couldn’t be sent just now. Try again in a moment.',
   'not-found': 'This form doesn’t exist.',
-  'too-large': 'Your message is too long to send.',
+  'too-large': 'That’s more than this form can take at once.',
 };
 
 /** What `defineForm` takes beside the schema, carried in the manifest's `options`. */

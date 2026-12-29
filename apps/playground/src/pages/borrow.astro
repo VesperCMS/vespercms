@@ -1,0 +1,12 @@
+---
+import { Form } from 'vespercms/components';
+import BaseLayout from '../layouts/BaseLayout.astro';
+// A form made in the studio (src/forms/borrow.yaml): questions that depend on
+// an answer, a check, and a file upload.
+---
+
+<BaseLayout title="Borrow from another library" description="Ask for a book or an article.">
+  <h1>Borrow from another library</h1>
+  <p>If we don’t have it, another library may.</p>
+  <Form name="borrow" />
+</BaseLayout>

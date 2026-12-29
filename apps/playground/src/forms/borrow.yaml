@@ -40,3 +40,12 @@ questions:
     kind: date
     check:
       dates: future
+  - name: pictures
+    label: A picture or scan of the listing
+    kind: upload
+    upload:
+      kinds:
+        - images
+        - pdf
+      files: 3
+      megabytes: 10

@@ -114,6 +114,15 @@ const html = formHtml(form, {
     border-color: var(--vesper-form-error, light-dark(#b3261e, #ffb4ab));
     border-width: 2px;
   }
+  .vesper-form input[type='file'] {
+    padding: 0.375rem;
+  }
+  .vesper-form input[type='file']::file-selector-button {
+    margin-inline-end: 0.75rem;
+    padding: 0.375rem 0.75rem;
+    font: inherit;
+    cursor: pointer;
+  }
   .vesper-form-choice,
   .vesper-form-check {
     display: flex;

@@ -111,6 +111,11 @@ export class SubmissionsStore {
     return this.ask(this.client.submission(form, id));
   }
 
+  /** A link that downloads a file someone sent, good for 15 minutes. */
+  async fileUrl(form: string, id: string, file: string): Promise<string> {
+    return (await this.ask(this.client.submissionFile(form, id, file))).url;
+  }
+
   /** What a form emails and to whom, for a site's admins. */
   emails(form: string): Promise<FormEmailsResponse> {
     return this.ask(this.client.formEmails(form));

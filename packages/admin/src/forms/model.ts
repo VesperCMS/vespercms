@@ -1,4 +1,5 @@
 import {
+  DEFAULT_UPLOAD,
   activeCheck,
   canBeRequired,
   hasChoices,
@@ -7,6 +8,7 @@ import {
   type FormQuestion,
   type QuestionCheck,
   type QuestionKind,
+  type UploadLimits,
 } from '@vespercms/core/forms';
 
 /*
@@ -30,6 +32,8 @@ export type Question = {
   choices: string[];
   when: Condition | null;
   check: Check;
+  /** What a file upload takes: kept, as choices are, while it's another kind. */
+  upload: UploadLimits;
 };
 
 /** What shows a question. By key, so it follows its question through moves and new words. */
@@ -89,6 +93,7 @@ export function newQuestion(kind: QuestionKind, more: Partial<Question> = {}): Q
     choices: hasChoices(kind) ? [...FIRST_CHOICES] : [],
     when: null,
     check: NO_CHECK,
+    upload: DEFAULT_UPLOAD,
     ...more,
   };
 }
@@ -130,6 +135,7 @@ export function fromFile(file: FormFile, isNew = false): Form {
       dates: one.check?.dates ?? null,
       message: one.check?.message ?? '',
     },
+    upload: one.upload ?? DEFAULT_UPLOAD,
   }));
   for (const [i, { showWhen }] of file.questions.entries()) {
     const question = questions[i];
@@ -183,6 +189,7 @@ export function toFile(form: Form): FormFile {
           : {}),
         ...(one.when ? { showWhen: conditionOf(one.when, form.questions, names) } : {}),
         ...(check ? { check } : {}),
+        ...(one.kind === 'upload' ? { upload: one.upload } : {}),
       };
     }),
   };

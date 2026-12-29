@@ -18,6 +18,39 @@ export {
   optionLabel,
   type FormControl,
 } from './fields.ts';
+export {
+  DEFAULT_UPLOAD,
+  attachment,
+  MAX_UPLOAD_COUNT,
+  MAX_UPLOAD_MEGABYTES,
+  MAX_UPLOAD_TOTAL,
+  MEGABYTE,
+  UPLOAD_COUNTS,
+  UPLOAD_KINDS,
+  UPLOAD_SIZES,
+  cleanFileName,
+  fileSize,
+  filesIn,
+  formParts,
+  hasUploads,
+  uploadLimits,
+  uploadWords,
+  uploadedFiles,
+  type PostedFile,
+  type UploadKind,
+  type UploadLimits,
+  type UploadedFile,
+} from './uploads.ts';
+export {
+  MAX_UPLOAD_BODY,
+  UploadError,
+  isMultipart,
+  joined as joinedBytes,
+  receiveForm,
+  sniffType,
+  type ReceivedForm,
+  type UploadSink,
+} from './receive.ts';
 export { readSubmission, type ReadSubmission, type SubmissionInput } from './read.ts';
 export { conditionHolds, routeSubmission, valueAt } from './route.ts';
 export {

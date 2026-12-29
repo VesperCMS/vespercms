@@ -18,7 +18,6 @@ import {
   OptionalMark,
   Select,
   TextField,
-  type MenuItem,
 } from '@vespercms/ui';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -43,6 +42,7 @@ import {
   withoutQuestion,
   type Question,
 } from './model.ts';
+import { UploadSettings } from './UploadSettings.tsx';
 import { CheckSection, WhenSection } from './QuestionRules.tsx';
 
 /*
@@ -56,13 +56,22 @@ const DRAG_TYPE = 'application/x-vesper-question';
 /** The ids a problem or the preview goes to. */
 export const questionId = (
   key: string,
-  part: 'label' | 'kind' | 'choices' | 'check' | 'when' | 'row',
+  part: 'label' | 'kind' | 'choices' | 'check' | 'when' | 'upload' | 'row',
 ): string => `question-${key}-${part}`;
 
-const KIND_ITEMS: MenuItem[] = QUESTION_KINDS.map(({ kind, label }) => ({ id: kind, label }));
-const KIND_OPTIONS = QUESTION_KINDS.map(({ kind, label }) => ({ value: kind, label }));
+/** The kinds of answer the site's own Vesper can ask for, and the one a question already has. */
+const kindsFor = (features: readonly FormFeature[], now?: QuestionKind) =>
+  QUESTION_KINDS.filter(
+    ({ kind }) => kind !== 'upload' || kind === now || features.includes('uploads'),
+  );
 
-export type QuestionIssues = { label?: string; choices?: string; check?: string; when?: string };
+export type QuestionIssues = {
+  label?: string;
+  choices?: string;
+  check?: string;
+  when?: string;
+  upload?: string;
+};
 
 export function Questions({
   questions,
@@ -263,7 +272,7 @@ export function Questions({
               Add a question
             </Button>
           }
-          items={KIND_ITEMS}
+          items={kindsFor(features).map(({ kind, label }) => ({ id: kind, label }))}
           onAction={(kind) => {
             add(
               newQuestion(kind as QuestionKind),
@@ -366,7 +375,7 @@ function QuestionRow({
   const { key, kind } = question;
   const name = shownLabel(question);
   const optional = canBeRequired(kind) && !question.required;
-  const problem = issues.label ?? issues.choices ?? issues.check ?? issues.when;
+  const problem = issues.label ?? issues.choices ?? issues.check ?? issues.when ?? issues.upload;
   const when = whenWords(question, earlier);
   // One already set still shows where the site's Vesper has gone back a version.
   const conditions = features.includes('conditions') || question.when !== null;
@@ -490,7 +499,7 @@ function QuestionRow({
           <Select
             id={questionId(key, 'kind')}
             label="Kind of answer"
-            options={KIND_OPTIONS}
+            options={kindsFor(features, kind).map((one) => ({ value: one.kind, label: one.label }))}
             value={kind}
             onChange={(next) => {
               if (next !== null) onChange(withKind(question, next as QuestionKind));
@@ -503,6 +512,16 @@ function QuestionRow({
               issue={issues.choices}
               onChange={(choices) => {
                 onChange({ choices });
+              }}
+            />
+          )}
+          {kind === 'upload' && (
+            <UploadSettings
+              id={questionId(key, 'upload')}
+              upload={question.upload}
+              issue={issues.upload}
+              onChange={(upload) => {
+                onChange({ upload });
               }}
             />
           )}

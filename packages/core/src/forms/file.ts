@@ -4,9 +4,10 @@ import type { FormFeature, FormManifest, Manifest } from '../manifest/types.ts';
 import type { FieldIssue } from '../studio/protocol.ts';
 import { TEXTAREA_CAP, TEXT_CAP } from './fields.ts';
 import { RESERVED_FIELD_NAMES } from './types.ts';
+import { DEFAULT_UPLOAD, UPLOAD_KINDS, uploadLimits, type UploadLimits } from './uploads.ts';
 
 /** What this Vesper reads in a form's file: a site's manifest says so to the studio. */
-export const FORM_FEATURES: readonly FormFeature[] = ['conditions', 'checks'];
+export const FORM_FEATURES: readonly FormFeature[] = ['conditions', 'checks', 'uploads'];
 
 /*
  * A form made in the studio (DECISIONS.md, "A form made in the studio is a
@@ -33,6 +34,7 @@ export const QUESTION_KINDS = [
   { kind: 'number', label: 'Number' },
   { kind: 'date', label: 'Date' },
   { kind: 'time', label: 'Time' },
+  { kind: 'upload', label: 'File upload' },
 ] as const;
 
 export type QuestionKind = (typeof QUESTION_KINDS)[number]['kind'];
@@ -50,6 +52,8 @@ export type FormQuestion = {
   /** Asked only after a certain answer to an earlier question. */
   showWhen?: QuestionCondition;
   check?: QuestionCheck;
+  /** What an `upload` takes. */
+  upload?: UploadLimits;
 };
 
 /** `equals` lists the choices that show it, or is `true` for a ticked box; `answered` takes any answer. */
@@ -235,7 +239,21 @@ function questionOf(value: DataValue): FormQuestion {
     ...(Array.isArray(data.choices) ? { choices: data.choices.map(text) } : {}),
     ...(showWhen === undefined ? {} : { showWhen }),
     ...(check === undefined ? {} : { check }),
+    ...(kind === 'upload' ? { upload: uploadOf(data.upload) } : {}),
   };
+}
+
+/** What a file says an upload takes, with nothing filled in for kinds it leaves empty. */
+function uploadOf(value: DataValue | undefined): UploadLimits {
+  const data = isPlainObject(value) ? value : {};
+  const limits = uploadLimits({ widgetOptions: data });
+  const kinds = Array.isArray(data.kinds) ? data.kinds : null;
+  return kinds === null
+    ? limits
+    : {
+        ...limits,
+        kinds: UPLOAD_KINDS.map((one) => one.kind).filter((kind) => kinds.includes(kind)),
+      };
 }
 
 /** Reads a form file's values, whatever they are; `formFileIssues` says what's wrong with them. */
@@ -297,6 +315,8 @@ export function formFileIssues(file: FormFile): FieldIssue[] {
     if (condition !== null) say('showWhen', condition);
     const check = checkIssue(question);
     if (check !== null) say('check', check);
+    if (question.kind === 'upload' && question.upload?.kinds.length === 0)
+      say('upload', 'Choose a kind of file.');
     if (!hasChoices(question.kind)) return;
     const choices = (question.choices ?? []).map((one) => one.trim()).filter(Boolean);
     if (choices.length === 0) say('choices', 'Add a choice.');
@@ -415,6 +435,7 @@ export function formFileData(file: FormFile, before?: DataValue): DataObject {
           : undefined,
         showWhen: question.showWhen ? conditionData(question.showWhen) : undefined,
         check: checkData(question, oldQuestions.get(question.name)?.check),
+        upload: question.kind === 'upload' ? { ...(question.upload ?? DEFAULT_UPLOAD) } : undefined,
       }),
     ),
   });
@@ -528,6 +549,18 @@ function fieldOf(question: FormQuestion): FieldModel {
     case 'date':
     case 'time':
       return string(kind);
+    case 'upload':
+      return {
+        ...base,
+        kind: 'array',
+        ...(limits ? { constraints: limits } : {}),
+        children: [
+          { path: [question.name, '[]'], kind: 'string', required: true, label: question.label },
+        ],
+        inferredWidget: 'tags',
+        widget: 'upload',
+        widgetOptions: { ...(question.upload ?? DEFAULT_UPLOAD) },
+      };
     case 'number':
       return {
         ...base,

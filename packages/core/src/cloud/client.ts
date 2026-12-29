@@ -18,6 +18,7 @@ import type {
   SaveDraftRequest,
   SaveDraftResponse,
   ScheduleResponse,
+  FileLink,
   FormEmailsResponse,
   SaveFormEmailsRequest,
   SaveFormEmailsResponse,
@@ -323,6 +324,13 @@ export class CloudClient {
   }
   submission(form: string, id: string): Promise<SubmissionResponse> {
     return this.site('GET', `/forms/${encodeURIComponent(form)}/${encodeURIComponent(id)}`);
+  }
+  /** A short-lived link that downloads one file sent with a submission. */
+  submissionFile(form: string, id: string, file: string): Promise<FileLink> {
+    return this.site(
+      'GET',
+      `/forms/${encodeURIComponent(form)}/${encodeURIComponent(id)}/files/${encodeURIComponent(file)}`,
+    );
   }
   markSubmissions(
     form: string,

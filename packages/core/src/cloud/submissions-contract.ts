@@ -1,5 +1,6 @@
 import type { ContractHarness } from '../storage/contract.ts';
 import type { FormSubmission } from '../forms/types.ts';
+import { filesIn } from '../forms/uploads.ts';
 import { CloudClient, CloudError } from './client.ts';
 import type { FormsFixture } from './forms-contract.ts';
 import { changeAccess, editsAnything, type Member } from './grants.ts';
@@ -142,6 +143,56 @@ export function submissionsContract<F extends Fixture>(
         404,
         'and a form the site lacks isn’t there',
       );
+    });
+
+    it('hands out a file by a link of its own, and deletes it with its submission', async () => {
+      const fixture = await create();
+      const body = new FormData();
+      body.append('comment', 'A picture of it');
+      const picture = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3);
+      body.append('attachments', new File([picture], 'Übersicht "1".jpg', { type: 'text/html' }));
+      const posted = await fixture.fetch(
+        `${fixture.settings.api}/forms/${encodeURIComponent(fixture.settings.project)}/feedback`,
+        {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            origin: fixture.origin,
+            'cf-connecting-ip': '192.0.2.251',
+          },
+          body,
+        },
+      );
+      equal(posted.status, 200, 'the post is taken');
+      const { client } = await signIn(fixture, 'admin');
+      const [sent] = (await client.submissions('feedback')).items;
+      const id = sent?.id ?? '';
+      const file = filesIn(sent?.values ?? {})[0]?.id ?? '';
+      const { url } = await client.submissionFile('feedback', id, file);
+      const got = await fixture.fetch(url);
+      equal(got.status, 200, 'the link needs no sign-in');
+      equal(new Uint8Array(await got.arrayBuffer()), picture, 'and gives what was sent');
+      equal(got.headers.get('content-type'), 'image/jpeg', 'as what it is, not what it claimed');
+      const header = (name: string) => got.headers.get(name) ?? '';
+      ok(header('content-disposition').startsWith('attachment;'), 'always as a download');
+      equal(header('x-content-type-options'), 'nosniff', 'never as a guess');
+      equal(
+        await refusal(client.submissionFile('feedback', id, 'file_nope')),
+        404,
+        'a file it doesn’t have isn’t there',
+      );
+      equal((await fixture.fetch(`${url}x`)).status, 404, 'nor is one by a link made up');
+      const handler = await signIn(fixture, 'forms');
+      equal(
+        await refusal(handler.client.submissionFile('feedback', id, file)),
+        403,
+        'someone without the form gets no link',
+      );
+      const { csv } = await client.exportSubmissions('feedback');
+      ok(csv.includes(`${id}/files/${file}`), 'an export links to it');
+      await client.deleteSubmissions('feedback', [id]);
+      equal(await fixture.forms.files(), 0, 'deleting the submission deletes the file');
+      equal((await fixture.fetch(url)).status, 404, 'and the link with it');
     });
 
     it('says where a submission went', async () => {

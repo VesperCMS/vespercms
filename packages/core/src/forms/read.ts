@@ -8,8 +8,16 @@ import {
   answerRequired,
   fieldName,
   formControl,
+  formLeaves,
   type FormControl,
 } from './fields.ts';
+import {
+  MAX_UPLOAD_TOTAL,
+  MEGABYTE,
+  uploadIssue,
+  uploadLimits,
+  type PostedFile,
+} from './uploads.ts';
 import { HONEYPOT_FIELD, MANIFEST_FIELD, PAGE_FIELD, type FormIssue } from './types.ts';
 
 /*
@@ -53,6 +61,7 @@ const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 /** What `readSubmission` reads with. */
 type Reading = {
   all: (name: string) => string[];
+  files: Readonly<Record<string, readonly PostedFile[]>>;
   issues: FormIssue[];
   hidden: string[];
   /** The earliest and latest day it can be for the person answering. */
@@ -70,7 +79,11 @@ const HOUR = 3_600_000;
 export function readSubmission(
   form: FormManifest,
   input: SubmissionInput,
-  options: { today?: string } = {},
+  options: {
+    today?: string;
+    /** The files chosen or received, by question. */
+    files?: Readonly<Record<string, readonly PostedFile[]>>;
+  } = {},
 ): ReadSubmission {
   const all = (name: string): string[] => {
     if (input instanceof URLSearchParams) return input.getAll(name);
@@ -83,6 +96,7 @@ export function readSubmission(
   const now = Date.now();
   const reading: Reading = {
     all,
+    files: options.files ?? {},
     issues: [],
     hidden: [],
     today: options.today
@@ -90,6 +104,7 @@ export function readSubmission(
       : { first: dayAt(now - 12 * HOUR), last: dayAt(now + 14 * HOUR) },
   };
   const values = readFields(form.fields ?? [], reading);
+  tooMuch(form, reading);
   return {
     values,
     issues: inFormOrder(form, reading.issues),
@@ -155,6 +170,7 @@ function readField(field: FieldModel, reading: Reading): Answer {
       hidden: inside.hidden,
     };
   }
+  if (control === 'upload' && !field.hidden) return readUpload(field, reading);
   const value =
     control === null || field.hidden
       ? undefined
@@ -183,6 +199,42 @@ function readField(field: FieldModel, reading: Reading): Answer {
       });
   }
   return { value, issues: inside.issues, hidden: [] };
+}
+
+/** The files for one question. Before they're sent they have no ID, and the answer is only a count of them. */
+function readUpload(field: FieldModel, reading: Reading): Answer {
+  const name = fieldName(field);
+  const files = reading.files[name] ?? [];
+  const message =
+    files.length === 0
+      ? answerRequired(field)
+        ? 'Choose a file.'
+        : null
+      : uploadIssue(uploadLimits(field), files);
+  return {
+    value:
+      files.length === 0
+        ? undefined
+        : files.map(({ id, name, size, type }) => ({ id: id ?? '', name, size, type: type ?? '' })),
+    issues: message === null ? [] : [{ field: name, message }],
+    hidden: [],
+  };
+}
+
+/** Files that are each small enough can still be too much together: said at the last question with any. */
+function tooMuch(form: FormManifest, reading: Reading): void {
+  const asked = formLeaves(form.fields)
+    .map(fieldName)
+    .filter((name) => (reading.files[name]?.length ?? 0) > 0 && !reading.hidden.includes(name));
+  const last = asked.at(-1);
+  const total = asked
+    .flatMap((name) => reading.files[name] ?? [])
+    .reduce((size, file) => size + file.size, 0);
+  if (last !== undefined && total > MAX_UPLOAD_TOTAL)
+    reading.issues.push({
+      field: last,
+      message: `The files add up to more than ${String(MAX_UPLOAD_TOTAL / MEGABYTE)} MB. Send fewer, or smaller ones.`,
+    });
 }
 
 function readValue(

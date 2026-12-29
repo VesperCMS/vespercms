@@ -27,7 +27,8 @@
     "formsFolder": "src/forms",
     "formFeatures": [
       "conditions",
-      "checks"
+      "checks",
+      "uploads"
     ]
   },
   "collections": [
@@ -2315,6 +2316,35 @@
           },
           "inferredWidget": "date",
           "widget": "date"
+        },
+        {
+          "path": [
+            "pictures"
+          ],
+          "required": false,
+          "label": "A picture or scan of the listing",
+          "kind": "array",
+          "children": [
+            {
+              "path": [
+                "pictures",
+                "[]"
+              ],
+              "kind": "string",
+              "required": true,
+              "label": "A picture or scan of the listing"
+            }
+          ],
+          "inferredWidget": "tags",
+          "widget": "upload",
+          "widgetOptions": {
+            "kinds": [
+              "images",
+              "pdf"
+            ],
+            "files": 3,
+            "megabytes": 10
+          }
         }
       ],
       "options": {
@@ -3209,5 +3239,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "316838442e77a0cfff3b26c092f0057c3233b4882c86594ba084cb0d43c96bb6"
+  "hash": "d533633dd2aba66c6b18c185dbdd0f8dc991ca721450519a0c2fbc975c1ce5ad"
 }

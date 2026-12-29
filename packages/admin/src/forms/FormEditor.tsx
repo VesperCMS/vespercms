@@ -225,7 +225,11 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       const question = at[0] === 'questions' ? form.questions[Number(at[1])] : undefined;
       if (!question) continue;
       const part =
-        at[2] === 'choices' || at[2] === 'check' ? at[2] : at[2] === 'showWhen' ? 'when' : 'label';
+        at[2] === 'choices' || at[2] === 'check' || at[2] === 'upload'
+          ? at[2]
+          : at[2] === 'showWhen'
+            ? 'when'
+            : 'label';
       map.set(question.key, { [part]: message, ...map.get(question.key) });
     }
     return map;
@@ -686,9 +690,11 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
           ? `${questionId(question.key, 'choices')}-add`
           : field === 'check'
             ? `${questionId(question.key, 'check')}-first`
-            : field === 'showWhen'
-              ? `${questionId(question.key, 'when')}-first`
-              : questionId(question.key, 'label'),
+            : field === 'upload'
+              ? `${questionId(question.key, 'upload')}-first`
+              : field === 'showWhen'
+                ? `${questionId(question.key, 'when')}-first`
+                : questionId(question.key, 'label'),
       message: `${shownLabel(question)}: ${issue.message}`,
     };
   });

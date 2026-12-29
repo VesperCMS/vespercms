@@ -1,18 +1,25 @@
-import { appendFile, mkdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { appendFile, mkdir, open, rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import type { CloudStudioSettings } from '@vespercms/core';
+import { Readable } from 'node:stream';
+import type { CloudStudioSettings, FormManifest } from '@vespercms/core';
 import {
   FORM_REFUSALS,
   FORM_STATUS,
   MAX_FORM_BODY,
+  UploadError,
   backAddress,
+  filesIn,
   formPage,
+  isMultipart,
   readSubmission,
+  receiveForm,
   sentAddress,
   wantsJson,
   type FormAnswer,
   type FormConfigResponse,
+  type ReceivedForm,
 } from '@vespercms/core/forms';
 import type { Plugin } from 'vite';
 import type { SiteModelCache } from './site-model.ts';
@@ -110,8 +117,9 @@ export function formsPlugin(options: {
           });
           return;
         }
-        const text = await bodyOf(req);
-        if (text === null) {
+        const folder = join(options.root, '.vesper', 'forms');
+        const received = await postOf(req, form, join(folder, 'files'));
+        if (received === null) {
           json(res, FORM_STATUS['too-large'], {
             ok: false,
             error: 'too-large',
@@ -119,7 +127,12 @@ export function formsPlugin(options: {
           });
           return;
         }
-        const read = readSubmission(form, new URLSearchParams(text));
+        const read = readSubmission(form, received.fields, { files: received.files });
+        const taken = read.issues.length > 0 || read.honeypot ? [] : filesIn(read.values);
+        for (const file of Object.values(received.files).flat()) {
+          if (file.id !== undefined && !taken.some((one) => one.id === file.id))
+            await rm(join(folder, 'files', file.id), { force: true });
+        }
         const asJson = wantsJson(req.headers.accept ?? null);
         const site = origin ?? `http://${host}`;
         if (read.issues.length > 0 && !read.honeypot) {
@@ -146,7 +159,6 @@ export function formsPlugin(options: {
           return;
         }
         if (!read.honeypot) {
-          const folder = join(options.root, '.vesper', 'forms');
           await mkdir(folder, { recursive: true });
           await appendFile(
             join(folder, `${name}.jsonl`),
@@ -170,6 +182,49 @@ export function formsPlugin(options: {
 function json(res: ServerResponse, status: number, body: FormAnswer | FormConfigResponse) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
+}
+
+/** The post's answers and files, or null once it's past the cap. Files go into `folder`, by ID. */
+async function postOf(
+  req: IncomingMessage,
+  form: FormManifest,
+  folder: string,
+): Promise<ReceivedForm | null> {
+  const type = req.headers['content-type'] ?? '';
+  if (!isMultipart(type)) {
+    const text = await bodyOf(req);
+    return text === null ? null : { fields: new URLSearchParams(text), files: {} };
+  }
+  const stored: string[] = [];
+  try {
+    return await receiveForm(
+      Readable.toWeb(req) as ReadableStream<Uint8Array>,
+      type,
+      () => Promise.resolve(form),
+      async ({ name }) => {
+        const id = `${randomUUID()}${/\.[a-z0-9]+$/i.exec(name)?.[0] ?? ''}`;
+        const path = join(folder, id);
+        await mkdir(folder, { recursive: true });
+        const file = await open(path, 'wx');
+        stored.push(path);
+        return {
+          id,
+          write: async (bytes) => {
+            await file.appendFile(bytes);
+          },
+          close: () => file.close(),
+          abort: async () => {
+            await file.close();
+            await rm(path, { force: true });
+          },
+        };
+      },
+    );
+  } catch (error) {
+    await Promise.all(stored.map((path) => rm(path, { force: true })));
+    if (error instanceof UploadError && error.reason === 'too-large') return null;
+    throw error;
+  }
 }
 
 /** The body as text, or null once it's past the cap. */

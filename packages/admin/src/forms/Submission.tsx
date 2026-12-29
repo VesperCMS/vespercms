@@ -4,7 +4,7 @@ import type {
   SubmissionResponse,
   SubmissionStatus,
 } from '@vespercms/core';
-import { answerRows, type AnswerRow } from '@vespercms/core/forms';
+import { answerRows, fileSize, type AnswerRow, type UploadedFile } from '@vespercms/core/forms';
 import { Button, InlineStatus, Link, Menu } from '@vespercms/ui';
 import { useEffect, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
@@ -157,7 +157,11 @@ function Reader({ store, form, id }: { store: SubmissionsStore; form: string; id
                 )}
               </dt>
               <dd className="m-0 mt-1 wrap-anywhere whitespace-pre-line">
-                <Answer row={row} />
+                {row.files ? (
+                  <Files files={row.files} urlOf={(file) => store.fileUrl(form, id, file)} />
+                ) : (
+                  <Answer row={row} />
+                )}
               </dd>
             </div>
           ))}
@@ -209,6 +213,61 @@ function Answer({ row }: { row: AnswerRow }) {
   if (row.kind === 'phone' && digits.length >= 3)
     return <Link href={`tel:${digits}`}>{row.answer}</Link>;
   return row.answer;
+}
+
+/**
+ * The files someone sent. A link to one lasts 15 minutes, so it's asked for
+ * when it's wanted, never drawn with the page.
+ */
+function Files({
+  files,
+  urlOf,
+}: {
+  files: readonly UploadedFile[];
+  urlOf: (file: string) => Promise<string>;
+}) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const download = async (file: UploadedFile) => {
+    if (asking !== null) return;
+    setAsking(file.id);
+    setProblem(null);
+    try {
+      const link = document.createElement('a');
+      link.href = await urlOf(file.id);
+      link.rel = 'noreferrer';
+      link.click();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAsking(null);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
+        {files.map((file) => (
+          <li key={file.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0 wrap-anywhere">
+              {file.name}{' '}
+              <span className="text-small text-content-muted">{fileSize(file.size)}</span>
+            </span>
+            <Button variant="quiet" onPress={() => void download(file)}>
+              Download <span className="sr-only">{file.name}</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-small text-content-muted">
+        Files aren’t checked for viruses. Open only what you expected to get.
+      </p>
+      {problem && (
+        <p role="alert" className="text-small text-danger">
+          It couldn’t be downloaded. {problem}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** Which of the form's rules caught it, or why nobody was told. */

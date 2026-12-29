@@ -4,7 +4,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dragFrom, layOutLists, rowTop } from '../test/drag.ts';
-import { fakeApi, renderStudio } from '../test/helpers.tsx';
+import { expectNoViolations, fakeApi, renderStudio } from '../test/helpers.tsx';
 
 /*
  * The Forms screen in local mode, over a fake API: what's sent to be saved,
@@ -173,6 +173,39 @@ describe('the builder', () => {
       label: 'What do you need?',
       kind: 'checkboxes',
       choices: ['First choice', 'A screen'],
+    });
+  });
+
+  it('sets what a file upload takes, and offers one only where the site’s Vesper has it', async () => {
+    const user = userEvent.setup();
+    const api = open();
+    await user.click(await screen.findByRole('button', { name: 'Add a question' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'File upload' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Question' }), 'Photos');
+    const kinds = screen.getByRole('group', { name: 'What people can send' });
+    expect(within(kinds).getByRole('checkbox', { name: /^PDFs/ })).toBeChecked();
+    await user.click(within(kinds).getByRole('checkbox', { name: /^PDFs/ }));
+    await user.click(within(kinds).getByRole('checkbox', { name: /^Pictures/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const summary = await screen.findByRole('link', { name: 'Photos: Choose a kind of file.' });
+    await user.click(summary);
+    await waitFor(() => {
+      expect(within(kinds).getByRole('checkbox', { name: /^Pictures/ })).toHaveFocus();
+    });
+    await expectNoViolations();
+    await user.click(within(kinds).getByRole('checkbox', { name: /^Pictures/ }));
+    await user.click(screen.getByRole('button', { name: /Most files/ }));
+    await user.click(await screen.findByRole('option', { name: '5 files' }));
+    await user.click(screen.getByRole('button', { name: /Largest file/ }));
+    await user.click(await screen.findByRole('option', { name: '2 MB' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(saved(api).questions[3]).toEqual({
+        name: 'photos',
+        label: 'Photos',
+        kind: 'upload',
+        upload: { kinds: ['images'], files: 5, megabytes: 2 },
+      });
     });
   });
 

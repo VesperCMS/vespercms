@@ -1,5 +1,5 @@
 import type { DataObject } from '@vespercms/core';
-import { formHtml, readSubmission, type FormIssue } from '@vespercms/core/forms';
+import { formHtml, formParts, readSubmission, type FormIssue } from '@vespercms/core/forms';
 import { Button, ToggleButton } from '@vespercms/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MailPreview, type MailMode, type MailState } from './MailPreview.tsx';
@@ -232,10 +232,8 @@ function FormPreview({ state, mode }: { state: FormPreviewState; mode: Mode }) {
       if (!element) return;
       const read = () => {
         const View = doc.defaultView;
-        const body = new URLSearchParams();
-        for (const [key, value] of new (View ?? window).FormData(element))
-          if (typeof value === 'string') body.append(key, value);
-        const answer = readSubmission(form, body, { today: today() });
+        const { answers, files } = formParts(new (View ?? window).FormData(element));
+        const answer = readSubmission(form, answers, { files, today: today() });
         for (const part of doc.querySelectorAll<HTMLElement>(
           '[data-vesper-field], [data-vesper-group]',
         ))

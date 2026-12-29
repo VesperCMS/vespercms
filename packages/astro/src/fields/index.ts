@@ -1,3 +1,4 @@
+import type { UploadLimits } from '@vespercms/core/forms';
 import { z } from 'astro/zod';
 
 /*
@@ -300,6 +301,30 @@ export function reference(collection: string) {
  */
 export function form() {
   return z.string().meta({ widget: 'form' });
+}
+
+/**
+ * Files someone sends with a form (`src/forms.config.ts` only, not content):
+ * safe kinds, each checked by what it holds, kept privately in Vesper's cloud.
+ * Required unless `.optional()`.
+ *
+ * Raw equivalent: `z.array(z.string()).min(1).meta({ widget: 'upload', widgetOptions: { kinds: ['images', 'pdf'], files: 1, megabytes: 10 } })`.
+ *
+ * @param options.kinds `images`, `pdf`, `office` and `text`. Pictures and PDFs by default.
+ * @param options.files The most files, up to 10. One by default.
+ * @param options.megabytes The largest file, up to 25. 10 by default.
+ */
+export function upload(options: Partial<UploadLimits> = {}) {
+  return z
+    .array(z.string())
+    .min(1)
+    .meta(
+      withOptions('upload', {
+        kinds: options.kinds,
+        files: options.files,
+        megabytes: options.megabytes,
+      }),
+    );
 }
 
 /**

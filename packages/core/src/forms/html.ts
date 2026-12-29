@@ -11,6 +11,7 @@ import {
   optionLabel,
 } from './fields.ts';
 import { valueAt } from './route.ts';
+import { hasUploads, uploadAccept, uploadLimits, uploadWords, uploadedFiles } from './uploads.ts';
 import {
   FORM_REFUSALS,
   HONEYPOT_FIELD,
@@ -50,6 +51,8 @@ export type FormStrings = {
   onlyTicked: string;
   onlyAnswered: string;
   or: string;
+  /** On the page that says what's wrong without JavaScript: a browser can't be given files back. */
+  chooseAgain: string;
   sent: string;
   notConnected: string;
   paused: string;
@@ -67,6 +70,7 @@ export const FORM_STRINGS: FormStrings = {
   onlyTicked: 'Only if you ticked “{question}”.',
   onlyAnswered: 'Only if you answered “{question}”.',
   or: 'or',
+  chooseAgain: 'Choose your files again: they weren’t kept.',
   sent: 'Thanks. Your message was sent.',
   notConnected: 'This form isn’t connected yet.',
   paused: FORM_REFUSALS.paused,
@@ -155,11 +159,12 @@ export function formHtml(form: FormManifest, options: FormHtmlOptions): string {
       options.sentMessage
         ? `<div class="vesper-form-sent" id="${escapeHtml(prefix)}-sent" tabindex="-1"><p>${escapeHtml(success)}</p></div>`
         : '',
-      `<form class="vesper-form-form" method="post" action="${escapeHtml(options.action)}" accept-charset="UTF-8"${config}>`,
+      `<form class="vesper-form-form" method="post" action="${escapeHtml(options.action)}" accept-charset="UTF-8"${hasUploads(form) ? ' enctype="multipart/form-data"' : ''}${config}>`,
+      // Before the answers: a post with files is read as it arrives, and these say how.
+      hidden,
       summaryHtml(form, issues, context),
       fieldsHtml,
       `<div class="vesper-form-hp" aria-hidden="true"><label for="${escapeHtml(prefix)}-hp">${escapeHtml(strings.honeypot)}</label><input id="${escapeHtml(prefix)}-hp" name="${HONEYPOT_FIELD}" type="text" tabindex="-1" autocomplete="off"></div>`,
-      hidden,
       `<p class="vesper-form-status" role="status" data-vesper-form-status></p>`,
       `<button type="submit" class="vesper-form-submit">${escapeHtml(submit)}</button>`,
       '</form>',
@@ -253,11 +258,15 @@ function fieldHtml(
   const mark = required
     ? ` <span class="vesper-form-required">${escapeHtml(context.strings.required)}</span>`
     : '';
+  const limits =
+    control === 'upload'
+      ? `${uploadWords(uploadLimits(field))}${uploadedFiles(value) ? ` ${context.strings.chooseAgain}` : ''}`
+      : '';
   const help = `${when ? `<p class="vesper-form-when" id="${id}-when">${escapeHtml(when)}</p>` : ''}${
     field.description
       ? `<p class="vesper-form-help" id="${id}-help">${escapeHtml(field.description)}</p>`
       : ''
-  }`;
+  }${limits === '' ? '' : `<p class="vesper-form-help" id="${id}-limits">${escapeHtml(limits)}</p>`}`;
   const requiredHtml = !required ? '' : conditional ? ' data-vesper-required' : ' required';
   const errorHtml = error
     ? `<p class="vesper-form-error" id="${id}-error">${escapeHtml(error)}</p>`
@@ -265,6 +274,7 @@ function fieldHtml(
   const described = [
     when ? `${id}-when` : '',
     field.description ? `${id}-help` : '',
+    limits ? `${id}-limits` : '',
     error ? `${id}-error` : '',
   ]
     .filter(Boolean)
@@ -302,7 +312,10 @@ function fieldHtml(
   const common = `id="${id}" name="${escapeHtml(name)}"${requiredHtml}${describedBy}${invalid}${field.autocomplete ? ` autocomplete="${escapeHtml(field.autocomplete)}"` : ''}${field.readOnly ? ' readonly' : ''}`;
   const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
   let input: string;
-  if (control === 'select') {
+  if (control === 'upload') {
+    const accepts = uploadLimits(field);
+    input = `<input ${common} type="file" accept="${uploadAccept(accepts)}"${accepts.files > 1 ? ' multiple' : ''}>`;
+  } else if (control === 'select') {
     const options = choicesOf(field)
       .map(
         (choice) =>

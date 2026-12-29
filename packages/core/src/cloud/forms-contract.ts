@@ -6,6 +6,7 @@ import type {
   FormSettings,
   FormSubmission,
 } from '../forms/types.ts';
+import { filesIn } from '../forms/uploads.ts';
 import type { CloudStudioSettings } from './protocol.ts';
 
 /*
@@ -81,6 +82,14 @@ export const FEEDBACK_FORM: FormManifest = {
       label: 'Your comment',
       widget: 'textarea',
     },
+    {
+      path: ['attachments'],
+      kind: 'array',
+      required: false,
+      label: 'Attachments',
+      widget: 'upload',
+      widgetOptions: { kinds: ['images', 'pdf'], files: 2, megabytes: 10 },
+    },
   ],
 };
 
@@ -102,6 +111,8 @@ export type FormsFixture = {
   kill: (on: boolean) => Promise<void>;
   /** What the site keeps for a form, newest first, once deliveries in flight are done. */
   submissions: (form: string) => Promise<FormSubmission[]>;
+  /** How many files the site keeps, of every form. */
+  files: () => Promise<number>;
   /** Gives someone some forms by name, or takes their forms access away, as a site admin does. */
   access: (person: 'editor' | 'forms', forms: string[] | null) => Promise<void>;
   /** Emails sent with the site's key, oldest first, once deliveries in flight are done. */
@@ -156,6 +167,35 @@ export function formsContract(create: () => Promise<Fixture>, t: ContractHarness
       method: 'POST',
       headers,
       body: options.body ?? new URLSearchParams(fields).toString(),
+      redirect: 'manual',
+    });
+  }
+
+  /** A file that begins as a PDF does, of exactly `size` bytes. */
+  const pdf = (name: string, size: number): File => {
+    const bytes = new Uint8Array(size);
+    bytes.set(new TextEncoder().encode('%PDF-1.7\n'));
+    return new File([bytes], name, { type: 'application/pdf' });
+  };
+  /** Posts the feedback form as a browser does when it has a file input. */
+  async function postFiles(
+    fixture: Fixture,
+    files: File[],
+    options: { json?: boolean } = {},
+  ): Promise<Response> {
+    const body = new FormData();
+    body.append('_vesper_page', '/feedback/');
+    body.append('comment', 'Lovely library');
+    if (files.length === 0) body.append('attachments', new File([], ''));
+    for (const file of files) body.append('attachments', file);
+    return fixture.fetch(endpoint(fixture, 'feedback'), {
+      method: 'POST',
+      headers: {
+        origin: fixture.origin,
+        'cf-connecting-ip': ip(),
+        ...(options.json === false ? {} : { accept: 'application/json' }),
+      },
+      body,
       redirect: 'manual',
     });
   }
@@ -362,6 +402,66 @@ export function formsContract(create: () => Promise<Fixture>, t: ContractHarness
         [[], ['admissions']],
         'and each says which rule fired',
       );
+    });
+
+    it('keeps the files sent with a form, with JavaScript and without, a 10 MB PDF among them', async () => {
+      const fixture = await create();
+      const sending = pdf('Report.pdf', 10 * 1024 * 1024 - 1);
+      const script = await postFiles(fixture, [sending]);
+      equal([script.status, await answerOf(script)], [200, { ok: true }], 'taken from the script');
+      const plain = await postFiles(fixture, [pdf('Again.pdf', 2000)], { json: false });
+      equal(plain.status, 303, 'and from a browser without JavaScript');
+      const [second, first] = await fixture.forms.submissions('feedback');
+      const kept = filesIn(first?.values ?? {});
+      equal(
+        kept.map(({ name, size, type }) => ({ name, size, type })),
+        [{ name: 'Report.pdf', size: 10 * 1024 * 1024 - 1, type: 'application/pdf' }],
+        'the answer says what came',
+      );
+      equal(filesIn(second?.values ?? {}).length, 1, 'each with its own');
+      equal(await fixture.forms.files(), 2, 'and the files are kept');
+      const none = await postFiles(fixture, []);
+      equal(none.status, 200, 'a question left empty sends none');
+      equal(await fixture.forms.files(), 2, 'and keeps none');
+    });
+
+    it('refuses a file the question doesn’t take, and keeps none of what came with it', async () => {
+      const fixture = await create();
+      const program = new File(['MZ not a picture'], 'holiday.exe');
+      const refused = await postFiles(fixture, [pdf('Fine.pdf', 500), program]);
+      equal(refused.status, 400, 'a kind it doesn’t take');
+      const said = await answerOf(refused);
+      equal(
+        !said.ok && said.error === 'invalid' ? said.issues.map((one) => one.field) : [],
+        ['attachments'],
+        'named by its question',
+      );
+      const disguised = new File(['<script>alert(1)</script>'], 'photo.png');
+      equal((await postFiles(fixture, [disguised])).status, 400, 'whatever its name says');
+      equal(
+        (await postFiles(fixture, [pdf('Big.pdf', 10 * 1024 * 1024 + 1)])).status,
+        400,
+        'one past the question’s size',
+      );
+      const three = ['a', 'b', 'c'].map((name) => pdf(`${name}.pdf`, 500));
+      equal((await postFiles(fixture, three)).status, 400, 'more than it takes');
+      const page = await postFiles(fixture, [program], { json: false });
+      const html = await page.text();
+      ok(html.includes('There is a problem'), 'without JavaScript, a page that says so');
+      ok(html.includes('href="#'), 'with a link to the question');
+      const huge = await fixture.fetch(endpoint(fixture, 'feedback'), {
+        method: 'POST',
+        headers: {
+          origin: fixture.origin,
+          accept: 'application/json',
+          'cf-connecting-ip': ip(),
+          'content-type': 'multipart/form-data; boundary=x',
+        },
+        body: 'this is no multipart body',
+      });
+      ok(!huge.ok, 'and a post that can’t be read is refused');
+      equal(await fixture.forms.files(), 0, 'nothing of any of them is kept');
+      equal((await fixture.forms.submissions('feedback')).length, 0, 'nor a submission');
     });
 
     it('adds the person’s answers to their confirmation only when the form says so', async () => {

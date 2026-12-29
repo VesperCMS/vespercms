@@ -186,4 +186,4 @@ export type FormManifest = {
 };
 
 /** `conditions`: questions shown by an earlier answer. `checks`: rules on an answer, such as its length. */
-export type FormFeature = 'conditions' | 'checks';
+export type FormFeature = 'conditions' | 'checks' | 'uploads';

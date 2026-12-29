@@ -85,7 +85,8 @@ function textsOf(value: DataValue | undefined): string[] {
   if (typeof value === 'boolean') return [value ? 'yes' : 'no'];
   if (typeof value === 'number') return [String(value)];
   if (typeof value === 'string') return value.trim() === '' ? [] : [value];
-  return [];
+  // A file is known by its name.
+  return isPlainObject(value) && typeof value.name === 'string' ? [value.name] : [];
 }
 
 const normal = (text: string) => text.trim().toLowerCase();

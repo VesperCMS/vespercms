@@ -3,6 +3,8 @@ import {
   FORM_STRINGS,
   fieldId,
   formField,
+  formParts,
+  hasUploads,
   readSubmission,
   targetId,
   type FormAnswer,
@@ -15,7 +17,7 @@ import {
 /*
  * <Form>'s script (spec §6.13): it only enhances a form that already works
  * without it. It checks answers with core's `readSubmission`, the same
- * checks the cloud runs; posts the same form-encoded body with `fetch`
+ * checks the cloud runs; posts the same body the browser would, with `fetch`
  * (a simple request, so there's no preflight); and moves focus to the error
  * summary or the sent message. A paused form says so on first focus, before
  * anyone types. No framework, and at most 8 KB gzipped (form/ui.test.ts).
@@ -110,7 +112,9 @@ function mount(wrapper: HTMLElement): void {
   function read(): ReadSubmission {
     const now = new Date();
     const two = (part: number) => String(part).padStart(2, '0');
-    return readSubmission(definition, bodyOf(form), {
+    const { answers, files } = formParts(new FormData(form));
+    return readSubmission(definition, answers, {
+      files,
       today: `${String(now.getFullYear())}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
     });
   }
@@ -140,7 +144,7 @@ function mount(wrapper: HTMLElement): void {
   }
 
   async function send(): Promise<void> {
-    const body = bodyOf(form);
+    const body = new FormData(form);
     const { issues, hidden } = read();
     if (issues.length > 0) {
       show(issues);
@@ -155,7 +159,7 @@ function mount(wrapper: HTMLElement): void {
       // getAttribute: a field named "action" would shadow form.action.
       const response = await fetch(form.getAttribute('action') ?? '', {
         method: 'POST',
-        body,
+        body: hasUploads(definition) ? body : formParts(body).answers,
         headers: { accept: 'application/json' },
         credentials: 'omit',
       });
@@ -256,12 +260,4 @@ function mount(wrapper: HTMLElement): void {
     const message = wrapper.querySelector<HTMLElement>('.vesper-form-sent');
     message?.focus();
   }
-}
-
-function bodyOf(form: HTMLFormElement): URLSearchParams {
-  const body = new URLSearchParams();
-  for (const [key, value] of new FormData(form)) {
-    if (typeof value === 'string') body.append(key, value);
-  }
-  return body;
 }

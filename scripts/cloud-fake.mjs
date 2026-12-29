@@ -30,6 +30,7 @@ import {
   LIVE_PING,
   LIVE_PONG,
   LIVE_PROTOCOL,
+  FILE_LINK_MS,
   LIVE_TICKET_MS,
   MAX_SUBMISSIONS,
   SUBMISSIONS_PAGE,
@@ -58,16 +59,23 @@ import {
   MAX_FORM_BODY,
   SPAM_RETENTION_DAYS,
   SUBMISSION_STATUS_WORDS,
+  UploadError,
+  attachment,
   backAddress,
   checkFormSettings,
   confirmationEmail,
   confirmationRecipient,
+  filesIn,
   formEmails,
   formPage,
   formTitle,
+  hasUploads,
+  isMultipart,
+  joinedBytes,
   notificationEmail,
   pageOrigin,
   readSubmission,
+  receiveForm,
   routeSubmission,
   ruleSentence,
   searchText,
@@ -139,6 +147,9 @@ export function createCloudFake(options) {
     /** Forms (spec §6.13, §7.6): settings by form, the site's own keys, and what was kept and sent. */
     forms: {
       settings: {},
+      /** Files people sent, by ID, and the links made to download them. */
+      files: new Map(),
+      links: new Map(),
       /** Which save each form's emails are, once the studio has saved them. */
       versions: new Map(),
       keys: { resend: false, akismet: false },
@@ -656,6 +667,9 @@ export function createCloudFake(options) {
       ? null
       : new Date(Date.parse(submission.createdAt) + days * DAY).toISOString();
   };
+  /** Where the dashboard hands out a file, to someone signed in: what a spreadsheet links to. */
+  const fileAddress = (form, submission, file) =>
+    `${base}/app/sites/${site.id}/forms/${form}/${submission}/files/${file}`;
   const formPaused = (name) => state.forms.killed || state.forms.settings[name]?.paused === true;
 
   /** The site's submissions, for people with access to its forms, read again on every request. */
@@ -686,7 +700,8 @@ export function createCloudFake(options) {
       .slice('/forms/'.length)
       .split('/')
       .map(decodeURIComponent);
-    if (more.length > 0) return error(request, 404, 'not_found', 'Not found.');
+    if (more.length > 0 && !(more[0] === 'files' && more.length === 2))
+      return error(request, 404, 'not_found', 'Not found.');
     if (!readsForm(access, name)) return refused();
     const form = all.find((one) => one.name === name);
     if (!form) return error(request, 404, 'not_found', 'This site has no such form.');
@@ -763,7 +778,10 @@ export function createCloudFake(options) {
     }
     if (last === 'export' && method === 'GET') {
       const found = matching();
-      return json(request, 200, { csv: submissionsCsv(form, found), count: found.length });
+      return json(request, 200, {
+        csv: submissionsCsv(form, found, (row, file) => fileAddress(name, row.id, file.id)),
+        count: found.length,
+      });
     }
     if ((last === 'mark' || last === 'delete') && method === 'POST') {
       const body = await request.json().catch(() => null);
@@ -773,6 +791,8 @@ export function createCloudFake(options) {
       const chosen = kept.filter((one) => one.form === name && ids.includes(one.id));
       if (last === 'delete') {
         state.forms.submissions = kept.filter((one) => !chosen.includes(one));
+        for (const file of chosen.flatMap((one) => filesIn(one.values)))
+          state.forms.files.delete(file.id);
       } else {
         if (!(body.status in SUBMISSION_STATUS_WORDS))
           return error(request, 400, 'invalid_request', 'There’s no such status.');
@@ -788,6 +808,13 @@ export function createCloudFake(options) {
     const one = kept.find((each) => each.form === name && each.id === last);
     if (!one || method !== 'GET')
       return error(request, 404, 'not_found', 'This submission is gone.');
+    if (more.length > 0) {
+      if (!filesIn(one.values).some((file) => file.id === more[1]))
+        return error(request, 404, 'not_found', 'This file is gone.');
+      const link = token();
+      state.forms.links.set(link, { file: more[1], until: now() + FILE_LINK_MS });
+      return json(request, 200, { url: `${base}/api/files/${link}` });
+    }
     const rules = state.forms.settings[name]?.rules ?? [];
     return json(request, 200, {
       form,
@@ -1107,6 +1134,63 @@ export function createCloudFake(options) {
     });
   }
 
+  /** A file by its signed link: always a download, never a page of the cloud's. */
+  function fileOf(link) {
+    const made = state.forms.links.get(link);
+    const file = made && made.until > now() ? state.forms.files.get(made.file) : null;
+    if (!file) return new Response('This link has expired.', { status: 404 });
+    return new Response(file.bytes, {
+      status: 200,
+      headers: {
+        'Content-Type': file.type,
+        'Content-Disposition': attachment(file.name),
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+      },
+    });
+  }
+
+  /** A post's answers and files, or why it's refused. Files are kept in memory, by ID. */
+  async function receive(request, form) {
+    const type = request.headers.get('content-type');
+    if (!isMultipart(type) || !hasUploads(form)) {
+      const body = new Uint8Array(await request.arrayBuffer());
+      if (body.byteLength > MAX_FORM_BODY) return 'too-large';
+      return { fields: new URLSearchParams(new TextDecoder().decode(body)), files: {} };
+    }
+    const stored = [];
+    try {
+      return await receiveForm(
+        request.body,
+        type,
+        () => Promise.resolve(form),
+        ({ name, type: kind }) => {
+          const id = `file_${token()}`;
+          const pieces = [];
+          stored.push(id);
+          return Promise.resolve({
+            id,
+            write: (bytes) => {
+              pieces.push(bytes.slice());
+              return Promise.resolve();
+            },
+            close: () => {
+              state.forms.files.set(id, { name, type: kind, bytes: joinedBytes(pieces) });
+              return Promise.resolve();
+            },
+            abort: () => Promise.resolve(),
+          });
+        },
+      );
+    } catch (error) {
+      for (const id of stored) state.forms.files.delete(id);
+      if (error instanceof UploadError)
+        return error.reason === 'too-large' ? 'too-large' : 'unavailable';
+      throw error;
+    }
+  }
+
   /**
    * `POST /forms/{project}/{form}` and `GET /forms/{project}/config`
    * (spec §7.6), in the real cloud's order: the site, the origin, the body's
@@ -1130,15 +1214,20 @@ export function createCloudFake(options) {
     if (!from) return refuse('refused');
     const own = from === new URL(request.url).origin;
     if (!own && !site.origins.includes(from)) return refuse('refused');
-    const body = new Uint8Array(await request.arrayBuffer());
-    if (body.byteLength > MAX_FORM_BODY) return refuse('too-large');
     if (paused().includes(name)) return refuse('paused');
     const address = request.headers.get('cf-connecting-ip') ?? 'unknown';
     const recent = (forms.posts.get(address) ?? []).filter((at) => at > Date.now() - 60_000);
     if (recent.length >= 10) return refuse('limited');
     forms.posts.set(address, [...recent, Date.now()]);
 
-    const read = readSubmission(form, new URLSearchParams(new TextDecoder().decode(body)));
+    const received = await receive(request, form);
+    if (typeof received === 'string') return refuse(received);
+    const read = readSubmission(form, received.fields, { files: received.files });
+    // Only the files of a submission that's kept stay.
+    const taken =
+      read.issues.length > 0 || read.honeypot ? [] : filesIn(read.values).map((one) => one.id);
+    for (const { id } of Object.values(received.files).flat())
+      if (id !== undefined && !taken.includes(id)) forms.files.delete(id);
     const origin = own ? (pageOrigin(read.page, site.origins) ?? site.origins[0] ?? from) : from;
     const asJson = wantsJson(request.headers.get('accept'));
     const done = () =>
@@ -1240,6 +1329,8 @@ export function createCloudFake(options) {
     if (form) return formRequest(request, form[1], form[2]);
     if (rest === '/token' && request.method === 'POST') return exchange(request);
     if (rest === '/sign-out' && request.method === 'POST') return signOutOf(request);
+    const link = /^\/files\/([\w-]+)$/.exec(rest);
+    if (link && request.method === 'GET') return fileOf(link[1]);
     const avatar = /^\/avatars\/([\w-]+)\.svg$/.exec(rest);
     if (avatar && request.method === 'GET') return pictureOf(avatar[1]);
     const match = /^\/sites\/([\w-]+)(\/.*)$/.exec(rest);
@@ -1293,6 +1384,7 @@ export function createCloudFake(options) {
       kill: async (on) => {
         state.forms.killed = on;
       },
+      files: async () => state.forms.files.size,
       submissions: async (form) => state.forms.submissions.filter((one) => one.form === form),
       sent: async () => [...state.forms.sent],
       access: async (id, forms) => {

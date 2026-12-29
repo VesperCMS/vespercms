@@ -316,6 +316,14 @@ export type SubmissionResponse = {
   rules: string[];
 };
 
+/**
+ * `GET /sites/{site}/forms/{form}/{submission}/files/{file}`: a link that
+ * downloads one file someone sent, to anyone who has it, for `FILE_LINK_MS`
+ * (D21). It's made when someone asks for the file, never kept.
+ */
+export type FileLink = { url: string };
+export const FILE_LINK_MS = 15 * 60_000;
+
 /** `POST /sites/{site}/forms/{form}/mark`: at most `MAX_SUBMISSIONS` at a time. */
 export type MarkSubmissionsRequest = { ids: string[]; status: SubmissionStatus };
 /** `POST /sites/{site}/forms/{form}/delete`: gone for good, their emails' records too. */
@@ -323,7 +331,10 @@ export type DeleteSubmissionsRequest = { ids: string[] };
 /** The submissions that changed or went. Any that were already gone are left out. */
 export type SubmissionsChanged = { ids: string[] };
 
-/** `GET /sites/{site}/forms/{form}/export?status=…&search=…`: everything that matches. */
+/**
+ * `GET /sites/{site}/forms/{form}/export?status=…&search=…`: everything that
+ * matches. Files are links to the dashboard, which asks who's there first.
+ */
 export type SubmissionsExport = { csv: string; count: number };
 
 /**

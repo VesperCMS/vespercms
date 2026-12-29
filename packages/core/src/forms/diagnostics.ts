@@ -52,11 +52,11 @@ export function formDiagnostics(form: FormManifest, schema: unknown): Diagnostic
         );
         continue;
       }
-      if (field.widget === 'upload' || field.inferredWidget === 'upload') {
+      if (field.widget === 'upload' && field.kind !== 'array') {
         say(
           'error',
           'form-upload',
-          `Form "${form.name}": "${name}" is a file upload, which arrives in Phase 6b. Leave it out until then.`,
+          `Form "${form.name}": "${name}" holds a list of files. Use fields.upload() from vespercms/fields.`,
           field.path,
         );
         continue;
@@ -66,7 +66,7 @@ export function formDiagnostics(form: FormManifest, schema: unknown): Diagnostic
         say(
           'error',
           'form-field-kind',
-          `Form "${form.name}": <Form> can't draw "${name}" (a ${field.kind}${field.kind === 'array' ? ' of anything but choices' : ''}). A form takes text, numbers, dates, choices, lists of choices, yes or no, and groups of these.`,
+          `Form "${form.name}": <Form> can't draw "${name}" (a ${field.kind}${field.kind === 'array' ? ' of anything but choices' : ''}). A form takes text, numbers, dates, choices, lists of choices, files, yes or no, and groups of these.`,
           field.path,
         );
         continue;

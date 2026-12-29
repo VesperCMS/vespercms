@@ -191,6 +191,32 @@ describe('what people sent', () => {
     expect(within(form).getByText('1 new')).toBeInTheDocument();
   });
 
+  it('hands out a file someone sent, asking for its link only then', async () => {
+    const file = { id: 'file_1', name: 'Room plan.pdf', size: 1_258_291, type: 'application/pdf' };
+    const [ann] = cloud.state.forms.submissions;
+    if (ann) ann.values = { ...ann.values, plan: [file] };
+    cloud.state.forms.files.set('file_1', { ...file, bytes: Uint8Array.of(1) });
+    const clicked = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    const asked = await open('u_desk', '#/forms/f/contact/s/sub_ann');
+    const download = await screen.findByRole('button', { name: 'Download Room plan.pdf' });
+    expect(screen.getByText('1.2 MB')).toBeInTheDocument();
+    await expectNoViolations();
+    expect(asked.some((path) => path.includes('/files/'))).toBe(false);
+    await user.click(download);
+    await waitFor(() => {
+      expect(clicked).toHaveBeenCalledOnce();
+    });
+    const link = clicked.mock.contexts[0] as HTMLAnchorElement;
+    expect((await cloud.fetch(link.href)).status).toBe(200);
+
+    cloud.state.forms.submissions.shift();
+    await user.click(download);
+    expect(await screen.findByRole('alert')).toHaveTextContent('This submission is gone.');
+  });
+
   it('is found by its answers, and chosen a few at a time', async () => {
     const user = userEvent.setup();
     await open('u_desk', '#/forms/f/contact');

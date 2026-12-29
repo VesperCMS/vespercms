@@ -5,6 +5,7 @@ import { humanize } from '../schema/humanize.ts';
 import { confirmationField, fieldName, formControl, formLeaves, optionLabel } from './fields.ts';
 import { valueAt } from './route.ts';
 import type { FormTemplate } from './types.ts';
+import { fileSize, uploadedFiles, type UploadedFile } from './uploads.ts';
 
 /*
  * Confirmation emails (D20): the template is the site owner's, and it can
@@ -80,9 +81,14 @@ export function mergeConfirmation(
   };
 }
 
+const filesText = (files: readonly UploadedFile[]): string =>
+  files.map((file) => `${file.name} (${fileSize(file.size)})`).join(', ');
+
 /** An answer as words: a choice's label, a list joined with commas, yes or no. */
 export function answerText(field: FieldModel, value: unknown): string {
   if (value === undefined || value === null) return '';
+  const files = uploadedFiles(value);
+  if (files) return filesText(files);
   if (Array.isArray(value)) return value.map((one) => answerText(field, one)).join(', ');
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'string') return field.kind === 'string' ? value : optionLabel(field, value);
@@ -119,9 +125,9 @@ export function answersText(
 export function droppedAnswers(
   form: FormManifest,
   values: DataObject,
-): { name: string; label: string; answer: string }[] {
+): { name: string; label: string; answer: string; files?: UploadedFile[] }[] {
   const asked = new Set(formLeaves(form.fields).map(fieldName));
-  const found: { name: string; label: string; answer: string }[] = [];
+  const found: { name: string; label: string; answer: string; files?: UploadedFile[] }[] = [];
   const visit = (value: DataValue | undefined, path: string[]) => {
     const name = path.join('.');
     if (asked.has(name)) return;
@@ -130,7 +136,14 @@ export function droppedAnswers(
       return;
     }
     const answer = plainText(value);
-    if (answer !== '') found.push({ name, label: humanize(path.at(-1) ?? name), answer });
+    const files = uploadedFiles(value);
+    if (answer !== '')
+      found.push({
+        name,
+        label: humanize(path.at(-1) ?? name),
+        answer,
+        ...(files ? { files } : {}),
+      });
   };
   visit(values, []);
   return found;
@@ -138,6 +151,8 @@ export function droppedAnswers(
 
 /** An answer whose question is gone, as `answerText` says one, with choices as they were stored. */
 function plainText(value: DataValue | undefined): string {
+  const files = uploadedFiles(value);
+  if (files) return filesText(files);
   if (Array.isArray(value)) return value.map(plainText).filter(Boolean).join(', ');
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '';

@@ -1,5 +1,6 @@
-import type { DataObject, FormManifest } from '@vespercms/core';
+import type { DataObject, FieldModel, FormManifest } from '@vespercms/core';
 import {
+  MEGABYTE,
   addressesIn,
   choicesOf,
   confirmationRecipient,
@@ -9,8 +10,10 @@ import {
   formField,
   formLeaves,
   readSubmission,
+  uploadLimits,
   type FormEmails,
   type FormRule,
+  type UploadedFile,
 } from '@vespercms/core/forms';
 
 /*
@@ -166,7 +169,9 @@ export function sampleAnswers(form: FormManifest): DataObject {
         ? choice
         : control === 'checkboxes'
           ? [choice]
-          : sample;
+          : control === 'upload'
+            ? [sampleFile(field)]
+            : sample;
   }
   // As a real one: nothing from a question these answers wouldn't show.
   const body = new URLSearchParams();
@@ -178,6 +183,20 @@ export function sampleAnswers(form: FormManifest): DataObject {
   }
   for (const name of readSubmission(form, body).hidden) Reflect.deleteProperty(values, name);
   return values;
+}
+
+/** A file such as people would send. */
+function sampleFile(field: FieldModel): UploadedFile {
+  const [kind] = uploadLimits(field).kinds;
+  const [name, type] =
+    kind === 'images'
+      ? ['photo.jpg', 'image/jpeg']
+      : kind === 'office'
+        ? ['notes.docx', 'application/msword']
+        : kind === 'text'
+          ? ['notes.txt', 'text/plain']
+          : ['notes.pdf', 'application/pdf'];
+  return { id: 'sample', name, type, size: 1.2 * MEGABYTE };
 }
 
 function sampleOf(
