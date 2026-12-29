@@ -159,9 +159,16 @@ export function placementAt(
   kind: BlockKind,
   containers: ContainerTypes,
 ): BlockShape | null {
-  const { $from } = state.selection;
+  const { $from, $to } = state.selection;
   const block = $from.parent;
-  if (!block.isTextblock) return null;
+  // A whole block is selected, or the gap beside one: the new block goes after it. A body
+  // that's a single tag has no text for the cursor, so Insert would never be offered.
+  if (!block.isTextblock) {
+    if (!kind.block) return null;
+    const { type } = state.schema.nodeFromJSON(newNode(kind, kind.block, containers));
+    const index = $to.index();
+    return $to.parent.canReplaceWith(index, index, type) ? kind.block : null;
+  }
   // An empty line (or one holding only the "/" being typed) takes a block; a line of text, a chip.
   const emptyLine = block.type.name === 'paragraph' && /^\/?[^\s]*$/.test(block.textContent);
   // Asked of the schema directly: inserting through ProseMirror would make
@@ -199,8 +206,12 @@ export function insertBlock(
   const node = newNode(kind, shape, containers, attributes);
   let chain = editor.chain().focus();
   if (range) chain = chain.deleteRange(range);
-  const before = range ? range.from : editor.state.selection.from;
-  if (!chain.insertContent(node).run()) return null;
+  const { selection } = editor.state;
+  // Beside a selected block, never in place of it (`placementAt`).
+  const after = !range && !selection.$from.parent.isTextblock ? selection.to : null;
+  const before = after ?? (range ? range.from : selection.from);
+  chain = after === null ? chain.insertContent(node) : chain.insertContentAt(after, node);
+  if (!chain.run()) return null;
   // Find the node just inserted: the first of its type at or after where the cursor was.
   const found: { pos: number | null } = { pos: null };
   editor.state.doc.nodesBetween(
@@ -208,6 +219,8 @@ export function insertBlock(
     editor.state.doc.content.size,
     (child, pos) => {
       if (found.pos !== null) return false;
+      // The selected block, or the frame it's in, can be the same kind as the new one.
+      if (after !== null && pos < after) return true;
       if (
         child.type.name === node.type &&
         JSON.stringify(child.attrs.source ?? child.attrs.open) ===
