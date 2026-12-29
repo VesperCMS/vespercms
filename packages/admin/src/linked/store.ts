@@ -20,6 +20,8 @@ export type LinkedItem = {
   id: string | null;
   /** What was typed in the field, for a new item's title. */
   name?: string;
+  /** What the item is to the entry: its field's label, "Venue", where the field holds just one. */
+  kind?: string;
   /** Where a new item goes in the form that asked for it, once it's saved. */
   into?: { path: ValuePath; many: boolean };
   /** The control that opened it, which gets focus back. */
@@ -51,16 +53,28 @@ function set(change: Partial<State>): void {
   for (const listener of listeners) listener();
 }
 
+/** The state as it stands, for code outside a component. */
+export const linkedState = (): State => state;
+
 export function useLinked(): State {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => state,
-  );
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, linkedState);
+}
+
+const titles = new Map<number, string>();
+
+/** What the form at `depth` is called, kept apart from the state: it changes on every key. */
+export function nameForm(depth: number, title: string): void {
+  titles.set(depth, title);
+}
+
+/** Read as a form's strip is drawn. A folded form isn't typed in, so its name holds still. */
+export function formTitle(depth: number): string | undefined {
+  return titles.get(depth);
 }
 
 export const ownerOf = (route: Route): string => JSON.stringify(route);

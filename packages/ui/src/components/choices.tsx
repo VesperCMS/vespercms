@@ -22,6 +22,7 @@ import {
   type CheckboxFieldProps,
   type Key,
   type SwitchFieldProps,
+  useFilter,
 } from 'react-aria-components';
 import { Icon } from './Icon.tsx';
 import { Chevron, popoverClass } from './overlays.tsx';
@@ -157,6 +158,7 @@ export function Combobox({
 }: ComboboxProps) {
   const chosen = options.find((option) => option.value === value)?.prefix;
   const [typed, setTyped] = useState('');
+  const { contains } = useFilter({ sensitivity: 'base' });
   const text = typed.trim();
   const same = (name: string) => name.toLocaleLowerCase() === text.toLocaleLowerCase();
   const creates = onCreate !== undefined && text !== '' && !options.some((o) => same(o.label));
@@ -173,7 +175,17 @@ export function Combobox({
         if (key === CREATE) onCreate?.(text);
         else onChange(key === null ? null : String(key));
       }}
-      {...(onCreate ? { onInputChange: setTyped } : {})}
+      // The added row reaches React Aria's list one render after the typing that
+      // made it, and a list empty for that moment would otherwise close for good.
+      {...(onCreate
+        ? {
+            onInputChange: setTyped,
+            allowsEmptyCollection: true,
+            // Kept whatever is typed, so the count read out doesn't drop to none and back on every key.
+            defaultFilter: (name: string, input: string) =>
+              name === CREATE || contains(name, input),
+          }
+        : {})}
       menuTrigger="focus"
       // `isRequired` is said with aria-required only: the browser's own check
       // would mark the field invalid on blur, before the schema has a say.
@@ -206,13 +218,17 @@ export function Combobox({
       </div>
       <FieldHelp description={description} errorMessage={errorMessage} />
       <Popover className={popover}>
-        <ListBox className="max-h-72 overflow-auto outline-none">
+        <ListBox
+          className="max-h-72 overflow-auto outline-none"
+          renderEmptyState={() => (
+            <p className="px-3 py-2 text-label text-content-muted">Type a name to add it.</p>
+          )}
+        >
           {(option: Option) =>
             option.value === CREATE ? (
-              // Its text is what was typed, so the list's own filter always keeps it.
               <ListBoxItem
                 id={CREATE}
-                textValue={option.label}
+                textValue={CREATE}
                 aria-label={`Add “${option.label}”`}
                 className={listBoxItem}
               >

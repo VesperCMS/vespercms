@@ -59,6 +59,11 @@ function targetOf(field: FieldModel): string | undefined {
   return field.reference?.collection ?? field.children?.[0]?.reference?.collection;
 }
 
+// Closing an item gives focus back to one of these buttons, never to the search
+// box beside them: focus alone would open its list.
+const addId = (id: string) => `${id}-add`;
+const openId = (id: string, index = 0) => `${id}-open-${String(index)}`;
+
 /**
  * Opening the other collection's items beside this form: the one picked, or a
  * new one, which goes into the field once it's saved. A block's settings are
@@ -71,9 +76,11 @@ function useItems(field: FieldModel, id: string, path: ValuePath, many: boolean)
   const target = targetOf(field);
   const collection = target ? find(target) : undefined;
   if (!collection || editor.idPrefix) return { open: undefined, add: undefined };
+  // A list's label ("Related posts") names them all, so its items go by their collection.
+  const kind = many ? {} : { kind: field.label };
   return {
-    open: (entry: string, from = id) => {
-      openLinked(depth, { collection: collection.name, id: entry, from });
+    open: (entry: string, from = openId(id)) => {
+      openLinked(depth, { collection: collection.name, id: entry, from, ...kind });
     },
     add:
       collection.editable && !collection.presentation.singleton && mayCreateIn(cloud, collection)
@@ -82,7 +89,8 @@ function useItems(field: FieldModel, id: string, path: ValuePath, many: boolean)
               collection: collection.name,
               id: null,
               into: { path, many },
-              from: id,
+              from: addId(id),
+              ...kind,
               ...(name ? { name } : {}),
             });
           }
@@ -92,10 +100,12 @@ function useItems(field: FieldModel, id: string, path: ValuePath, many: boolean)
 
 /** The plus beside the field: a new item of the other collection. */
 function AddButton({
+  id,
   label,
   field,
   onAdd,
 }: {
+  id: string;
   label: string;
   field: FieldModel;
   onAdd: () => void;
@@ -103,7 +113,7 @@ function AddButton({
   const name = `Add to ${label} for ${field.label}`;
   return (
     <Tooltip text={`Add to ${label}`}>
-      <IconButton icon="add" label={name} onPress={onAdd} />
+      <IconButton id={addId(id)} icon="add" label={name} onPress={onAdd} />
     </Tooltip>
   );
 }
@@ -147,6 +157,7 @@ export function ReferenceWidget({
       />
       {open && exists && (
         <Button
+          id={openId(id)}
           variant="quiet"
           aria-label={`Open ${labelFor(options, current)}`}
           onPress={() => {
@@ -158,6 +169,7 @@ export function ReferenceWidget({
       )}
       {add && !disabled && (
         <AddButton
+          id={id}
           label={label}
           field={field}
           onAdd={() => {
@@ -218,9 +230,10 @@ export function ReferencesWidget({
                 <span className="min-w-0 flex-1">{name}</span>
                 {open && options.some((o) => o.value === referenceId(item)) && (
                   <Button
+                    id={openId(id, index)}
                     variant="quiet"
                     onPress={() => {
-                      open(referenceId(item) ?? '');
+                      open(referenceId(item) ?? '', openId(id, index));
                     }}
                     aria-label={`Open ${name}`}
                   >
@@ -284,6 +297,7 @@ export function ReferencesWidget({
         />
         {add && !disabled && (
           <AddButton
+            id={id}
             label={label}
             field={field}
             onAdd={() => {

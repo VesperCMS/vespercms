@@ -312,7 +312,9 @@ export function StudioHeader({
   const { siteName } = useStudio();
   const pane = usePane();
   return (
-    <>
+    // Sticky and frosted, so the page stays present as it scrolls beneath.
+    <header ref={headerRef} className="glass-bar sticky top-0 z-40 shadow-glass-edge">
+      {/* In the banner: hidden forms can come before it, and axe then wants it in a landmark. */}
       <a
         href="#main"
         onClick={(event) => {
@@ -324,49 +326,46 @@ export function StudioHeader({
       >
         Skip to content
       </a>
-      {/* Sticky and frosted, so the page stays present as it scrolls beneath. */}
-      <header ref={headerRef} className="glass-bar sticky top-0 z-40 shadow-glass-edge">
-        <div
-          className={cx(
-            'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:gap-x-4',
-            bar !== undefined && !pane && 'mx-auto max-w-6xl',
-          )}
-        >
-          {/*
-           * The site's name takes no room of its own in the wrap, then grows into
-           * what's left, so a long one is cut short instead of pushing the
-           * person's menu onto a line of its own. Beside the editor's bar, it's
-           * its own width.
-           */}
-          <div className={cx('min-w-0', homeLink ? 'flex flex-1 basis-0' : 'hidden sm:flex')}>
-            <a
-              href={hrefFor({ screen: 'home' })}
-              className={cx(
-                'inline-flex min-w-0 items-center gap-2 rounded-sm text-heading-3 tracking-tight text-content no-underline',
-                // Only Vesper's own name is lowercase; a site's shows as the site writes it.
-                siteName === VESPER_NAME && 'lowercase',
-                'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus',
-                'focus-visible:ring-6 focus-visible:ring-(color:--glow-focus)',
-              )}
-            >
-              {/*
-               * Decorative: the link is named by the site's name beside it. Left
-               * out on a narrow screen, where the editor's bar needs the room
-               * (DECISIONS.md).
-               */}
-              <VesperMark size={20} className="hidden shrink-0 sm:block" />
-              <span className="truncate">{siteName}</span>
-            </a>
-          </div>
-          {bar ?? (
-            <div className="ml-auto flex items-center gap-2">
-              <ChangesButton />
-              <UserMenu />
-            </div>
-          )}
+      <div
+        className={cx(
+          'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:gap-x-4',
+          bar !== undefined && !pane && 'mx-auto max-w-6xl',
+        )}
+      >
+        {/*
+         * The site's name takes no room of its own in the wrap, then grows into
+         * what's left, so a long one is cut short instead of pushing the
+         * person's menu onto a line of its own. Beside the editor's bar, it's
+         * its own width.
+         */}
+        <div className={cx('min-w-0', homeLink ? 'flex flex-1 basis-0' : 'hidden sm:flex')}>
+          <a
+            href={hrefFor({ screen: 'home' })}
+            className={cx(
+              'inline-flex min-w-0 items-center gap-2 rounded-sm text-heading-3 tracking-tight text-content no-underline',
+              // Only Vesper's own name is lowercase; a site's shows as the site writes it.
+              siteName === VESPER_NAME && 'lowercase',
+              'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus',
+              'focus-visible:ring-6 focus-visible:ring-(color:--glow-focus)',
+            )}
+          >
+            {/*
+             * Decorative: the link is named by the site's name beside it. Left
+             * out on a narrow screen, where the editor's bar needs the room
+             * (DECISIONS.md).
+             */}
+            <VesperMark size={20} className="hidden shrink-0 sm:block" />
+            <span className="truncate">{siteName}</span>
+          </a>
         </div>
-      </header>
-    </>
+        {bar ?? (
+          <div className="ml-auto flex items-center gap-2">
+            <ChangesButton />
+            <UserMenu />
+          </div>
+        )}
+      </div>
+    </header>
   );
 }
 

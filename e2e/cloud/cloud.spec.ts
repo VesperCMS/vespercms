@@ -318,6 +318,36 @@ const siteWall = (at: Date) =>
     .format(at)
     .replace(' ', 'T');
 
+test('publishes an entry together with the new item it uses, as one commit', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, 'u_admin', '#/c/blog/e/harbor-at-dawn');
+  const form = (depth: number) => page.locator(`[data-form="${String(depth)}"]`);
+  await page.getByRole('button', { name: 'Add to People for Author' }).click();
+  await form(1).getByRole('textbox', { name: 'Name' }).fill('Zed Quill');
+  await form(1).getByRole('textbox', { name: 'Email' }).fill('zed@example.com');
+  await form(1).getByRole('button', { name: 'Save draft' }).click();
+  await expect(form(0).getByRole('combobox', { name: /^Author/ })).toHaveValue('Zed Quill');
+  await expect(form(0).getByRole('status').first()).toHaveText(/Draft saved/);
+  await form(1)
+    .getByRole('button', { name: /^Close/ })
+    .click();
+
+  const commits = github.log().length;
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish what it uses too?' });
+  // Authors share one file the site already has: the new one is still found.
+  await expect(dialog.getByText('Zed Quill')).toBeVisible();
+  // React Aria's announcement of the saving button outlives that button by some seconds.
+  await expect(page.locator('[data-live-announcer] [role="img"]')).toHaveCount(0, {
+    timeout: 10_000,
+  });
+  await axe(page);
+  await dialog.getByRole('button', { name: 'Publish both' }).click();
+  await expect.poll(() => github.log().length).toBe(commits + 1);
+  expect(text(HARBOR)).toContain('author: zed-quill');
+  expect(text('src/data/authors.json')).toContain('Zed Quill');
+});
+
 test('rebuilds at a scheduled time through the workflow’s dispatch, once', async ({ page }) => {
   await control('schedule', { trigger: 'dispatch', holdScheduledDrafts: false });
   const at = minute(Date.now() + 5 * 60_000);

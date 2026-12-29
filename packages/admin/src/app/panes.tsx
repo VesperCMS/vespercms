@@ -36,6 +36,7 @@ import {
   bringForward,
   clearLinked,
   closeLinked,
+  formTitle,
   itemsFor,
   useLinked,
   type LinkedItem,
@@ -321,7 +322,7 @@ export function PaneShell({
                 {covered && wide && (
                   <PaneStrip
                     id={pane.id}
-                    title={pane.title}
+                    title={formTitle(depth) ?? pane.title}
                     onOpen={() => {
                       focusNext.current = `[data-form="${String(depth)}"] h1`;
                       bringForward(depth);
@@ -470,7 +471,7 @@ function PaneStrip({ id, title, onOpen }: { id: string; title: string; onOpen: (
       style={{ paddingTop: 'calc(var(--studio-bar, 0px) + var(--spacing) * 4)' }}
     >
       <Icon name="pane-expand" size={18} />
-      <span aria-hidden="true" className="[writing-mode:vertical-rl]">
+      <span aria-hidden="true" className="max-h-80 truncate [writing-mode:vertical-rl]">
         {title}
       </span>
     </button>

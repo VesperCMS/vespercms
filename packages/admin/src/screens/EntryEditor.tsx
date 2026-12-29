@@ -88,6 +88,7 @@ import {
   closeLinked,
   keepLinkedFor,
   linkedSaved,
+  nameForm,
   staysOpenAt,
   takePicked,
   useLinked,
@@ -372,6 +373,18 @@ function EntryForm({
   }, [body, checks, isContent]);
   const bodyErrors = bodyIssues.filter((issue) => issue.level === 'error');
   const titleText = titleOf(values, arranged.title) || entryId || 'New entry';
+  // Beside another form, what a new item is matters more than its name, which is in the title field.
+  const kind = linkedItem ? (linkedItem.kind ?? collection.label) : null;
+  const newKind =
+    linkedItem && isNew
+      ? linkedItem.kind
+        ? `New ${linkedItem.kind} entry`
+        : `New entry in ${collection.label}`
+      : null;
+  const formTitle = newKind ?? titleText;
+  useEffect(() => {
+    nameForm(depth, formTitle);
+  }, [depth, formTitle]);
 
   // Issues are shown under the deepest field that's on screen for them.
   const targets = useMemo(
@@ -1316,10 +1329,15 @@ function EntryForm({
         )}
         {/* Among panes, the title field is the pane's heading; with no field, the heading shows. */}
         {pane && Boolean(arranged.title) && !sourceOnly && (
-          <span className="truncate font-semibold text-content">{titleText}</span>
+          <span className="truncate font-semibold text-content">
+            {kind && !newKind && <span className="font-normal text-content-muted">{kind} · </span>}
+            {formTitle}
+          </span>
         )}
         <InlineStatus dot busy={saving || publishing} className="h-5 min-w-0">
           <span className="min-w-0 truncate">
+            {/* One screen at a time, the way back takes the title's line. */}
+            {!pane && kind && `${newKind ?? kind} · `}
             <StateWords state={state} />
             {state ? ' · ' : ''}
             <span>{statusLine}</span>
@@ -1376,7 +1394,7 @@ function EntryForm({
         {editable && cloud && (dirty || isNew || entryDraft) && !review && scheduleMenu}
         {moreItems.length > 0 && (
           <Menu
-            label={`More actions for ${titleText}`}
+            label={`More actions for ${formTitle}`}
             items={moreItems}
             onAction={(action) => {
               if (action === 'notes') setNotesOpen(true);
@@ -1456,7 +1474,7 @@ function EntryForm({
   const heading =
     copy && doc
       ? `${collection.presentation.tree ? 'New page' : 'New entry'}, a copy of ${titleOf(decodeData(doc.data), arranged.title) || doc.id}`
-      : titleText;
+      : formTitle;
   return (
     <Screen title={heading} hideTitle={Boolean(arranged.title) && !sourceOnly} bar={bar} column>
       <EditorContext.Provider value={editor}>

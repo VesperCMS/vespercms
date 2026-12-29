@@ -1,4 +1,13 @@
-import { decodeData, type DataObject, type FieldModel, type Manifest } from '@vespercms/core';
+import {
+  dataFormatOf,
+  decodeData,
+  fromBase64,
+  readCollectionFile,
+  type DataObject,
+  type Draft,
+  type FieldModel,
+  type Manifest,
+} from '@vespercms/core';
 import { Button, Dialog } from '@vespercms/ui';
 import type { StudioApi } from '../app/api.ts';
 import type { CloudConnection } from '../cloud/connection.ts';
@@ -16,6 +25,30 @@ export type UnpublishedUse = {
   /** It can go into a review with the entry. */
   sendable: boolean;
 };
+
+/**
+ * The draft that would first put an item on the site, or undefined when it's
+ * there already. Many items can share one data file, which the site has while
+ * one of them is new, so there the published file is read to see.
+ */
+async function draftAdding(
+  drafts: readonly Draft[],
+  path: string,
+  id: string,
+  shared: boolean,
+  cloud: CloudConnection,
+): Promise<Draft | undefined> {
+  const draft = drafts.find((d) => d.files.some((f) => f.op === 'put' && f.path === path));
+  if (!draft || isNewInDraft([draft], path)) return draft;
+  const base = draft.files.find((f) => f.path === path)?.base;
+  const format = dataFormatOf(path);
+  if (!shared || !base || format === null || format === 'toml') return undefined;
+  const text = (await cloud.client.blobs([base])).blobs[base];
+  if (text === undefined) return undefined;
+  const published = readCollectionFile(fromBase64(text), format);
+  if (published.status !== 'editable') return undefined;
+  return published.entries.some((entry) => entry.id === id) ? undefined : draft;
+}
 
 /**
  * The items an entry uses that aren't published yet, and what those use in
@@ -39,10 +72,7 @@ export async function unpublishedUses({
   /** The entry's own file: whatever shares its draft is published with it anyway. */
   except: string | null;
 }): Promise<UnpublishedUse[]> {
-  const drafts = cloud.drafts
-    .get()
-    .drafts.filter((draft) => draft.files.some((f) => f.op === 'put' && f.base === null));
-  // Nearly always none, and then nothing is read.
+  const { drafts } = cloud.drafts.get();
   if (drafts.length === 0) return [];
   const own = except ? cloud.drafts.draftOf(except)?.id : undefined;
   const seen = new Set<string>();
@@ -56,7 +86,8 @@ export async function unpublishedUses({
     const collection = manifest.collections.find((c) => c.name === name);
     const entry = (await api.listEntries(name)).find((e) => e.id === id);
     if (!collection || !entry) continue;
-    const draft = drafts.find((d) => isNewInDraft([d], entry.path));
+    const shared = collection.source.loader === 'file';
+    const draft = await draftAdding(drafts, entry.path, id, shared, cloud);
     if (!draft) continue;
     if (draft.id !== own) {
       const access = cloud.draftAccess(draft);
