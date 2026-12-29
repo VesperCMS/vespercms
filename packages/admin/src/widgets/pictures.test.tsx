@@ -185,7 +185,10 @@ describe('adding several pictures to a list', () => {
     expect(alert).toHaveTextContent('notes.png isn’t an image this site can use');
     expect(alert).toHaveTextContent(/huge\.svg, 6\.0 MB/);
     expect(api.upload).not.toHaveBeenCalled();
-    expect(within(alert).getAllByRole('button')[0]).toHaveFocus();
+    // The question takes focus in an effect, which can run just after it's drawn.
+    await waitFor(() => {
+      expect(within(alert).getAllByRole('button')[0]).toHaveFocus();
+    });
     await expectNoViolations();
     await user.click(
       within(alert).getByRole('button', { name: 'Add 2 photos without the large ones' }),

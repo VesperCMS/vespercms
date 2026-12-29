@@ -484,6 +484,7 @@ describe('Markdoc tags in the writing view', () => {
     ).toEqual([
       'Abbreviation (in this line)',
       'Callout',
+      'Form',
       'Partial',
       'Picture gallery',
       'Table',
