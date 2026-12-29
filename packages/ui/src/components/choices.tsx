@@ -25,7 +25,7 @@ import {
   useFilter,
 } from 'react-aria-components';
 import { Icon } from './Icon.tsx';
-import { Chevron, popoverClass } from './overlays.tsx';
+import { Chevron, listPopoverClass } from './overlays.tsx';
 import {
   cx,
   fieldControl,
@@ -51,7 +51,7 @@ const listBoxItem = cx(
   'data-[focused]:bg-accent-subtle data-[selected]:bg-accent-subtle data-[selected]:shadow-glow-selected',
   'data-[focus-visible]:outline-2 data-[focus-visible]:outline-solid data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-focus',
 );
-const popover = cx('min-w-[var(--trigger-width)]', popoverClass);
+const popover = cx('min-w-[var(--trigger-width)]', listPopoverClass);
 
 /** The chosen option's tick; hidden from assistive tech, which hears "selected". */
 function Tick() {

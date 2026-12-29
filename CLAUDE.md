@@ -222,6 +222,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A list that can grow long sets `long` on the kit's `Tree`, fixed by the collection's size, and never with drag and drop.** Only the rows in view are drawn; 346 rows took a second to draw on a slow computer, and again for each search (DECISIONS.md, "A long list draws only the rows in view").
 
+**A popover that holds a list takes `listPopoverClass`, and its list `overflow-y-auto`.** React Aria caps only the popover's height; a list that spilled out of it covered the Insert button, and letting go of the mouse chose an item (DECISIONS.md, "A menu with little room scrolls, and never covers its button").
+
 **Measure an element's size with `useMeasure` (`app/Screen.tsx`) and its callback ref, never a ref object.** The top bar among panes leaves and comes back new as the window crosses 768px, and a ref object kept its last size, 0, so every pane's header sat beneath it (DECISIONS.md, "Sizes are measured through a callback ref").
 
 **Say an entry's state with `entryState` and `StateWords` (`screens/status.tsx`), never by colouring a word yourself.** The editor's bar, the lists and the page tree must agree, and Live is said only where an entry could be something else (DECISIONS.md, "Status words have colour").
