@@ -226,6 +226,43 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 - **How a submission is told is core's (`forms/inbox.ts`):** its rows, the words for a rule, what a search looks in and the export. The dashboard, the API and the fake use the same, so none of them can leave out a "No longer asked" answer.
 - **Who sees what, notifications and the test panel stay in the dashboard,** one link away for admins, as before.
 
+### 2026-12-29: Questions can depend on an answer, and check one
+
+**A form's question can show only after a certain answer to an earlier one, and can say what an answer must be. Jeremy asked for both (2026-12-29), which reverses spec §13.12's "forms stay static", and approved the design as a clickable page first.** wcpl.net's live forms use both: an interlibrary loan asks a book's title or a journal's, and takes only a card number starting 21991.
+- **It's `showWhen`, the condition content fields already have,** read by core's `conditionMet`, so the page, the cloud and the builder agree. It gains `answered`, for a question that waits for any answer at all.
+- **A hidden question is never required, sent or kept.** An answer typed before a choice changed isn't one the person meant to send, and the site shouldn't hold it.
+- **Without JavaScript every question shows, with a line saying when it applies,** and the cloud drops what doesn't. The page can't change as someone types, and a question left out would be one they couldn't answer.
+- **A question waits only for one above it.** The form is read from the top, and nothing can then wait in a circle.
+- **Checks are a few named rules (length, digits, a start, a range, dates), never a pattern to type.** An admin can't be asked for a regular expression. Each rule writes its own message, which the admin can replace. A form in code still has `pattern`.
+- **The builder's preview can be filled in,** so an admin sees what a visitor would before publishing.
+
+### 2026-12-29: A form's emails are set in the studio
+
+**A form has an Emails tab beside Questions: who's notified, the rules, the confirmation and a preview of each email. It's the fourth tab of a form (an exception to spec §10.4's tabs), approved with the design (2026-12-29).** They were only in the dashboard, where an admin who had just made a form didn't think to look.
+- **They stay in the cloud, never in the form's file.** They hold people's addresses, and the repository may be public. So they're saved apart from the form and used at once, which the tab says.
+- **A rule with more to it than "is" links to the dashboard,** which keeps every operator, the test panel, retention, pause and the site's keys.
+- **A save names the version it began from,** so two admins, or the studio and the dashboard, can't undo each other's change unseen.
+
+### 2026-12-29: A confirmation can carry a copy of the answers
+
+**A site admin can add the person's answers to a form's confirmation: never, always, or when they tick a box. Jeremy's call (2026-12-29), and it amends D20,** which let a confirmation repeat only fields safe to echo. Patrons expect a copy of what they asked for, and wcpl.net's forms send one today.
+- **It starts at never, form by form,** and the setting says why: anyone can type someone else's address, so a copy can carry a stranger's words to them.
+- **What still holds:** the site's own key and domain, 3 a day to one address and 50 a day a site, nothing for a submission Akismet called spam or couldn't check, and the message itself still merges only safe fields.
+- **A copy carries no working link,** and says it came because someone gave this address. A message a stranger can write is then no use for phishing.
+- **Files are named in it, never attached.**
+
+### 2026-12-29: People can send files with a form
+
+**Phase 6b. A question can take pictures, PDFs, Office documents and plain text, up to 10 files of 25 MB and 50 MB in all. They're kept in a private R2 bucket and leave it only through a link that lasts 15 minutes (D21).**
+- **What a file is comes from its own bytes (`sniffType`), against a short list.** Its name and the type a browser claims are only claims. HTML, SVG, scripts, programs and archives are on no list. An Office file is a zip whose own contents say it's one.
+- **A post is read as it streams (`receiveForm`), and never held whole.** A Worker has 128 MB for everything it's doing. Every limit counts bytes as they come, since `Content-Length` is another claim.
+- **Files go with the form's one post, not ahead of it.** It works without JavaScript, and no address takes a file on its own. The cost is that a person whose answers need another look chooses their files again, since a browser never refills a file field. `<Form>`'s script checks names and sizes first, so that's rare.
+- **An answer holds the file's ID, name, size and type.** The ID is random and is where it's stored; the name a stranger gave it is only ever text.
+- **A link is made for someone who may read the submission, and the asking is recorded.** The link itself asks nobody, so it's short. The export holds the dashboard's own address for each file, which asks who's there: spreadsheets get passed around.
+- **A download is always an attachment, with `nosniff` and a sandbox policy,** so nothing in it runs where it's served.
+- **No virus check (spec §7.6), and the screen says so** beside every download.
+- **Rejected:** attaching files to notifications (the files would sit in inboxes past the submission's time), and upload addresses signed for the browser (they need JavaScript, and a bucket's own credentials in the Worker).
+
 ### 2026-11-15: <Form>'s script redraws nothing as a field is left
 
 **Errors are added, and the summary changes, only when the form is sent; a field's error goes as soon as its answer is fixed, while it's typed or chosen.** The first version checked each field on blur. Fixing the last answer and clicking Send moved focus off the field on mousedown, the redraw shifted the page, and the mouseup landed beside the button: the click never happened and nothing was sent (the e2e tests found it, 2026-11-15). A screen reader user meets the same problems from the summary either way.

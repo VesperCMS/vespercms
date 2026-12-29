@@ -3,15 +3,16 @@ title: Forms
 summary: Make a form in the studio or in code, put it on a page, and handle what people send in your site's dashboard. Forms are part of Vesper Cloud.
 ---
 
-Make a form in the studio, or define it in your code. Either way it's a file in your site's repository. Where its submissions go (who's notified, routing rules, the confirmation email) lives in your site's dashboard, so a site admin can change it without a deploy. Forms are part of Vesper Cloud: a built site posts each form to the cloud, which checks it, keeps it and sends its emails.
+Make a form in the studio, or define it in your code. Either way it's a file in your site's repository. Where its submissions go (who's notified, routing rules, the confirmation email) is kept in Vesper Cloud, so a site admin can change it without a deploy. Forms are part of Vesper Cloud: a built site posts each form to the cloud, which checks it, keeps it and sends its emails.
 
 ## Make a form in the studio
 
 A site admin finds **Forms** in the studio, under **Site**. It lists every form, the ones in your code included, and **New form** starts one with a name, an email address and a message.
 
-- **Questions** are rows that open where they are. Each has its words, a kind of answer, help text and whether people must answer it. Drag a row to move it, or press Alt+↑ and Alt+↓ on it. The kinds are a short answer, a long answer, an email address, a phone number, choose one, choose one from a menu, choose several, a tick box, a number, a date and a time.
+- **Questions** are rows that open where they are. Each has its words, a kind of answer, help text and whether people must answer it. Drag a row to move it, or press Alt+↑ and Alt+↓ on it. The kinds are a short answer, a long answer, an email address, a phone number, choose one, choose one from a menu, choose several, a tick box, a number, a date, a time and files.
+- **Emails** says who's notified and what the person who sent the form gets. See [The emails a form sends](#the-emails-a-form-sends).
 - **Details** has the message people see after sending, the button's words, and which email address question gets the confirmation. It also lists the pages the form is on.
-- **The preview** shows the form as it will be asked, without your site's fonts and colours. Click a question in it to edit it.
+- **The preview** shows the form as it will be asked, without your site's fonts and colours. Click a question in it to edit it, or fill it in to see which questions show and what each check says.
 
 A form is saved, kept as a draft and published like a page. It can be put on a page once it's published and your site has been rebuilt.
 
@@ -21,9 +22,28 @@ Each form is a file, `src/forms/<name>.yaml`, which a developer can edit too. Ke
 
 Only site admins can make or change forms in the hosted studio. On your own computer, `astro dev`'s studio has the same screen. A form written in code is shown there but can't be changed.
 
+### Ask a question only when it applies
+
+Open a question and set **Show this question** to **Only after a certain answer**, then choose the question that decides and the answers that show this one. It can wait for a choice, a tick box, or any answer at all. The question that decides has to come first.
+
+A question that isn't showing is never required, and its answer is never sent or kept. Without JavaScript nothing can appear as someone types, so every question shows, with a line saying when it applies.
+
+### Check an answer
+
+Under a question's check, set what an answer must be: the fewest and most characters, only digits, what it must start with, a range for a number, how many choices, or a date from today or up to today. A library card number can be "14 digits, starting with 21991". Vesper writes the message people see, and you can write your own.
+
+### Let people send files
+
+A question of the **Files** kind takes pictures, PDFs, Office documents or plain text, whichever you tick. Choose the most files (up to 10) and the largest size (up to 25 MB each). One submission holds at most 50 MB, and a site takes at most 1 GB of files a day.
+
+- Each file is checked by what's in it, not by its name, so a program renamed to end in .pdf is refused. Web pages, SVG, programs and archives are never taken.
+- **Files aren't checked for viruses.** Open only what you expected to get.
+- Files are private. Only someone who may read the submission can download one, through a link that lasts 15 minutes. Each download is in the site's audit log.
+- A file is kept as long as its submission, and deleted with it. Files are never attached to an email.
+
 ## Define a form in code
 
-For a group of questions, a web address, a length limit or a pattern, write the form as a schema:
+For a group of questions, a web address or a pattern, write the form as a schema:
 
 ```ts
 // src/forms.config.ts
@@ -71,11 +91,12 @@ Import Zod from `astro/zod`. Each key in `forms` is the form's name, which `<For
 | `z.enum([...])` | Radio buttons; `widget: 'select'` for a list. |
 | `z.array(z.enum([...]))` | Checkboxes. `.min(1)` asks for at least one. |
 | `z.string()` with `widget: 'date'` or `'time'` | A date or time field. |
+| `fields.upload({ kinds, files, megabytes })` | Files. `kinds` are `images`, `pdf`, `office` and `text`. Import `fields` from `vespercms/fields`. |
 | `z.object({ ... })` | A group of fields under a heading of its own. |
 
-Each field takes `label`, `description` (help shown under the label), `autocomplete` and `widget` through `.meta()`. A choice's words come from `widgetOptions.labels`.
+Each field takes `label`, `description` (help shown under the label), `autocomplete` and `widget` through `.meta()`. A choice's words come from `widgetOptions.labels`. `showWhen: { field, equals }` shows a field only after a certain answer to an earlier one.
 
-The build stops a form it can't draw: a field named `_vesper_page`, `_vesper_hp`, `_vesper_manifest` or `cf-turnstile-response`, which `<Form>` keeps for itself; a field that isn't one of the kinds above, such as an image or a reference; a file upload, which isn't available yet; and a `confirmation.emailField` that isn't an email field.
+The build stops a form it can't draw: a field named `_vesper_page`, `_vesper_hp`, `_vesper_manifest` or `cf-turnstile-response`, which `<Form>` keeps for itself; a field that isn't one of the kinds above, such as an image or a reference; and a `confirmation.emailField` that isn't an email field.
 
 The cloud checks each submission against the field's type, length, format and choices. It never runs a `.refine()` or a custom check, so the build warns about those: keep them for what only your own code reads. A text field the schema leaves open is held to 500 characters, or 10,000 in a textarea.
 
@@ -128,7 +149,7 @@ Plain Markdown can't hold a form. A page that names a form you've since removed 
 
 - Every field has a real label, and a required field says "(required)" in words. Help and errors are joined to their field for screen readers, and choices are grouped under their question.
 - **Without JavaScript,** the form posts to the cloud. Once it's sent, the browser comes back to the same page, at the thanks message. If an answer needs another look, the cloud shows a plain page with a summary of what's wrong and the form again, with everything typed kept.
-- **With JavaScript,** answers are checked when the form is sent, with the same checks the cloud runs, and an error goes as soon as its answer is fixed. A problem shows beside its field and in a summary at the top that takes focus, each item a link to its field. The form posts without leaving the page, and the thanks message takes focus. The script is Vesper's own, about 5 KB.
+- **With JavaScript,** answers are checked when the form is sent, with the same checks the cloud runs, and an error goes as soon as its answer is fixed. A problem shows beside its field and in a summary at the top that takes focus, each item a link to its field. The form posts without leaving the page, and the thanks message takes focus. The script is Vesper's own, about 6 KB.
 - A paused form says "This form isn’t taking submissions right now." as soon as someone moves into it.
 - A hidden field catches bots that fill in everything. It's hidden from both eyes and screen readers, and Tab never reaches it.
 
@@ -157,6 +178,17 @@ Site admins see every form. Someone who only handles forms can sign in to the st
 
 The dashboard has the same submissions, and everything below.
 
+## The emails a form sends
+
+A form's **Emails** tab in the studio has both, each with a preview. They need your site's own email key, which a site admin sets [in the dashboard](#email-and-spam). What you save here is used at once, without publishing the form.
+
+- **To your staff:** the addresses that hear about each submission, and rules that send some elsewhere, such as "When **Department** is **Admissions**, email this address instead". The email holds every answer and names any files, without attaching them. Replying to it replies to the person who sent the form.
+- **To the person who sent it:** a confirmation to the address they gave, with your subject and message. The message can repeat back only fields that are safe to echo: by default, a name.
+
+A confirmation can include **a copy of their answers**: never, always, or when they tick a box you choose. It starts at never, because anyone can type someone else's address into a form, so a copy can reach a stranger. A copy carries no working links, and says it came because someone gave that address.
+
+A confirmation goes to one address at most 3 times a day, a site sends at most 50 a day, and none is sent for spam.
+
 ## In the dashboard
 
 Each site's **Forms** page lists its forms, how many submissions are new, and whether any is paused.
@@ -172,21 +204,21 @@ Keys are stored encrypted and never shown again; the page shows who set each one
 
 ### Settings
 
-A form's **Settings** set:
+A form's **Settings** set what its Emails tab does, and the rest:
 
 - **Who's notified.** Notifications hold every answer, and replying to one replies to the person who sent it.
 - **Routing rules**, as sentences: "When **Department** is **Admissions**, notify **admissions@college.edu**." A rule compares one field with *is*, *is not*, *contains*, *is one of*, *is empty* or *is not empty*. The first rule that matches wins, or every rule that matches, and anything no rule catches goes to who's notified. A rule can also mark what it catches as spam.
-- **The confirmation email,** when the form has `confirmation.emailField`. It can repeat back only fields that are safe to echo: by default, fields whose `autocomplete` is a name. Mark another with `.meta({ safeToEcho: true })`, or a name field with `false`. A confirmation goes to one address at most 3 times a day, a site sends at most 50 a day, and none is sent for spam.
+- **The confirmation email,** when the form has an email question to send it to. It can repeat back only fields that are safe to echo: by default, fields whose `autocomplete` is a name. Mark another with `.meta({ safeToEcho: true })`, or a name field with `false`. A confirmation goes to one address at most 3 times a day, a site sends at most 50 a day, and none is sent for spam.
 - **Reply-to** for confirmations, **Pause**, and **how long submissions are kept**: 6 months by default, spam 30 days.
 
 **Test a submission** shows which rule would fire for sample answers, and who'd be notified, sending nothing.
 
 ### The inbox
 
-A form's inbox lists its submissions, newest first, as **New**, **Handled** or **Spam**, with search across every answer. Mark them handled or delete them a page at a time, or export what's shown as a spreadsheet (CSV). A submission's own page shows its answers, what Akismet said, the rule that fired and whether each email was sent, and moves it to **Spam** or back. Where Akismet checked the submission and thought otherwise, that move is reported to Akismet, which learns from it.
+A form's inbox lists its submissions, newest first, as **New**, **Handled** or **Spam**, with search across every answer. Mark them handled or delete them a page at a time, or export what's shown as a spreadsheet (CSV). A file is a link in the spreadsheet, which asks whoever opens it to sign in. A submission's own page shows its answers, what Akismet said, the rule that fired and whether each email was sent, and moves it to **Spam** or back. Where Akismet checked the submission and thought otherwise, that move is reported to Akismet, which learns from it.
 
 A submission past its time is deleted for good. There's no bin.
 
 ### Who sees submissions
 
-Site admins see every form. Anyone else can be given a site's forms, every form or only some, apart from what they edit: a librarian can answer the Ask a Librarian inbox without being able to change pages. Someone with only forms access sees those forms, in the studio and the dashboard, and nothing else. Every read of a submission, every export and every change is in the site's audit log.
+Site admins see every form. Anyone else can be given a site's forms, every form or only some, apart from what they edit: a librarian can answer the Ask a Librarian inbox without being able to change pages. Someone with only forms access sees those forms, in the studio and the dashboard, and nothing else. Every read of a submission, every file downloaded, every export and every change is in the site's audit log.

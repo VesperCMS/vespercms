@@ -73,7 +73,7 @@ A paid cloud service adds what static sites can't do on their own:
 | D17 | No cloud-rendered previews at launch. Sites without an SSR-capable host get studio preview, local preview and branch-deploy links (§6.11). Revisit after launch based on demand. | Decided. On trial since 2026-12-29, with D9 |
 | D18 | Scheduling is **time-correct at build**. Entries carry `publishAt` / `unpublishAt`, and the `vesper:content` helpers filter by them during every build. Any rebuild at or after the scheduled time therefore produces the right site, on any host, with or without the cloud. The cloud's job is only to **trigger a rebuild at the exact time**. | Decided |
 | D19 | **Vesper reports accessibility; it never claims compliance and never ships an overlay.** Checks find many problems, not all. The UI and docs say so plainly. Vesper never injects any front-end "accessibility widget" or overlay script into sites. | Decided |
-| D20 | **Confirmation emails can't be turned into a spam cannon.** A form sends confirmation emails only through the site's own sending key and domain, never Vesper's. Each recipient address is rate-limited, and each site has a daily cap. The confirmation template is fixed by the site owner, and by default it never repeats the submitter's free-text fields back to them. | Decided (amended November 15, 2026: it required Turnstile) |
+| D20 | **Confirmation emails can't be turned into a spam cannon.** A form sends confirmation emails only through the site's own sending key and domain, never Vesper's. Each recipient address is rate-limited, and each site has a daily cap. The confirmation template is fixed by the site owner, and by default it never repeats the submitter's free-text fields back to them. A site admin can turn on a copy of the answers, form by form. | Decided (amended November 15, 2026: it required Turnstile; and December 29, 2026: copies of answers) |
 | D21 | **Uploaded files are private.** They are stored in R2 under per-site keys and never publicly reachable. Site members download them only through short-lived signed links from the dashboard. Retention follows the form's submission retention. | Decided |
 | D22 | Integrations are **one event-and-delivery system** shared by forms, comments and publishing. Each integration has: an event it reacts to, a destination, a field mapping, and a delivery log. Deliveries are queued, retried and visible. Nothing fails silently. | Decided |
 | D23 | **Site search is built into the open-source integration and is free.** The integration builds a Pagefind index at build time, so search is plain static files that work on any host (D16), with no service to pay for or keep running. The cloud adds nothing required for search. | Decided |
@@ -1181,7 +1181,7 @@ Permission evaluation lives in `core` and is shared by the API and the UI. The U
 - Plain, accessible HTML with a text alternative.
 
 **Uploads**
-- R2, private (D21).
+- R2, private (D21). At most 10 files of 25 MB for a question and 50 MB for a submission, each checked by its own contents.
 - Signed download links from the inbox expire after 15 minutes.
 - Per-plan storage limits.
 - No antivirus scanning at launch. This is why the allowed file types are restricted to a safe list: PDF, images, Office documents and plain text. Executables and archives are always rejected.
@@ -1680,7 +1680,7 @@ Moved after instant previews on October 26, 2026 (it was Phase 6.5).
 9. **Map tiles and geocoding** for `fields.geo`: tiles decided October 17, 2026: **MapLibre GL JS with OpenFreeMap by default**, overridable in `vesper.config.ts`. Geocoding decided October 19, 2026: **OpenCage, called through the cloud with caching**, once its current terms and price are checked before Phase 4. Coordinates are saved into files, so the provider's terms must allow keeping results; Nominatim's public server forbids autocomplete.
 10. **Alt text suggestions**: decided October 19, 2026: **not for now; alt text stays human-written.** Machine suggestions sit close to "AI writing" on the list below. Revisit after launch. The original question: should the cloud ever offer machine-suggested alt text (clearly marked, never auto-applied, always human-confirmed)?
 11. **Cloud-rendered previews for static-only hosts**: decided October 19, 2026: **deferred until after launch (D17)**; revisit if customers ask. If built, it would be a paid add-on and the one exception to D9.
-12. **Conditional form fields**: decided October 19, 2026: **forms stay static, and routing covers the cases** (Phase 6). Show/hide fields move to "Considered, not adopted" below.
+12. **Conditional form fields**: decided October 19, 2026: **forms stay static, and routing covers the cases** (Phase 6). **Changed December 29, 2026,** at Jeremy's request: a question can show only after a certain answer to an earlier one.
 13. **Scan engine and caps**: decided October 19, 2026, as direction: measure Cloudflare Browser Rendering first, and set each plan's page caps from measured cost in Phase 8.5. **Withdrawn October 26, 2026:** cloud scans aren't adopted (§6.18), so there's no engine to choose.
 14. **Custom sending domains** for confirmation emails: decided October 19, 2026: **Agency and Institution.** The Site plan sends from Vesper's domain with reply-to set to the site owner. **Changed for now, November 15, 2026:** every site's form emails go through its own Resend key, from its own domain, and Vesper sends none of them (D20). Which tiers keep that, and whether Vesper sends for sites without a key, is decided in Phase 5.
 
@@ -1696,6 +1696,5 @@ These came up in planning. Jeremy hasn't chosen them, so **don't build them** un
 | Uptime, SSL and domain-expiry alerts | Not adopted yet |
 | Free open-source conveniences: sitemap, RSS, social share images | Not adopted yet; likely free if adopted |
 | Cloud "search insights" (top searches and searches with no results, from an anonymous count of queries) | Not adopted yet; a natural paid extra to site search |
-| Conditional show/hide fields inside forms (as opposed to conditional routing) | Not adopted (October 19, 2026): forms stay static, and routing covers it (§13.12) |
 | Accessibility history and full scans in the cloud: build report uploads, trends, scheduled rendered scans, exports, the agency cross-site view (once Phase 8.5) | Not adopted (October 26, 2026): the studio and build checks stay, free (§6.18) |
 | Newsletter sending, payments, full analytics, machine translation, AI writing | Rejected for now: costly or support-heavy |
