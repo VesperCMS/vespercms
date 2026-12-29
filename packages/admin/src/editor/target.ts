@@ -18,6 +18,8 @@ import { fieldId, keyOf, type ValuePath } from './values.ts';
 export function issueTarget(
   fields: readonly FieldModel[],
   path: FieldIssue['path'],
+  /** What the form's ids start with, when it isn't the entry's own. */
+  scope?: string,
 ): { path: ValuePath; focusId: string; label: string } {
   let models: readonly FieldModel[] = fields;
   let model: FieldModel | undefined;
@@ -38,7 +40,7 @@ export function issueTarget(
     matched.push(segment);
   }
   if (!model) return { path: [], focusId: 'main', label: 'Entry' };
-  const id = fieldId(matched);
+  const id = fieldId(matched, scope);
   const widget = builtinWidget(model);
   // A widget that draws its own control for the child at fault (an image's alt text) gets focus there.
   const child = path[matched.length];

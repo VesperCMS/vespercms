@@ -89,8 +89,11 @@ describe('the live connection', () => {
     // A second pane's entry counts while it's open, then the first one's again.
     people.at('two', { path: 'b.md', editing: true });
     expect(people.here()?.path).toBe('b.md');
+    // Leaving the first one's field, on the way to the second, isn't using it again.
+    people.at('one', { path: 'a.md', editing: true }, false);
+    expect(people.here()?.path).toBe('b.md');
     people.at('two', null);
-    expect(people.here()?.path).toBe('a.md');
+    expect(people.here()).toEqual({ path: 'a.md', editing: true });
     stop();
     expect(sockets[0]?.closed).toBe(true);
   });

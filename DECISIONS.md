@@ -1268,6 +1268,7 @@ Phase 4's design is in PLAN.md. Jeremy took every recommendation on 2026-10-20 (
 - **Where it lives in the studio:** a third line on a list's row ("Cal is editing", or "Vi is looking at this" for a viewer), "Cal is here too" in the editor's bar, and "Cal is editing this" at the end of a field's label row. Where the bar has no room (a narrow pane, a phone), it's the form's first line, with the field. It hides behind nothing, and shows nothing while nobody else is here. It's text beside a picture, never a badge.
 - **Their saves come in as they land.** A draft that changed is read again and goes through the same merge as a save ("Two people's edits to one entry are merged by field"), so the two rarely have to choose. A cursor in the body keeps its place in the text: the writing view is made again with the new text, and the position moves past what changed ahead of it.
 - **Announced once.** Someone arriving is a status message; the field they're in isn't, nor is it part of the field's name.
+- **With a linked item open beside its entry, the form last used counts.** A person is in one place at a time: opening the item moves them there, and leaving a field doesn't count as using its form, since the cursor is on its way to the other one.
 - **A ticket opens it.** A browser can't put headers on a WebSocket, so it can't prove its key there (DPoP). `POST /live` is proven like any request and gives a ticket, good once for 30 seconds, which goes in the WebSocket's subprotocols: an address is kept in logs. The server checks the page's origin, since CORS doesn't cover WebSockets.
 - **Membership is read before anything is said**, never taken from the connection (spec §7.2). Someone removed or signed out is closed and hears nothing more.
 - **`changed` carries only a version.** The studio reads the drafts through the API as before, so grants and errors have one path. The check once a minute stays, for a network that blocks WebSockets.
@@ -1961,6 +1962,26 @@ Why: Jeremy saw a default time in Schedule's "Comes down" and asked for it to be
 Rejected: React Aria's own date field (a larger change that replaces the phone's native picker), and hiding the ghost in Safari only by its user agent.
 
 ---
+
+### 2026-12-29: Focus is kept as the window crosses between panes and one screen
+
+Panes and the single screen are different elements, so crossing 768px (or zooming in) draws the form again and removes the control in focus. The keyboard then started from the top of the page, and a key pressed just before the redraw was lost. `useKeepFocus` (`app/keep-focus.ts`) moves focus to the control's stand-in: by its id where a field has one, else by role and name where only one matches, else to the heading. It looks in a microtask, because React Aria draws tabs and lists in a second pass after the shell's own.
+
+One tree for both layouts would avoid the redraw, but a pane scrolls inside itself and a screen scrolls the page, and the two have different landmarks and headers. That's a larger change than this fault needs.
+
+### 2026-12-29: A linked item opens beside its entry (a prototype, for Jeremy to try)
+
+**A relation field has a plus button, offers "Add “Jane Smith”" as an unlisted name is typed, and opens the item already picked. Each opens the item's whole form in a pane to the right of the entry, as Sanity does, at Jeremy's request. The new item is an entry of its own, with its own Save draft and Publish, and the field takes it once it's first saved.** wcpl.net's events need this for organizers, venues and series. The first proposal, a small dialog whose item joined the event's draft, was set aside: it could show only some of the item's fields, and one draft holding two entries is harder to follow in Changes.
+
+- **Panes.** With an item open, the lists fold to strips and the two forms share the row from about 1,050 pixels. Narrower, the item takes the screen with "Back to the entry". Two forms show at most; going deeper folds the first to a strip named after its entry.
+- **The pane says what it holds, by the field's name:** "New Venue entry" until it's saved, then "Venue · Barter Theatre" (Jeremy's request). The collection's name can be another word ("Event places"), so it's used only for a list field, whose label names many.
+- **Folded forms stay mounted, hidden.** Nothing typed is lost, so every form's ids carry its depth (`formScope`), and Ctrl+S saves the form that has focus.
+- **Open items aren't in the address.** A reload, or the browser's Back button, returns to the entry or leaves it, with the usual warning when work is unsaved. Putting them in the address would need a route that names two entries and their fields.
+- **Abandoning the entry** leaves a saved item in Changes as a draft. One never saved leaves nothing.
+- **Publish asks.** An entry whose item was never published went live without it, and nothing said so (this was so before the panes). Publish now names such items, and what they use in turn, and offers to publish them as one commit, or only the entry. A new item in a shared data file is found by reading the published file.
+- **The plus is an icon-only button, an exception to spec §10.4.** It sits beside every relation field, where words would crowd the field out in half a pane. It has a name ("Add to Event organizers for Organizer") and a tooltip.
+- **Not offered in a block's settings.** They're a dialog over the form, and a pane would open beneath it.
+- Closing an item gives focus to the plus or Open button that opened it, never to the search box: focus alone would open its list.
 
 ## Vesper's own site
 

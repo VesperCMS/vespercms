@@ -192,32 +192,45 @@ export function FieldPeople({
 /**
  * Tells the others where this form's editor is: in the entry at `path`, and
  * in a field while the cursor is in one. Null while there's no entry yet.
+ * With forms side by side, the last to say so counts: the one just brought to
+ * the front (`front`), or whichever the cursor went to since.
  */
-export function useWhereIAm(path: string | null, editing: boolean): (field: string | null) => void {
+export function useWhereIAm(
+  path: string | null,
+  editing: boolean,
+  front: boolean,
+): (field: string | null) => void {
   const live = useStudio().cloud?.live;
   const form = useRef<string | null>(null);
   const field = useRef<string | null>(null);
-  const say = useCallback(() => {
-    if (!live) return;
-    form.current ??= crypto.randomUUID();
-    live.at(
-      form.current,
-      path === null
-        ? null
-        : { path, editing, ...(field.current === null ? {} : { field: field.current }) },
-    );
-  }, [live, path, editing]);
+  const say = useCallback(
+    (used: boolean) => {
+      if (!live) return;
+      form.current ??= crypto.randomUUID();
+      live.at(
+        form.current,
+        path === null
+          ? null
+          : { path, editing, ...(field.current === null ? {} : { field: field.current }) },
+        used,
+      );
+    },
+    [live, path, editing],
+  );
   useEffect(() => {
-    say();
+    say(false);
     return () => {
       if (form.current) live?.at(form.current, null);
     };
   }, [say, live]);
+  useEffect(() => {
+    if (front) say(true);
+  }, [front, say]);
   return useCallback(
     (next) => {
       if (field.current === next) return;
       field.current = next;
-      say();
+      say(next !== null);
     },
     [say],
   );

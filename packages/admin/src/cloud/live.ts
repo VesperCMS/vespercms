@@ -123,9 +123,13 @@ export class LivePeople {
     for (const listener of this.listeners) listener();
   }
 
-  /** Where the editor is in the form named `form`, or null when it closes. */
-  at(form: string, place: LivePlace | null): void {
-    this.places.delete(form);
+  /**
+   * Where the editor is in the form named `form`, or null when it closes.
+   * `used` makes it the last one used; leaving a field doesn't, since the
+   * cursor may be on its way to the form beside it.
+   */
+  at(form: string, place: LivePlace | null, used = true): void {
+    if (used || !place) this.places.delete(form);
     if (place) this.places.set(form, place);
     this.emit();
     this.say();

@@ -22,6 +22,7 @@ import {
   type CheckboxFieldProps,
   type Key,
   type SwitchFieldProps,
+  useFilter,
 } from 'react-aria-components';
 import { Icon } from './Icon.tsx';
 import { Chevron, popoverClass } from './overlays.tsx';
@@ -131,7 +132,12 @@ export type ComboboxProps = ChoiceProps & {
   value: string | null;
   onChange: (value: string | null) => void;
   placeholder?: string;
+  /** Offers to add what was typed, as the list's last row, unless an option has that name already. */
+  onCreate?: (text: string) => void;
 };
+
+/** The row that adds what was typed: no option's value starts with a control character. */
+const CREATE = '\u0000create';
 
 /**
  * Search plus single selection (references, icons). Filters as the person
@@ -147,17 +153,39 @@ export function Combobox({
   onChange,
   placeholder,
   className,
+  onCreate,
   ...props
 }: ComboboxProps) {
   const chosen = options.find((option) => option.value === value)?.prefix;
+  const [typed, setTyped] = useState('');
+  const { contains } = useFilter({ sensitivity: 'base' });
+  const text = typed.trim();
+  const same = (name: string) => name.toLocaleLowerCase() === text.toLocaleLowerCase();
+  const creates = onCreate !== undefined && text !== '' && !options.some((o) => same(o.label));
+  const items = useMemo<Option[]>(
+    () => (creates ? [...options, { value: CREATE, label: text }] : options),
+    [creates, options, text],
+  );
   return (
     <RACComboBox
       {...props}
-      defaultItems={options}
+      defaultItems={items}
       value={value}
       onChange={(key) => {
-        onChange(key === null ? null : String(key));
+        if (key === CREATE) onCreate?.(text);
+        else onChange(key === null ? null : String(key));
       }}
+      // The added row reaches React Aria's list one render after the typing that
+      // made it, and a list empty for that moment would otherwise close for good.
+      {...(onCreate
+        ? {
+            onInputChange: setTyped,
+            allowsEmptyCollection: true,
+            // Kept whatever is typed, so the count read out doesn't drop to none and back on every key.
+            defaultFilter: (name: string, input: string) =>
+              name === CREATE || contains(name, input),
+          }
+        : {})}
       menuTrigger="focus"
       // `isRequired` is said with aria-required only: the browser's own check
       // would mark the field invalid on blur, before the schema has a say.
@@ -190,18 +218,35 @@ export function Combobox({
       </div>
       <FieldHelp description={description} errorMessage={errorMessage} />
       <Popover className={popover}>
-        <ListBox className="max-h-72 overflow-auto outline-none">
-          {(option: Option) => (
-            <ListBoxItem id={option.value} textValue={option.label} className={listBoxItem}>
-              {option.prefix && (
-                <span aria-hidden="true" className="flex shrink-0">
-                  {option.prefix}
-                </span>
-              )}
-              {option.label}
-              <Tick />
-            </ListBoxItem>
+        <ListBox
+          className="max-h-72 overflow-auto outline-none"
+          renderEmptyState={() => (
+            <p className="px-3 py-2 text-label text-content-muted">Type a name to add it.</p>
           )}
+        >
+          {(option: Option) =>
+            option.value === CREATE ? (
+              <ListBoxItem
+                id={CREATE}
+                textValue={CREATE}
+                aria-label={`Add “${option.label}”`}
+                className={listBoxItem}
+              >
+                <Icon name="add" size={18} className="shrink-0 text-content-muted" />
+                <span className="min-w-0 truncate">Add “{option.label}”</span>
+              </ListBoxItem>
+            ) : (
+              <ListBoxItem id={option.value} textValue={option.label} className={listBoxItem}>
+                {option.prefix && (
+                  <span aria-hidden="true" className="flex shrink-0">
+                    {option.prefix}
+                  </span>
+                )}
+                {option.label}
+                <Tick />
+              </ListBoxItem>
+            )
+          }
         </ListBox>
       </Popover>
     </RACComboBox>
