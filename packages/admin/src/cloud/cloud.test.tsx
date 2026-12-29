@@ -8,6 +8,7 @@ import {
   createDpopKey,
   createPkce,
   encodeChange,
+  fromBase64,
 } from '@vespercms/core';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -758,10 +759,100 @@ describe('the studio and the cloud', () => {
       'Keep the original title.',
     );
     await user.click(within(review).getByRole('button', { name: 'Send' }));
-    expect(await within(review).findByText('Sent to Cal Contributor.')).toBeInTheDocument();
+    expect(await within(drawer).findByText('Sent to Cal Contributor.')).toBeInTheDocument();
+    // It waits for Cal now, not for this approver.
+    expect(within(drawer).queryByText('Waiting for your review')).toBeNull();
+    expect(within(drawer).getByText(/changes requested/)).toBeInTheDocument();
     expect(cloud.state.reviews[0]?.state).toBe('changes-requested');
     expect(cloud.state.emails.map((e) => e.to)).toContain('cal@example.edu');
     await expectNoViolations(drawer);
+  });
+
+  it('says an answer to a review wasn’t sent, and keeps its words', async () => {
+    await reviewFromCal();
+    await returnFromSignIn('u_admin', '#/changes');
+    const fetcher: typeof fetch = (input, init) =>
+      /\/reviews\/r_/.test(input instanceof Request ? input.url : String(input))
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : cloud.fetch(input, init);
+    render(<CloudGate settings={settings} options={options} fetcher={fetcher} store={store} />);
+    const user = userEvent.setup();
+    const drawer = await screen.findByRole('dialog', { name: 'Changes' }, { timeout: 10_000 });
+    await user.click(await within(drawer).findByRole('button', { name: 'Ask for changes' }));
+    const box = within(drawer).getByRole('textbox', { name: 'What should change?' });
+    await user.type(box, 'Shorter');
+    await user.click(within(drawer).getByRole('button', { name: 'Send' }));
+    expect(await within(drawer).findByRole('alert')).toHaveTextContent('Your answer wasn’t sent.');
+    expect(box).toHaveValue('Shorter');
+  });
+
+  it('says a publish went out even when the drafts can’t be read again after it', async () => {
+    await draftOf(
+      await clientAs('u_admin'),
+      'src/content/blog/harbor-at-dawn.md',
+      (t) => t.replace('title: Harbor at dawn', 'title: Harbor at noon'),
+      'Update “Harbor at noon” in Blog posts',
+    );
+    await returnFromSignIn('u_admin', '#/changes');
+    let published = false;
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (published && /\/drafts$/.test(url)) throw new TypeError('Failed to fetch');
+      const answer = await cloud.fetch(input, init);
+      if (/\/publish$/.test(url)) published = true;
+      return answer;
+    };
+    render(<CloudGate settings={settings} options={options} fetcher={fetcher} store={store} />);
+    const drawer = await screen.findByRole('dialog', { name: 'Changes' }, { timeout: 10_000 });
+    await userEvent
+      .setup()
+      .click(await within(drawer).findByRole('button', { name: 'Publish 1 change' }));
+    expect(await within(drawer).findByText('Published 1 change.')).toBeInTheDocument();
+    expect(published).toBe(true);
+  });
+
+  it('opens a draft from Changes where a page was moved, and where an entry has its own slug', async () => {
+    const admin = await clientAs('u_admin');
+    const about = 'src/content/pages/about.md';
+    const { entries } = await admin.tree();
+    const version = entries.find((e) => e.path === about)?.version ?? '';
+    const text = fromBase64((await admin.blobs([version])).blobs[version] ?? '');
+    await admin.saveDraft({
+      changes: [
+        encodeChange({ op: 'delete', path: about, expectedVersion: version }),
+        encodeChange({
+          op: 'put',
+          path: 'src/content/pages/our-college.md',
+          bytes: text,
+          expectedVersion: null,
+        }),
+      ],
+      message: { summary: 'Move “About the college”' },
+    });
+    await draftOf(
+      admin,
+      'src/content/blog/harbor-at-dawn.md',
+      (t) => t.replace('title: Harbor at dawn', 'title: Harbor at dawn\nslug: sunrise'),
+      'Update “Harbor at dawn” in Blog posts',
+    );
+    await returnFromSignIn('u_admin', '#/changes');
+    render(gate());
+    const drawer = await screen.findByRole('dialog', { name: 'Changes' }, { timeout: 10_000 });
+    const link = async (summary: string) => {
+      const item = (await within(drawer).findByRole('checkbox', { name: summary })).closest('li');
+      return within(item as HTMLElement).getByRole('link', { name: 'Open' });
+    };
+    expect(await link('Move “About the college”')).toHaveAttribute(
+      'href',
+      '#/c/pages/e/our-college',
+    );
+    await userEvent.setup().click(await link('Update “Harbor at dawn” in Blog posts'));
+    expect(await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 })).toHaveValue(
+      'Harbor at dawn',
+    );
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/c/blog/e/sunrise');
+    });
   });
 
   /** Cal's draft of Harbor at dawn, sent for review. */

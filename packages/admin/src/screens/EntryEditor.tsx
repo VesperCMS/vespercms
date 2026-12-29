@@ -169,6 +169,12 @@ export function EntryEditor({
       }),
     [collection.name, id, reload],
   );
+  // Opened by its file's place, an entry with a `slug` of its own takes its real address.
+  const realId = load.state === 'ready' ? load.value?.id : undefined;
+  useEffect(() => {
+    if (id === null || copy || depth > 0 || realId === undefined || realId === id) return;
+    navigate({ screen: 'edit', collection: collection.name, id: realId }, { replace: true });
+  }, [collection.name, id, copy, depth, realId]);
 
   if (load.state === 'loading') {
     return (

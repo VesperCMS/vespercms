@@ -125,6 +125,15 @@ export class DraftsStore {
   }
 
   /**
+   * After something the cloud has already done. Reading the drafts again can
+   * fail when that didn't, and must not make a publish look refused; the next
+   * check, within a minute, reads them.
+   */
+  private async refreshAfter(): Promise<void> {
+    await this.refresh().catch(() => undefined);
+  }
+
+  /**
    * Asks again for what others have done, and has the lists read the
    * collections it touched: someone's new title shows in them too.
    */
@@ -149,29 +158,29 @@ export class DraftsStore {
 
   async publish(ids: readonly string[]): Promise<PublishResponse> {
     const result = await this.client.publish(ids);
-    await this.refresh();
+    await this.refreshAfter();
     return result;
   }
 
   async discard(id: string): Promise<void> {
     await this.client.discardDraft(id);
-    await this.refresh();
+    await this.refreshAfter();
   }
 
   async keepMine(id: string, paths: readonly string[]): Promise<void> {
     await this.client.rebaseDraft(id, paths);
-    await this.refresh();
+    await this.refreshAfter();
   }
 
   async requestReview(ids: readonly string[], note: string): Promise<Review> {
     const review = await this.client.requestReview({ drafts: [...ids], ...(note ? { note } : {}) });
-    await this.refresh();
+    await this.refreshAfter();
     return review;
   }
 
   async answer(id: string, action: 'comment' | 'request-changes', body: string): Promise<Review> {
     const review = await this.client.answerReview(id, { action, body });
-    await this.refresh();
+    await this.refreshAfter();
     return review;
   }
 
@@ -182,14 +191,14 @@ export class DraftsStore {
   /** Holds drafts in the cloud until `at`, to be published then (`holdScheduledDrafts`). */
   async hold(ids: readonly string[], at: Date): Promise<HoldResponse> {
     const result = await this.client.hold(ids, at.toISOString());
-    await this.refresh();
+    await this.refreshAfter();
     return result;
   }
 
   /** A held draft stops waiting, and stays a draft. */
   async release(event: string): Promise<void> {
     await this.client.release(event);
-    await this.refresh();
+    await this.refreshAfter();
   }
 
   /**
@@ -222,11 +231,20 @@ export class DraftsStore {
       await this.refresh();
       return { ok: false, message: published ? words(published) : 'Nothing changed.' };
     }
-    const kept = await this.client.saveDraft({
-      changes: [encodeChange({ op: 'put', path, bytes: fromBase64(text), expectedVersion: null })],
-      message,
-    });
-    await this.refresh();
+    // Off the site now: whatever happens to its draft, say where its words are.
+    const kept = await this.client
+      .saveDraft({
+        changes: [
+          encodeChange({ op: 'put', path, bytes: fromBase64(text), expectedVersion: null }),
+        ],
+        message,
+      })
+      .catch((error: unknown) => ({
+        ok: false as const,
+        reason: 'failed',
+        message: error instanceof Error ? error.message : String(error),
+      }));
+    await this.refreshAfter();
     return kept.ok
       ? { ok: true }
       : {
