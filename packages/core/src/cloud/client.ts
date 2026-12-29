@@ -1,8 +1,10 @@
 import { base64url, createDpopProof } from './dpop.ts';
+import type { SubmissionStatus } from '../forms/types.ts';
 import { LIVE_PROTOCOL, type LiveTicket } from './live.ts';
 import type {
   BlobsResponse,
   CloudErrorBody,
+  CloudFormsResponse,
   CloudStudioSettings,
   DeployStatus,
   DraftsResponse,
@@ -16,6 +18,11 @@ import type {
   SaveDraftRequest,
   SaveDraftResponse,
   ScheduleResponse,
+  SubmissionResponse,
+  SubmissionsChanged,
+  SubmissionsExport,
+  SubmissionsQuery,
+  SubmissionsResponse,
   TokenResponse,
   TreeResponse,
 } from './protocol.ts';
@@ -92,6 +99,15 @@ const isErrorBody = (body: unknown): body is CloudErrorBody =>
   body !== null &&
   'error' in body &&
   typeof (body as { message?: unknown }).message === 'string';
+
+/** `?status=…`, leaving out what isn't asked for. */
+function queryOf(values: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(values))
+    if (value !== undefined && value !== '') query.set(name, String(value));
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
 
 /** An answer the studio shows rather than throws: a save or publish that didn't go through. */
 const isAnswer = (body: unknown): boolean =>
@@ -290,6 +306,33 @@ export class CloudClient {
   /** A held change goes back to being a draft. */
   release(id: string): Promise<{ ok: true; version: string }> {
     return this.site('DELETE', `/schedule/${encodeURIComponent(id)}`);
+  }
+
+  /** The forms this person may read. */
+  forms(): Promise<CloudFormsResponse> {
+    return this.site('GET', '/forms');
+  }
+  submissions(
+    form: string,
+    query: SubmissionsQuery & { offset?: number; limit?: number } = {},
+  ): Promise<SubmissionsResponse> {
+    return this.site('GET', `/forms/${encodeURIComponent(form)}${queryOf(query)}`);
+  }
+  submission(form: string, id: string): Promise<SubmissionResponse> {
+    return this.site('GET', `/forms/${encodeURIComponent(form)}/${encodeURIComponent(id)}`);
+  }
+  markSubmissions(
+    form: string,
+    ids: readonly string[],
+    status: SubmissionStatus,
+  ): Promise<SubmissionsChanged> {
+    return this.site('POST', `/forms/${encodeURIComponent(form)}/mark`, { ids, status });
+  }
+  deleteSubmissions(form: string, ids: readonly string[]): Promise<SubmissionsChanged> {
+    return this.site('POST', `/forms/${encodeURIComponent(form)}/delete`, { ids });
+  }
+  exportSubmissions(form: string, query: SubmissionsQuery = {}): Promise<SubmissionsExport> {
+    return this.site('GET', `/forms/${encodeURIComponent(form)}/export${queryOf(query)}`);
   }
 
   /** Starts the site's preview when it isn't running, and says how far it is. */

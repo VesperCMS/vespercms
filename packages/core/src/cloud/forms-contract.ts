@@ -14,7 +14,8 @@ import type { CloudStudioSettings } from './protocol.ts';
  * the cloud must never do with a form. The fake cloud and the real one both
  * run it.
  *
- * The fixture's site has `CONTACT_FORM` in its deployed manifest. Its posts
+ * The fixture's site has `CONTACT_FORM` and `FEEDBACK_FORM` in its deployed
+ * manifest, in that order. Its posts
  * come from the fixture's registered origin, each from the IP the test puts
  * in `cf-connecting-ip`, which the fixture's fetch passes through as the
  * client's address. The site starts with no keys, no settings and no kill
@@ -68,6 +69,21 @@ export const CONTACT_FORM: FormManifest = {
   ],
 };
 
+/** The fixture site's other form, which its `forms` person has no access to. */
+export const FEEDBACK_FORM: FormManifest = {
+  name: 'feedback',
+  options: { title: 'Feedback' },
+  fields: [
+    {
+      path: ['comment'],
+      kind: 'string',
+      required: true,
+      label: 'Your comment',
+      widget: 'textarea',
+    },
+  ],
+};
+
 /** An email sent with the site's own Resend key. */
 export type SentFormEmail = {
   kind: 'notification' | 'confirmation';
@@ -86,6 +102,8 @@ export type FormsFixture = {
   kill: (on: boolean) => Promise<void>;
   /** What the site keeps for a form, newest first, once deliveries in flight are done. */
   submissions: (form: string) => Promise<FormSubmission[]>;
+  /** Gives someone some forms by name, or takes their forms access away, as a site admin does. */
+  access: (person: 'editor' | 'forms', forms: string[] | null) => Promise<void>;
   /** Emails sent with the site's key, oldest first, once deliveries in flight are done. */
   sent: () => Promise<SentFormEmail[]>;
 };
