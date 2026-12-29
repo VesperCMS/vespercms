@@ -16,6 +16,19 @@ const NY = 'America/New_York';
 const iso = (date: Date | null) =>
   date ? isoWithOffset(date, offsetOf(date) ?? offsetMinutes(date, NY)) : null;
 
+describe('a year partway through being typed', () => {
+  it('comes back as it was, never as one of the 1900s', () => {
+    for (const zone of ['UTC', 'America/New_York', 'Asia/Tokyo']) {
+      for (const year of ['0002', '0020', '0202', '2027']) {
+        const instant = fromWallTime(`${year}-10-18T10:00`, zone) as Date;
+        expect(instant.getUTCFullYear()).toBe(Number(year));
+        expect(wallTime(instant, zone).slice(0, 10)).toBe(`${year}-10-18`);
+        expect(isoWithOffset(instant, 0).slice(0, 4)).toBe(year);
+      }
+    }
+  });
+});
+
 describe('wall time in the site’s zone', () => {
   it('keeps the offset of the day chosen, not of the day it was chosen on', () => {
     // Chosen in October (EDT) for a day in November (EST).
