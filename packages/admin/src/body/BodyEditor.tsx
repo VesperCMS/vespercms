@@ -1,6 +1,7 @@
 import { Extension, type AnyExtension, type Editor } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { Markdown, type MarkdownManager } from '@tiptap/markdown';
+import type { Node } from '@tiptap/pm/model';
 import {
   NodeSelection,
   Plugin,
@@ -44,6 +45,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { FieldPeople } from '../cloud/people.tsx';
 import { NoteText } from '../a11y/FieldNotes.tsx';
 import { useStudio } from '../app/context.tsx';
 import { pageSuggestions, usePages } from '../editor/PagePicker.tsx';
@@ -118,6 +120,8 @@ export type BodyEditorProps = {
   notes?: readonly A11yNote[];
   /** Filled with the editor's actions, for the entry's notes drawer. */
   apiRef?: RefObject<BodyApi | null>;
+  /** Changes when `value` comes from someone else's save: the writing view reads its text only when it's made. */
+  drawn?: number;
   /** The level the body's top headings should have (the collection's `headingStart`); 2 when absent. */
   headingStart?: number;
 };
@@ -128,6 +132,8 @@ export type BodyApi = {
   reveal: (note: A11yNote) => void;
   /** The same for an offset in the body's text: a block chosen in the preview. */
   revealAt: (offset: number) => void;
+  /** Keeps the cursor, if it's in the text, for when `drawn` next changes. */
+  hold: () => void;
 };
 
 const FORMAT_NAMES: Record<BodyFormat, string> = { md: 'Markdown', mdx: 'MDX', mdoc: 'Markdoc' };
@@ -149,6 +155,8 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
   const notes = props.notes ?? [];
   // The writing view registers how it reveals a place; the source view is a plain text area.
   const writingReveal = useRef<((offset: number) => void) | null>(null);
+  const writing = useRef<Editor | null>(null);
+  const held = useRef<HeldCursor | null>(null);
   const modeRef = useRef(mode);
   useEffect(() => {
     modeRef.current = mode;
@@ -176,6 +184,16 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
       revealAt: (offset) => {
         revealRange(offset, offset);
       },
+      hold: () => {
+        const editor = writing.current;
+        held.current = editor?.isFocused
+          ? {
+              doc: editor.state.doc,
+              anchor: editor.state.selection.anchor,
+              head: editor.state.selection.head,
+            }
+          : null;
+      },
     };
     return () => {
       apiRef.current = null;
@@ -191,6 +209,7 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
         <span id={`${id}-label`} className="text-label text-content">
           Body
         </span>
+        <FieldPeople path={props.entryPath} field="" className="ml-auto" />
         <Button
           variant="quiet"
           onPress={() => {
@@ -202,7 +221,13 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
         </Button>
       </div>
       {mode === 'writing' ? (
-        <WritingView key={generation} {...props} revealRef={writingReveal} />
+        <WritingView
+          key={`${String(generation)}:${String(props.drawn ?? 0)}`}
+          {...props}
+          revealRef={writingReveal}
+          editorRef={writing}
+          heldRef={held}
+        />
       ) : (
         <>
           <textarea
@@ -421,6 +446,17 @@ function bodyShortcuts(options: {
   });
 }
 
+type HeldCursor = { doc: Node; anchor: number; head: number };
+
+/** Where a position in `before` is in `after`: past whatever changed ahead of it. */
+function movedPosition(before: Node, after: Node, pos: number): number {
+  const start = before.content.findDiffStart(after.content);
+  if (start === null || pos <= start) return pos;
+  const end = before.content.findDiffEnd(after.content);
+  if (!end || pos < end.a) return Math.min(start, after.content.size);
+  return Math.min(pos + end.b - end.a, after.content.size);
+}
+
 /** The text's start or end: a text position, or the block there, as the arrow keys select it. */
 function toEdge(editor: Editor, edge: 'start' | 'end'): boolean {
   const { doc } = editor.state;
@@ -496,8 +532,14 @@ function WritingView({
   partials = null,
   headingStart = 2,
   revealRef,
+  editorRef,
+  heldRef,
   id = 'entry-body',
-}: BodyEditorProps & { revealRef: RefObject<((offset: number) => void) | null> }) {
+}: BodyEditorProps & {
+  revealRef: RefObject<((offset: number) => void) | null>;
+  editorRef: RefObject<Editor | null>;
+  heldRef: RefObject<HeldCursor | null>;
+}) {
   const { manifest, loadMdxProps } = useStudio();
   const model = useRef<{ built: BodyDocument; initial: Map<string, string> } | null>(null);
   const onChangeRef = useRef(onChange);
@@ -604,6 +646,19 @@ function WritingView({
       // The caret starts in the first text instead, as when an editor is given its content.
       const start = Selection.findFrom(created.state.doc.resolve(0), 1, true);
       if (start) created.view.dispatch(created.state.tr.setSelection(start));
+      // Drawn again with someone else's words in it, the cursor goes back where it was.
+      const cursor = heldRef.current;
+      heldRef.current = null;
+      if (cursor) {
+        const { doc, tr } = created.state;
+        // In this editor's own schema: nodes of the last editor's never compare as equal.
+        const before = created.schema.nodeFromJSON(cursor.doc.toJSON());
+        const at = (pos: number) => doc.resolve(movedPosition(before, doc, pos));
+        created.view.dispatch(
+          tr.setSelection(TextSelection.between(at(cursor.anchor), at(cursor.head))),
+        );
+        created.view.focus();
+      }
       model.current = { built, initial: snapshot(created.getJSON(), containers) };
     },
     onUpdate: ({ editor: updated }) => {
@@ -718,6 +773,13 @@ function WritingView({
       revealRef.current = null;
     };
   }, [editor, format, containers, manifest.markdoc, revealRef]);
+
+  useEffect(() => {
+    editorRef.current = editor;
+    return () => {
+      editorRef.current = null;
+    };
+  }, [editor, editorRef]);
 
   const announcement = useEditorState({
     editor,

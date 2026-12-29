@@ -4,6 +4,7 @@ import { App } from '../app/App.tsx';
 import { startSignIn as startGitHubSignIn, type GitHubStudioSettings } from '../github/session.ts';
 import type { Account, StudioOptions } from '../types.ts';
 import { connect, contentFiles } from './connection.ts';
+import type { OpenLiveSocket } from './live.ts';
 import {
   endCloudSession,
   finishCloudSignIn,
@@ -41,6 +42,7 @@ export function CloudGate({
   options,
   fetcher,
   store,
+  openLive,
 }: {
   settings: CloudSettings;
   github?: GitHubStudioSettings | null;
@@ -48,6 +50,8 @@ export function CloudGate({
   fetcher?: typeof fetch;
   /** Where the key and tokens are kept: IndexedDB unless a test passes its own. */
   store?: KeyValueStore<StoredSession>;
+  /** How the live connection is opened. A test with its own fetcher and none of these goes without. */
+  openLive?: OpenLiveSocket;
 }) {
   const [state, setState] = useState<State>({ kind: 'checking' });
   const [expired, setExpired] = useState(false);
@@ -111,9 +115,10 @@ export function CloudGate({
             onExpired: () => {
               setExpired(true);
             },
+            ...(openLive ? { openLive } : {}),
           })
         : null,
-    [ready, settings, options],
+    [ready, settings, options, openLive],
   );
   // The site's content is fetched ahead, so the first click on a long list finds it here.
   // If that fails, each list reads its own files when it's opened.
@@ -131,7 +136,7 @@ export function CloudGate({
       if (checking) return;
       checking = true;
       void drafts
-        .refresh()
+        .check()
         .catch(() => undefined)
         .finally(() => {
           checking = false;
@@ -151,6 +156,9 @@ export function CloudGate({
       window.clearInterval(timer);
     };
   }, [connected]);
+
+  const live = !fetcher || openLive !== undefined;
+  useEffect(() => (live ? connected?.connection.live.start() : undefined), [connected, live]);
 
   const account = useMemo<Account | null>(
     () =>
