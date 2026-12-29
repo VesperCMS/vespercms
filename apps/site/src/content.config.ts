@@ -21,6 +21,8 @@ const icon = fields.icon({
   accessibility: 'Accessibility',
   blocks: 'Blocks',
   bot: 'Bot',
+  'calendar-clock': 'Calendar with a clock',
+  'clipboard-list': 'Clipboard',
   'code-xml': 'Code',
   crop: 'Crop',
   'file-check': 'File with a check',
@@ -42,6 +44,7 @@ const icon = fields.icon({
   'sun-moon': 'Sun and moon',
   table: 'Table',
   'text-cursor-input': 'Text field',
+  users: 'People',
 });
 
 // A screenshot pair: the studio looks different in each theme, so the dark

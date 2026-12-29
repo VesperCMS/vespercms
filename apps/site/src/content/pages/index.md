@@ -49,7 +49,7 @@ sections:
         body: Vesper splices each edit into the file and keeps your formatting, comments and key order, so diffs stay small and readable.
         icon: file-diff
       - title: Any static host
-        body: The built site and the studio are plain files. Netlify, Cloudflare, Vercel, S3 or a shared host over FTP all work, with no adapter.
+        body: The built site is plain files. Netlify, Cloudflare, Vercel, S3 or a shared host over FTP all work, with no adapter.
         icon: globe
       - title: Open source
         body: The studio, local editing, GitHub editing, accessibility checks and search are free, under the MIT license.
@@ -85,8 +85,20 @@ sections:
           src: ../../assets/home/media-light.png
           alt: Vesper's Media screen with four files, each with its thumbnail, folder and size, and the page that uses it
         imageDark: ../../assets/home/media-dark.png
+  - heading: Edit the live site from its hosted studio
+    intro: Once a site is deployed, people edit it in a studio that Vesper hosts, on an address of its own. Accounts aren't open for sign-ups yet.
+    points:
+      - title: Nothing extra to host
+        body: Connect the site's repository and open the studio. Your site needs no editor of its own, no server and no secrets.
+        icon: globe
+      - title: Your fields, always current
+        body: Vesper keeps the studio up to date. Your collections, custom widgets and page addresses come from your last deploy.
+        icon: rocket
+      - title: Publishing is a commit
+        body: Sign in with GitHub, free, or by email through Vesper's cloud. Either way a publish is a commit, and your host builds the site as it does now.
+        icon: file-check
   - heading: A cloud for teams without GitHub
-    intro: The paid Vesper cloud adds what a static site can't do on its own. It isn't open for sign-ups yet.
+    intro: The paid Vesper cloud adds what a static site can't do on its own.
     points:
       - title: Sign in without GitHub
         body: Editors sign in with a link sent by email, and Vesper's GitHub App writes to your repository for them.
@@ -97,6 +109,15 @@ sections:
       - title: Roles scoped to folders
         body: Give an editor one section of the site, and the studio shows them only that section.
         icon: folder-lock
+      - title: Editing together
+        body: See who else is in an entry, and on which field. Edits to different fields are both kept, and the studio asks when two people change the same one.
+        icon: users
+      - title: Forms and their answers
+        body: Build a form in the studio, put it on a page, and read what people send in the same place. Someone can handle a form without being able to edit pages.
+        icon: clipboard-list
+      - title: Live at the exact time
+        body: Choose when an entry goes live and when it comes down, and the cloud has the site built at that time.
+        icon: calendar-clock
   - heading: Works with coding agents
     intro: Your content is files, so a coding agent can already edit it. Vesper tells it how.
     points:
@@ -113,7 +134,7 @@ sections:
         body: Each build indexes the site with Pagefind. Search is static files, free, on any host.
         icon: search
       - title: Uploads cleaned first
-        body: Location and camera data come off each photo in the browser, sideways photos turn upright, and huge ones are scaled down.
+        body: Add one photo or a whole gallery at once. Location and camera data come off in the browser, sideways photos turn upright, and huge ones are scaled down.
         icon: shield-check
       - title: Redirects that keep up
         body: Every move writes a redirect for each old address, and every build collapses the chains.

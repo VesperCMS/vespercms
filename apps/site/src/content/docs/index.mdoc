@@ -15,13 +15,13 @@ Vesper is in development. Until its first release, its packages are prereleases 
 
 **Content stays as files.** A save writes to the same Markdown, Markdoc, MDX, JSON or YAML file the site already reads, and changes only what the editor changed. Formatting, comments and key order are kept.
 
-**The site stays static.** The studio is built with your site, as plain files. Nothing runs on a server, so the site works on any host, from Netlify to a shared host you upload to by FTP.
+**The site stays static.** The studio is never part of the built site: it runs in `astro dev` on your computer, and Vesper hosts it for a deployed site. Your site is plain files, and nothing of it runs on a server, so the site works on any host, from Netlify to a shared host you upload to by FTP.
 
 ## Three ways to edit
 
 - **Local.** While `astro dev` runs, the studio saves straight to the files on your computer.
-- **GitHub.** On the deployed site, editors sign in with their own GitHub accounts, and each publish is a commit to your repository. Free.
-- **Cloud.** Editors sign in with an email link instead of a GitHub account, save drafts, and publish after review. Paid.
+- **GitHub.** In the deployed site's hosted studio, editors sign in with their own GitHub accounts, and each publish is a commit to your repository. Free.
+- **Cloud.** In the same hosted studio, editors sign in with an email link instead of a GitHub account, save drafts, and publish after review. It also adds [forms](/docs/site/forms/). Paid.
 
 Everything except the cloud is open source under the MIT license: the studio, local and GitHub editing, accessibility checks and site search.
 
