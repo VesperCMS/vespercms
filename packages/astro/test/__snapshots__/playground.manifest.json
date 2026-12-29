@@ -2319,6 +2319,184 @@
         ]
       },
       {
+        "name": "pictures",
+        "label": "Picture gallery",
+        "render": "./src/components/Pictures.astro",
+        "selfClosing": true,
+        "attributes": [
+          {
+            "name": "items",
+            "types": [
+              "Array"
+            ],
+            "required": true
+          }
+        ],
+        "fields": [
+          {
+            "path": [
+              "items"
+            ],
+            "kind": "array",
+            "label": "Pictures",
+            "children": [
+              {
+                "path": [
+                  "items",
+                  "[]"
+                ],
+                "kind": "object",
+                "required": true,
+                "label": "Item",
+                "children": [
+                  {
+                    "path": [
+                      "items",
+                      "[]",
+                      "image"
+                    ],
+                    "kind": "object",
+                    "required": true,
+                    "label": "Image",
+                    "widget": "image",
+                    "widgetOptions": {
+                      "path": "root"
+                    },
+                    "children": [
+                      {
+                        "path": [
+                          "items",
+                          "[]",
+                          "image",
+                          "src"
+                        ],
+                        "kind": "image",
+                        "required": true,
+                        "label": "Src",
+                        "inferredWidget": "image",
+                        "widget": "image"
+                      },
+                      {
+                        "path": [
+                          "items",
+                          "[]",
+                          "image",
+                          "alt"
+                        ],
+                        "kind": "string",
+                        "required": true,
+                        "label": "Alt",
+                        "inferredWidget": "text",
+                        "widget": "text"
+                      },
+                      {
+                        "path": [
+                          "items",
+                          "[]",
+                          "image",
+                          "decorative"
+                        ],
+                        "kind": "boolean",
+                        "required": false,
+                        "label": "Decorative",
+                        "inferredWidget": "switch",
+                        "widget": "switch"
+                      },
+                      {
+                        "path": [
+                          "items",
+                          "[]",
+                          "image",
+                          "focus"
+                        ],
+                        "kind": "object",
+                        "required": false,
+                        "label": "Focal point",
+                        "children": [
+                          {
+                            "path": [
+                              "items",
+                              "[]",
+                              "image",
+                              "focus",
+                              "x"
+                            ],
+                            "kind": "number",
+                            "required": true,
+                            "label": "X",
+                            "constraints": {
+                              "min": 0,
+                              "max": 1
+                            },
+                            "inferredWidget": "number",
+                            "widget": "number"
+                          },
+                          {
+                            "path": [
+                              "items",
+                              "[]",
+                              "image",
+                              "focus",
+                              "y"
+                            ],
+                            "kind": "number",
+                            "required": true,
+                            "label": "Y",
+                            "constraints": {
+                              "min": 0,
+                              "max": 1
+                            },
+                            "inferredWidget": "number",
+                            "widget": "number"
+                          }
+                        ],
+                        "extraKeys": "strip",
+                        "inferredWidget": "group",
+                        "widget": "group"
+                      },
+                      {
+                        "path": [
+                          "items",
+                          "[]",
+                          "image",
+                          "crops"
+                        ],
+                        "kind": "unknown",
+                        "required": false,
+                        "label": "Crops",
+                        "unknownReason": "record",
+                        "inferredWidget": "raw",
+                        "widget": "raw"
+                      }
+                    ],
+                    "extraKeys": "strip",
+                    "inferredWidget": "group"
+                  },
+                  {
+                    "path": [
+                      "items",
+                      "[]",
+                      "caption"
+                    ],
+                    "kind": "string",
+                    "required": false,
+                    "label": "Caption",
+                    "inferredWidget": "text",
+                    "widget": "text"
+                  }
+                ],
+                "extraKeys": "strip",
+                "inferredWidget": "group",
+                "widget": "group"
+              }
+            ],
+            "required": true,
+            "inferredWidget": "repeater",
+            "widget": "repeater"
+          }
+        ]
+      },
+      {
         "name": "abbr",
         "label": "Abbreviation",
         "summary": "title",
@@ -2714,5 +2892,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "d76600a7cf22ae991d64ebddda36803539617b5b10abf87eaba24b680cb91bfa"
+  "hash": "545c9d772f57b3b1c82620fcf16901b96945e5d04d4122b7519e9b84380e961e"
 }

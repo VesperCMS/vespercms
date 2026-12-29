@@ -48,6 +48,8 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
   - `id` (Video ID): text. Required. The part after “v=” in the video’s address.
   - `title`: text. Required. Describes the video for screen reader users.
   - `captions` (The video has captions): `true` or `false`. Optional.
+- `{% pictures /%}` (Picture gallery): self-closing.
+  - `items` (Pictures): a list. Required.
 - `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text.
   - `title` (Full form): text. Required. What the abbreviation stands for.
 

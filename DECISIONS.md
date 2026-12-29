@@ -1576,7 +1576,8 @@ What GitHub's documentation and changelog said on 2026-10-19 (checked then; see 
 - **Everything is prepared before anything is uploaded.** What can't be used and what's over 5 MB is then one question for the whole batch, not one per file. Files are prepared one at a time, because decoding several large photos together can run a phone out of memory.
 - **A duplicate uses the file already in the site, without asking.** One question per duplicate would undo the point, and reusing was already the first choice offered. The check now also compares the file as it was chosen, not only as cleaned: a photo a developer added keeps metadata an upload loses, so its hash never matched.
 - **Closing the dialog during the uploads stops the rest and keeps what was already uploaded in the list.** Dropping those would leave files in the site that nothing uses; in GitHub mode they'd go out with the next publish.
-- A list whose item has the site's own widget still adds an empty item, since only that widget knows what an item holds. So does a list of objects that hold an image among other fields.
+- A list whose item has the site's own widget still adds an empty item, since only that widget knows what an item holds.
+- **Captioned pictures too** (the same day, for wcpl.net's picture gallery). A list of objects adds this way when the object's first field is an image, it's required, and it's the only one. No such item can do without its picture, so asking for it first loses nothing. Its rows show the picture, since new ones have no words yet. Where the image is optional or comes later, as in a list of people, Add still makes an empty item.
 - Rejected: dropping files onto the list (the rows' own drag and drop is there, and it needs a keyboard equivalent anyway, which this is); several uploads side by side (each names itself against the folder's files, so two with one name would race).
 
 ### 2026-10-19: Duplicate uploads are found by git blob SHA

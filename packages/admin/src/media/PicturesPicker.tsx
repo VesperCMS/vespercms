@@ -13,6 +13,8 @@ export type PicturesPickerProps = {
   onOpenChange: (open: boolean) => void;
   /** What the list calls one picture and several: "photo" and "photos". */
   names: { one: string; many: string };
+  /** The upload button's words. */
+  uploadLabel: string;
   /** How many more the list takes. */
   room: number;
   /** Where new uploads go, site-relative. */
@@ -55,6 +57,7 @@ type Step =
 
 function PickerBody({
   names,
+  uploadLabel,
   room,
   folder,
   onAdd,
@@ -218,7 +221,7 @@ function PickerBody({
               input.current?.click();
             }}
           >
-            Upload {names.many}
+            {uploadLabel}
           </Button>
         </div>
         <p ref={status} role="status" tabIndex={-1} className="outline-none">

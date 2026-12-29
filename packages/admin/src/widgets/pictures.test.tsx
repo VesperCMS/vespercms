@@ -275,6 +275,75 @@ describe('adding several pictures to a list', () => {
     ]);
   });
 
+  /** The photos as a gallery of captioned pictures: an image, then its caption. */
+  const captioned = (image: Partial<FieldModel>, itemKey = 'picture') =>
+    withPhotos((photos) => {
+      const [item] = photos.children ?? [];
+      const under = (field: FieldModel): FieldModel => ({
+        ...field,
+        path: ['photos', '[]', itemKey, ...field.path.slice(2)],
+        ...(field.children ? { children: field.children.map(under) } : {}),
+      });
+      if (!item) return;
+      photos.children = [
+        {
+          path: ['photos', '[]'],
+          kind: 'object',
+          label: 'Item',
+          required: true,
+          children: [
+            { ...under(item), label: 'Picture', ...image },
+            {
+              path: ['photos', '[]', 'caption'],
+              kind: 'string',
+              label: 'Caption',
+              required: false,
+              widget: 'text',
+            },
+          ],
+        },
+      ];
+    });
+
+  it('starts captioned pictures from their pictures, with room for the captions', async () => {
+    const { api, user, input } = await open({ manifest: captioned({}) });
+    expect(screen.getByRole('button', { name: 'Upload images' })).toBeInTheDocument();
+    await user.upload(input, [svg('one'), svg('two')]);
+    await gone();
+    expect(screen.getByText('Added 2 photos.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByRole('textbox', { name: 'Alt text' })[0]).toHaveFocus();
+    });
+    const [first] = screen.getAllByRole('textbox', { name: /^Caption/ });
+    if (!first) throw new Error('no caption');
+    await user.type(first, 'The band');
+    await expectNoViolations();
+    expect(await savedPhotos(user, api)).toEqual([
+      { picture: { src: '../../assets/events/one.svg' }, caption: 'The band' },
+      { picture: { src: '../../assets/events/two.svg' } },
+    ]);
+  });
+
+  it('goes to the caption where the picture is a plain image()', async () => {
+    const plain = { kind: 'image' as const, widget: 'image', children: [] };
+    const { api, user, input } = await open({ manifest: captioned(plain) });
+    await user.upload(input, [svg('one')]);
+    await gone();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: /^Caption/ })).toHaveFocus();
+    });
+    expect(await savedPhotos(user, api)).toEqual([{ picture: '../../assets/events/one.svg' }]);
+  });
+
+  it('adds an empty item where the picture is optional', async () => {
+    const api = fakeApi({ media });
+    api.readEntry.mockResolvedValue(concert());
+    renderStudio('#/c/events/e/harvest-concert', { api, manifest: captioned({ required: false }) });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Add photo' }));
+    expect(await screen.findByRole('button', { name: 'Choose image' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('leaves a list whose items have the site’s own widget to that widget', async () => {
     const manifest = withPhotos((photos) => {
       const [item] = photos.children ?? [];

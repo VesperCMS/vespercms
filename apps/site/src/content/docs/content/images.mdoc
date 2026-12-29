@@ -70,7 +70,13 @@ photos: z.array(fields.image(image)).max(12).optional(),
 - **A photo that's already in the site** is used as it is, not stored twice.
 - **A list with `.max()`** takes only as many as it has room for, and names the ones left out.
 
-This is for lists whose items are images, `fields.image()` or a plain `image()`. A list of objects that each hold an image adds one item at a time.
+The items can be images, `fields.image()` or a plain `image()`, or objects that start with one, such as a picture and its caption:
+
+```ts
+gallery: z.array(z.object({ photo: fields.image(image), caption: z.string().optional() })),
+```
+
+There the image has to be required, the object's first field and its only image. Each picture becomes an item, open for its other fields, and each row shows its picture. A list in a Markdoc tag's settings works the same way. Any other list of objects adds one item at a time.
 
 ## Ratios
 
