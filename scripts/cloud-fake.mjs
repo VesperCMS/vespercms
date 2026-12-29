@@ -34,6 +34,8 @@ import {
   SUBMISSIONS_PAGE,
   changeAccess,
   clearDrafts,
+  draftsAfter,
+  reviewsAfter,
   collectionOf,
   decodeChange,
   discardDraft,
@@ -500,6 +502,20 @@ export function createCloudFake(options) {
       (hold) => hold.state !== 'held' || hold.drafts.length > 0,
     );
   };
+  /** After a save or a rebase: reviews and holds follow the drafts they name. */
+  const follow = (gone, into) => {
+    if (gone.length === 0) return;
+    for (const hold of state.schedule.holds) {
+      if (hold.state === 'held') hold.drafts = draftsAfter(hold.drafts, gone, into);
+    }
+    // Two schedules' drafts became one: it waits for the later, so nothing goes out early.
+    const both = state.schedule.holds
+      .filter((hold) => hold.state === 'held' && into !== null && hold.drafts.includes(into))
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    for (const hold of both.slice(1)) hold.drafts = hold.drafts.filter((id) => id !== into);
+    unhold([]);
+    state.reviews = reviewsAfter(state.reviews, state.drafts, gone, into);
+  };
   const holdEvent = (hold) => ({
     id: hold.id,
     at: hold.at,
@@ -573,7 +589,7 @@ export function createCloudFake(options) {
       );
     }
     clearDrafts(state.drafts, hold.drafts);
-    state.reviews = state.reviews.filter((r) => !r.drafts.some((d) => hold.drafts.includes(d)));
+    state.reviews = reviewsAfter(state.reviews, state.drafts);
     state.deploys.set(result.version, { state: 'building' });
     hold.state = 'started';
     return true;
@@ -829,6 +845,7 @@ export function createCloudFake(options) {
         by(p),
       );
       if (!saved.ok) return json(request, saved.reason === 'conflict' ? 409 : 400, saved);
+      follow(saved.gone, saved.draft?.id ?? null);
       return json(request, 200, {
         ok: true,
         version: String(state.drafts.version),
@@ -842,7 +859,7 @@ export function createCloudFake(options) {
       if (!access.ok) return error(request, 403, 'forbidden', access.message);
       discardDraft(state.drafts, draft.id);
       unhold([draft.id]);
-      state.reviews = state.reviews.filter((r) => !r.drafts.includes(draft.id));
+      state.reviews = reviewsAfter(state.reviews, state.drafts);
       return json(request, 200, { ok: true, version: String(state.drafts.version) });
     }
     if ((found = /^\/drafts\/([\w-]+)\/rebase$/.exec(rest)) && method === 'POST') {
@@ -852,6 +869,7 @@ export function createCloudFake(options) {
       if (!access.ok) return error(request, 403, 'forbidden', access.message);
       const body = await request.json();
       await rebaseDraft(state.drafts, published, draft.id, body.paths ?? []);
+      if (!draftById(draft.id)) follow([draft.id], null);
       return json(request, 200, { ok: true, version: String(state.drafts.version) });
     }
     if (rest === '/publish' && method === 'POST') {
@@ -884,7 +902,7 @@ export function createCloudFake(options) {
       if (!result.ok) return json(request, result.reason === 'conflict' ? 409 : 422, result);
       clearDrafts(state.drafts, ids);
       unhold(ids);
-      state.reviews = state.reviews.filter((r) => !r.drafts.some((d) => ids.includes(d)));
+      state.reviews = reviewsAfter(state.reviews, state.drafts);
       state.deploys.set(result.version, { state: 'building' });
       return json(request, 200, { ok: true, commit: result.version });
     }
@@ -1003,6 +1021,8 @@ export function createCloudFake(options) {
       };
       state.reviews.push(review);
       for (const draft of drafts) draft.review = review.id;
+      // Asked about again, a draft leaves the review it was in.
+      state.reviews = reviewsAfter(state.reviews, state.drafts);
       state.drafts.version += 1;
       for (const approver of people) {
         const canPublish = drafts.every((d) => {
