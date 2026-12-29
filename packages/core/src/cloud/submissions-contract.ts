@@ -200,17 +200,17 @@ export function submissionsContract<F extends Fixture>(
         copy: 'always' as const,
         replyTo: 'desk@example.edu',
       };
-      const saved = await client.saveFormEmails('contact', { emails, savedAt: first.savedAt });
+      const saved = await client.saveFormEmails('contact', { emails, version: first.version });
       ok(saved.ok, 'they’re saved');
       await fixture.forms.keys({ resend: true, akismet: false });
       const again = await client.formEmails('contact');
       equal(again.emails, { ...emails, notify: ['desk@example.edu'] }, 'and read back');
       ok(again.sendsFrom !== null, 'with the address they come from');
-      const late = await client.saveFormEmails('contact', { emails, savedAt: null });
+      const late = await client.saveFormEmails('contact', { emails, version: null });
       equal(late.ok ? null : late.reason, 'conflict', 'an older copy never replaces them');
       const wrong = await client.saveFormEmails('contact', {
         emails: { notify: ['nobody'], rules: [], confirmation: { subject: '{message}', body: '' } },
-        savedAt: again.savedAt,
+        version: again.version,
       });
       equal(wrong.ok ? null : wrong.reason, 'invalid', 'what can’t work is refused');
       equal(wrong.ok ? 0 : wrong.problems.length, 2, 'saying each problem');
@@ -219,7 +219,7 @@ export function submissionsContract<F extends Fixture>(
       equal(
         await Promise.all([
           refusal(handler.client.formEmails('contact')),
-          refusal(handler.client.saveFormEmails('contact', { emails, savedAt: again.savedAt })),
+          refusal(handler.client.saveFormEmails('contact', { emails, version: again.version })),
         ]),
         [403, 403],
         'someone who only handles the form can’t see or change them',

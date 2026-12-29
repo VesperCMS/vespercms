@@ -95,13 +95,13 @@ export function useFormEmails(name: string | null): FormEmailsState {
     }
     setSaving(true);
     try {
-      const answer = await store.saveEmails(name, { emails, savedAt: read.savedAt });
+      const answer = await store.saveEmails(name, { emails, version: read.version });
       if (!answer.ok) {
         refuse(answer.problems);
         return;
       }
       const start = draftOf(answer.emails, read.form);
-      setRead({ ...read, emails: answer.emails, savedAt: answer.savedAt });
+      setRead({ ...read, emails: answer.emails, version: answer.version });
       setFirst(start);
       // What was typed while it saved stays, unsaved.
       setDraft((now) => (now === draft ? start : now));

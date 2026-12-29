@@ -140,7 +140,7 @@ export function createCloudFake(options) {
     forms: {
       settings: {},
       /** Which save each form's emails are, once the studio has saved them. */
-      savedAt: new Map(),
+      versions: new Map(),
       keys: { resend: false, akismet: false },
       killed: false,
       /** Newest first. */
@@ -693,17 +693,17 @@ export function createCloudFake(options) {
     if (last === 'settings') {
       if (p.role !== 'admin') return refused();
       const current = state.forms.settings[name] ?? DEFAULT_FORM_SETTINGS;
-      const savedAt = state.forms.savedAt.get(name) ?? null;
+      const version = state.forms.versions.get(name) ?? null;
       if (method === 'GET')
         return json(request, 200, {
           form,
           emails: formEmails(current),
-          savedAt,
+          version,
           sendsFrom: state.forms.keys.resend ? 'forms@example.edu' : null,
         });
       const body = await request.json().catch(() => null);
       if (!body?.emails) return error(request, 400, 'invalid_request', 'There’s nothing to save.');
-      if ((body.savedAt ?? null) !== savedAt)
+      if ((body.version ?? null) !== version)
         return json(request, 200, {
           ok: false,
           reason: 'conflict',
@@ -713,11 +713,11 @@ export function createCloudFake(options) {
       if (!checked.ok)
         return json(request, 200, { ok: false, reason: 'invalid', problems: checked.problems });
       state.forms.settings[name] = { ...checked.settings, paused: current.paused };
-      state.forms.savedAt.set(name, `${new Date(now()).toISOString()}#${token()}`);
+      state.forms.versions.set(name, `${new Date(now()).toISOString()}#${token()}`);
       return json(request, 200, {
         ok: true,
         emails: formEmails(checked.settings),
-        savedAt: state.forms.savedAt.get(name),
+        version: state.forms.versions.get(name),
       });
     }
     const wire = ({
@@ -1285,7 +1285,7 @@ export function createCloudFake(options) {
     forms: {
       configure: async (form, settings) => {
         state.forms.settings[form] = settings;
-        state.forms.savedAt.delete(form);
+        state.forms.versions.delete(form);
       },
       keys: async (keys) => {
         state.forms.keys = { ...keys };

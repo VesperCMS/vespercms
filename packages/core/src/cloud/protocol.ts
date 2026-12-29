@@ -335,16 +335,16 @@ export type FormEmailsResponse = {
   form: FormManifest;
   emails: FormEmails;
   /** Which save this is, to say back when saving. Null before the first. */
-  savedAt: string | null;
+  version: string | null;
   /** The address form emails come from, or null while the site has no key to send any with. */
   sendsFrom: string | null;
   /** Why the last emails weren't sent, while the site's key is refused. */
   failing?: string;
 };
 /** `POST /sites/{site}/forms/{form}/settings`. The form's other settings stay as they are. */
-export type SaveFormEmailsRequest = { emails: FormEmails; savedAt: string | null };
+export type SaveFormEmailsRequest = { emails: FormEmails; version: string | null };
 export type SaveFormEmailsResponse =
-  | { ok: true; emails: FormEmails; savedAt: string }
+  | { ok: true; emails: FormEmails; version: string }
   /** `conflict`: someone saved them since they were read. */
   | { ok: false; reason: 'invalid' | 'conflict'; problems: string[] };
 

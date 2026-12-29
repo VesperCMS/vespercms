@@ -313,7 +313,7 @@ describe('a form’s emails', () => {
       retentionDays: 30,
     });
 
-    cloud.state.forms.savedAt.set('contact', 'someone else');
+    cloud.state.forms.versions.set('contact', 'someone else');
     await user.type(notify, ', help@example.edu');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(await screen.findByRole('button', { name: 'Reload these emails' }));
