@@ -12,6 +12,7 @@ import type { Connect, Plugin, ViteDevServer } from 'vite';
 import { newPreviewStore, preview } from '../runtime/preview-marks.ts';
 import { createDevApi } from './dev-api.ts';
 import { markPlan, type MarkPlan } from './mark-plan.ts';
+import { formsFolder } from '../node/load-site.ts';
 import type { StaticRoutes } from '@vespercms/core';
 import type { SiteModel } from '../node/manifest.ts';
 import type { HelperData } from '../runtime/helpers.ts';
@@ -36,6 +37,8 @@ import type { SiteModelCache } from './site-model.ts';
 
 export type StudioPluginOptions = {
   root: string;
+  /** Astro's srcDir, relative to the root. */
+  srcDir: string;
   cache: SiteModelCache;
   /** Absolute paths of content.config, vesper.config and forms.config, where they exist. */
   configFiles: string[];
@@ -91,7 +94,10 @@ const WIDGETS = 'virtual:vesper/widgets';
 const PAGE = 'virtual:vesper/page';
 const IMAGES = 'virtual:vesper/images';
 const OVERLAY = 'virtual:vesper/preview-overlay';
+const FORMS = 'virtual:vesper/forms';
 const CONTENT = 'vesper:content';
+/** Told to the studio when a form's file changes, so it reads the site's forms again once it can. */
+const FORMS_EVENT = 'vesper:forms-changed';
 const IDS = new Set([STUDIO, MANIFEST, WIDGETS, PAGE, IMAGES, OVERLAY, CONTENT]);
 
 const toPosix = (path: string) => path.split('\\').join('/');
@@ -276,6 +282,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           "  import.meta.hot.on('vite:beforeFullReload', (payload) => {",
           "    if ((payload.path === '*' || payload.path === undefined) && !payload.triggeredBy) payload.path = '/__vesper_studio_stays__.html';",
           '  });',
+          `  import.meta.hot.on('${FORMS_EVENT}', () => window.dispatchEvent(new Event('${FORMS_EVENT}')));`,
           '}',
         ].join('\n');
       }
@@ -293,6 +300,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
             root: options.root,
             base: options.apiBase,
             model: () => options.cache.get(),
+            formsModel: () => options.cache.beforeForms(),
             ...(options.routes ? { routes: options.routes } : {}),
           }),
         );
@@ -318,6 +326,25 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
       server.watcher.on('change', onOrder);
       server.watcher.on('add', onOrder);
       server.watcher.on('unlink', onOrder);
+      // A form made in the studio: the site's pages draw it afresh. The studio itself stays,
+      // since it made the change, and reloads as someone leaves its Forms screen (App.tsx).
+      const forms = toPosix(resolve(options.root, formsFolder(options.srcDir)));
+      const onForm = (file: string) => {
+        const path = toPosix(resolve(file));
+        if (!path.startsWith(`${forms}/`) || !path.endsWith('.yaml')) return;
+        options.cache.resetForms();
+        for (const environment of Object.values(server.environments)) {
+          for (const id of [FORMS, MANIFEST]) {
+            const module = environment.moduleGraph.getModuleById(`\0${id}`);
+            if (module) environment.moduleGraph.invalidateModule(module);
+          }
+        }
+        server.environments.client.hot.send({ type: 'full-reload', path: '*' });
+        server.environments.client.hot.send({ type: 'custom', event: FORMS_EVENT });
+      };
+      server.watcher.on('change', onForm);
+      server.watcher.on('add', onForm);
+      server.watcher.on('unlink', onForm);
     },
   };
 }

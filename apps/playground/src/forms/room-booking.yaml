@@ -1,0 +1,33 @@
+# Made in the studio, on its Forms screen. A question's name is what its answers are stored under.
+title: Book a study room
+successMessage: Thanks. The library will write to you to confirm.
+submitLabel: Send my request
+confirmation:
+  emailField: email
+questions:
+  - name: your-name
+    label: Your name
+    kind: text
+    required: true
+  - name: email
+    label: Email
+    kind: email
+    required: true
+  - name: room
+    label: Which room would you like?
+    kind: radio
+    required: true
+    choices:
+      - Study room (4 people)
+      - Meeting room (12 people)
+  - name: date
+    label: What day?
+    kind: date
+    required: true
+  - name: needs
+    label: Anything you need?
+    kind: checkboxes
+    help: Tick all that apply.
+    choices:
+      - Projector
+      - Whiteboard

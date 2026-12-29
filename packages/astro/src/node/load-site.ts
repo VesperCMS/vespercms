@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,6 +10,7 @@ import {
   type IconNode,
   type IconSet,
   patternExtensions,
+  readDataFile,
   type LoaderInfo,
   type ManifestInput,
   type MarkdocConfigLike,
@@ -205,6 +206,7 @@ export async function loadSite(options: LoadSiteOptions): Promise<LoadedSite> {
         srcDir,
         ...(contentConfigPath ? { contentConfig: toPosix(relative(root, contentConfigPath)) } : {}),
         ...(options.urls ? { urls: options.urls } : {}),
+        formsFolder: formsFolder(srcDir),
       },
       collections,
       ...(config
@@ -225,11 +227,38 @@ export async function loadSite(options: LoadSiteOptions): Promise<LoadedSite> {
       ...(markdoc ? { markdoc } : {}),
       ...(icons ? { icons } : {}),
       forms,
+      formFiles: readFormFiles(root, srcDir),
       diagnostics,
     };
   } finally {
     await server.close();
   }
+}
+
+/** Where forms made in the studio are kept, relative to the site root. */
+export const formsFolder = (srcDir: string): string => `${toPosix(srcDir)}/forms`;
+
+/** The forms made in the studio, a YAML file each. */
+function readFormFiles(root: string, srcDir: string): NonNullable<ManifestInput['formFiles']> {
+  const folder = formsFolder(srcDir);
+  const full = join(root, folder);
+  if (!existsSync(full)) return [];
+  return readdirSync(full, { withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith('.yaml'))
+    .map((file) => file.name)
+    .sort()
+    .map((file) => {
+      const form = { name: file.slice(0, -'.yaml'.length), path: `${folder}/${file}` };
+      try {
+        const data = readDataFile(new Uint8Array(readFileSync(join(full, file))), 'yaml');
+        // One the studio can't edit in place (it has aliases, say) still builds.
+        return data.status === 'editable' || typeof data.value === 'object'
+          ? { ...form, value: data.value }
+          : { ...form, problem: data.message };
+      } catch (error) {
+        return { ...form, problem: messageOf(error) };
+      }
+    });
 }
 
 export type SiteSettings = {
