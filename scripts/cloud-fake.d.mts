@@ -6,6 +6,7 @@ import type {
   DraftState,
   Grant,
   GitHubStorage,
+  LiveSocket,
   Manifest,
   Review,
   ScheduledEventState,
@@ -72,6 +73,10 @@ export type CloudFake = {
     holdScheduledDrafts?: boolean;
     publicRepository?: boolean;
   }) => void;
+  /** Opens the live connection without a server, or null when it's refused. */
+  connect: (url: string, protocols: string[], origin: string) => Promise<LiveSocket | null>;
+  /** Takes someone off the site. */
+  remove: (id: string) => void;
   dispatches: () => { event_type: string; client_payload: Record<string, unknown> }[];
   advance: (ms: number) => Promise<void>;
 };

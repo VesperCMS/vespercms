@@ -107,6 +107,10 @@ runCloudContract(
       advance: (ms) => cloud.advance(ms),
       rebuilds: async () => cloud.state.schedule.rebuilds.map(({ at }) => ({ at })),
       forms: cloud.forms,
+      live: {
+        connect: cloud.connect,
+        remove: async (person) => cloud.remove(`u_${person}`),
+      },
     };
   },
   { describe, it, equal: (actual, expected, message) => expect(actual, message).toEqual(expected) },
