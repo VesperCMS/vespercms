@@ -131,13 +131,13 @@ Started 2026-12-22 at Jeremy's request, ahead of its phase, to test the hard par
 
 ## The hosted preview, a trial
 
-Built 2026-12-29 at Jeremy's request, for vespercms.com alone. Not deployed: that waits for his OK. Decisions in DECISIONS.md ("The hosted preview is a running copy of the site (a trial)") and in vespercms-cloud's; the cloud's half and how to deploy it are in its PLAN.md.
+Built 2026-12-29 at Jeremy's request, for vespercms.com alone, and on wcpl.net too since the same day at his request. On production since 2026-12-29. Decisions in DECISIONS.md ("The hosted preview is a running copy of the site (a trial)") and in vespercms-cloud's; the cloud's half and how to deploy it are in its PLAN.md.
 
 **Built here:** `openPreview` and `preview` in the protocol and `CloudClient`; `VESPER_PREVIEW_STUDIO` in the integration; the preview pane over a copy on another origin, with words for starting, stopped and failed; the fake cloud's preview, and `e2e/cloud/preview.spec.ts` with axe.
 
 **What to learn from it:**
-- [ ] How long Preview takes to open on Cloudflare, the first time and after. On a development machine, with the real hosted studio and API and vespercms.com in a real container of 1 vCPU and 3 GiB: 21 seconds the first time (packages installed) and 7 after.
-- [ ] What an hour of previewing costs. By Cloudflare's list prices on 2026-12-29, about 4 cents, most of it memory; the preview Worker logs what each one used.
+- [ ] How long Preview takes to open on Cloudflare after the first time (vespercms-cloud's PR 11 fetches only what changed since the kept disk). The first time took 48 seconds for vespercms.com, 34 of it installing, and 76 for wcpl.net, 37 of it fetching its files. On a development machine, with the real hosted studio and API and vespercms.com in a real container of 1 vCPU and 3 GiB: 21 seconds the first time (packages installed) and 7 after.
+- [x] What an hour of previewing costs. By Cloudflare's list prices on 2026-12-29, 3 to 4 cents, most of it memory, so about a cent for a short visit and the 15 idle minutes after it; the preview Worker logs what each one used.
 - [ ] Whether half a second to show a saved draft, as measured locally, holds.
 
 **Limits known:** another site needs a `vespercms` release with this in it, a `package-lock.json`, and no secrets to start (the copy has none). Pictures and other files drafted in the studio show; what a build does beyond `astro dev` (search, redirects) doesn't.
