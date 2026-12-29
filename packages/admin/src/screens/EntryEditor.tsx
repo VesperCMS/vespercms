@@ -1162,7 +1162,7 @@ function EntryForm({
         {pane && Boolean(arranged.title) && !sourceOnly && (
           <span className="truncate font-semibold text-content">{titleText}</span>
         )}
-        <InlineStatus dot busy={saving || publishing} className="h-5 min-w-0">
+        <InlineStatus busy={saving || publishing} className="h-5 min-w-0">
           <span className="min-w-0 truncate">
             <StateWords state={state} />
             {state ? ' · ' : ''}

@@ -116,13 +116,15 @@ export function Table<T extends { id: string }>({
 
 export type InlineStatusProps = {
   children: ReactNode;
-  /** One small dot before the text. */
-  dot?: boolean;
-  /** Something is under way (a save): the dot takes the accent and pulses; under reduced motion it holds still. */
+  /**
+   * Something is under way (a save): the words pulse between the muted text's
+   * colour and the content's. A `StatusPill` keeps its own colour; under
+   * reduced motion the words hold still.
+   */
   busy?: boolean;
   /** Announce changes politely to screen readers (autosave status, spec §10.2 principle 6). */
   live?: boolean;
-  /** `error` turns the words and the dot `danger`; the words still say what happened. */
+  /** `error` turns the words `danger`; the words still say what happened. */
   tone?: 'neutral' | 'error';
   className?: string;
 };
@@ -130,7 +132,6 @@ export type InlineStatusProps = {
 /** Status as words: "Draft · saved just now". */
 export function InlineStatus({
   children,
-  dot = false,
   busy = false,
   live = true,
   tone = 'neutral',
@@ -142,23 +143,10 @@ export function InlineStatus({
       className={cx(
         'inline-flex items-center gap-2 text-small',
         tone === 'error' ? 'text-danger' : 'text-content-muted',
+        busy && tone !== 'error' && 'animate-status-pulse',
         className,
       )}
     >
-      {dot && (
-        <span
-          aria-hidden="true"
-          data-busy={busy || undefined}
-          className={cx(
-            'size-2 shrink-0 rounded-full',
-            tone === 'error'
-              ? 'bg-danger'
-              : busy
-                ? 'animate-status-pulse bg-accent'
-                : 'bg-content-muted',
-          )}
-        />
-      )}
       {children}
     </p>
   );

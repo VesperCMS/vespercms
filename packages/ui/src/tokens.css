@@ -153,7 +153,7 @@
 
   /* The primary button's one pulse after a successful save; never on a loop. */
   --animate-glow-pulse: glow-pulse 1.2s var(--ease-out) 1;
-  /* The status dot while a save runs, and only then: slower than once a second, never a flash. */
+  /* The status words while a save runs, and only then: slower than once a second, never a flash. */
   --animate-status-pulse: status-pulse 1.6s ease-in-out infinite;
 }
 
@@ -170,15 +170,14 @@
   }
 }
 
+/* Colour, not opacity: both ends, and all between, keep the text's contrast. */
 @keyframes status-pulse {
   0%,
   100% {
-    opacity: 1;
-    transform: scale(1);
+    color: var(--color-content-muted);
   }
   50% {
-    opacity: 0.35;
-    transform: scale(0.75);
+    color: var(--color-content);
   }
 }
 
