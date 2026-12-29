@@ -185,8 +185,8 @@ test('a YouTube video: inserted from the toolbar, configured by Enter, moved and
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'YouTube video' })).toBeVisible();
   await expectAccessible(page);
-  // Past Abbreviation, Callout, Form, Partial and Table, in the menu's order.
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+  // Past Abbreviation, Callout, Form, Partial, Picture gallery and Table, in the menu's order.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: 'YouTube video' })).toBeFocused();
   await page.keyboard.press('Enter');
 
@@ -372,6 +372,42 @@ test('a form: inserted, chosen by its title, drawn on the page, and removed', as
   await selected(page, 'Form');
   await page.keyboard.press('Delete');
   await save(page, before);
+});
+
+test('a gallery’s captioned pictures are added several at once', async ({ page }) => {
+  const before = read(DOC);
+  await openOnNewLine(page);
+  await page.keyboard.type('/picture');
+  await page.keyboard.press('Enter');
+  const settings = page.getByRole('dialog', { name: 'Picture gallery settings' });
+  await settings.getByRole('button', { name: 'Add pictures' }).press('Enter');
+  const picker = page.getByRole('dialog', { name: 'Add pictures' });
+  // Ticked by keyboard, in this order.
+  await picker.getByRole('checkbox', { name: /harbor-at-dawn\.jpg/ }).press('Space');
+  await picker.getByRole('checkbox', { name: /field-notes\.jpg/ }).press('Space');
+  await expectAccessible(page);
+  await picker.getByRole('button', { name: 'Add 2 pictures' }).press('Enter');
+  await expect(picker).toBeHidden();
+
+  const alts = settings.getByRole('textbox', { name: 'Alt text' });
+  await expect(alts.first()).toBeFocused();
+  await expectAccessible(page);
+  await page.keyboard.type('A harbor');
+  await settings
+    .getByRole('textbox', { name: /^Caption/ })
+    .first()
+    .fill('Early');
+  await alts.nth(1).fill('A field');
+  await settings.getByRole('button', { name: 'Done' }).press('Enter');
+  await expect(settings).toBeHidden();
+  await page.keyboard.press(keys.save);
+  await expect.poll(() => read(DOC)).not.toBe(before);
+  const after = read(DOC);
+  expect(after.startsWith(before)).toBe(true);
+  expect(after.slice(before.length).replace(/\s+/g, ' ')).toContain(
+    'image: {src: "/src/assets/blog/harbor-at-dawn.jpg", alt: "A harbor"}, caption: "Early"',
+  );
+  expect(after).toContain('{src: "/src/assets/blog/field-notes.jpg", alt: "A field"}');
 });
 
 test('a partial: inserted pointing at the nearest partial file, moved and removed', async ({

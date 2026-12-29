@@ -30,7 +30,23 @@ export type CloudStudioSettings = {
   app: string;
   /** The API: `https://api.<domain>`. */
   api: string;
+  /** The cloud can run a private copy of this site for the studio's preview. Absent, so is Preview. */
+  preview?: boolean;
 };
+
+/**
+ * `POST /preview`: the site's preview, a private running copy of it with its
+ * drafts in place (spec §6.12). Asking starts it when it isn't running, so
+ * the studio asks again until it's ready. `GET /preview` only looks, and
+ * starts nothing.
+ */
+export type PreviewResponse =
+  | { state: 'off' }
+  /** `installing`: the first time, or after the site's packages change. */
+  | { state: 'starting'; step: 'installing' | 'opening' }
+  /** `enter` signs a frame in to the preview, once, and is only in a POST's answer. */
+  | { state: 'ready'; origin: string; enter?: string }
+  | { state: 'failed'; message: string };
 
 export type CloudUser = {
   id: string;

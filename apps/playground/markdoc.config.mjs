@@ -29,6 +29,13 @@ export default defineMarkdocConfig({
         captions: { type: Boolean },
       },
     },
+    pictures: {
+      render: component('./src/components/Pictures.astro'),
+      selfClosing: true,
+      attributes: {
+        items: { type: Array, required: true },
+      },
+    },
     // One of src/forms.config.ts's forms, from the Insert menu.
     form: form(),
     abbr: {

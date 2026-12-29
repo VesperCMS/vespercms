@@ -90,6 +90,19 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 
 Rejected: sending text to the page only once typing pauses, which would hide the delay on the page and leave it in the field; and React's deferred values, which keep the field quick but still draw the whole form behind it.
 
+### 2026-12-29: The hosted preview is a running copy of the site (a trial)
+
+**Preview in the hosted studio shows a private copy of the site that Vesper's cloud runs: the site's own `astro dev`, in a container, with the site's drafts in place. The studio frames it on an origin of its own and speaks to it as it does to the page in local mode.** Jeremy agreed to a trial on vespercms.com alone on December 29, 2026, to learn how fast it starts and what it costs. D9 and D17 stand for every other site until he decides from that.
+
+- **Why `astro dev`, not a preview build on the customer's host (spec §6.11, tier 4):** it needs nothing from the client, it's exact, and click-to-edit already works in it. The cost is Vesper's: a container for as long as someone is previewing.
+- **One variable says it's for a hosted studio: `VESPER_PREVIEW_STUDIO`, the studio's origin.** The dev server then has no `/admin` and no dev API, since those write files and nobody here signs in to them; it marks text for a frame from any site; and its page listens only to that studio and answers only it.
+- **The studio asks, the cloud answers with a state** (`PreviewResponse`: off, starting, ready or failed), once a second while it starts. A stream would say the same few words sooner by less than a second.
+- **The way in is a one-time address** (`enter`), so the frame can be signed in on its own origin without the studio's token ever leaving the studio.
+- **A site without previews has no Preview button,** not a disabled one (§6.9).
+- **In the interface (§10.4):** the same Preview button and pane as local mode. What it hides behind is the pane's one line of text while the copy starts, and a plain button to start it again once it has stopped.
+
+What the cloud does with it (the container, its isolation and its cost) is in vespercms-cloud's DECISIONS.md.
+
 ### 2026-12-22: The preview marks text, not templates
 
 **In `astro dev`, a page drawn for the studio's preview has invisible characters around each of its entries' plain-text fields, which carry the field's number. `vesper:content` puts them there as a template reads the text, and the server turns them into comments (`<!--vesper:3-->…<!--/vesper:3-->`) before the page is sent. A click finds the comments around it and opens that field.** Jeremy asked for click-to-edit ahead of Phase 7 on December 22, 2026; this is its first slice, in local mode.
@@ -1227,6 +1240,16 @@ Rejected: waiting before `close()` until no file is empty (Starlight's workaroun
 
 Phase 4's design is in PLAN.md. Jeremy took every recommendation on 2026-10-20 (calls 1 to 9, and the smaller defaults). The facts behind the calls were checked that day, with the sources below.
 
+### 2026-12-29: A collection's files are read together, and fetched ahead
+
+wcpl.net's 346 events took over a minute to list in the hosted studio. `ContentService` read a collection's files one after another, and `CloudStorage` batches only the reads that are waiting together, so each file was a request of its own (about 165 ms in the Worker, plus the trip). GitHub mode never showed it, because its storage fetches ahead what it lists.
+
+- **A collection's files are asked for all at once.** The storage gathers the reads before it asks the cache: IndexedDB answers each get in a task of its own, so reads that asked it first came back apart and went out one to a request again. Misses go 100 to a request, the most the API answers, four requests at a time.
+- **The entries' files are fetched ahead** once the studio is signed in, one batch at a time, up to 64 KB a file and 8 MB a site. A list opened meanwhile waits for the same requests. Bytes are kept by SHA, so a later visit asks only for what changed.
+- **Measured** on wcpl.net's content, with 200 ms a request and the processor slowed four times: 78 seconds before, 2.8 after when Events is clicked at once, 1.9 once the files are fetched ahead.
+- **Rejected:** a list endpoint in the cloud that reads entries' titles for the studio. It would be a second way to read a list, and drafts, IDs and statuses would have to agree with core's in both.
+- **Left:** drawing. The list draws every row, about a second for 346 on a slow computer, and as long again for the first key in its search box. Deferring the rows (`useDeferredValue`) didn't help, so drawing only the rows in view is the next step, with keyboard, screen reader and drag checks of its own.
+
 ### 2026-10-20: The split: the studio's half here, the cloud's in a private repository
 
 **Anything that ships in `/admin` or runs on a customer's site is MIT and lives in this repository. Anything that holds a secret, stores customer data or runs at the cloud's domain lives in a private `vesper-cloud` repository (§13.3).** The studio speaks the cloud's API, so that API's types and its contract suite (`runCloudContract`) live here in `@vespercms/core`, and the studio is built and tested against a fake cloud (`scripts/cloud-fake.mjs`), never against the private code. Grant evaluation lives in core too, as §7.5 asks: the API and the studio use the same function.
@@ -1577,6 +1600,18 @@ What GitHub's documentation and changelog said on 2026-10-19 (checked then; see 
 ### 2026-10-19: An upload from a field waits for the publish
 
 **Spec §6.8 makes an entry and its uploaded image one commit, but the studio uploads when a file is chosen. A change set can now be deferred (`ChangeSet.defer`). `GitHubStorage` holds its new files, shows them in `list` and `read` meanwhile (so previews and duplicate checks see them), and sends them with the next commit; one deleted first is simply forgotten.** The media picker, which fields and the body editor use, defers. The Media screen doesn't, since nothing else will be saved with it, and local mode writes every upload at once as before. A held file is lost if the tab closes before the publish; the unsaved-changes guard covers that, and no orphan file reaches the repository.
+
+### 2026-12-29: A list of images adds several at once
+
+**A list whose items are images has one button, "Add photos" (from the list's label), which opens a dialog that takes several files at once, or several ticked among the images already in the site. They join the end of the list in the order chosen. Jeremy asked for it on 2026-12-29, for Willow Tree's project galleries: adding one meant Add, Choose image, Upload and the file, for each photo.**
+- **It replaces the empty row.** Add used to add an item with no picture, which couldn't be saved until one was chosen. One button that always asks which pictures is quieter than a second button beside it (spec §10.4), and cancelling now changes nothing.
+- **New items open, with focus in the first one's alt text,** since each needs its own before the entry saves. Items with no alt text (a plain `image()`) stay closed, with focus on the first new row.
+- **Everything is prepared before anything is uploaded.** What can't be used and what's over 5 MB is then one question for the whole batch, not one per file. Files are prepared one at a time, because decoding several large photos together can run a phone out of memory.
+- **A duplicate uses the file already in the site, without asking.** One question per duplicate would undo the point, and reusing was already the first choice offered. The check now also compares the file as it was chosen, not only as cleaned: a photo a developer added keeps metadata an upload loses, so its hash never matched.
+- **Closing the dialog during the uploads stops the rest and keeps what was already uploaded in the list.** Dropping those would leave files in the site that nothing uses; in GitHub mode they'd go out with the next publish.
+- A list whose item has the site's own widget still adds an empty item, since only that widget knows what an item holds.
+- **Captioned pictures too** (the same day, for wcpl.net's picture gallery). A list of objects adds this way when the object's first field is an image, it's required, and it's the only one. No such item can do without its picture, so asking for it first loses nothing. Its rows show the picture, since new ones have no words yet. Where the image is optional or comes later, as in a list of people, Add still makes an empty item.
+- Rejected: dropping files onto the list (the rows' own drag and drop is there, and it needs a keyboard equivalent anyway, which this is); several uploads side by side (each names itself against the folder's files, so two with one name would race).
 
 ### 2026-10-19: Duplicate uploads are found by git blob SHA
 

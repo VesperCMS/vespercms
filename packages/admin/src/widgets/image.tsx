@@ -39,8 +39,16 @@ import { FocalPointControl } from './focal-point.tsx';
  */
 
 /** Where new uploads for this field go: beside the current file, else `src/assets/<collection>`. */
-function uploadFolder(current: string | null, srcDir: string, collection: string): string {
+export function uploadFolder(current: string | null, srcDir: string, collection: string): string {
   return current ? dirOf(current) : `${srcDir}/assets/${collection}`;
+}
+
+/** How the entry names a chosen image: from its own file, or from the site's root in a tag's settings. */
+export function imageReference(field: FieldModel, path: string, entryPath: string): string {
+  // In a Markdoc tag's settings, a path from the site's root (fields.image() with no helper).
+  return field.widgetOptions?.path === 'root'
+    ? rootReference(path)
+    : mediaReference(path, entryPath);
 }
 
 function fileName(path: string): string {
@@ -113,11 +121,7 @@ export function ImageWidget({
   const setSrc = (path: string) => {
     // The same image again changes nothing, not even how its path is written.
     if (path === sitePath) return;
-    // In a Markdoc tag's settings, a path from the site's root (fields.image() with no helper).
-    const reference =
-      field.widgetOptions?.path === 'root'
-        ? rootReference(path)
-        : mediaReference(path, editor.entryPath);
+    const reference = imageReference(field, path, editor.entryPath);
     if (!objectShape) {
       onChange(reference);
       return;

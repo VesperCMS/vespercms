@@ -124,9 +124,24 @@ Started 2026-12-22 at Jeremy's request, ahead of its phase, to test the hard par
 **Next, each Jeremy's call:**
 - [x] Try it on a real site in `astro dev`: wcpl.net, on a copy (2026-12-27). No template changed, and 111 pages drew the same in the preview as on the site. Of the main text on 14 sample pages, 97% opened a field, and 93% opened the entry that holds it. Recurring events had 29%, since most of their text is dates. A key took about 15 ms. Three bugs found and fixed: clicks in a Markdoc body, text ending in punctuation, and the studio reloading when custom widgets first load.
 - [ ] Whether a click on a date or on opening hours opens its schedule or branch. On /hours/ only 42% of the text opened the entry that holds it, because the `hours` tag draws branches and a click there opens the page's body.
-- [ ] Where a hosted preview runs: a container the cloud starts (which amends D9 and D17), or a second deployment on the customer's host (spec §6.11). A trial of one site in a container would give its starting time, speed and cost.
+- [ ] Where a hosted preview runs: a container the cloud starts (which amends D9 and D17), or a second deployment on the customer's host (spec §6.11). Jeremy asked for a trial in a container on vespercms.com alone (2026-12-29): "The hosted preview, a trial", below. The call waits for what it measures.
 - [ ] A way to turn marking off for one field, and one to name what can't be marked, if real sites need them.
 - [ ] The docs, once it's settled.
+
+## The hosted preview, a trial
+
+Built 2026-12-29 at Jeremy's request, for vespercms.com alone. Not deployed: that waits for his OK. Decisions in DECISIONS.md ("The hosted preview is a running copy of the site (a trial)") and in vespercms-cloud's; the cloud's half and how to deploy it are in its PLAN.md.
+
+**Built here:** `openPreview` and `preview` in the protocol and `CloudClient`; `VESPER_PREVIEW_STUDIO` in the integration; the preview pane over a copy on another origin, with words for starting, stopped and failed; the fake cloud's preview, and `e2e/cloud/preview.spec.ts` with axe.
+
+**What to learn from it:**
+- [ ] How long Preview takes to open on Cloudflare, the first time and after. On a development machine, with the real hosted studio and API and vespercms.com in a real container of 1 vCPU and 3 GiB: 21 seconds the first time (packages installed) and 7 after.
+- [ ] What an hour of previewing costs. By Cloudflare's list prices on 2026-12-29, about 4 cents, most of it memory; the preview Worker logs what each one used.
+- [ ] Whether half a second to show a saved draft, as measured locally, holds.
+
+**Limits known:** another site needs a `vespercms` release with this in it, a `package-lock.json`, and no secrets to start (the copy has none). Pictures and other files drafted in the studio show; what a build does beyond `astro dev` (search, redirects) doesn't.
+
+**By keyboard:** the pane's button to start again is the only new control, reached by Tab after the pane's two; the rest is local mode's.
 
 ## Phase 4.6: The hosted studio (design)
 

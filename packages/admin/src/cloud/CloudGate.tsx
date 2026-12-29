@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App } from '../app/App.tsx';
 import { startSignIn as startGitHubSignIn, type GitHubStudioSettings } from '../github/session.ts';
 import type { Account, StudioOptions } from '../types.ts';
-import { connect } from './connection.ts';
+import { connect, contentFiles } from './connection.ts';
 import {
   endCloudSession,
   finishCloudSignIn,
@@ -115,6 +115,13 @@ export function CloudGate({
         : null,
     [ready, settings, options],
   );
+  // The site's content is fetched ahead, so the first click on a long list finds it here.
+  // If that fails, each list reads its own files when it's opened.
+  const manifest = options.manifest;
+  useEffect(() => {
+    void connected?.connection.storage.warm(contentFiles(manifest)).catch(() => undefined);
+  }, [connected, manifest]);
+
   useEffect(() => {
     if (!connected) return;
     const drafts = connected.connection.drafts;
@@ -173,7 +180,13 @@ export function CloudGate({
 
   if (connected && account) {
     return (
-      <App {...options} api={connected.api} account={account} connection={connected.connection} />
+      <App
+        {...options}
+        api={connected.api}
+        account={account}
+        connection={connected.connection}
+        preview={settings.preview === true}
+      />
     );
   }
 

@@ -189,65 +189,68 @@ const events = defineCollection({
   // events outside publishAt and unpublishAt, and redirect an unpublished one
   // to its unpublishRedirect (D18).
   loader: glob({ pattern: '**/[^_]*.md', base: './src/content/events' }),
-  schema: z.object({
-    title: z.string(),
-    summary: z.string(),
-    // A Lucide icon by name: the studio lists each beside its picture.
-    icon: fields
-      .icon([
-        'calendar',
-        'graduation-cap',
-        'heart-handshake',
-        'mic',
-        'music',
-        'palette',
-        'presentation',
-        'tent',
-        'trophy',
-        'utensils',
-      ])
-      .optional(),
-    startsAt: fields.datetime(),
-    endsAt: fields.datetime().optional(),
-    // A time of day with no date (fields.time()): stored as 24-hour "18:30".
-    doorsOpen: fields
-      .time()
-      .optional()
-      .meta({ description: 'When doors open, if it isn’t when the event starts.' }),
-    location: reference('locations').optional(),
-    // A field that shows only while its sibling has a value (showWhen).
-    format: fields.select({ inPerson: 'In person', online: 'Online' }).default('inPerson'),
-    streamUrl: fields
-      .url()
-      .optional()
-      .meta({ label: 'Stream address', showWhen: { field: 'format', equals: 'online' } }),
-    // Rows named by several fields, a date and a time among them.
-    sessions: z
-      .array(
-        z.object({
-          date: z.coerce.date(),
-          starts: fields.time(),
-          title: z.string().optional(),
-        }),
-      )
-      .default([])
-      .meta({ summary: ['date', 'starts', 'title'] }),
-    // One of two kinds, chosen in the studio before its own fields (a single union).
-    ticket: z
-      .discriminatedUnion('kind', [
-        z.object({ kind: z.literal('free') }).meta({ label: 'Free' }),
-        z
-          .object({ kind: z.literal('paid'), price: z.number().min(0), url: fields.url() })
-          .meta({ label: 'Paid', description: 'Bought ahead, at the address below.' }),
-      ])
-      .optional(),
-    publishAt: fields.datetime().optional(),
-    unpublishAt: fields.datetime().optional(),
-    unpublishRedirect: z
-      .string()
-      .meta({ widget: 'url', description: 'Where visitors go after this event is unpublished.' })
-      .optional(),
-  }),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string(),
+      summary: z.string(),
+      // A Lucide icon by name: the studio lists each beside its picture.
+      icon: fields
+        .icon([
+          'calendar',
+          'graduation-cap',
+          'heart-handshake',
+          'mic',
+          'music',
+          'palette',
+          'presentation',
+          'tent',
+          'trophy',
+          'utensils',
+        ])
+        .optional(),
+      startsAt: fields.datetime(),
+      endsAt: fields.datetime().optional(),
+      // A time of day with no date (fields.time()): stored as 24-hour "18:30".
+      doorsOpen: fields
+        .time()
+        .optional()
+        .meta({ description: 'When doors open, if it isn’t when the event starts.' }),
+      location: reference('locations').optional(),
+      // A field that shows only while its sibling has a value (showWhen).
+      format: fields.select({ inPerson: 'In person', online: 'Online' }).default('inPerson'),
+      streamUrl: fields
+        .url()
+        .optional()
+        .meta({ label: 'Stream address', showWhen: { field: 'format', equals: 'online' } }),
+      // A list of images: the studio adds several at once.
+      photos: z.array(fields.image(image)).max(12).optional(),
+      // Rows named by several fields, a date and a time among them.
+      sessions: z
+        .array(
+          z.object({
+            date: z.coerce.date(),
+            starts: fields.time(),
+            title: z.string().optional(),
+          }),
+        )
+        .default([])
+        .meta({ summary: ['date', 'starts', 'title'] }),
+      // One of two kinds, chosen in the studio before its own fields (a single union).
+      ticket: z
+        .discriminatedUnion('kind', [
+          z.object({ kind: z.literal('free') }).meta({ label: 'Free' }),
+          z
+            .object({ kind: z.literal('paid'), price: z.number().min(0), url: fields.url() })
+            .meta({ label: 'Paid', description: 'Bought ahead, at the address below.' }),
+        ])
+        .optional(),
+      publishAt: fields.datetime().optional(),
+      unpublishAt: fields.datetime().optional(),
+      unpublishRedirect: z
+        .string()
+        .meta({ widget: 'url', description: 'Where visitors go after this event is unpublished.' })
+        .optional(),
+    }),
 });
 
 const fixtures = defineCollection({

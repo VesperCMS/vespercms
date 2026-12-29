@@ -250,3 +250,74 @@ test('pictures in the text show, one that can’t is named, and a save leaves bo
   await expect(page.getByText('Saved just now')).toBeVisible();
   expect(read(entry)).toContain(pictures.replace('early.', 'early. Very.'));
 });
+
+test('several photos at once join a list in order, ready for their alt text', async ({ page }) => {
+  const event = 'src/content/events/harvest-concert.md';
+  const added = ['portrait-exif-6', 'second', 'field-notes-copy'].map(
+    (name) => `src/assets/events/${name}.jpg`,
+  );
+  touches(event, ...added);
+  const before = read(event);
+  await page.goto('/admin/#/c/events/e/harvest-concert');
+  const photos = page.getByRole('group', { name: 'Photos (optional)' });
+  const add = photos.getByRole('button', { name: 'Add photos' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Add photos' });
+  await expect(dialog.getByRole('checkbox', { name: /harbor-at-dawn\.jpg/ })).toBeVisible();
+  await expectAccessible(page);
+
+  // Escape adds nothing, and focus goes back to the button.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeFocused();
+  await page.keyboard.press('Enter');
+  // Uploads wait for the site's files, which tell a duplicate.
+  await expect(dialog.getByRole('button', { name: 'Upload photos' })).toBeEnabled();
+
+  // A sideways phone photo, a second one, and a file the site already has.
+  const portrait = readFileSync(
+    `${site}../../apps/playground/fixtures/uploads/portrait-exif-6.jpg`,
+  );
+  const other = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 40;
+    canvas.height = 30;
+    canvas.getContext('2d')?.fillRect(0, 0, 40, 30);
+    const url = canvas.toDataURL('image/jpeg');
+    return url.slice(url.indexOf(',') + 1);
+  });
+  await dialog.locator('input[type=file]').setInputFiles([
+    { name: 'portrait-exif-6.jpg', mimeType: 'image/jpeg', buffer: portrait },
+    { name: 'second.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(other, 'base64') },
+    {
+      name: 'field-notes-copy.jpg',
+      mimeType: 'image/jpeg',
+      buffer: readFileSync(`${site}src/assets/blog/field-notes.jpg`),
+    },
+  ]);
+  await expect(dialog).toBeHidden();
+  await expect(photos.getByText('Added 3 photos.')).toBeAttached();
+
+  // Focus is in the first one's alt text, and stays there.
+  const alts = photos.getByRole('textbox', { name: 'Alt text' });
+  await expect(alts).toHaveCount(3);
+  await expect(alts.first()).toBeFocused();
+  await expectAccessible(page);
+  await page.keyboard.type('The band tuning up');
+  await alts.nth(1).fill('The empty stage');
+  await alts.nth(2).fill('Notes on a clipboard');
+  await page.keyboard.press(keys.save);
+  await expect(page.getByText('Saved just now')).toBeVisible();
+
+  const after = read(event);
+  const sources = [...after.matchAll(/src: (\S+)/g)].map((match) => match[1]);
+  expect(sources).toEqual([
+    '../../assets/events/portrait-exif-6.jpg',
+    '../../assets/events/second.jpg',
+    '../../assets/blog/field-notes.jpg',
+  ]);
+  // The rest of the file is as it was, and the duplicate wasn't stored again.
+  for (const line of before.split('\n')) expect(after).toContain(line);
+  expect(existsSync(`${site}${added[2] ?? ''}`)).toBe(false);
+});

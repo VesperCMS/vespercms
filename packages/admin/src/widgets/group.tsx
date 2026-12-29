@@ -26,13 +26,16 @@ import {
   useDrop,
   type KeyboardEvent,
 } from 'react-aria-components';
+import { useStudio } from '../app/context.tsx';
 import { useFileUrl } from '../app/file-url.tsx';
 import { formatCount } from '../app/format.ts';
 import { useEditor } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
-import { REVEAL_EVENT } from '../editor/reveal.ts';
-import { keyOf, pathKey, type ValuePath } from '../editor/values.ts';
+import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
+import { fieldId, keyOf, pathKey, type ValuePath } from '../editor/values.ts';
+import { PicturesPicker } from '../media/PicturesPicker.tsx';
 import type { WidgetProps } from '../types.ts';
+import { imageReference, uploadFolder } from './image.tsx';
 import { changeKind, changeSummary, kindRow, kindValue } from './union.tsx';
 
 type GroupProps = WidgetProps<DataValue> & { path: ValuePath };
@@ -64,6 +67,28 @@ const NAME_KEYS = ['title', 'name', 'label', 'heading', 'text'];
 
 function isImageItem(item: FieldModel | undefined): boolean {
   return item?.kind === 'image' || item?.widget === 'image' || item?.inferredWidget === 'image';
+}
+
+/**
+ * The picture each item starts with, in a list of captioned pictures: the
+ * item's first field, the only image among them, and one it can't do without.
+ * An item then has nothing to say before it has its picture.
+ */
+function leadPicture(item: FieldModel | undefined): FieldModel | undefined {
+  if (item?.kind !== 'object' || isImageItem(item)) return undefined;
+  const shown = (item.children ?? []).filter((child) => !child.hidden);
+  const [first] = shown;
+  return first?.required && isImageItem(first) && shown.filter(isImageItem).length === 1
+    ? first
+    : undefined;
+}
+
+/** What an image field holds for a picture just chosen. */
+function pictureValue(field: FieldModel, path: string, entryPath: string): DataValue {
+  const src = imageReference(field, path, entryPath);
+  if (field.kind !== 'object') return src;
+  const fresh = emptyItem(field);
+  return { ...(isPlainObject(fresh) ? fresh : {}), src };
 }
 
 function fileName(path: string): string {
@@ -246,14 +271,30 @@ function inWords(labels: readonly string[]): string {
  * offers the kinds, each row's "…" menu adds one below it or changes its
  * kind, and a change that would remove content asks first (DECISIONS.md,
  * "Blocks are a discriminated union of objects").
+ *
+ * A list of images, captioned or not, adds from one dialog, several at a time
+ * (DECISIONS.md, "A list of images adds several at once").
  */
 export function RepeaterWidget({ value, onChange, field, path, disabled, id }: GroupProps) {
   const editor = useEditor();
+  const { manifest, widgets } = useStudio();
   const items: DataValue[] = Array.isArray(value) ? value : [];
   const item = field.children?.[0];
   const names = itemNames(field);
   const kinds = item?.kind === 'union' ? (item.variants ?? []) : null;
   const asRows = item?.kind === 'object' || kinds !== null || isImageItem(item);
+  // A site's own widget for the item decides itself what an item holds, so it starts empty.
+  const own = (one: FieldModel | undefined) => Boolean(one?.widget && widgets[one.widget]);
+  const lead = leadPicture(item);
+  const pictures = !own(item) && (lead ? !own(lead) : isImageItem(item));
+  /** An item's picture, for its row. */
+  const pictureOf = (entry: DataValue): string | null => {
+    if (lead) return imageSource(isPlainObject(entry) ? (entry[keyOf(lead)] ?? null) : null);
+    return isImageItem(item) ? imageSource(entry) : null;
+  };
+  // "Gallery" has no plural of its own, and "Added 3 gallery" would say the wrong thing.
+  const several = names.many === names.one ? { one: 'image', many: 'images' } : names;
+  const [picking, setPicking] = useState(false);
   const max = field.constraints?.max;
   const full = max !== undefined && items.length >= max;
   const status = useRef<HTMLParagraphElement>(null);
@@ -392,6 +433,42 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     );
   };
 
+  /**
+   * Pictures at the end of the list. Those with words to write open, at the first one's.
+   * A `late` one leaves focus alone: the editor has gone on to something else.
+   */
+  const addPictures = (paths: readonly string[], late: boolean) => {
+    const added = paths.slice(0, max === undefined ? undefined : max - items.length);
+    if (!item || disabled || added.length === 0) return;
+    const newIds = added.map(() => newItemId());
+    const picture = lead ?? item;
+    const at: ValuePath = [...path, items.length, ...(lead ? [keyOf(lead)] : [])];
+    const described = picture.children?.some((child) => keyOf(child) === 'alt') === true;
+    // A plain image() has no alt text of its own, so its item's first words come next.
+    const words = lead && item.children?.find((c) => !c.hidden && c.kind === 'string' && !own(c));
+    setKept([...ids, ...newIds]);
+    if (described || lead) setOpen((now) => new Set([...now, ...newIds]));
+    update([
+      ...items,
+      ...added.map((file): DataValue => {
+        const value = pictureValue(picture, file, editor.entryPath);
+        if (!lead) return value;
+        const fresh = emptyItem(item);
+        return { ...(isPlainObject(fresh) ? fresh : {}), [keyOf(lead)]: value };
+      }),
+    ]);
+    announce(`Added ${formatCount(added.length, several.one, several.many)}.`);
+    if (late) return;
+    // Once the dialog has gone: until then, the page beneath it can't take focus.
+    focusWhenShown(
+      described
+        ? `${fieldId(at, editor.idPrefix)}-alt`
+        : words
+          ? fieldId([...path, items.length, keyOf(words)], editor.idPrefix)
+          : `${id}-row-${newIds[0] ?? ''}`,
+    );
+  };
+
   // Only the list a row is dragged from takes the drop. Until then every list stands aside,
   // so the lists inside its open rows let the drag through, and no row lands in another list.
   const [dragged, setDragged] = useState<string | null>(null);
@@ -481,6 +558,7 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
       act(index)(action);
     },
     toggle,
+    addPictures,
     menu: setMenuFor,
     dragStart: setDragged,
     dragEnd: () => {
@@ -492,8 +570,16 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
   useLayoutEffect(() => {
     actions.current = now;
   });
+  // An upload can end after the entry has gone from the screen.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const addLabel = `Add ${names.one}`;
+  const addLabel = `Add ${pictures ? several.many : names.one}`;
   const allOpen = items.length > 0 && ids.every((itemId) => open.has(itemId));
   return (
     <div className="relative flex flex-col gap-3">
@@ -557,7 +643,7 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
                 detail={detail}
                 problems={countUnder(editor.issues, at)}
                 notes={countUnder(editor.notes, at)}
-                image={isImageItem(item) ? imageSource(entry) : null}
+                image={pictureOf(entry)}
                 isExpanded={open.has(itemId)}
                 entryPath={editor.entryPath}
               />
@@ -594,7 +680,8 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
             icon="add"
             isDisabled={disabled || full}
             onPress={() => {
-              insertAt(items.length, kinds?.[0]);
+              if (pictures) setPicking(true);
+              else insertAt(items.length, kinds?.[0]);
             }}
           >
             {addLabel}
@@ -607,6 +694,25 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
         )}
       </div>
       <p ref={status} role="status" className="sr-only" />
+      {pictures && (
+        <PicturesPicker
+          isOpen={picking}
+          onOpenChange={setPicking}
+          names={several}
+          // "Upload tiles" would say the wrong thing: a tile is more than its picture.
+          uploadLabel={`Upload ${lead ? 'images' : several.many}`}
+          room={max === undefined ? Infinity : max - items.length}
+          folder={uploadFolder(
+            resolveMediaPath(pictureOf(items.at(-1) ?? null) ?? '', editor.entryPath),
+            manifest.site.srcDir,
+            editor.collection.name,
+          )}
+          onAdd={(paths, late = false) => {
+            // Through the ref: an upload that ends as the dialog closes must add to the list as it is then.
+            if (mounted.current) actions.current.addPictures(paths, late);
+          }}
+        />
+      )}
       <Dialog
         title={pending ? `Change ${pending.from} to ${pending.to.label}?` : ''}
         role="alertdialog"
@@ -654,6 +760,7 @@ type ListActions = {
   move: (from: number, to: number) => void;
   act: (index: number, action: string) => void;
   toggle: (itemId: string, expanded: boolean) => void;
+  addPictures: (paths: readonly string[], late: boolean) => void;
   /** Opens an item's menu, or closes the open one. */
   menu: (itemId: string | null) => void;
   dragStart: (itemId: string) => void;
