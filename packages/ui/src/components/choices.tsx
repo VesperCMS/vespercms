@@ -131,7 +131,12 @@ export type ComboboxProps = ChoiceProps & {
   value: string | null;
   onChange: (value: string | null) => void;
   placeholder?: string;
+  /** Offers to add what was typed, as the list's last row, unless an option has that name already. */
+  onCreate?: (text: string) => void;
 };
+
+/** The row that adds what was typed: no option's value starts with a control character. */
+const CREATE = '\u0000create';
 
 /**
  * Search plus single selection (references, icons). Filters as the person
@@ -147,17 +152,28 @@ export function Combobox({
   onChange,
   placeholder,
   className,
+  onCreate,
   ...props
 }: ComboboxProps) {
   const chosen = options.find((option) => option.value === value)?.prefix;
+  const [typed, setTyped] = useState('');
+  const text = typed.trim();
+  const same = (name: string) => name.toLocaleLowerCase() === text.toLocaleLowerCase();
+  const creates = onCreate !== undefined && text !== '' && !options.some((o) => same(o.label));
+  const items = useMemo<Option[]>(
+    () => (creates ? [...options, { value: CREATE, label: text }] : options),
+    [creates, options, text],
+  );
   return (
     <RACComboBox
       {...props}
-      defaultItems={options}
+      defaultItems={items}
       value={value}
       onChange={(key) => {
-        onChange(key === null ? null : String(key));
+        if (key === CREATE) onCreate?.(text);
+        else onChange(key === null ? null : String(key));
       }}
+      {...(onCreate ? { onInputChange: setTyped } : {})}
       menuTrigger="focus"
       // `isRequired` is said with aria-required only: the browser's own check
       // would mark the field invalid on blur, before the schema has a say.
@@ -191,17 +207,30 @@ export function Combobox({
       <FieldHelp description={description} errorMessage={errorMessage} />
       <Popover className={popover}>
         <ListBox className="max-h-72 overflow-auto outline-none">
-          {(option: Option) => (
-            <ListBoxItem id={option.value} textValue={option.label} className={listBoxItem}>
-              {option.prefix && (
-                <span aria-hidden="true" className="flex shrink-0">
-                  {option.prefix}
-                </span>
-              )}
-              {option.label}
-              <Tick />
-            </ListBoxItem>
-          )}
+          {(option: Option) =>
+            option.value === CREATE ? (
+              // Its text is what was typed, so the list's own filter always keeps it.
+              <ListBoxItem
+                id={CREATE}
+                textValue={option.label}
+                aria-label={`Add “${option.label}”`}
+                className={listBoxItem}
+              >
+                <Icon name="add" size={18} className="shrink-0 text-content-muted" />
+                <span className="min-w-0 truncate">Add “{option.label}”</span>
+              </ListBoxItem>
+            ) : (
+              <ListBoxItem id={option.value} textValue={option.label} className={listBoxItem}>
+                {option.prefix && (
+                  <span aria-hidden="true" className="flex shrink-0">
+                    {option.prefix}
+                  </span>
+                )}
+                {option.label}
+                <Tick />
+              </ListBoxItem>
+            )
+          }
         </ListBox>
       </Popover>
     </RACComboBox>

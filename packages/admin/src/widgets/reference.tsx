@@ -1,10 +1,16 @@
-import { isPlainObject, type DataValue, type EntrySummary, type FieldModel } from '@vespercms/core';
-import { Button, Combobox, type Option } from '@vespercms/ui';
-import { useMemo, useRef } from 'react';
+import type { DataValue, EntrySummary, FieldModel } from '@vespercms/core';
+import { Button, Combobox, IconButton, Tooltip, type Option } from '@vespercms/ui';
+import { useEffect, useMemo, useRef } from 'react';
 import { useStudio } from '../app/context.tsx';
+import { onEntriesChanged } from '../app/entries-changed.ts';
 import { useLoad } from '../app/load.ts';
+import { mayCreateIn } from '../cloud/access.ts';
 import { useEditor } from '../editor/context.tsx';
+import { useFormPlace } from '../linked/place.ts';
+import { openLinked } from '../linked/store.ts';
+import { referenceId, withId } from './reference-id.ts';
 import type { WidgetProps } from '../types.ts';
+import type { ValuePath } from '../editor/values.ts';
 
 /*
  * References (spec §6.2): pick entries of another collection by title. The
@@ -12,27 +18,20 @@ import type { WidgetProps } from '../types.ts';
  * `{ collection, id }` object keeps that shape.
  */
 
-/** The ID a stored reference points at. */
-export function referenceId(value: DataValue): string | undefined {
-  if (typeof value === 'string') return value;
-  if (isPlainObject(value)) {
-    const id = value.id ?? value.slug;
-    if (typeof id === 'string') return id;
-  }
-  return undefined;
-}
-
-/** A new reference in the same shape as the old one. */
-function withId(previous: DataValue, id: string): DataValue {
-  return isPlainObject(previous) ? { ...previous, id } : id;
-}
+/** Where the field is in its entry, which the registry gives every built-in widget. */
+type Placed = { path: ValuePath };
 
 function useEntryOptions(collection: string | undefined) {
   const { api, collection: find } = useStudio();
   const editor = useEditor();
-  const [load] = useLoad<EntrySummary[]>(
+  const [load, reload] = useLoad<EntrySummary[]>(
     () => (collection ? api.listEntries(collection) : Promise.resolve([])),
     collection ?? '',
+  );
+  // An item added or renamed in a pane beside this form shows here once it's saved.
+  useEffect(
+    () => (collection ? onEntriesChanged(collection, reload) : undefined),
+    [collection, reload],
   );
   const entries = useMemo(() => (load.state === 'ready' ? load.value : []), [load]);
   const options = useMemo(() => {
@@ -60,6 +59,55 @@ function targetOf(field: FieldModel): string | undefined {
   return field.reference?.collection ?? field.children?.[0]?.reference?.collection;
 }
 
+/**
+ * Opening the other collection's items beside this form: the one picked, or a
+ * new one, which goes into the field once it's saved. A block's settings are
+ * a dialog over the form, so nothing opens from there.
+ */
+function useItems(field: FieldModel, id: string, path: ValuePath, many: boolean) {
+  const { collection: find, cloud } = useStudio();
+  const editor = useEditor();
+  const { depth } = useFormPlace();
+  const target = targetOf(field);
+  const collection = target ? find(target) : undefined;
+  if (!collection || editor.idPrefix) return { open: undefined, add: undefined };
+  return {
+    open: (entry: string, from = id) => {
+      openLinked(depth, { collection: collection.name, id: entry, from });
+    },
+    add:
+      collection.editable && !collection.presentation.singleton && mayCreateIn(cloud, collection)
+        ? (name?: string) => {
+            openLinked(depth, {
+              collection: collection.name,
+              id: null,
+              into: { path, many },
+              from: id,
+              ...(name ? { name } : {}),
+            });
+          }
+        : undefined,
+  };
+}
+
+/** The plus beside the field: a new item of the other collection. */
+function AddButton({
+  label,
+  field,
+  onAdd,
+}: {
+  label: string;
+  field: FieldModel;
+  onAdd: () => void;
+}) {
+  const name = `Add to ${label} for ${field.label}`;
+  return (
+    <Tooltip text={`Add to ${label}`}>
+      <IconButton icon="add" label={name} onPress={onAdd} />
+    </Tooltip>
+  );
+}
+
 /** One reference: a searchable list of the other collection's entries. */
 export function ReferenceWidget({
   value,
@@ -69,27 +117,55 @@ export function ReferenceWidget({
   describedBy,
   invalid,
   disabled,
-}: WidgetProps<DataValue>) {
+  path,
+}: WidgetProps<DataValue> & Placed) {
   const { options, load, label } = useEntryOptions(targetOf(field));
+  const items = useItems(field, id, path, false);
   const current = referenceId(value);
   const all =
     current && !options.some((o) => o.value === current)
       ? [...options, { value: current, label: labelFor(options, current) }]
       : options;
+  const exists = current !== undefined && options.some((o) => o.value === current);
+  const { open, add } = items;
   return (
-    <Combobox
-      id={id}
-      aria-labelledby={`${id}-label`}
-      aria-describedby={describedBy}
-      options={all}
-      value={current ?? null}
-      onChange={(next) => {
-        onChange(next === null ? undefined : withId(value, next));
-      }}
-      placeholder={load.state === 'loading' ? 'Loading…' : `Search ${label.toLowerCase()}`}
-      isInvalid={invalid}
-      isDisabled={disabled}
-    />
+    <div className="flex items-start gap-2">
+      <Combobox
+        id={id}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={describedBy}
+        options={all}
+        value={current ?? null}
+        onChange={(next) => {
+          onChange(next === null ? undefined : withId(value, next));
+        }}
+        placeholder={load.state === 'loading' ? 'Loading…' : `Search ${label.toLowerCase()}`}
+        isInvalid={invalid}
+        isDisabled={disabled}
+        className="min-w-0 flex-1"
+        {...(add && !disabled ? { onCreate: add } : {})}
+      />
+      {open && exists && (
+        <Button
+          variant="quiet"
+          aria-label={`Open ${labelFor(options, current)}`}
+          onPress={() => {
+            open(current);
+          }}
+        >
+          Open
+        </Button>
+      )}
+      {add && !disabled && (
+        <AddButton
+          label={label}
+          field={field}
+          onAdd={() => {
+            add();
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -106,8 +182,10 @@ export function ReferencesWidget({
   describedBy,
   invalid,
   disabled,
-}: WidgetProps<DataValue[]>) {
+  path,
+}: WidgetProps<DataValue[]> & Placed) {
   const { options, load, label } = useEntryOptions(targetOf(field));
+  const { open, add } = useItems(field, id, path, true);
   const items: DataValue[] = Array.isArray(value) ? value : [];
   const ids = items.map(referenceId);
   const status = useRef<HTMLParagraphElement>(null);
@@ -138,6 +216,17 @@ export function ReferencesWidget({
                 className="flex flex-wrap items-center gap-2 py-2"
               >
                 <span className="min-w-0 flex-1">{name}</span>
+                {open && options.some((o) => o.value === referenceId(item)) && (
+                  <Button
+                    variant="quiet"
+                    onPress={() => {
+                      open(referenceId(item) ?? '');
+                    }}
+                    aria-label={`Open ${name}`}
+                  >
+                    Open
+                  </Button>
+                )}
                 <Button
                   variant="quiet"
                   isDisabled={disabled || index === 0}
@@ -175,21 +264,34 @@ export function ReferencesWidget({
           })}
         </ol>
       )}
-      <Combobox
-        id={id}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={describedBy}
-        options={available}
-        value={null}
-        onChange={(next) => {
-          if (next === null) return;
-          update([...items, next]);
-          announce(`Added ${labelFor(options, next)}.`);
-        }}
-        placeholder={load.state === 'loading' ? 'Loading…' : `Add from ${label.toLowerCase()}`}
-        isInvalid={invalid}
-        isDisabled={disabled}
-      />
+      <div className="flex items-start gap-2">
+        <Combobox
+          id={id}
+          aria-labelledby={`${id}-label`}
+          aria-describedby={describedBy}
+          options={available}
+          value={null}
+          onChange={(next) => {
+            if (next === null) return;
+            update([...items, next]);
+            announce(`Added ${labelFor(options, next)}.`);
+          }}
+          placeholder={load.state === 'loading' ? 'Loading…' : `Add from ${label.toLowerCase()}`}
+          isInvalid={invalid}
+          isDisabled={disabled}
+          className="min-w-0 flex-1"
+          {...(add && !disabled ? { onCreate: add } : {})}
+        />
+        {add && !disabled && (
+          <AddButton
+            label={label}
+            field={field}
+            onAdd={() => {
+              add();
+            }}
+          />
+        )}
+      </div>
       <p ref={status} role="status" className="sr-only" />
     </div>
   );

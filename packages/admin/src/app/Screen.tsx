@@ -29,6 +29,7 @@ import { collectionIcon } from './collection-icon.ts';
 import { hrefFor, navigate, parseRoute } from './router.ts';
 import { usePane } from './pane-context.ts';
 import { UserMenu } from './UserMenu.tsx';
+import { useFormPlace } from '../linked/place.ts';
 
 export type ScreenProps = {
   /** The screen's one `h1`, and the start of the page title. */
@@ -66,6 +67,7 @@ export function Screen({
   children,
 }: ScreenProps) {
   const pane = usePane();
+  const { covered } = useFormPlace();
   const heading = useRef<HTMLHeadingElement>(null);
   useLeadHeading(title, heading);
   const [header, headerHeight] = useMeasure('height', 56);
@@ -96,7 +98,8 @@ export function Screen({
       {/* The editor's bar has its own way back, so on a narrow screen it needs the room. */}
       <StudioHeader bar={bar ?? <DefaultBar />} headerRef={header} homeLink={bar === undefined} />
       <main
-        id="main"
+        // A form out of sight behind another leaves the id to the one that shows.
+        {...(covered ? {} : { id: 'main' })}
         tabIndex={-1}
         className={cx('mx-auto max-w-6xl px-4 pb-16 outline-none', hideTitle ? 'pt-8' : 'pt-12')}
       >
@@ -130,7 +133,8 @@ export function useLeadHeading(title: string, heading: RefObject<HTMLElement | n
   const { siteName } = useStudio();
   const navigation = useContext(NavigationContext);
   const pane = usePane();
-  const leads = !pane || pane.focusTarget;
+  const { covered } = useFormPlace();
+  const leads = !covered && (!pane || pane.focusTarget);
 
   useEffect(() => {
     if (leads) document.title = `${title} · ${siteName}`;
@@ -263,6 +267,14 @@ export function PaneFrame({
             {title}
           </Heading>
           {actions}
+          {pane?.onClose && (
+            <IconButton
+              icon="close"
+              label={`Close ${title}`}
+              onPress={pane.onClose}
+              className="-mr-2"
+            />
+          )}
           {pane?.onCollapse && (
             <Tooltip text={`Collapse ${title}`}>
               <IconButton

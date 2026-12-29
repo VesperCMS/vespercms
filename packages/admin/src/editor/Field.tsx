@@ -5,7 +5,7 @@ import { useStudio } from '../app/context.tsx';
 import type { WidgetProps } from '../types.ts';
 import { builtinWidget } from '../widgets/registry.ts';
 import { FieldNotes } from '../a11y/FieldNotes.tsx';
-import { useEditor, useEntryValues } from './context.tsx';
+import { idScope, useEditor, useEntryValues } from './context.tsx';
 import { fieldId, getIn, pathKey, type ValuePath } from './values.ts';
 import { widgetDates } from './widget-dates.ts';
 
@@ -121,7 +121,7 @@ const FieldBody = memo(function FieldBody({
 }: FieldBodyProps) {
   const editor = useEditor();
   const { widgets, widgetContent } = useStudio();
-  const id = fieldId(path, editor.idPrefix);
+  const id = fieldId(path, idScope(editor));
   const Custom = field.widget ? widgets[field.widget] : undefined;
   const builtin = builtinWidget(field);
   // Notes about a child the widget draws its own control for (an image's alt
