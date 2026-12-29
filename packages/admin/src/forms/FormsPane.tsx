@@ -12,7 +12,7 @@ import { usePane } from '../app/pane-context.ts';
 import { useDrafts } from '../cloud/editor.tsx';
 import { StateWords, isNewInDraft, type EntryState } from '../screens/status.tsx';
 import { FORMS, buildsForms } from './access.ts';
-import { countWords, useSubmissions } from './inbox.ts';
+import { countWords, useSubmissions } from './inbox-list.ts';
 
 /*
  * The site's forms (DECISIONS.md, "The Forms screen"): the ones made here
