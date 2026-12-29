@@ -1,5 +1,29 @@
 # @vespercms/admin
 
+## 0.1.0-next.7
+
+### Minor Changes
+
+- 1981695: Site admins can make forms in the studio. The new Forms screen lists the site's forms and builds one by its questions, with a preview beside it; each is saved as a file, `src/forms/<name>.yaml`, and drawn by `<Form>` like a form in `src/forms.config.ts`.
+- 271b244: What people send with a form is read and handled in the studio: each form has a Submissions tab, and someone given only a site's forms can sign in to the studio and see just those.
+
+### Patch Changes
+
+- c7740e8: A relation field can open its items beside the entry: a plus button, or "Add “Jane Smith”" as a new name is typed, opens the new item's whole form in a pane of its own, and Open shows the one already picked. Publishing an entry that uses items still in draft offers to publish them together.
+  
+  Zooming in, or narrowing the window, no longer loses keyboard focus in the studio.
+- 2ef2d70: Lists of more than 60 entries draw only the rows in view, so opening, searching and coming back to a long list is quicker. A list you come back to is where you left it.
+- 69455f2: The Insert menu, and every other menu and list, scrolls when the window has little room, instead of covering its button and choosing an item as the mouse was let go.
+- 8336cf8: The editor's status has no dot any more: its words pulse while a save or publish runs.
+- edc27a7: Two people can edit one entry without losing each other's work. Edits to different fields are both kept, and where both changed the same field, the studio asks which to keep. Reloading after a conflict no longer saves the older copy over the newer one.
+- f1a471f: The hosted studio shows who else is here: under an entry in the lists, beside Preview in the open entry, and on the field they're in. Their changes appear in your form as they're saved, without a reload.
+- Updated dependencies [1981695]
+- Updated dependencies [a5ffcb4]
+- Updated dependencies [271b244]
+- Updated dependencies [edc27a7]
+- Updated dependencies [f1a471f]
+  - @vespercms/core@0.1.0-next.7
+
 ## 0.1.0-next.6
 
 ### Minor Changes

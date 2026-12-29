@@ -68,7 +68,8 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
   - [ ] Retire `templates/oauth-relay` and `githubSettings` once no site uses them.
 - [x] Release `0.1.0-next.4`, the first with the hosted studio (2026-12-27).
 - [ ] Release `0.1.0-next.5`, with pictures shown in body text (#23), and put every site on it with a Netlify preview (Jeremy, 2026-12-27): wcpl.net, washcofair.com, thosegeeks.com, xcdllc.com and willowtreepartners.com.
-- [ ] Release `0.1.0-next.6`, with several photos added at once (#25), long lists that open faster (#26) and the hosted preview's trial (#27), and put the wcpl.net demo on it (Jeremy, 2026-12-29).
+- [x] Release `0.1.0-next.6`, with several photos added at once (#25), long lists that open faster (#26) and the hosted preview's trial (#27), and put the wcpl.net demo on it (Jeremy, 2026-12-29).
+- [ ] Release `0.1.0-next.7`, with the form builder, submissions in the studio, two people editing one entry, and menus that never cover their button, and put the sites already on Vesper on it (Jeremy, 2026-12-29).
 - [ ] Client sites on it, ahead of step 3 (Jeremy, 2026-12-27): xcdllc.com, then willowtreepartners.com, both Astro 7 with Keystatic. Copies of both built with no schema change and the same HTML.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
 - [ ] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`.

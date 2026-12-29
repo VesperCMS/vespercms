@@ -1,5 +1,18 @@
 # @vespercms/core
 
+## 0.1.0-next.7
+
+### Minor Changes
+
+- 1981695: Site admins can make forms in the studio. The new Forms screen lists the site's forms and builds one by its questions, with a preview beside it; each is saved as a file, `src/forms/<name>.yaml`, and drawn by `<Form>` like a form in `src/forms.config.ts`.
+- 271b244: What people send with a form is read and handled in the studio: each form has a Submissions tab, and someone given only a site's forms can sign in to the studio and see just those.
+
+### Patch Changes
+
+- a5ffcb4: Editors can put a form on a page. `form()` from `vespercms/markdoc` adds a `{% form %}` tag, and Form to the studio's Insert menu; `fields.form()` is a field that chooses one of the site's forms, for page sections and MDX components.
+- edc27a7: Two people can edit one entry without losing each other's work. Edits to different fields are both kept, and where both changed the same field, the studio asks which to keep. Reloading after a conflict no longer saves the older copy over the newer one.
+- f1a471f: The hosted studio shows who else is here: under an entry in the lists, beside Preview in the open entry, and on the field they're in. Their changes appear in your form as they're saved, without a reload.
+
 ## 0.1.0-next.6
 
 ### Minor Changes
