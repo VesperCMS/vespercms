@@ -115,7 +115,9 @@ function nodeOf(
   if (!tag || !kind) return sourceNode(text, block, path);
 
   const containerType = context.containers.typeOf(kind);
-  if (containerType && tag.children && tag.closeStart !== undefined) {
+  // An empty tag that takes no text is a card: its frame would have nothing it could hold.
+  const fits = (tag.children?.length ?? 0) > 0 || context.containers.allows(kind, 'paragraph');
+  if (containerType && fits && tag.children && tag.closeStart !== undefined) {
     const children = nodesOf(text, tag.children, path, tag.indent ?? '', context, (type) =>
       context.containers.allows(kind, type),
     );

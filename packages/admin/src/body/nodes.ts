@@ -206,6 +206,12 @@ export type ContainerTypes = {
   kindOf: (type: string) => BlockKind | undefined;
   /** Whether a node of `type` may sit directly inside a container of `kind`. */
   allows: (kind: BlockKind, type: string) => boolean;
+  /**
+   * The kind that a container taking other tags, and no text, is made of:
+   * Columns of Column, Accordion of Accordion item. Markdoc's `children` says
+   * only "tag", so it's found by name; undefined when no name fits.
+   */
+  partOf: (kind: BlockKind) => BlockKind | undefined;
 };
 
 /**
@@ -239,6 +245,19 @@ export function containerTypes(catalog: Catalog): ContainerTypes {
       if (set === undefined || set === null) return true;
       if (set.has(type)) return true;
       return set.has('vesperTag') && (type === 'vesperCard' || byType.has(type));
+    },
+    partOf: (kind) => {
+      const set = allowed.get(kind.key);
+      if (!set || set.has('paragraph') || !set.has('vesperTag')) return undefined;
+      const kinds = [...catalog.kinds.values()].filter((k) => k.block && k.syntax === kind.syntax);
+      const one = kind.name.replace(/s$/, '');
+      return (
+        kinds.find((k) => one !== kind.name && k.name === one) ??
+        // accordion-item, accordion_item, accordionItem
+        kinds.find(
+          (k) => k.name.startsWith(one) && /^(?:[-_]|[A-Z])/.test(k.name.slice(one.length)),
+        )
+      );
     },
   };
 }

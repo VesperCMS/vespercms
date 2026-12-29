@@ -326,8 +326,15 @@ export function Menu({
     if (shown || id === null) return;
     chosen.current = null;
     anchor.current?.querySelector<HTMLElement>('button')?.focus();
-    if (choiceIds.has(id)) choice?.onClosed?.();
-    else onAction(id);
+    // Reported as an event handler's error would be. Thrown from an effect,
+    // it made React take the whole page down (DECISIONS.md, "One failure
+    // never blanks the studio").
+    try {
+      if (choiceIds.has(id)) choice?.onClosed?.();
+      else onAction(id);
+    } catch (error) {
+      reportError(error);
+    }
   });
   const groups: MenuGroup[] = choice
     ? [{ id: 'choice', choice }, ...(items.length > 0 ? [{ id: 'items' as const, items }] : [])]
