@@ -61,8 +61,13 @@ export {
   wantsJson,
 } from './answer.ts';
 export {
+  FORM_FEATURES,
   QUESTION_KINDS,
+  activeCheck,
   canBeRequired,
+  checkMessage,
+  checkWords,
+  checksOf,
   formFileData,
   formFileIssues,
   formOfFile,
@@ -75,5 +80,7 @@ export {
   readFormFile,
   type FormFile,
   type FormQuestion,
+  type QuestionCheck,
+  type QuestionCondition,
   type QuestionKind,
 } from './file.ts';

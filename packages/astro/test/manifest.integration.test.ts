@@ -185,6 +185,7 @@ describe('playground manifest (Phase 1: every collection produces a correct mani
     expect(markdoc?.tags[3]?.fields[0]?.constraints).toEqual({
       options: [
         { value: 'contact', label: 'Contact us' },
+        { value: 'borrow', label: 'Borrow from another library' },
         { value: 'room-booking', label: 'Book a study room' },
       ],
     });

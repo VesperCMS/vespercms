@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { buildManifest, type FormManifest } from '@vespercms/core';
-import { formHtml } from '@vespercms/core/forms';
+import { formHtml, formOfFile } from '@vespercms/core/forms';
 import { build, type Rolldown } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'astro/zod';
@@ -56,8 +56,8 @@ async function contactForm(): Promise<FormManifest> {
   return manifest.forms[0] as FormManifest;
 }
 
-async function page(endpoint = 'https://api.example/forms/site_1') {
-  const form = await contactForm();
+async function page(endpoint = 'https://api.example/forms/site_1', asked?: FormManifest) {
+  const form = asked ?? (await contactForm());
   document.body.innerHTML = formHtml(form, {
     action: `${endpoint}/contact`,
     page: '/contact/',
@@ -165,5 +165,64 @@ describe('mountForms', () => {
       expect(document.body.textContent).toContain('This form isn’t taking submissions right now.');
     });
     expect(paused.isConnected).toBe(false);
+  });
+
+  it('shows a question as the answer before it is given, asks for it only then, and posts nothing hidden', async () => {
+    const fetch = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(new Response(JSON.stringify({ ok: true }))),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const loan = formOfFile('contact', {
+      title: 'Loan',
+      questions: [
+        { name: 'type', label: 'Type', kind: 'radio', choices: ['Book', 'Article'] },
+        {
+          name: 'title',
+          label: 'Title',
+          kind: 'text',
+          required: true,
+          showWhen: { question: 'type', equals: ['Book'] },
+        },
+        {
+          name: 'author',
+          label: 'Author',
+          kind: 'text',
+          showWhen: { question: 'title', answered: true },
+        },
+      ],
+    });
+    const form = await page('https://api.example/forms/site_3', loan);
+    const shown = () =>
+      ['title', 'author'].filter(
+        (name) => !input(`vesper-form-contact-${name}`).closest('[hidden]'),
+      );
+    const choose = (index: number) => {
+      const radio = input(`vesper-form-contact-type-${String(index)}`);
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    expect(shown()).toEqual([]);
+    choose(0);
+    expect(shown()).toEqual(['title']);
+    submit(form);
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-vesper-form-summary] a')?.textContent).toBe(
+        'Title: This is required.',
+      );
+    });
+    const title = input('vesper-form-contact-title');
+    title.value = 'Beloved';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(shown()).toEqual(['title', 'author']);
+    choose(1);
+    expect(shown()).toEqual([]);
+    submit(form);
+    await vi.waitFor(() => {
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true);
+    });
+    const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
+    const body = post?.[1]?.body as URLSearchParams;
+    expect(body.get('type')).toBe('Article');
+    expect(body.has('title')).toBe(false);
   });
 });

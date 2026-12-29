@@ -57,6 +57,12 @@ export type Manifest = {
      * makes none.
      */
     formsFolder?: string;
+    /**
+     * What this site's Vesper reads in a form's file beyond the plain
+     * questions, so the studio, which can be newer than the site, offers
+     * nothing the site would leave out. Absent before conditions and checks.
+     */
+    formFeatures?: FormFeature[];
   };
   collections: CollectionManifest[];
   forms: FormManifest[];
@@ -178,3 +184,6 @@ export type FormManifest = {
   /** Made in the studio, and kept in its own file in `site.formsFolder`. Absent for a form in the site's code. */
   fromFile?: true;
 };
+
+/** `conditions`: questions shown by an earlier answer. `checks`: rules on an answer, such as its length. */
+export type FormFeature = 'conditions' | 'checks';

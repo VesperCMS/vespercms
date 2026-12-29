@@ -1,5 +1,5 @@
 import type { DataObject, DataValue } from '../files/equal.ts';
-import type { FieldModel } from '../field-model.ts';
+import { conditionMet, type FieldModel } from '../field-model.ts';
 import type { FormManifest } from '../manifest/types.ts';
 import { fieldModelIssues } from '../studio/field-checks.ts';
 import {
@@ -32,6 +32,8 @@ export type ReadSubmission = {
   values: DataObject;
   /** One per field at most, in the form's order. */
   issues: FormIssue[];
+  /** The questions not asked, given these answers: whatever was posted for one is dropped. */
+  hidden: string[];
   /** Something was typed into the honeypot. */
   honeypot: boolean;
   /** `_vesper_page`, as posted. */
@@ -48,7 +50,28 @@ const DATETIME = /^(\d{4}-\d{2}-\d{2})T(([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?)$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
-export function readSubmission(form: FormManifest, input: SubmissionInput): ReadSubmission {
+/** What `readSubmission` reads with. */
+type Reading = {
+  all: (name: string) => string[];
+  issues: FormIssue[];
+  hidden: string[];
+  /** The earliest and latest day it can be for the person answering. */
+  today: { first: string; last: string };
+};
+
+const dayAt = (time: number): string => new Date(time).toISOString().slice(0, 10);
+const HOUR = 3_600_000;
+
+/**
+ * `today` is the person's own day, which only their browser knows. Without
+ * it, any day it could be somewhere on Earth counts as today: a date the
+ * browser took is never refused for the clock of the machine that checks it.
+ */
+export function readSubmission(
+  form: FormManifest,
+  input: SubmissionInput,
+  options: { today?: string } = {},
+): ReadSubmission {
   const all = (name: string): string[] => {
     if (input instanceof URLSearchParams) return input.getAll(name);
     const value = (input as Record<string, string | readonly string[] | undefined>)[name];
@@ -57,41 +80,109 @@ export function readSubmission(form: FormManifest, input: SubmissionInput): Read
   };
   const first = (name: string): string | undefined => all(name)[0];
 
-  const issues: FormIssue[] = [];
-  const values = readFields(form.fields ?? [], all, issues);
-  for (const issue of fieldModelIssues(form.fields, values)) {
-    const name = issue.path.filter((part): part is string => typeof part === 'string').join('.');
-    issues.push({ field: name, message: issue.message });
-  }
+  const now = Date.now();
+  const reading: Reading = {
+    all,
+    issues: [],
+    hidden: [],
+    today: options.today
+      ? { first: options.today, last: options.today }
+      : { first: dayAt(now - 12 * HOUR), last: dayAt(now + 14 * HOUR) },
+  };
+  const values = readFields(form.fields ?? [], reading);
   return {
     values,
-    issues: inFormOrder(form, issues),
+    issues: inFormOrder(form, reading.issues),
+    hidden: reading.hidden,
     honeypot: (first(HONEYPOT_FIELD) ?? '').trim() !== '',
     page: first(PAGE_FIELD) ?? null,
     manifest: first(MANIFEST_FIELD) ?? null,
   };
 }
 
-function readFields(
-  fields: readonly FieldModel[],
-  all: (name: string) => string[],
-  issues: FormIssue[],
-): DataObject {
+type Answer = { value: DataValue | undefined; issues: FormIssue[]; hidden: string[] };
+
+/** The fields of the form, or of one group: a condition names a field beside its own. */
+function readFields(fields: readonly FieldModel[], reading: Reading): DataObject {
+  const keyOf = (field: FieldModel) => field.path.at(-1) ?? '';
+  const answers = new Map(fields.map((field) => [keyOf(field), readField(field, reading)]));
+  const shown = new Map<FieldModel, boolean>();
+  const shows = (field: FieldModel): boolean => {
+    const known = shown.get(field);
+    if (known !== undefined) return known;
+    const condition = field.showWhen;
+    if (!condition) return true;
+    // Two fields that wait for each other never show.
+    shown.set(field, false);
+    const sibling = fields.find((one) => keyOf(one) === condition.field);
+    const answer = answers.get(condition.field);
+    // An answer that isn't right yet shows nothing: more questions would follow a mistake.
+    const met =
+      sibling !== undefined &&
+      shows(sibling) &&
+      answer?.issues.length === 0 &&
+      conditionMet(condition, answer.value);
+    shown.set(field, met);
+    return met;
+  };
+
   const values: DataObject = {};
   for (const field of fields) {
-    const key = field.path.at(-1);
-    const control = formControl(field);
-    if (key === undefined || control === null || field.hidden) continue;
-    if (control === 'group') {
-      const group = readFields(field.children ?? [], all, issues);
-      // An optional group left empty is left out, so its own required fields don't count.
-      if (field.required || Object.keys(group).length > 0) values[key] = group;
+    const answer = answers.get(keyOf(field));
+    if (!answer) continue;
+    if (!shows(field)) {
+      reading.hidden.push(fieldName(field));
       continue;
     }
-    const value = readValue(field, control, all(fieldName(field)), issues);
-    if (value !== undefined) values[key] = value;
+    reading.issues.push(...answer.issues);
+    reading.hidden.push(...answer.hidden);
+    if (answer.value !== undefined) values[keyOf(field)] = answer.value;
   }
   return values;
+}
+
+/** One field's answer and what's wrong with it, whether or not the field shows. */
+function readField(field: FieldModel, reading: Reading): Answer {
+  const control = formControl(field);
+  const inside: Reading = { ...reading, issues: [], hidden: [] };
+  if (control === 'group') {
+    const group = readFields(field.children ?? [], inside);
+    // An optional group left empty is left out, so its own required fields don't count.
+    const kept = field.required || Object.keys(group).length > 0;
+    return {
+      value: kept ? group : undefined,
+      issues: kept ? inside.issues : [],
+      hidden: inside.hidden,
+    };
+  }
+  const value =
+    control === null || field.hidden
+      ? undefined
+      : readValue(field, control, reading.all(fieldName(field)), inside.issues);
+  // Choices nobody had to make: the fewest counts once there's one.
+  const none = Array.isArray(value) && value.length === 0 && !answerRequired(field);
+  if (!none) {
+    const said = field.constraints?.message;
+    for (const { message } of fieldModelIssues([field], {
+      [field.path.at(-1) ?? '']: value ?? undefined,
+    })) {
+      const answered = value !== undefined && !(Array.isArray(value) && value.length === 0);
+      inside.issues.push({
+        field: fieldName(field),
+        message: answered && said !== undefined ? said : message,
+      });
+    }
+  }
+  const dates = field.constraints?.dates;
+  if (dates && typeof value === 'string' && inside.issues.length === 0) {
+    const { first, last } = reading.today;
+    if (dates === 'future' ? value < first : value > last)
+      inside.issues.push({
+        field: fieldName(field),
+        message: field.constraints?.message ?? 'Choose another date.',
+      });
+  }
+  return { value, issues: inside.issues, hidden: [] };
 }
 
 function readValue(

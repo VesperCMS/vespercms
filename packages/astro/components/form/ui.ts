@@ -9,6 +9,7 @@ import {
   type FormConfigResponse,
   type FormIssue,
   type FormStrings,
+  type ReadSubmission,
 } from '@vespercms/core/forms';
 
 /*
@@ -43,6 +44,28 @@ function mount(wrapper: HTMLElement): void {
   const shown = new Map<string, string>();
   let busy = false;
   form.noValidate = true;
+  const conditional = JSON.stringify(definition.fields ?? []).includes('"showWhen"');
+  if (conditional) {
+    // Shown only when they apply, these questions need no words about when they do.
+    for (const words of form.querySelectorAll('.vesper-form-when')) {
+      const by = `[aria-describedby~="${words.id}"]`;
+      for (const one of form.querySelectorAll(by)) {
+        const rest = (one.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .filter((id) => id !== words.id);
+        if (rest.length > 0) one.setAttribute('aria-describedby', rest.join(' '));
+        else one.removeAttribute('aria-describedby');
+      }
+      words.remove();
+    }
+    for (const one of form.querySelectorAll('[data-vesper-required]'))
+      one.setAttribute('required', '');
+    apply(read().hidden);
+    // Back to this page, a browser may put earlier answers in after the script has run.
+    window.addEventListener('pageshow', () => {
+      apply(read().hidden);
+    });
+  }
 
   form.addEventListener(
     'focusin',
@@ -56,11 +79,14 @@ function mount(wrapper: HTMLElement): void {
   // sent: anything redrawn as a field is left would move the page under a
   // click on Send, and the click would miss.
   const fixed = (event: Event) => {
+    if (!conditional && shown.size === 0) return;
+    const now = read();
+    if (conditional) apply(now.hidden);
     const name = (event.target as HTMLElement | null)
       ?.closest<HTMLElement>('[data-vesper-field]')
       ?.getAttribute('data-vesper-field');
     if (!name || !shown.has(name)) return;
-    const issue = readSubmission(definition, bodyOf(form)).issues.find((one) => one.field === name);
+    const issue = now.issues.find((one) => one.field === name);
     if (issue) return;
     shown.delete(name);
     draw(false, false);
@@ -81,6 +107,25 @@ function mount(wrapper: HTMLElement): void {
     if (!busy) void send();
   });
 
+  function read(): ReadSubmission {
+    const now = new Date();
+    const two = (part: number) => String(part).padStart(2, '0');
+    return readSubmission(definition, bodyOf(form), {
+      today: `${String(now.getFullYear())}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
+    });
+  }
+
+  /** Shows the questions that apply. What was typed in the others stays, in case they come back, and isn't kept. */
+  function apply(hidden: readonly string[]): void {
+    for (const part of form.querySelectorAll<HTMLElement>(
+      '[data-vesper-field], [data-vesper-group]',
+    )) {
+      const name =
+        part.getAttribute('data-vesper-field') ?? part.getAttribute('data-vesper-group') ?? '';
+      part.hidden = hidden.includes(name);
+    }
+  }
+
   async function checkPaused(): Promise<void> {
     if (!config.endpoint) return;
     let answer = pausedAnswers.get(config.endpoint);
@@ -96,11 +141,14 @@ function mount(wrapper: HTMLElement): void {
 
   async function send(): Promise<void> {
     const body = bodyOf(form);
-    const read = readSubmission(definition, body);
-    if (read.issues.length > 0) {
-      show(read.issues);
+    const { issues, hidden } = read();
+    if (issues.length > 0) {
+      show(issues);
       return;
     }
+    // What was typed before a question was hidden isn't wanted, so it never leaves the page.
+    for (const key of [...body.keys()])
+      if (hidden.some((name) => key === name || key.startsWith(`${name}.`))) body.delete(key);
     show([]);
     setBusy(true);
     try {

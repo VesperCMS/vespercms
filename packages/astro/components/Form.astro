@@ -60,15 +60,21 @@ const html = formHtml(form, {
   .vesper-form {
     font: inherit;
   }
-  .vesper-form-form > * + * {
-    margin-block-start: 1.25rem;
-  }
   .vesper-form-field,
   .vesper-form-group {
     margin: 0;
     padding: 0;
     border: 0;
     min-inline-size: 0;
+  }
+  /* After the reset above, which it would otherwise lose to. */
+  .vesper-form-form > * + * {
+    margin-block-start: 1.25rem;
+  }
+  /* A question that doesn't apply, whatever the site's own CSS says of its display. */
+  .vesper-form [data-vesper-field][hidden],
+  .vesper-form [data-vesper-group][hidden] {
+    display: none !important;
   }
   .vesper-form label,
   .vesper-form legend {
@@ -82,6 +88,7 @@ const html = formHtml(form, {
     margin-block-start: 1rem;
   }
   .vesper-form-help,
+  .vesper-form-when,
   .vesper-form-error {
     margin: 0.25rem 0;
   }
@@ -122,6 +129,7 @@ const html = formHtml(form, {
     flex-wrap: wrap;
   }
   .vesper-form-check > .vesper-form-help,
+  .vesper-form-check > .vesper-form-when,
   .vesper-form-check > .vesper-form-error {
     flex-basis: 100%;
   }

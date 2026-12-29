@@ -1,0 +1,42 @@
+# Made in the studio, on its Forms screen. Shows questions that depend on an answer, and checks on one.
+title: Borrow from another library
+successMessage: Thanks. We’ll write to you when it arrives.
+submitLabel: Send request
+questions:
+  - name: card
+    label: Library card number
+    kind: text
+    help: On the back of your card.
+    required: true
+    check:
+      digits: true
+      startsWith: "21991"
+      min: 14
+      max: 14
+  - name: type
+    label: What are you looking for?
+    kind: radio
+    required: true
+    choices:
+      - Book
+      - Article
+  - name: title
+    label: Book title
+    kind: text
+    required: true
+    showWhen:
+      question: type
+      equals:
+        - Book
+  - name: journal
+    label: Magazine or journal
+    kind: text
+    showWhen:
+      question: type
+      equals:
+        - Article
+  - name: needed-by
+    label: When do you need it?
+    kind: date
+    check:
+      dates: future

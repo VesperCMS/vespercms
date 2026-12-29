@@ -53,7 +53,7 @@ import {
 } from '../screens/EntryEditor.tsx';
 import { StateWords, isNewInDraft } from '../screens/status.tsx';
 import { FORMS, buildsForms } from './access.ts';
-import { FormPreview } from './FormPreview.tsx';
+import { PreviewWithMode } from './FormPreview.tsx';
 import {
   DEFAULT_BUTTON,
   DEFAULT_MESSAGE,
@@ -157,7 +157,7 @@ const TITLE_ID = 'form-title';
 const EMPTY_ISSUES: ReadonlyMap<string, QuestionIssues> = new Map();
 
 function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => void }) {
-  const { api, cloud, account } = useStudio();
+  const { api, cloud, account, manifest } = useStudio();
   const pane = usePane();
   const isNew = doc === null;
   const name = doc?.name ?? null;
@@ -208,7 +208,8 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     for (const { path: at, message } of issues) {
       const question = at[0] === 'questions' ? form.questions[Number(at[1])] : undefined;
       if (!question) continue;
-      const part = at[2] === 'choices' ? 'choices' : 'label';
+      const part =
+        at[2] === 'choices' || at[2] === 'check' ? at[2] : at[2] === 'showWhen' ? 'when' : 'label';
       map.set(question.key, { [part]: message, ...map.get(question.key) });
     }
     return map;
@@ -616,7 +617,11 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       fieldId:
         field === 'choices'
           ? `${questionId(question.key, 'choices')}-add`
-          : questionId(question.key, 'label'),
+          : field === 'check'
+            ? `${questionId(question.key, 'check')}-first`
+            : field === 'showWhen'
+              ? `${questionId(question.key, 'when')}-first`
+              : questionId(question.key, 'label'),
       message: `${shownLabel(question)}: ${issue.message}`,
     };
   });
@@ -646,6 +651,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
           <Questions
             questions={form.questions}
             issues={questionIssues}
+            features={manifest.site.formFeatures ?? []}
             open={open}
             onOpen={setOpen}
             onChange={(questions) => {
@@ -735,7 +741,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     },
     ...(beside
       ? []
-      : [{ id: 'preview', label: 'Preview', children: <FormPreview state={preview} /> }]),
+      : [{ id: 'preview', label: 'Preview', children: <PreviewWithMode state={preview} /> }]),
   ];
 
   return (
@@ -1111,7 +1117,7 @@ function CodeForm({ form }: { form: FormManifest }) {
       {!beside && (
         <section className="flex flex-col gap-3">
           <h2 className="m-0 text-heading-3 text-content">Preview</h2>
-          <FormPreview state={preview} />
+          <PreviewWithMode state={preview} />
         </section>
       )}
     </>

@@ -100,7 +100,7 @@ export function choicesOf(field: FieldModel): { value: string; label: string }[]
 /** A required field must be answered: no default, and not a yes-or-no, which is always one or the other. */
 export function answerRequired(field: FieldModel): boolean {
   if (field.kind === 'boolean') return false;
-  if (field.kind === 'array') return (field.constraints?.min ?? 0) > 0;
+  if (field.kind === 'array') return field.required && (field.constraints?.min ?? 0) > 0;
   return field.required && field.default === undefined;
 }
 

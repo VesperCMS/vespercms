@@ -111,7 +111,7 @@ test('makes a form by keyboard, offers it to pages, and passes axe on the way', 
   await page.keyboard.type('/form');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Form settings' }).getByRole('radio')).toHaveCount(
-    3,
+    4,
   );
   await expect(page.getByRole('radio', { name: 'Ask a librarian' })).toBeVisible();
 });
@@ -121,6 +121,7 @@ test('changes one question’s words in the file, by clicking it in the preview'
 }) => {
   await page.goto('/admin/#/forms/f/room-booking');
   const first = /label: (.*)/.exec(before)?.[1] ?? '';
+  await page.getByRole('button', { name: 'Click to edit' }).click();
   await preview(page).getByText(first).first().click();
   const question = page.getByRole('textbox', { name: 'Question', exact: true });
   await expect(question).toBeFocused();
@@ -184,4 +185,47 @@ test('a form in the site’s code opens read only', async ({ page }) => {
   await expect(page.getByText(/A developer wrote this form/)).toBeVisible();
   await expect(preview(page).getByText('Your name')).toBeVisible();
   await axe(page);
+});
+
+test('makes a question depend on an answer and checks one, by keyboard, and tries it in the preview', async ({
+  page,
+}) => {
+  await page.goto('/admin/#/forms/f/room-booking');
+  await page.getByRole('button', { name: 'Add a question' }).press('Enter');
+  await page.keyboard.type('Choose one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Bringing food?');
+  await page.getByRole('textbox', { name: 'Choice 1' }).fill('Yes');
+  await page.getByRole('textbox', { name: 'Choice 2' }).fill('No');
+  await page.getByRole('button', { name: 'Add a question' }).press('Enter');
+  await page.keyboard.type('Short answer');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Caterer’s phone extension');
+
+  await page.getByRole('button', { name: /^Check the answer/ }).press('Enter');
+  await page.getByRole('checkbox', { name: 'Only digits' }).press('Space');
+  await page.getByRole('spinbutton', { name: 'Fewest characters (optional)' }).fill('4');
+  await page.getByRole('spinbutton', { name: 'Most characters (optional)' }).fill('4');
+  await page.getByRole('button', { name: /^When it shows/ }).press('Enter');
+  await page.getByRole('button', { name: /Show this question$/ }).press('Enter');
+  await page.keyboard.type('Only');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('checkbox', { name: 'Yes' })).toBeChecked();
+  await axe(page);
+
+  const form = preview(page);
+  const extension = form.getByLabel('Caterer’s phone extension');
+  await expect(extension).toBeHidden();
+  await form.getByRole('radio', { name: 'Yes' }).check();
+  await extension.fill('12');
+  await form.getByRole('button').last().click();
+  await expect(form.getByRole('link', { name: /Enter 4 digits/ })).toBeVisible();
+  await form.getByRole('radio', { name: 'No' }).check();
+  await expect(extension).toBeHidden();
+
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.getByText(/^Saved/)).toBeVisible();
+  const text = readFileSync(ROOM, 'utf8');
+  expect(text).toMatch(/showWhen:\n {6}question: bringing-food\n {6}equals:\n {8}- "?Yes/);
+  expect(text).toMatch(/check:\n {6}digits: true\n {6}min: 4\n {6}max: 4/);
 });

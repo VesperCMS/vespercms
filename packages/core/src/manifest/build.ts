@@ -20,7 +20,13 @@ import type { NativeTarget } from '../urls/hosts.ts';
 import { DEFAULT_URL_SETTINGS, type UrlEntry, type UrlSettings } from '../urls/pattern.ts';
 import { formDiagnostics } from '../forms/diagnostics.ts';
 import { formTitle } from '../forms/fields.ts';
-import { formFileIssues, formOfFile, formShapeIssues, readFormFile } from '../forms/file.ts';
+import {
+  FORM_FEATURES,
+  formFileIssues,
+  formOfFile,
+  formShapeIssues,
+  readFormFile,
+} from '../forms/file.ts';
 import type { DataValue } from '../files/equal.ts';
 import { walkSchema } from '../schema/walk.ts';
 import { searchHiddenField } from '../search/fields.ts';
@@ -258,7 +264,7 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
         : {}),
       images,
       ...(a11y ? { a11y } : {}),
-      ...(formsFolder !== undefined ? { formsFolder } : {}),
+      ...(formsFolder !== undefined ? { formsFolder, formFeatures: [...FORM_FEATURES] } : {}),
     },
     collections,
     forms,
