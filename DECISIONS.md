@@ -90,6 +90,19 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 
 Rejected: sending text to the page only once typing pauses, which would hide the delay on the page and leave it in the field; and React's deferred values, which keep the field quick but still draw the whole form behind it.
 
+### 2026-12-29: The hosted preview is a running copy of the site (a trial)
+
+**Preview in the hosted studio shows a private copy of the site that Vesper's cloud runs: the site's own `astro dev`, in a container, with the site's drafts in place. The studio frames it on an origin of its own and speaks to it as it does to the page in local mode.** Jeremy agreed to a trial on vespercms.com alone on December 29, 2026, to learn how fast it starts and what it costs. D9 and D17 stand for every other site until he decides from that.
+
+- **Why `astro dev`, not a preview build on the customer's host (spec §6.11, tier 4):** it needs nothing from the client, it's exact, and click-to-edit already works in it. The cost is Vesper's: a container for as long as someone is previewing.
+- **One variable says it's for a hosted studio: `VESPER_PREVIEW_STUDIO`, the studio's origin.** The dev server then has no `/admin` and no dev API, since those write files and nobody here signs in to them; it marks text for a frame from any site; and its page listens only to that studio and answers only it.
+- **The studio asks, the cloud answers with a state** (`PreviewResponse`: off, starting, ready or failed), once a second while it starts. A stream would say the same few words sooner by less than a second.
+- **The way in is a one-time address** (`enter`), so the frame can be signed in on its own origin without the studio's token ever leaving the studio.
+- **A site without previews has no Preview button,** not a disabled one (§6.9).
+- **In the interface (§10.4):** the same Preview button and pane as local mode. What it hides behind is the pane's one line of text while the copy starts, and a plain button to start it again once it has stopped.
+
+What the cloud does with it (the container, its isolation and its cost) is in vespercms-cloud's DECISIONS.md.
+
 ### 2026-12-22: The preview marks text, not templates
 
 **In `astro dev`, a page drawn for the studio's preview has invisible characters around each of its entries' plain-text fields, which carry the field's number. `vesper:content` puts them there as a template reads the text, and the server turns them into comments (`<!--vesper:3-->…<!--/vesper:3-->`) before the page is sent. A click finds the comments around it and opens that field.** Jeremy asked for click-to-edit ahead of Phase 7 on December 22, 2026; this is its first slice, in local mode.

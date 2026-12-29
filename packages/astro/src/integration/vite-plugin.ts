@@ -61,6 +61,11 @@ export type StudioPluginOptions = {
   previewEntry: string;
   previewBodyEntry: string;
   overlayEntry: string;
+  /**
+   * The hosted studio's origin when this dev server is the cloud's copy of
+   * the site for its preview (spec §6.12), otherwise null: local mode.
+   */
+  hostedStudio: string | null;
   /** The build's one instant (spec §6.17), which filters scheduled collections. */
   instant: Date;
 };
@@ -232,6 +237,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
         return [
           `export const siteName = ${JSON.stringify(options.siteName)};`,
           `export const adminUrl = ${JSON.stringify(`${options.siteUrl}admin/`)};`,
+          `export const studioOrigin = ${JSON.stringify(options.hostedStudio)};`,
           `export const overlayUrl = ${JSON.stringify(`${options.siteUrl}@id/${OVERLAY}`)};`,
         ].join('\n');
       }
@@ -276,15 +282,21 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
       return null;
     },
     configureServer(server) {
-      server.middlewares.use(previewRequests(server, `${options.siteUrl}admin`));
       server.middlewares.use(
-        createDevApi({
-          root: options.root,
-          base: options.apiBase,
-          model: () => options.cache.get(),
-          ...(options.routes ? { routes: options.routes } : {}),
-        }),
+        previewRequests(server, `${options.siteUrl}admin`, options.hostedStudio !== null),
       );
+      // The dev API writes files for whoever can reach it. That's this machine's
+      // user in local mode; the cloud's copy is changed only by the cloud.
+      if (!options.hostedStudio) {
+        server.middlewares.use(
+          createDevApi({
+            root: options.root,
+            base: options.apiBase,
+            model: () => options.cache.get(),
+            ...(options.routes ? { routes: options.routes } : {}),
+          }),
+        );
+      }
       const onChange = (file: string) => {
         if (!watched.has(toPosix(resolve(file)))) return;
         options.cache.reset();
@@ -321,15 +333,20 @@ function reloadStudio(server: ViteDevServer): void {
 
 /**
  * Marks the requests that draw a page for the studio's preview: the ones a
- * browser makes for a frame on this same site. The page is told through the
+ * browser makes for a frame on this same site, or, for a hosted preview,
+ * for any frame: only its studio can frame it. The page is told through the
  * async context, because Astro hides a request's headers and query from a
  * prerendered page, which most pages are.
  */
-function previewRequests(server: ViteDevServer, admin: string): Connect.NextHandleFunction {
+function previewRequests(
+  server: ViteDevServer,
+  admin: string,
+  hosted: boolean,
+): Connect.NextHandleFunction {
   return (request, _response, next) => {
     const framed =
       request.headers['sec-fetch-dest'] === 'iframe' &&
-      request.headers['sec-fetch-site'] === 'same-origin' &&
+      (hosted || request.headers['sec-fetch-site'] === 'same-origin') &&
       !(request.url ?? '').startsWith(admin);
     if (!framed) {
       next();

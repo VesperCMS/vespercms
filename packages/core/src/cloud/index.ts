@@ -71,6 +71,7 @@ export {
   type SaveDraftRequest,
   type SaveDraftResponse,
   type ScheduledEventState,
+  type PreviewResponse,
   type ScheduleResponse,
   type ScheduleTrigger,
   type SignOutRequest,

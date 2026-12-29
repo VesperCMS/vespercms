@@ -8,11 +8,13 @@
 // - 4407: the built site on the plain static server, as any host serves it,
 //   and at studio.localhost:4407 its hosted studio (scripts/hosted-studio.mjs).
 //   The build keeps `cloud` for its forms.
+// - 4412: the site's preview (spec §6.12): a second copy in `astro dev`, shown
+//   to the hosted studio as the cloud's running copy would be.
 //
-// The copy and the repository are gitignored and made fresh each run.
+// The copies and the repository are gitignored and made fresh each run.
 //
 // Usage: node scripts/cloud-site.mjs [--serve]
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,14 +22,16 @@ import { createCloudFake, serveCloudFake } from './cloud-fake.mjs';
 import { createGitHubFake } from './github-fake.mjs';
 import { createSiteWithStudio } from './hosted-studio.mjs';
 
-export const PORTS = { cloud: 4406, site: 4407 };
+export const PORTS = { cloud: 4406, site: 4407, preview: 4412 };
 const CLOUD = `http://127.0.0.1:${String(PORTS.cloud)}`;
 const SITE = `http://127.0.0.1:${String(PORTS.site)}`;
 const STUDIO = `http://studio.localhost:${String(PORTS.site)}`;
+const PREVIEW = `http://preview.studio.localhost:${String(PORTS.preview)}`;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const source = join(root, 'apps', 'playground');
 export const target = join(root, 'e2e', '.cloud-site');
+const copy = join(root, 'e2e', '.cloud-preview');
 export const repository = join(root, 'e2e', '.cloud-site-repo.git');
 const SKIP = new Set(['node_modules', 'dist', '.astro', '.vesper']);
 
@@ -46,6 +50,7 @@ export const PEOPLE = [
 ];
 
 rmSync(target, { recursive: true, force: true });
+rmSync(copy, { recursive: true, force: true });
 rmSync(repository, { recursive: true, force: true });
 cpSync(source, target, {
   recursive: true,
@@ -61,6 +66,9 @@ writeFileSync(
   config,
   text.replace('vesper({ search })', `vesper({ search, cloud: ${JSON.stringify(cloudOptions)} })`),
 );
+
+// Its content may change under the studio's feet, so the preview has its own.
+cpSync(target, copy, { recursive: true });
 
 // Built as a host would build it, without this process's test variables.
 const env = Object.fromEntries(
@@ -97,6 +105,7 @@ if (process.argv.includes('--serve')) {
     site: { id: 'site_playground', name: 'Playground', origins: [SITE], studio: STUDIO },
     people: PEOPLE,
     base: CLOUD,
+    preview: PREVIEW,
   });
   await serveCloudFake(cloud, PORTS.cloud, '127.0.0.1', { control: true });
   const server = createSiteWithStudio({
@@ -105,10 +114,33 @@ if (process.argv.includes('--serve')) {
       siteName: 'Playground',
       siteUrl: `${SITE}/`,
       files: '/_vesper/',
-      cloud: cloudOptions,
+      cloud: { ...cloudOptions, preview: true },
     },
   });
   await new Promise((resolve) => server.listen(PORTS.site, '127.0.0.1', resolve));
+  // --ignore-lock keeps it attached under an AI agent (scripts/studio-site.mjs).
+  const preview = spawn(
+    process.execPath,
+    [
+      '--conditions=@vesper/source',
+      astro,
+      'dev',
+      '--root',
+      copy,
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(PORTS.preview),
+      '--ignore-lock',
+    ],
+    { stdio: 'inherit', cwd: root, env: { ...env, VESPER_PREVIEW_STUDIO: STUDIO } },
+  );
+  const stop = () => {
+    preview.kill();
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
   console.log(
     `cloud-site: the cloud on ${CLOUD}, the site on ${SITE}/ and its studio on ${STUDIO}/`,
   );

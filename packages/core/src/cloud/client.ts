@@ -6,6 +6,7 @@ import type {
   DeployStatus,
   DraftsResponse,
   HoldResponse,
+  PreviewResponse,
   PublishResponse,
   Review,
   ReviewAnswer,
@@ -288,6 +289,15 @@ export class CloudClient {
   /** A held change goes back to being a draft. */
   release(id: string): Promise<{ ok: true; version: string }> {
     return this.site('DELETE', `/schedule/${encodeURIComponent(id)}`);
+  }
+
+  /** Starts the site's preview when it isn't running, and says how far it is. */
+  openPreview(): Promise<PreviewResponse> {
+    return this.site('POST', '/preview');
+  }
+  /** Where the preview stands, starting nothing. */
+  preview(): Promise<PreviewResponse> {
+    return this.site('GET', '/preview');
   }
 
   /** Ends the sign-in here and in the cloud. */

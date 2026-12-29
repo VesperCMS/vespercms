@@ -69,6 +69,7 @@ const REFRESH_MAX = 7 * 24 * 3600;
  *   site: { id: string, name: string, origins: string[], root?: string, studio?: string },
  *   people: { id: string, name: string, email: string, role: import('@vespercms/core').SiteRole, grants?: import('@vespercms/core').Grant[] | null, picture?: boolean }[],
  *   base?: string,
+ *   preview?: string,
  * }} options
  */
 export function createCloudFake(options) {
@@ -90,6 +91,8 @@ export function createCloudFake(options) {
     reviews: [],
     /** Commit SHA to what the host reported. */
     deploys: new Map(),
+    /** Whether the site's preview is running. */
+    preview: false,
     /** Emails the cloud would have sent. */
     emails: [],
     log: [],
@@ -614,6 +617,19 @@ export function createCloudFake(options) {
       state.reviews = state.reviews.filter((r) => !r.drafts.some((d) => ids.includes(d)));
       state.deploys.set(result.version, { state: 'building' });
       return json(request, 200, { ok: true, commit: result.version });
+    }
+    // A copy of the site that's already running, at `options.preview`: the
+    // first ask of each run of the studio hears that it's on its way.
+    if (rest === '/preview' && options.preview) {
+      if (method === 'POST' && !state.preview) {
+        state.preview = true;
+        return json(request, 200, { state: 'starting', step: 'installing' });
+      }
+      return json(
+        request,
+        200,
+        state.preview ? { state: 'ready', origin: options.preview } : { state: 'off' },
+      );
     }
     if (rest === '/schedule' && method === 'GET') {
       return json(request, 200, {

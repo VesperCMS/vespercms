@@ -180,7 +180,13 @@ export function CloudGate({
 
   if (connected && account) {
     return (
-      <App {...options} api={connected.api} account={account} connection={connected.connection} />
+      <App
+        {...options}
+        api={connected.api}
+        account={account}
+        connection={connected.connection}
+        preview={settings.preview === true}
+      />
     );
   }
 

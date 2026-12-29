@@ -31,6 +31,7 @@ export type CloudFakeState = {
   drafts: DraftState;
   reviews: Review[];
   deploys: Map<string, DeployStatus>;
+  preview: boolean;
   emails: { to: string; subject: string; url: string }[];
   log: string[];
   schedule: {
