@@ -29,6 +29,13 @@ export default defineMarkdocConfig({
         captions: { type: Boolean },
       },
     },
+    pictures: {
+      render: component('./src/components/Pictures.astro'),
+      selfClosing: true,
+      attributes: {
+        items: { type: Array, required: true },
+      },
+    },
     abbr: {
       render: component('./src/components/Abbr.astro'),
       inline: true,

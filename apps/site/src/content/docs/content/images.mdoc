@@ -55,6 +55,29 @@ These edits change only the entry. The image file itself is never rewritten.
 
 Replacing the image clears its focal point and crops, which were chosen for the old picture, and keeps its alt text, with a note to check that the words still describe the new one.
 
+## Lists of images
+
+A gallery is a list of image fields:
+
+```ts
+photos: z.array(fields.image(image)).max(12).optional(),
+```
+
+"Add photos" (the button takes the list's own label) opens a dialog that adds several at once. "Upload photos" takes as many files as you choose, and the ones already in the site can be ticked and added together. They join the end of the list in the order you chose them, and each opens with its alt text to write, starting at the first.
+
+- **Before anything uploads,** the studio lists files that can't be used and asks once about those over 5 MB. You can add the rest without them.
+- **If an upload fails,** "Try again" sends only what's missing, and the order stays as you chose it.
+- **A photo that's already in the site** is used as it is, not stored twice.
+- **A list with `.max()`** takes only as many as it has room for, and names the ones left out.
+
+The items can be images, `fields.image()` or a plain `image()`, or objects that start with one, such as a picture and its caption:
+
+```ts
+gallery: z.array(z.object({ photo: fields.image(image), caption: z.string().optional() })),
+```
+
+There the image has to be required, the object's first field and its only image. Each picture becomes an item, open for its other fields, and each row shows its picture. A list in a Markdoc tag's settings works the same way. Any other list of objects adds one item at a time.
+
 ## Ratios
 
 Declare the site's ratios once, in `vesper.config.ts`, as width divided by height:
@@ -82,7 +105,7 @@ Before anything is saved, the studio cleans each upload in the browser:
 - **Large photos** are scaled down so the longer edge is at most `maxUploadEdge` pixels (3000 by default). Turning or scaling a photo means encoding it again, which drops all its metadata.
 - **iPhone photos (HEIC)** become JPEG where the browser can decode them, which today means Safari. Elsewhere the studio asks you to export a JPEG first, or to upload from Safari.
 - **SVG files** lose scripts, event handlers, `javascript:` and `data:` links, and embedded HTML.
-- **Duplicates** are found by content. If the file is already in the site, you choose between "Use the existing file" and "Upload a copy anyway".
+- **Duplicates** are found by content. If the file is already in the site, you choose between "Use the existing file" and "Upload a copy anyway". In a list of images, the existing file is used without asking.
 - **Size.** A file over 5 MB asks first, and over 20 MB is refused.
 
 Image fields accept JPEG, PNG, WebP, AVIF, GIF and SVG, checked by the file's contents, not its name.

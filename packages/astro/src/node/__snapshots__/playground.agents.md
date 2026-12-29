@@ -48,6 +48,8 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
   - `id` (Video ID): text. Required. The part after “v=” in the video’s address.
   - `title`: text. Required. Describes the video for screen reader users.
   - `captions` (The video has captions): `true` or `false`. Optional.
+- `{% pictures /%}` (Picture gallery): self-closing.
+  - `items` (Pictures): a list. Required.
 - `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text.
   - `title` (Full form): text. Required. What the abbreviation stands for.
 
@@ -178,6 +180,7 @@ Markdown (`.md`) files in `src/content/events/`, matching `**/[^_]*.md`. Fields 
 - `location`: the ID of an entry in `locations`. Optional.
 - `format`: one of `inPerson`, `online`. Default `"inPerson"`.
 - `streamUrl` (Stream address): a full URL. Optional. The studio shows it only when `format` is `"online"`.
+- `photos`: a list of images (see Images) (at most 12 items). Optional.
 - `sessions`: a list of objects with the fields below. Default `[]`.
   - `date`: a date, such as `2026-01-31`. Required.
   - `starts`: a time of day, 24-hour `HH:MM`, such as `18:00`. Required.

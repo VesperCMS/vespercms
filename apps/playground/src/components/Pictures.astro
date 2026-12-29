@@ -1,0 +1,21 @@
+---
+import type { ComponentProps } from 'astro/types';
+import { Img } from 'vespercms/components';
+
+interface Props {
+  items: { image: ComponentProps<typeof Img>['image']; caption?: string }[];
+}
+
+const { items } = Astro.props;
+---
+
+<ul class="pictures">
+  {items.map(({ image, caption }) => (
+    <li>
+      <figure>
+        <Img image={image} widths={[320, 640]} sizes="20rem" />
+        {caption && <figcaption>{caption}</figcaption>}
+      </figure>
+    </li>
+  ))}
+</ul>

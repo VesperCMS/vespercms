@@ -26,6 +26,16 @@ export default defineConfig({
           captions: { label: 'The video has captions' },
         },
       },
+      // Captioned pictures: the studio adds several at once, and asks for each one's words.
+      pictures: {
+        label: 'Picture gallery',
+        attributes: {
+          items: {
+            label: 'Pictures',
+            schema: z.array(z.object({ image: fields.image(), caption: z.string().optional() })),
+          },
+        },
+      },
       abbr: {
         label: 'Abbreviation',
         summary: 'title',
