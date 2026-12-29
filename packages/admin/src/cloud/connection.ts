@@ -279,3 +279,13 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
   };
   return { api, connection };
 }
+
+const CONTENT = /\.(md|markdown|mdx|mdoc|ya?ml|json)$/i;
+
+/** The entries' files of every collection, for the storage to fetch ahead. */
+export function contentFiles(manifest: Manifest): (path: string) => boolean {
+  const folders = manifest.collections.flatMap(({ source }) =>
+    source.loader === 'glob' && source.base !== '.' ? [`${source.base}/`] : [],
+  );
+  return (path) => CONTENT.test(path) && folders.some((folder) => path.startsWith(folder));
+}

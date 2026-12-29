@@ -272,6 +272,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **The studio talks to the cloud only through `@vespercms/core`'s protocol and `CloudClient`, and is tested against `scripts/cloud-fake.mjs`.** The fake and the real cloud both pass `runCloudContract`; a behaviour the studio needs goes into the contract first.
 
+**Read a collection's files together (`Promise.all`), never one after another, and let `CloudStorage` gather the reads before it asks its cache.** Only reads that wait together share a request; one by one, 346 events took over a minute to list (DECISIONS.md, "A collection's files are read together, and fetched ahead").
+
 **Evaluate grants with core's `fileAccess` / `changeAccess`, matched on file paths, never entry IDs.** The API and the studio must refuse and hide the same things, and an ID can come from a `slug` field the editor controls.
 
 **A publish names people only through core's `publishChangeSet` (the publisher, then each draft's authors, once each), never with trailers added by hand.** The fake and the real cloud then credit the same people in the same order, at no-reply addresses (DECISIONS.md, "A publish credits every draft's author").

@@ -1217,6 +1217,16 @@ Rejected: waiting before `close()` until no file is empty (Starlight's workaroun
 
 Phase 4's design is in PLAN.md. Jeremy took every recommendation on 2026-10-20 (calls 1 to 9, and the smaller defaults). The facts behind the calls were checked that day, with the sources below.
 
+### 2026-12-29: A collection's files are read together, and fetched ahead
+
+wcpl.net's 346 events took over a minute to list in the hosted studio. `ContentService` read a collection's files one after another, and `CloudStorage` batches only the reads that are waiting together, so each file was a request of its own (about 165 ms in the Worker, plus the trip). GitHub mode never showed it, because its storage fetches ahead what it lists.
+
+- **A collection's files are asked for all at once.** The storage gathers the reads before it asks the cache: IndexedDB answers each get in a task of its own, so reads that asked it first came back apart and went out one to a request again. Misses go 100 to a request, the most the API answers, four requests at a time.
+- **The entries' files are fetched ahead** once the studio is signed in, one batch at a time, up to 64 KB a file and 8 MB a site. A list opened meanwhile waits for the same requests. Bytes are kept by SHA, so a later visit asks only for what changed.
+- **Measured** on wcpl.net's content, with 200 ms a request and the processor slowed four times: 78 seconds before, 2.8 after when Events is clicked at once, 1.9 once the files are fetched ahead.
+- **Rejected:** a list endpoint in the cloud that reads entries' titles for the studio. It would be a second way to read a list, and drafts, IDs and statuses would have to agree with core's in both.
+- **Left:** drawing. The list draws every row, about a second for 346 on a slow computer, and as long again for the first key in its search box. Deferring the rows (`useDeferredValue`) didn't help, so drawing only the rows in view is the next step, with keyboard, screen reader and drag checks of its own.
+
 ### 2026-10-20: The split: the studio's half here, the cloud's in a private repository
 
 **Anything that ships in `/admin` or runs on a customer's site is MIT and lives in this repository. Anything that holds a secret, stores customer data or runs at the cloud's domain lives in a private `vesper-cloud` repository (§13.3).** The studio speaks the cloud's API, so that API's types and its contract suite (`runCloudContract`) live here in `@vespercms/core`, and the studio is built and tested against a fake cloud (`scripts/cloud-fake.mjs`), never against the private code. Grant evaluation lives in core too, as §7.5 asks: the API and the studio use the same function.
