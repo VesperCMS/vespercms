@@ -63,7 +63,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Client sites on it, ahead of step 3 (Jeremy, 2026-12-27): xcdllc.com, then willowtreepartners.com, both Astro 7 with Keystatic. Copies of both built with no schema change and the same HTML.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
 - [ ] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`.
-- [ ] Forms for editors (Jeremy, 2026-12-29), in this order: an editor inserts a form from the studio (built, 2026-12-29); a visual form builder, whose forms are files in the site's repository and which only site admins use at first; then the inbox in the studio, for people who only handle forms too. The builder must keep showing the answers to a field that's renamed or removed: the inbox and the export now show only the form's current fields.
+- [ ] Forms for editors (Jeremy, 2026-12-29), in this order: an editor inserts a form from the studio (built, 2026-12-29); a visual form builder on a Forms screen for site admins, whose forms are files in the site's repository (built, 2026-12-29; DECISIONS.md, "The Forms screen"); then the inbox in the studio, for people who only handle forms too. A site gets the first two with the next release, and the hosted studio when the cloud is deployed.
 - [ ] Proposed by Jeremy, to see first (2026-12-10): site settings (people, forms, keys, the domain) move into the studio for its admins, and app.vespercms.com shrinks to sign-in, the list of sites and billing.
 
 **Click-to-edit (Jeremy, 2026-12-22)**
