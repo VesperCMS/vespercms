@@ -33,7 +33,8 @@ export type StudioOptions = {
   loadMdxProps?: () => Promise<Record<string, unknown>>;
   /**
    * The site's pages can be shown beside the editor and clicked to edit
-   * (spec §6.12): `astro dev`, where the site is on this same origin.
+   * (spec §6.12): in `astro dev`, where the site is on this same origin,
+   * or in the cloud, which runs a copy of it (`CloudStudioSettings.preview`).
    */
   preview?: boolean;
   /** Shown in the top bar and the page title. */
