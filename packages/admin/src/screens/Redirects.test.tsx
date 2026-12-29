@@ -119,6 +119,70 @@ describe('the Redirects screen (spec §6.15.5)', () => {
     expect(saved[2]).toMatchObject({ from: '/old', to: '/about', reason: 'import' });
   });
 
+  it('shows the current list after someone else changed it, and saves the edit to its own redirect', async () => {
+    const user = userEvent.setup();
+    const api = setup();
+    // Saved once here, then changed by someone else, who put one above it.
+    let list = doc;
+    api.readRedirects.mockImplementation(() => Promise.resolve(list));
+    api.saveRedirects.mockImplementation((request) => {
+      if (request.version !== list.version)
+        return Promise.resolve({
+          ok: false,
+          reason: 'conflict',
+          message: 'The redirects changed since you opened them.',
+        });
+      list = {
+        version: `${list.version ?? ''}+`,
+        redirects: request.redirects,
+        warnings: [],
+      };
+      return Promise.resolve({ ok: true, ...list });
+    });
+    await screen.findByRole('grid', { name: 'Redirects' });
+    const change = async (to: string) => {
+      const dialog = await screen.findByRole('dialog', { name: 'Edit redirect' });
+      const box = within(dialog).getByRole('combobox', { name: 'Goes to' });
+      await user.clear(box);
+      await user.type(box, to);
+      await user.keyboard('{Escape}');
+      return within(dialog).getByRole('button', { name: 'Save redirect' });
+    };
+    const edit = async () => {
+      await user.click(
+        await screen.findByRole('button', { name: 'Actions for the redirect from /apply-now' }),
+      );
+      await user.click(await screen.findByRole('menuitem', { name: 'Edit…' }));
+    };
+    await edit();
+    await user.click(await change('/one'));
+    await screen.findByText('Saved the redirect from /apply-now.');
+
+    list = {
+      ...list,
+      version: 'theirs',
+      redirects: [{ from: '/theirs', to: '/about', status: 301 }, ...list.redirects],
+    };
+    await edit();
+    const button = await change('/two');
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The redirects changed');
+    await waitFor(() => {
+      expect(document.body).toHaveTextContent('/theirs');
+    });
+    await user.click(button);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(
+      list.redirects.map((r) => [(r as { from: string }).from, (r as { to: string }).to]),
+    ).toEqual([
+      ['/theirs', '/about'],
+      ['/programs/nursing', '/academics/nursing'],
+      ['/apply-now', '/two'],
+    ]);
+  });
+
   it('is reached from the Site menu', async () => {
     const user = userEvent.setup();
     renderStudio('#/', { api: fakeApi() });
