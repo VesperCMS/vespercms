@@ -373,6 +373,27 @@ describe('Dialog, Menu and Disclosure', () => {
     expect(onAction).toHaveBeenCalledWith('delete');
   });
 
+  it('Menu reports an action’s error, and the page stays', async () => {
+    const reported = vi.fn();
+    vi.stubGlobal('reportError', reported);
+    const error = new Error('broken');
+    render(
+      <Menu
+        label="More actions"
+        items={[{ id: 'break', label: 'Break' }]}
+        onAction={() => {
+          throw error;
+        }}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Break' }));
+    expect(reported).toHaveBeenCalledWith(error);
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('Menu opens from a caller’s button, describes items and opens submenus by keyboard', async () => {
     const onAction = vi.fn();
     render(

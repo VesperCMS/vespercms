@@ -91,6 +91,33 @@ export function removeBlock(editor: Editor, pos: number): void {
   editor.view.focus();
 }
 
+/** What a new frame starts with where text can't go straight inside, by what Markdoc's `children` allows. */
+const STARTS: readonly JSONContent[] = [
+  { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] },
+  { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] },
+  { type: 'heading', attrs: { level: 2 } },
+  { type: 'blockquote', content: [{ type: 'paragraph' }] },
+  { type: 'codeBlock' },
+];
+
+/**
+ * What goes inside a new frame: an empty line, or where the tag takes only
+ * other blocks, the first of those. Null when nothing is known to fit.
+ * ProseMirror throws on content its schema doesn't allow (DECISIONS.md, "A
+ * new frame starts with what its tag allows").
+ */
+function startOf(kind: BlockKind, containers: ContainerTypes): JSONContent[] | null {
+  if (containers.allows(kind, 'paragraph')) return [{ type: 'paragraph' }];
+  const part = containers.partOf(kind);
+  if (part?.block) {
+    const node = newNode(part, part.block, containers);
+    // "Columns" are more than one.
+    return kind.name === `${part.name}s` ? [node, node] : [node];
+  }
+  const start = STARTS.find((node) => containers.allows(kind, node.type ?? ''));
+  return start ? [start] : null;
+}
+
 /** The editor node a new block of `kind` starts as. */
 export function newNode(
   kind: BlockKind,
@@ -106,10 +133,18 @@ export function newNode(
   if (shape === 'inline') return { type: 'vesperInline', attrs: { source: text.whole } };
   const container = shape === 'container' ? containers.typeOf(kind) : undefined;
   if (container) {
+    const content = startOf(kind, containers);
+    // A frame can't be empty, so an empty tag is a card, as when a body with one is opened.
+    if (!content) {
+      return {
+        type: 'vesperCard',
+        attrs: { syntax: kind.syntax, name: kind.name, source: `${text.open}\n${text.close}` },
+      };
+    }
     return {
       type: container,
       attrs: { syntax: kind.syntax, name: kind.name, open: text.open, close: text.close },
-      content: [{ type: 'paragraph' }],
+      content,
     };
   }
   return {
@@ -184,8 +219,10 @@ export function insertBlock(
       return true;
     },
   );
-  if (found.pos !== null && shape === 'container') {
-    editor.commands.setTextSelection(found.pos + 2);
+  if (found.pos !== null && containers.kindOf(node.type ?? '')) {
+    // The first place to write, however deep: inside the first column of new columns.
+    const { doc, tr } = editor.state;
+    editor.view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(found.pos + 1))));
   }
   return found.pos;
 }
