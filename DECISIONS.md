@@ -188,6 +188,32 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 - **A site with no forms** gets a text field and a warning, not an empty list nobody can choose from.
 - Decided with it (Jeremy, 2026-12-29), for the builder: its forms are saved as files in the site's repository, like other content, and go live with a publish; only site admins build forms at first.
 
+### 2026-12-29: A form made in the studio is a file in the site's repository
+
+**The builder writes `src/forms/<name>.yaml`: a title, the words after sending, the button, the confirmation's question, and a list of questions, each with a name, its words and a kind of answer. Jeremy chose files over the cloud's own store, so a form has drafts, history and a publish like any content, and goes with the site if it leaves.**
+- **One more source of `FormManifest`, and nothing after it changes.** `buildManifest` turns each file into the same field models a schema gives, so `<Form>`, its script, the cloud's checks, routing and the inbox don't know which made a form. `fromFile` marks them for the studio.
+- **Eleven kinds, not every widget.** A question is one of the things people ask. A schema stays the way to a group, a web address, a length or a pattern.
+- **A question's name is settled once and never follows its words again.** Answers, routing rules and the confirmation are stored under it. A new question's name comes from its words when the editor leaves them, or saves.
+- **Code wins.** A form in `forms.config.ts` with a file's name is the one drawn, and the build stops with an error that names both. A site whose own collection reads `src/forms` keeps it: `formsFolder` is then absent, and the studio makes no forms there.
+- **`site.formsFolder` says the site's Vesper can read them.** The hosted studio is newer than the sites it edits, and a form saved for a Vesper that ignores it would never appear.
+- **Rejected: writing `forms.config.ts`.** It's TypeScript a developer wrote, and the studio never edits code. **Rejected: a collection.** A site would have to declare it, and its schema would be Vesper's to change.
+
+### 2026-12-29: Site admins build forms
+
+**In the cloud, only a site's admins have the Forms screen, and core's grants refuse anyone else's change to a form's file, whatever folders they were given.** A form asks the public for personal details, and what's asked is a decision for whoever answers for the site. Jeremy chose admins to start with; a forms access level that builds can follow. The check is in `fileAccess`, so the API, the fake and the studio say the same. On your own computer, whoever has the site has the screen. GitHub mode has none: its sites have no cloud for a form to post to.
+
+### 2026-12-29: The Forms screen
+
+**Forms is a line under Site in the structure pane (and in the Site menu on a phone), then a list and an editor in the panes entries use. Its editor has two tabs, Questions and Details, and a preview beside it. Jeremy approved the design as a clickable page first (2026-12-29).**
+- **It saves, drafts and publishes with the entry editor's own words and pieces.** A form is one more thing with a draft, and a second vocabulary for it would be one to learn. A new form waits for its first save by hand, since its file is named from its title.
+- **Questions are rows that open in place, one at a time,** as list items do, with the same handle (`widgets/row-drag.tsx`), Alt+↑/↓ and "…". One open question is what the preview marks.
+- **The preview is core's `formHtml` in a frame with no scripts,** so it's the site's own markup. It can't have the site's styles without running the site, and says so. It's a picture: its controls take no focus, and a click on a question opens it, which the rows do for the keyboard. Below 72rem it's a third tab.
+- **Removing a question people were asked says what happens to its answers.** They stay with their submissions, in the inbox and the export, marked "No longer asked" (`droppedAnswers`). A question never published goes at once. A routing rule about a removed question never fires (`routeSubmission` takes the form), since "is not" and "is empty" would match every submission.
+- **A form on a page can't be deleted,** because the site's build would stop. The pages are listed. Pages in the site's code can't be looked through, and the words say so.
+- **Notifications, routing and who sees submissions stay in the dashboard,** one link away: they change at once and hold addresses, which don't belong in a repository.
+- **Each choice has an icon-only "x" to remove it (an exception to spec §10.4),** named "Remove choice 2". The words beside every choice would be louder than the choices.
+- **In `astro dev`, saving a form doesn't wait for the site's config to load again.** The Forms screen's API uses the last model (`SiteModelCache.beforeForms`), since it reads the files itself; loading takes seconds. The studio's page loads again on the way out of Forms, so Insert offers the new form.
+
 ### 2026-11-15: <Form>'s script redraws nothing as a field is left
 
 **Errors are added, and the summary changes, only when the form is sent; a field's error goes as soon as its answer is fixed, while it's typed or chosen.** The first version checked each field on blur. Fixing the last answer and clicking Send moved focus off the field on mousedown, the redraw shifted the page, and the mouseup landed beside the button: the click never happened and nothing was sent (the e2e tests found it, 2026-11-15). A screen reader user meets the same problems from the summary either way.

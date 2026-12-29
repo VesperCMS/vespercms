@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { keys } from './keys.ts';
+import { keys, moveCaret } from './keys.ts';
 
 /*
  * Phase 2.5 in a real browser, by keyboard alone: every tag in the
@@ -86,24 +86,6 @@ async function selected(page: Page, label: string) {
   await expect(page.getByRole('main').locator('p.sr-only[role="status"]')).toHaveText(
     `${label} selected. Press Enter for its settings.`,
   );
-}
-
-/**
- * Presses a key that moves the caret (`keys.lineStart`, `keys.lineEnd`) and
- * waits for its selectionchange. Off a Mac the browser moves it, and
- * ProseMirror learns of native caret moves from that event; a paste or arrow
- * key sent before it lands would act on the old caret.
- */
-async function moveCaret(page: Page, key: string) {
-  await page.evaluate(() => {
-    const scope = window as { caretMoved?: Promise<void> };
-    scope.caretMoved = new Promise((resolve) => {
-      document.addEventListener('selectionchange', () => setTimeout(resolve, 0), { once: true });
-      setTimeout(resolve, 2000);
-    });
-  });
-  await page.keyboard.press(key);
-  await page.evaluate(() => (window as { caretMoved?: Promise<void> }).caretMoved);
 }
 
 /** The guide with `block` moved above its last line. */

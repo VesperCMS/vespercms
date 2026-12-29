@@ -1,5 +1,6 @@
 import {
   ContentService,
+  FormService,
   MEDIA_TYPES,
   MediaService,
   PageService,
@@ -70,8 +71,12 @@ export function createBrowserApi(options: BrowserApiOptions): StudioApi {
     return fieldModelIssues(collection?.fields ?? null, data as never);
   };
 
-  let ready: Promise<{ content: ContentService; pages: PageService; media: MediaService }> | null =
-    null;
+  let ready: Promise<{
+    content: ContentService;
+    pages: PageService;
+    media: MediaService;
+    forms: FormService;
+  }> | null = null;
   const services = () => {
     ready ??= (async () => {
       const urlFunctions = (await options.loadUrlFunctions?.().catch(() => ({}))) ?? {};
@@ -98,7 +103,7 @@ export function createBrowserApi(options: BrowserApiOptions): StudioApi {
       const media = new MediaService(storage, content, {
         roots: [`${manifest.site.srcDir}/assets`, 'public'],
       });
-      return { content, pages, media };
+      return { content, pages, media, forms: new FormService(storage, manifest, content) };
     })();
     return ready;
   };
@@ -169,5 +174,14 @@ export function createBrowserApi(options: BrowserApiOptions): StudioApi {
       call(async () => (await services()).pages.createSection(collection, path)),
     readRedirects: () => call(async () => (await services()).pages.redirects()),
     saveRedirects: (request) => call(async () => (await services()).pages.saveRedirects(request)),
+    listForms: () => call(async () => (await services()).forms.list()),
+    readForm: (name) =>
+      call(async () => {
+        const doc = await (await services()).forms.read(name);
+        if (!doc) throw new ApiError(404, 'That form wasn’t found.');
+        return doc;
+      }),
+    saveForm: (request) => call(async () => (await services()).forms.save(request)),
+    deleteForm: (name, version) => call(async () => (await services()).forms.remove(name, version)),
   };
 }

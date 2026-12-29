@@ -181,9 +181,12 @@ describe('playground manifest (Phase 1: every collection produces a correct mani
       ['title', 'Title', 'text', true],
       ['captions', 'The video has captions', 'switch', false],
     ]);
-    // form() from vespercms/markdoc: one of src/forms.config.ts's forms, by title.
+    // form() from vespercms/markdoc: the site's forms by title, those in src/forms.config.ts and src/forms/.
     expect(markdoc?.tags[3]?.fields[0]?.constraints).toEqual({
-      options: [{ value: 'contact', label: 'Contact us' }],
+      options: [
+        { value: 'contact', label: 'Contact us' },
+        { value: 'room-booking', label: 'Book a study room' },
+      ],
     });
     expect(markdoc?.tags[4]).toMatchObject({ inline: true });
     // Astro's own heading node (with ids) comes from its setupConfig, merged in, and

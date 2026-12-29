@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ContentService,
+  FormService,
   MEDIA_TYPES,
   MediaService,
   PageService,
@@ -10,6 +11,7 @@ import {
   type MoveRequest,
   type ReorderEntryRequest,
   type ReorderRequest,
+  type SaveFormRequest,
   type SaveRedirectsRequest,
   type SaveRequest,
   type StaticRoutes,
@@ -38,6 +40,8 @@ export type DevApiOptions = {
   /** Where the API is mounted, with a trailing slash, e.g. `/_vesper/api/`. */
   base: string;
   model: () => Promise<SiteModel>;
+  /** The model for the Forms screen, which needn't know the forms made there (`SiteModelCache`). */
+  formsModel?: () => Promise<SiteModel>;
   /** The site's static routes, for refusing pages at addresses src/pages already owns. */
   routes?: () => StaticRoutes;
 };
@@ -84,7 +88,9 @@ export function createDevApi(options: DevApiOptions): Handler {
       return;
     }
 
-    const model = await options.model();
+    const model = await (
+      route === 'forms' || route === 'form' ? (options.formsModel ?? options.model) : options.model
+    )();
     const service: ContentService = new ContentService(storage, model.manifest, {
       validate: schemaValidator(model.schemas),
       validateBody: bodyValidator(model, () => service.listPartials()),
@@ -100,6 +106,7 @@ export function createDevApi(options: DevApiOptions): Handler {
       new MediaService(storage, service, {
         roots: [`${model.manifest.site.srcDir}/assets`, 'public'],
       });
+    const forms = () => new FormService(storage, model.manifest, service);
     const collection = query.get('collection') ?? '';
     const known = model.manifest.collections.some((c) => c.name === collection);
 
@@ -145,6 +152,18 @@ export function createDevApi(options: DevApiOptions): Handler {
       send(res, 200, await pages.redirects());
     } else if (route === 'redirects' && method === 'PUT') {
       const result = await pages.saveRedirects((await readJson(req)) as SaveRedirectsRequest);
+      send(res, statusOf(result), result);
+    } else if (route === 'forms' && method === 'GET') {
+      send(res, 200, await forms().list());
+    } else if (route === 'form' && method === 'GET') {
+      const doc = await forms().read(query.get('name') ?? '');
+      if (doc) send(res, 200, doc);
+      else send(res, 404, { message: 'That form wasn’t found.' });
+    } else if (route === 'form' && method === 'PUT') {
+      const result = await forms().save((await readJson(req)) as SaveFormRequest);
+      send(res, statusOf(result), result);
+    } else if (route === 'form' && method === 'DELETE') {
+      const result = await forms().remove(query.get('name') ?? '', query.get('version') ?? '');
       send(res, statusOf(result), result);
     } else if (route === 'media' && method === 'GET') {
       send(res, 200, await media().list());

@@ -994,7 +994,7 @@ export function createCloudFake(options) {
           ? 'spam'
           : 'ham'
         : 'off';
-    const route = routeSubmission(settings, read.values);
+    const route = routeSubmission(settings, read.values, form);
     const status = spam === 'spam' || route.spam ? 'spam' : 'new';
     forms.submissions.unshift({
       id: `sub_${token()}`,

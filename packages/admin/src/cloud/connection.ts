@@ -346,5 +346,6 @@ export function contentFiles(manifest: Manifest): (path: string) => boolean {
   const folders = manifest.collections.flatMap(({ source }) =>
     source.loader === 'glob' && source.base !== '.' ? [`${source.base}/`] : [],
   );
+  if (manifest.site.formsFolder !== undefined) folders.push(`${manifest.site.formsFolder}/`);
   return (path) => CONTENT.test(path) && folders.some((folder) => path.startsWith(folder));
 }

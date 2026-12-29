@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 /*
  * Keys whose meaning depends on the platform the browser runs on. Chromium
  * on a Mac follows macOS: Home and End scroll without moving the caret,
@@ -24,3 +26,21 @@ export const keys = {
   paste: 'ControlOrMeta+v',
   save: 'ControlOrMeta+s',
 } as const;
+
+/**
+ * Presses a key that moves the caret (`keys.lineStart`, `keys.lineEnd`) and
+ * waits for its selectionchange. Off a Mac the browser moves it, and
+ * ProseMirror learns of native caret moves from that event; a paste or arrow
+ * key sent before it lands would act on the old caret.
+ */
+export async function moveCaret(page: Page, key: string) {
+  await page.evaluate(() => {
+    const scope = window as { caretMoved?: Promise<void> };
+    scope.caretMoved = new Promise((resolve) => {
+      document.addEventListener('selectionchange', () => setTimeout(resolve, 0), { once: true });
+      setTimeout(resolve, 2000);
+    });
+  });
+  await page.keyboard.press(key);
+  await page.evaluate(() => (window as { caretMoved?: Promise<void> }).caretMoved);
+}

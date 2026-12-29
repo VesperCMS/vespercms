@@ -16,6 +16,7 @@ import {
   Check,
   ChevronDown,
   CircleAlert,
+  ClipboardList,
   Code,
   Copy,
   Ellipsis,
@@ -107,6 +108,7 @@ export const ICONS = {
   search: Search,
   media: Images,
   redirects: ArrowRightLeft,
+  forms: ClipboardList,
   // Collections without an icon of their own, and file types.
   collection: FileText,
   tree: FolderTree,

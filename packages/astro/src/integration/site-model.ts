@@ -10,6 +10,8 @@ import type { LoadSiteOptions } from '../node/load-site.ts';
  */
 export class SiteModelCache {
   private pending: Promise<SiteModel> | null = null;
+  /** The model before a form's file changed, for `beforeForms`. */
+  private last: Promise<SiteModel> | null = null;
   private readonly options: LoadSiteOptions;
   private readonly logger: AstroIntegrationLogger;
 
@@ -34,6 +36,22 @@ export class SiteModelCache {
 
   reset(): void {
     this.pending = null;
+    this.last = null;
+  }
+
+  /** A form's file changed: the site's code didn't, so the last model still serves the Forms screen. */
+  resetForms(): void {
+    this.last = this.pending ?? this.last;
+    this.pending = null;
+  }
+
+  /**
+   * The model, without waiting for a form's change to be loaded into it. The
+   * studio's forms are read from their files, so a save doesn't have to
+   * start the site's Vite again (seconds) before the form shows.
+   */
+  beforeForms(): Promise<SiteModel> {
+    return this.last ?? this.get();
   }
 
   /** Replaces the cached model with a changed copy (the build records routes in it). */

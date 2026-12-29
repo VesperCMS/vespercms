@@ -1,6 +1,7 @@
-import type { DataObject } from '../files/equal.ts';
+import { isPlainObject, type DataObject, type DataValue } from '../files/equal.ts';
 import type { FieldModel } from '../field-model.ts';
 import type { FormManifest } from '../manifest/types.ts';
+import { humanize } from '../schema/humanize.ts';
 import { confirmationField, fieldName, formControl, formLeaves, optionLabel } from './fields.ts';
 import { valueAt } from './route.ts';
 import type { FormTemplate } from './types.ts';
@@ -101,6 +102,39 @@ export function answersText(form: FormManifest, values: DataObject): string {
       return answer.includes('\n') ? [`${field.label}:\n${answer}`] : [`${field.label}: ${answer}`];
     })
     .join('\n\n');
+}
+
+/**
+ * Answers to questions the form no longer asks, so the inbox and the export
+ * can still show them: a question removed in the studio takes nothing from
+ * the submissions already sent. Its words went with it, so the label is made
+ * from its name.
+ */
+export function droppedAnswers(
+  form: FormManifest,
+  values: DataObject,
+): { name: string; label: string; answer: string }[] {
+  const asked = new Set(formLeaves(form.fields).map(fieldName));
+  const found: { name: string; label: string; answer: string }[] = [];
+  const visit = (value: DataValue | undefined, path: string[]) => {
+    const name = path.join('.');
+    if (asked.has(name)) return;
+    if (isPlainObject(value)) {
+      for (const [key, one] of Object.entries(value)) visit(one, [...path, key]);
+      return;
+    }
+    const answer = plainText(value);
+    if (answer !== '') found.push({ name, label: humanize(path.at(-1) ?? name), answer });
+  };
+  visit(values, []);
+  return found;
+}
+
+/** An answer whose question is gone, as `answerText` says one, with choices as they were stored. */
+function plainText(value: DataValue | undefined): string {
+  if (Array.isArray(value)) return value.map(plainText).filter(Boolean).join(', ');
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 }
 
 /**

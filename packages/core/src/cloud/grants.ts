@@ -1,6 +1,7 @@
 import picomatch from 'picomatch/posix.js';
 import type { CollectionManifest, Manifest } from '../manifest/types.ts';
 import type { FileChange } from '../storage/types.ts';
+import { formOfPath } from '../forms/file.ts';
 import { REDIRECTS_FILE } from '../studio/pages.ts';
 
 /*
@@ -112,6 +113,8 @@ export function collectionOf(
 /** What a member may do to one file of the site. */
 export function fileAccess(member: Member, manifest: Manifest, path: string): FileAccess {
   if (member.role === 'viewer') return NONE;
+  // Forms decide what's asked of the public, so they're an admin's to make (DECISIONS.md).
+  if (member.role !== 'admin' && formOfPath(manifest, path) !== null) return NONE;
   if (wholeSite(member)) return { edit: true, publish: rolePublishes(member) };
   const owner = collectionOf(manifest, path);
   // Outside every collection (the redirects file, settings, media): the whole site's to change.
@@ -158,7 +161,8 @@ export type ChangeAccess =
  * A new file under the media folders is allowed to anyone who can edit
  * something, since editors add images to their own pages. Changing or
  * removing an existing media file, or anything else outside the
- * collections (the redirects file among them), needs the whole site.
+ * collections (the redirects file among them), needs the whole site. A form's file
+ * needs a site admin.
  */
 export function changeAccess(
   member: Member,
@@ -179,25 +183,28 @@ export function changeAccess(
     const paths = change.op === 'move' ? [change.from, change.to] : [change.path];
     for (const path of paths) {
       if (change.op === 'put' && change.expectedVersion === null && isMedia(path)) {
-        if (!editsAnything(member)) return refuse(path);
+        if (!editsAnything(member)) return refuse(manifest, path);
         publish &&= publishesAnything(member);
         continue;
       }
       const access = fileAccess(member, manifest, path);
-      if (!access.edit) return refuse(path, path === REDIRECTS_FILE);
+      if (!access.edit) return refuse(manifest, path);
       publish &&= access.publish;
     }
   }
   return { ok: true, publish };
 }
 
-function refuse(path: string, redirects = false): ChangeAccess {
+function refuse(manifest: Manifest, path: string): ChangeAccess {
   return {
     ok: false,
     path,
-    message: redirects
-      ? 'Moving pages changes the site’s redirects, which needs access to the whole site. Ask a site admin.'
-      : 'This is outside what you can edit on this site. Ask a site admin.',
+    message:
+      path === REDIRECTS_FILE
+        ? 'Moving pages changes the site’s redirects, which needs access to the whole site. Ask a site admin.'
+        : formOfPath(manifest, path) !== null
+          ? 'Only a site admin can change this site’s forms.'
+          : 'This is outside what you can edit on this site. Ask a site admin.',
   };
 }
 

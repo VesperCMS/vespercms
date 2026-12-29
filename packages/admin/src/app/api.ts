@@ -1,7 +1,10 @@
 import type {
   CollectionSummary,
+  DeleteFormResult,
   EntryDocument,
   EntrySummary,
+  FormDocument,
+  FormSummary,
   MediaItem,
   MoveRequest,
   MoveResult,
@@ -13,6 +16,8 @@ import type {
   ReorderEntryResult,
   ReorderRequest,
   ReorderResult,
+  SaveFormRequest,
+  SaveFormResult,
   SaveRedirectsRequest,
   SaveRedirectsResult,
   SaveRequest,
@@ -66,6 +71,12 @@ export interface StudioApi {
   createSection(collection: string, path: string): Promise<SaveResponse>;
   readRedirects(): Promise<RedirectsDocument>;
   saveRedirects(request: SaveRedirectsRequest): Promise<SaveRedirectsResult>;
+  /** The site's forms: the ones in its code, and the ones made in the studio. */
+  listForms(): Promise<FormSummary[]>;
+  /** A form made in the studio, and the pages that show it. */
+  readForm(name: string): Promise<FormDocument>;
+  saveForm(request: SaveFormRequest): Promise<SaveFormResult>;
+  deleteForm(name: string, version: string): Promise<DeleteFormResult>;
   /**
    * Whether Save publishes (GitHub and cloud modes) or only writes the file on
    * this computer (local mode), where the site's publish gate can be saved past.
@@ -172,5 +183,9 @@ export function createLocalApi(base: string, fetcher: typeof fetch = fetch): Stu
     readRedirects: () => call('/redirects'),
     saveRedirects: (request) =>
       call('/redirects', { method: 'PUT', body: JSON.stringify(request) }),
+    listForms: () => call('/forms'),
+    readForm: (name) => call(`/form${query({ name })}`),
+    saveForm: (request) => call('/form', { method: 'PUT', body: JSON.stringify(request) }),
+    deleteForm: (name, version) => call(`/form${query({ name, version })}`, { method: 'DELETE' }),
   };
 }

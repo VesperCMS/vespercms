@@ -23,7 +23,8 @@
           "color": "#12151f"
         }
       ]
-    }
+    },
+    "formsFolder": "src/forms"
   },
   "collections": [
     {
@@ -903,9 +904,14 @@
                           {
                             "value": "contact",
                             "label": "Contact us"
+                          },
+                          {
+                            "value": "room-booking",
+                            "label": "Book a study room"
                           }
                         ]
                       },
+                      "choosesForm": true,
                       "widget": "radio"
                     }
                   ]
@@ -2210,6 +2216,118 @@
         },
         "successMessage": "Thanks, we will be in touch."
       }
+    },
+    {
+      "name": "room-booking",
+      "fields": [
+        {
+          "path": [
+            "your-name"
+          ],
+          "required": true,
+          "label": "Your name",
+          "kind": "string",
+          "constraints": {
+            "min": 1
+          },
+          "inferredWidget": "text",
+          "widget": "text",
+          "autocomplete": "name"
+        },
+        {
+          "path": [
+            "email"
+          ],
+          "required": true,
+          "label": "Email",
+          "kind": "string",
+          "constraints": {
+            "min": 1
+          },
+          "inferredWidget": "email",
+          "widget": "email",
+          "format": "email",
+          "autocomplete": "email"
+        },
+        {
+          "path": [
+            "room"
+          ],
+          "required": true,
+          "label": "Which room would you like?",
+          "kind": "enum",
+          "constraints": {
+            "options": [
+              {
+                "value": "Study room (4 people)",
+                "label": "Study room (4 people)"
+              },
+              {
+                "value": "Meeting room (12 people)",
+                "label": "Meeting room (12 people)"
+              }
+            ]
+          },
+          "inferredWidget": "radio",
+          "widget": "radio"
+        },
+        {
+          "path": [
+            "date"
+          ],
+          "required": true,
+          "label": "What day?",
+          "kind": "string",
+          "constraints": {
+            "min": 1
+          },
+          "inferredWidget": "date",
+          "widget": "date"
+        },
+        {
+          "path": [
+            "needs"
+          ],
+          "required": false,
+          "label": "Anything you need?",
+          "description": "Tick all that apply.",
+          "kind": "array",
+          "children": [
+            {
+              "path": [
+                "needs",
+                "[]"
+              ],
+              "kind": "enum",
+              "required": true,
+              "label": "Anything you need?",
+              "constraints": {
+                "options": [
+                  {
+                    "value": "Projector",
+                    "label": "Projector"
+                  },
+                  {
+                    "value": "Whiteboard",
+                    "label": "Whiteboard"
+                  }
+                ]
+              }
+            }
+          ],
+          "inferredWidget": "checkboxes",
+          "widget": "checkboxes"
+        }
+      ],
+      "options": {
+        "title": "Book a study room",
+        "successMessage": "Thanks. The library will write to you to confirm.",
+        "submitLabel": "Send my request",
+        "confirmation": {
+          "emailField": "email"
+        }
+      },
+      "fromFile": true
     }
   ],
   "markdoc": {
@@ -2550,7 +2668,8 @@
             "required": true,
             "matches": {
               "values": [
-                "contact"
+                "contact",
+                "room-booking"
               ]
             },
             "form": true
@@ -2570,9 +2689,14 @@
                 {
                   "value": "contact",
                   "label": "Contact us"
+                },
+                {
+                  "value": "room-booking",
+                  "label": "Book a study room"
                 }
               ]
             },
+            "choosesForm": true,
             "widget": "radio"
           }
         ]
@@ -2973,5 +3097,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "f7a41b8e632bf29e44b6fad3ab6ca1a484e6870d8f8a7c440527d64485296dd9"
+  "hash": "6b339724ab5bcfe37cbbb02d814c47b03e13f6e6ff6d6adc879c879931abbec0"
 }

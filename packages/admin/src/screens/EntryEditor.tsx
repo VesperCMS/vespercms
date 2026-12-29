@@ -74,6 +74,7 @@ import {
   type EditorState,
 } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
+import { HeadingField } from '../editor/HeadingField.tsx';
 import {
   formStateOf,
   reconcile,
@@ -221,7 +222,7 @@ type Notice =
   | { kind: 'conflict' | 'error' | 'expired'; text: string }
   | null;
 /** What happened when the entry's draft was published, or sent for review (the cloud). */
-type CloudNotice =
+export type CloudNotice =
   | { kind: 'published'; commit: string }
   | { kind: 'conflict'; path: string; published: string | null }
   | { kind: 'refused' | 'kept' | 'nothing' | 'review-requested' | 'held'; text: string }
@@ -2105,7 +2106,7 @@ function CopyByHand({ label, text, onDone }: { label: string; text: string; onDo
 }
 
 /** The editor's status in the cloud, in words (spec §10.4: status is text). */
-function cloudStatus(state: {
+export function cloudStatus(state: {
   saving: boolean;
   publishing: boolean;
   offline: boolean;
@@ -2131,7 +2132,7 @@ function cloudStatus(state: {
 }
 
 /** What happened with the entry's draft, under the bar (the cloud). */
-function CloudNotices({
+export function CloudNotices({
   notice,
   restored,
   offline,
@@ -2140,6 +2141,7 @@ function CloudNotices({
   draft,
   onKeep,
   onDiscard,
+  what = 'entry',
 }: {
   notice: CloudNotice;
   restored: boolean;
@@ -2149,12 +2151,14 @@ function CloudNotices({
   draft: Draft | undefined;
   onKeep: () => Promise<void>;
   onDiscard: () => void;
+  /** What's being edited, in the notices' words. */
+  what?: 'entry' | 'form';
 }) {
   const asked = review?.state === 'changes-requested' ? review.comments.at(-1) : undefined;
   return (
     <>
       {!canEdit && (
-        <p className="text-small text-content-muted">You can view this entry, not change it.</p>
+        <p className="text-small text-content-muted">You can view this {what}, not change it.</p>
       )}
       {restored && (
         <p className="text-small text-content-muted">
@@ -2182,6 +2186,7 @@ function CloudNotices({
           publishedVersion={notice.published}
           onKeep={() => void onKeep()}
           onDiscard={onDiscard}
+          what={what}
         />
       )}
       {notice?.kind === 'refused' && (
@@ -2269,72 +2274,21 @@ function TitleField({ field }: { field: FieldModel }) {
   const editor = useEditor();
   const values = useEntryValues();
   const path = [keyOf(field)];
-  const id = fieldId(path, idScope(editor));
-  const errors = editor.issues.get(pathKey(path)) ?? [];
   const value = getIn(values, path);
-  const text = typeof value === 'string' ? value : '';
-  // A title wraps rather than being cut off mid-word with no sign there's
-  // more: a one-line box at title size showed "…and who it'" of a 59-character
-  // title in a 718px column. The box grows with its text and with the pane.
-  const area = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const element = area.current;
-    if (!element) return;
-    const fit = () => {
-      element.style.height = 'auto';
-      element.style.height = `${String(element.scrollHeight)}px`;
-    };
-    fit();
-    // The width it wraps at, never its own height, which fitting changes.
-    const frame = element.parentElement;
-    if (!frame || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(frame);
-    return () => {
-      observer.disconnect();
-    };
-  }, [text]);
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <label htmlFor={id} className="text-small font-semibold text-content-muted">
-          {field.label}
-          {!field.required && (
-            <>
-              {' '}
-              <span className="font-normal">(optional)</span>
-            </>
-          )}
-        </label>
-        <FieldPeople path={editor.entryPath} field={keyOf(field)} />
-      </div>
-      <textarea
-        ref={area}
-        id={id}
-        rows={1}
-        value={text}
-        onKeyDown={(event) => {
-          // Still one line of text: Enter adds no line break.
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
-        }}
-        onChange={(event) => {
-          // A pasted line break becomes a space, as a one-line box would have it.
-          const next = event.target.value.replace(/[^\S\r\n]*[\r\n]+[^\S\r\n]*/g, ' ');
-          editor.setValue(path, next === '' && !field.required ? undefined : next);
-        }}
-        aria-invalid={errors.length > 0 || undefined}
-        aria-required={field.required || undefined}
-        aria-describedby={errors.length > 0 ? `${id}-error` : undefined}
-        disabled={editor.disabled || field.readOnly === true}
-        placeholder={field.placeholder ?? 'Untitled'}
-        className="block w-full resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-0 py-1 text-title text-content outline-none placeholder:text-content-muted focus-visible:border-border-strong focus-visible:px-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus focus-visible:ring-6 focus-visible:ring-(color:--glow-focus) aria-[invalid=true]:border-danger aria-[invalid=true]:px-2"
-      />
-      {errors.length > 0 && (
-        <p id={`${id}-error`} className="text-small text-danger">
-          {errors.join(' ')}
-        </p>
-      )}
-    </div>
+    <HeadingField
+      id={fieldId(path, idScope(editor))}
+      label={field.label}
+      required={field.required}
+      aside={<FieldPeople path={editor.entryPath} field={keyOf(field)} />}
+      value={typeof value === 'string' ? value : ''}
+      onChange={(next) => {
+        editor.setValue(path, next === '' && !field.required ? undefined : next);
+      }}
+      errors={editor.issues.get(pathKey(path)) ?? []}
+      disabled={editor.disabled || field.readOnly === true}
+      placeholder={field.placeholder ?? 'Untitled'}
+    />
   );
 }
 
@@ -2513,7 +2467,7 @@ function takeKept(collection: string, id: string | null): Kept | null {
 }
 
 /** Chooses the tab that holds a field going to be focused (editor/reveal.ts). */
-function TabsRevealing({
+export function TabsRevealing({
   onReveal,
   children,
 }: {

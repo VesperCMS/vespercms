@@ -64,7 +64,7 @@ describe('what a member may change', () => {
       'vesper.redirects.yaml',
       'src/data/authors.json',
     ]) {
-      expect(fileAccess({ role: 'admin', grants: [] }, manifest, path)).toEqual({
+      expect(fileAccess({ role: 'admin' }, manifest, path)).toEqual({
         edit: true,
         publish: true,
       });
@@ -190,5 +190,27 @@ describe('a change set', () => {
     expect(
       changeAccess({ role: 'contributor' }, manifest, [put('src/content/blog/a.md', 'x')]),
     ).toEqual({ ok: true, publish: false });
+  });
+});
+
+describe('forms made in the studio', () => {
+  const withForms: Manifest = {
+    ...manifest,
+    site: { ...manifest.site, formsFolder: 'src/forms' },
+  };
+  const change = [put('src/forms/booking.yaml', null)];
+
+  it('are a site admin’s to change, not a whole-site editor’s', () => {
+    const editor: Member = { role: 'editor' };
+    expect(wholeSite(editor)).toBe(true);
+    expect(changeAccess({ role: 'admin' }, withForms, change)).toEqual({
+      ok: true,
+      publish: true,
+    });
+    expect(changeAccess(editor, withForms, change)).toEqual({
+      ok: false,
+      path: 'src/forms/booking.yaml',
+      message: 'Only a site admin can change this site’s forms.',
+    });
   });
 });
