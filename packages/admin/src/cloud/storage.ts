@@ -26,13 +26,23 @@ import { gitBlobSha } from '@vespercms/core';
  * the same bytes, so nothing cached goes stale.
  */
 
+/** The most versions the API answers in one request. */
+const BATCH = 100;
+/** Requests for bytes in flight at once: a long list needs several, and the site's object answers them all. */
+const PARALLEL = 4;
+/** What `warm` fetches ahead: content is small text; anything bigger waits until it's opened. */
+const WARM_FILE_MAX = 64 * 1024;
+const WARM_TOTAL_MAX = 8 * 1024 * 1024;
+
 type Waiter = { resolve: (bytes: Uint8Array | null) => void; reject: (error: unknown) => void };
 
 type Snapshot = {
   commit: string;
-  published: StorageEntry[];
   drafts: Draft[];
   draftsVersion: string;
+  /** The site as its drafts show it, in order and by path: a list reads every file it names. */
+  entries: StorageEntry[];
+  byPath: Map<string, StorageEntry>;
   at: number;
 };
 
@@ -57,7 +67,9 @@ export class CloudStorage implements StorageAdapter {
   private current: Snapshot | null = null;
   /** New files waiting for the next save (`ChangeSet.defer`): an upload goes out with its entry. */
   private readonly pending = new Map<string, { bytes: Uint8Array; version: string }>();
-  private wanted = new Map<string, Waiter[]>();
+  private wanted = new Map<string, Waiter>();
+  /** Bytes on their way, so a list opened while they're fetched ahead waits for the same request. */
+  private readonly loading = new Map<string, Promise<Uint8Array | null>>();
   private batch: Promise<void> | null = null;
 
   constructor(options: CloudStorageOptions) {
@@ -78,11 +90,13 @@ export class CloudStorage implements StorageAdapter {
     this.snapshotting ??= (async () => {
       try {
         const [tree, drafts] = await Promise.all([this.client.tree(), this.client.drafts()]);
+        const entries = overlayEntries(tree.entries, drafts.drafts);
         const next: Snapshot = {
           commit: tree.commit,
-          published: tree.entries,
           drafts: drafts.drafts,
           draftsVersion: drafts.version,
+          entries,
+          byPath: new Map(entries.map((entry) => [entry.path, entry])),
           at: this.now(),
         };
         const changed = this.current?.draftsVersion !== next.draftsVersion;
@@ -109,9 +123,9 @@ export class CloudStorage implements StorageAdapter {
 
   async list(options: { prefix?: string } = {}): Promise<StorageEntry[]> {
     const snap = await this.snapshot();
-    const entries = overlayEntries(snap.published, snap.drafts);
+    const entries = [...snap.entries];
     for (const [path, held] of this.pending) {
-      if (!entries.some((e) => e.path === path)) {
+      if (!snap.byPath.has(path)) {
         entries.push({ path, version: held.version, size: held.bytes.length });
       }
     }
@@ -122,48 +136,94 @@ export class CloudStorage implements StorageAdapter {
   async read(path: string): Promise<StoredFile | null> {
     const held = this.pending.get(path);
     if (held) return { path, bytes: held.bytes, version: held.version };
-    const entry = (await this.list()).find((e) => e.path === path);
+    const entry = (await this.snapshot()).byPath.get(path);
     if (!entry) return null;
     const bytes = await this.bytes(entry.version);
     return bytes ? { path, bytes, version: entry.version } : null;
   }
 
-  /** Bytes by version: the cache first, then batched requests to the API. */
-  private async bytes(version: string): Promise<Uint8Array | null> {
-    const cached = await this.cache?.get(version);
-    if (cached) return cached;
-    return new Promise((resolve, reject) => {
-      const waiting = this.wanted.get(version);
-      if (waiting) waiting.push({ resolve, reject });
-      else this.wanted.set(version, [{ resolve, reject }]);
-      this.batch ??= Promise.resolve().then(() => this.fetchWanted());
-    });
+  /**
+   * Fetches the site's small text files into the cache, so a list opens
+   * without waiting for its files. Only what the cache doesn't have is
+   * requested, one batch at a time to leave room for what the editor opens.
+   */
+  async warm(wanted: (path: string) => boolean): Promise<void> {
+    if (!this.cache) return;
+    const versions: string[] = [];
+    let total = 0;
+    for (const entry of await this.list()) {
+      if (this.pending.has(entry.path) || entry.size > WARM_FILE_MAX || !wanted(entry.path))
+        continue;
+      total += entry.size;
+      if (total > WARM_TOTAL_MAX) break;
+      versions.push(entry.version);
+    }
+    for (let i = 0; i < versions.length; i += BATCH) {
+      await Promise.all(versions.slice(i, i + BATCH).map((version) => this.bytes(version)));
+    }
   }
 
+  /** Bytes by version: the cache first, then batched requests to the API. */
+  private bytes(version: string): Promise<Uint8Array | null> {
+    let loading = this.loading.get(version);
+    if (!loading) {
+      loading = new Promise((resolve, reject) => {
+        this.wanted.set(version, { resolve, reject });
+      });
+      this.loading.set(version, loading);
+      const done = () => this.loading.delete(version);
+      loading.then(done, done);
+      this.batch ??= Promise.resolve().then(() => this.fetchWanted());
+    }
+    return loading;
+  }
+
+  /**
+   * Answers every read asked for together. The cache is asked here, after
+   * they're gathered: asked one by one, its answers come back apart, and each
+   * file then became a request of its own.
+   */
   private async fetchWanted(): Promise<void> {
     const wanted = this.wanted;
     this.wanted = new Map();
     this.batch = null;
-    const versions = [...wanted.keys()];
+    const missing: string[] = [];
+    await Promise.all(
+      [...wanted].map(async ([version, waiter]) => {
+        const cached = await this.cache?.get(version).catch(() => undefined);
+        if (cached) waiter.resolve(cached);
+        else missing.push(version);
+      }),
+    );
+    const chunks: string[][] = [];
+    for (let i = 0; i < missing.length; i += BATCH) chunks.push(missing.slice(i, i + BATCH));
+    const next = async (): Promise<void> => {
+      for (let chunk = chunks.shift(); chunk; chunk = chunks.shift()) {
+        await this.fetchChunk(chunk, wanted);
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL }, next));
+  }
+
+  private async fetchChunk(
+    versions: readonly string[],
+    wanted: ReadonlyMap<string, Waiter>,
+  ): Promise<void> {
     try {
-      for (let i = 0; i < versions.length; i += 100) {
-        const chunk = versions.slice(i, i + 100);
-        const { blobs } = await this.client.blobs(chunk);
-        for (const version of chunk) {
+      const { blobs } = await this.client.blobs(versions);
+      await Promise.all(
+        versions.map(async (version) => {
           const text = blobs[version];
           const bytes = text === undefined ? null : fromBase64(text);
           // Only bytes that match their SHA are used or kept.
           const verified = bytes && (await gitBlobSha(bytes)) === version ? bytes : null;
-          if (verified) await this.cache?.put(version, verified);
-          for (const waiter of wanted.get(version) ?? []) waiter.resolve(verified);
-          wanted.delete(version);
-        }
-      }
+          if (verified) await this.cache?.put(version, verified).catch(() => undefined);
+          wanted.get(version)?.resolve(verified);
+        }),
+      );
     } catch (error) {
       // A file the cloud couldn't send isn't a missing file: every read waiting on it fails.
-      for (const waiters of wanted.values()) {
-        for (const waiter of waiters) waiter.reject(error);
-      }
+      for (const version of versions) wanted.get(version)?.reject(error);
     }
   }
 

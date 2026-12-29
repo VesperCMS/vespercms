@@ -611,12 +611,11 @@ export class ContentService {
   private async locateAll(collection: CollectionManifest): Promise<Located[]> {
     const { source } = collection;
     if (source.loader === 'glob') {
-      const found: Located[] = [];
-      for (const entry of await this.globFiles(source)) {
-        const located = await this.readGlobFile(source, entry);
-        if (located) found.push(located);
-      }
-      return found;
+      // Asked for together, never one after another: the cloud answers many files in one
+      // request, and a list of 346 events took a request each, over a minute (December 2026).
+      const files = await this.globFiles(source);
+      const located = await Promise.all(files.map((entry) => this.readGlobFile(source, entry)));
+      return located.filter((entry) => entry !== null);
     }
     if (source.loader === 'file') {
       return (await this.fileLocated(collection, source)) ?? [];

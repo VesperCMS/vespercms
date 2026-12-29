@@ -3,15 +3,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   CloudClient,
+  ContentService,
   authorizeUrl,
   createDpopKey,
   createPkce,
   type Manifest,
 } from '@vespercms/core';
 import { runStorageContract } from '@vespercms/core/testing';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createCloudFake } from '../../../../scripts/cloud-fake.mjs';
 import { createGitHubFake } from '../../../../scripts/github-fake.mjs';
+import { contentFiles } from './connection.ts';
 import { CloudStorage } from './storage.ts';
 
 // The cloud's storage keeps the same contract as every other adapter: a
@@ -70,6 +72,89 @@ runStorageContract(
     },
   },
 );
+
+/** A cache whose answers each come in a task of their own, as IndexedDB's do. */
+function slowCache() {
+  const kept = new Map<string, Uint8Array>();
+  let turn = 0;
+  return {
+    kept,
+    get: (sha: string) =>
+      new Promise<Uint8Array | undefined>((resolve) => {
+        setTimeout(() => {
+          resolve(kept.get(sha));
+        }, turn++ % 5);
+      }),
+    put: (sha: string, bytes: Uint8Array) => {
+      kept.set(sha, bytes);
+      return Promise.resolve();
+    },
+  };
+}
+
+describe('a long list', () => {
+  const events = Object.fromEntries(
+    Array.from({ length: 230 }, (_, i) => [
+      `src/content/events/e${String(i)}.md`,
+      `---\ntitle: Event ${String(i)}\n---\n`,
+    ]),
+  );
+  const site = {
+    ...manifest,
+    collections: [
+      {
+        name: 'events',
+        label: 'Events',
+        editable: true,
+        source: {
+          loader: 'glob',
+          base: 'src/content/events',
+          pattern: '**/*.md',
+          formats: ['md'],
+        },
+        fields: [],
+        presentation: {},
+      },
+    ],
+  } as unknown as Manifest;
+
+  it('is read 100 files to a request, not one by one', async () => {
+    const { client } = await signedIn(events);
+    const asked = vi.spyOn(client, 'blobs');
+    const storage = new CloudStorage({ client, cache: slowCache() });
+    const content = new ContentService(storage, site);
+    expect(await content.listEntries('events')).toHaveLength(230);
+    expect(asked.mock.calls.map(([versions]) => versions.length)).toEqual([100, 100, 30]);
+    // Kept in the browser, the next visit asks for nothing.
+    await content.listEntries('events');
+    expect(asked).toHaveBeenCalledTimes(3);
+  });
+
+  it('opened while its files are fetched ahead waits for the same requests', async () => {
+    const { client } = await signedIn({ ...events, 'src/pages/index.astro': '<p>Hi</p>' });
+    const asked = vi.spyOn(client, 'blobs');
+    const cache = slowCache();
+    const storage = new CloudStorage({ client, cache });
+    const warming = storage.warm(contentFiles(site));
+    const list = await new ContentService(storage, site).listEntries('events');
+    await warming;
+    expect(list).toHaveLength(230);
+    const versions = asked.mock.calls.flatMap(([batch]) => batch);
+    expect(new Set(versions).size).toBe(versions.length);
+    expect(asked.mock.calls.length).toBeLessThanOrEqual(4);
+    // Only the entries' own files, never the site's code.
+    expect(cache.kept.size).toBe(230);
+  });
+
+  it('fails when the cloud can’t send its files, rather than leaving them out', async () => {
+    const { client } = await signedIn(events);
+    const asked = vi.spyOn(client, 'blobs').mockRejectedValueOnce(new Error('down'));
+    const content = new ContentService(new CloudStorage({ client, cache: slowCache() }), site);
+    await expect(content.listEntries('events')).rejects.toThrow('down');
+    asked.mockRestore();
+    expect(await content.listEntries('events')).toHaveLength(230);
+  });
+});
 
 describe('cloud storage', () => {
   it('keeps saves as drafts the published site doesn’t see', async () => {
