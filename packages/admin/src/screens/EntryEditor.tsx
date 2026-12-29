@@ -1480,7 +1480,7 @@ function EntryForm({
       <EditorContext.Provider value={editor}>
         <ValuesContext.Provider value={values}>
           <div className="mx-auto flex max-w-editor flex-col gap-6">
-            <p role="status" className="sr-only">
+            <p aria-live="polite" className="sr-only">
               {pickedSaid > 0 ? 'The new item is chosen in this entry.' : ''}
             </p>
             {doc?.message && (
