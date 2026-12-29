@@ -23,6 +23,7 @@ import {
 } from 'react';
 import { shownTo } from '../cloud/access.ts';
 import { ChangesButton } from '../cloud/changes.tsx';
+import { buildsForms } from '../forms/access.ts';
 import { useStudio, VESPER_NAME } from './context.tsx';
 import { NavigationContext } from './navigation.ts';
 import { collectionIcon } from './collection-icon.ts';
@@ -131,6 +132,8 @@ export function useLeadHeading(title: string, heading: RefObject<HTMLElement | n
   const navigation = useContext(NavigationContext);
   const pane = usePane();
   const leads = !pane || pane.focusTarget;
+  // The shell makes the pane's description afresh as it draws, so the effect below takes only this.
+  const inPane = pane !== null;
 
   useEffect(() => {
     if (leads) document.title = `${title} · ${siteName}`;
@@ -139,9 +142,9 @@ export function useLeadHeading(title: string, heading: RefObject<HTMLElement | n
   useEffect(() => {
     if (leads && navigation.count > 0) {
       // A pane's heading stays in view, and a scroll to it moved a list from where it was left.
-      heading.current?.focus({ preventScroll: pane !== null });
+      heading.current?.focus({ preventScroll: inPane });
     }
-  }, [navigation.count, leads, pane, heading]);
+  }, [navigation.count, leads, inPane, heading]);
 }
 
 /**
@@ -364,7 +367,8 @@ export function StudioHeader({
  * and the cloud's Changes on a line of their own.
  */
 function DefaultBar() {
-  const { manifest, siteUrl, cloud } = useStudio();
+  const studio = useStudio();
+  const { manifest, siteUrl, cloud } = studio;
   const route = parseRoute(window.location.hash);
   const here = 'collection' in route ? route.collection : null;
   const items = manifest.collections
@@ -400,6 +404,9 @@ function DefaultBar() {
           triggerText="Site"
           items={[
             { id: 'media', label: 'Media', icon: 'media' as const },
+            ...(buildsForms(studio)
+              ? [{ id: 'forms', label: 'Forms', icon: 'forms' as const }]
+              : []),
             // Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them.
             ...(!cloud || cloud.wholeSite
               ? [{ id: 'redirects', label: 'Redirects', icon: 'redirects' as const }]
@@ -408,6 +415,7 @@ function DefaultBar() {
           ]}
           onAction={(id) => {
             if (id === 'media') navigate({ screen: 'media' });
+            if (id === 'forms') navigate({ screen: 'forms' });
             if (id === 'redirects') navigate({ screen: 'redirects' });
             if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
           }}

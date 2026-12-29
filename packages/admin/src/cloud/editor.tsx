@@ -114,12 +114,14 @@ export function ConflictCompare({
   publishedVersion,
   onKeep,
   onDiscard,
+  what = 'entry',
 }: {
   path: string;
   draft: Draft;
   publishedVersion: string | null;
   onKeep: () => void;
   onDiscard: () => void;
+  what?: 'entry' | 'form';
 }) {
   const cloud = useStudio().cloud;
   const [texts, setTexts] = useState<{ published: string; mine: string } | null>(null);
@@ -146,7 +148,7 @@ export function ConflictCompare({
       className="flex flex-col gap-4 rounded-md border border-danger bg-surface-raised p-4"
     >
       <h2 id="conflict-title" className="m-0 text-heading-3 text-content">
-        Someone published this entry since your draft began
+        Someone published this {what} since your draft began
       </h2>
       <p className="m-0">
         Nothing was published. Compare the two, then keep your draft (it replaces theirs when you

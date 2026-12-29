@@ -15,6 +15,10 @@ export type Route =
   | { screen: 'copy'; collection: string; id: string }
   | { screen: 'media' }
   | { screen: 'redirects' }
+  /** The site's forms, for the people who may build them (forms/access.ts). */
+  | { screen: 'forms' }
+  | { screen: 'form'; name: string }
+  | { screen: 'form-new' }
   /** Every change still to come across the site (spec §6.17). */
   | { screen: 'scheduled' }
   /** Home with the cloud's Changes open: review emails link here. Home alone elsewhere. */
@@ -29,6 +33,12 @@ export function parseRoute(hash: string): Route {
   if (parts.length === 0) return { screen: 'home' };
   if (parts[0] === 'media' && parts.length === 1) return { screen: 'media' };
   if (parts[0] === 'redirects' && parts.length === 1) return { screen: 'redirects' };
+  if (parts[0] === 'forms') {
+    if (parts.length === 1) return { screen: 'forms' };
+    if (parts[1] === 'new' && parts.length === 2) return { screen: 'form-new' };
+    if (parts[1] === 'f' && parts[2] !== undefined && parts.length === 3)
+      return { screen: 'form', name: parts[2] };
+  }
   if (parts[0] === 'scheduled' && parts.length === 1) return { screen: 'scheduled' };
   if (parts[0] === 'changes' && parts.length === 1) return { screen: 'changes' };
   if (parts[0] === 'c' && parts[1]) {
@@ -57,6 +67,12 @@ export function hrefFor(route: KnownRoute): string {
       return '#/media';
     case 'redirects':
       return '#/redirects';
+    case 'forms':
+      return '#/forms';
+    case 'form':
+      return `#/forms/f/${enc(route.name)}`;
+    case 'form-new':
+      return '#/forms/new';
     case 'scheduled':
       return '#/scheduled';
     case 'changes':

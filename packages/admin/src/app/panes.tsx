@@ -11,6 +11,11 @@ import {
 } from 'react';
 import { shownTo } from '../cloud/access.ts';
 import { DraftsWaiting, useDraftsWaiting } from '../cloud/changes.tsx';
+import { FORMS, buildsForms } from '../forms/access.ts';
+import { FormEditor } from '../forms/FormEditor.tsx';
+import { FormPreviewPane } from '../forms/FormPreview.tsx';
+import { FormsPane } from '../forms/FormsPane.tsx';
+import { useHasFormPreview } from '../forms/store.ts';
 import { EntryEditor } from '../screens/EntryEditor.tsx';
 import { EntryList } from '../screens/EntryList.tsx';
 import { Home } from '../screens/Home.tsx';
@@ -51,6 +56,8 @@ type Width = PaneInfo['width'];
 /** Least widths in rem. A folded pane is a strip. */
 const WIDTH: Record<Width, number> = { structure: 15, list: 22, flex: 30 };
 const STRIP = 2.75;
+/** The least a form's preview takes beside the builder. */
+const FORM_PREVIEW = 24;
 
 const widthClass: Record<Width, string> = {
   structure: 'w-60 shrink-0',
@@ -167,12 +174,14 @@ export function PaneShell({
   const last = panes.at(-1);
   // The preview takes the lists' place while it's on: the form and the page (spec §10.3).
   const on = usePreview((state) => state.on);
-  const previewing =
-    useMediaQuery(PREVIEW) && wide && on && studio.preview === true && route.screen === 'edit';
+  const roomy = useMediaQuery(PREVIEW) && wide;
+  const previewing = roomy && on && studio.preview === true && route.screen === 'edit';
+  // A form's preview is always beside it where there's room: it needs no page of the site.
+  const formPreview = useHasFormPreview() && roomy;
   const fold = previewing
     ? new Set(panes.filter((pane) => pane !== last && pane.id !== keep).map((pane) => pane.id))
     : wide
-      ? folded(panes, room, collapsed, keep)
+      ? folded(panes, room - (formPreview ? FORM_PREVIEW : 0), collapsed, keep)
       : new Set<string>();
   const home = route.screen === 'home' || route.screen === 'changes';
 
@@ -255,6 +264,7 @@ export function PaneShell({
           );
         })}
         {previewing && <PreviewPane />}
+        {formPreview && <FormPreviewPane />}
         {wide && last && last.width !== 'flex' && (home ? <WaitingPane /> : <Filler />)}
       </div>
     </div>
@@ -349,6 +359,26 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
   if (route.screen === 'redirects') {
     return [structure, flex('redirects', 'Redirects', <Redirects />)];
   }
+  if (
+    buildsForms(studio) &&
+    (route.screen === 'forms' || route.screen === 'form' || route.screen === 'form-new')
+  ) {
+    const name = route.screen === 'form' ? route.name : null;
+    const list: PaneSpec = {
+      id: `list:${FORMS.trim()}`,
+      kind: 'list',
+      title: 'Forms',
+      width: 'list',
+      content: <FormsPane current={name} />,
+    };
+    return route.screen === 'forms'
+      ? [structure, list]
+      : [
+          structure,
+          list,
+          flex('entry', 'Form', <FormEditor key={JSON.stringify(route)} name={name} />),
+        ];
+  }
   if (route.screen === 'scheduled') {
     return [structure, flex('scheduled', 'Scheduled', <ScheduledView />)];
   }
@@ -415,6 +445,8 @@ function hereOf(route: Route): string | null {
   if ('collection' in route) return `c:${route.collection}`;
   if (route.screen === 'media') return 'media';
   if (route.screen === 'redirects') return 'redirects';
+  if (route.screen === 'forms' || route.screen === 'form' || route.screen === 'form-new')
+    return 'forms';
   return null;
 }
 
@@ -505,6 +537,8 @@ function StructurePane({ route, studio }: { route: Route; studio: Studio }) {
         <Subheading className="mt-6 mb-1 px-4 text-small text-content-muted">Site</Subheading>
         <ul className="flex flex-col gap-0.5">
           {item('media', hrefFor({ screen: 'media' }), 'Media', <Icon name="media" size={18} />)}
+          {buildsForms(studio) &&
+            item('forms', hrefFor({ screen: 'forms' }), 'Forms', <Icon name="forms" size={18} />)}
           {/* Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them. */}
           {(!cloud || cloud.wholeSite) &&
             item(
