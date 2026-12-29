@@ -80,14 +80,20 @@ export class CloudStorage implements StorageAdapter {
     this.now = options.now ?? (() => Date.now());
   }
 
-  /** Forgets the snapshot, so the next read asks the cloud again. */
+  /**
+   * Forgets the snapshot, so the next read asks the cloud again. An answer
+   * still on its way was asked for before whatever changed, so it's not
+   * waited for: trusted, it would put the site back as it was before a save.
+   */
   invalidate(): void {
     this.current = null;
+    this.snapshotting = null;
   }
 
   private async snapshot(): Promise<Snapshot> {
     if (this.current && this.now() - this.current.at < this.ttl) return this.current;
-    this.snapshotting ??= (async () => {
+    if (this.snapshotting) return this.snapshotting;
+    const asked: Promise<Snapshot> = (async () => {
       try {
         const [tree, drafts] = await Promise.all([this.client.tree(), this.client.drafts()]);
         const entries = overlayEntries(tree.entries, drafts.drafts);
@@ -99,15 +105,18 @@ export class CloudStorage implements StorageAdapter {
           byPath: new Map(entries.map((entry) => [entry.path, entry])),
           at: this.now(),
         };
+        // Something changed while this was on its way: whoever waited for it gets the newer one.
+        if (this.snapshotting !== asked) return await this.snapshot();
         const changed = this.current?.draftsVersion !== next.draftsVersion;
         this.current = next;
         if (changed) this.onDrafts?.(next.drafts, next.draftsVersion);
         return next;
       } finally {
-        this.snapshotting = null;
+        if (this.snapshotting === asked) this.snapshotting = null;
       }
     })();
-    return this.snapshotting;
+    this.snapshotting = asked;
+    return asked;
   }
 
   /** The drafts as of the latest snapshot, asking the cloud when that's old. */
@@ -245,7 +254,8 @@ export class CloudStorage implements StorageAdapter {
         c.op === 'delete' ? [c.path] : c.op === 'move' ? [c.from] : [],
       ),
     );
-    const held: FileChange[] = [...this.pending]
+    const waiting = [...this.pending];
+    const held: FileChange[] = waiting
       .filter(([path]) => !deleted.has(path))
       .map(([path, file]) => ({ op: 'put', path, bytes: file.bytes, expectedVersion: null }));
     const changes = [
@@ -263,7 +273,10 @@ export class CloudStorage implements StorageAdapter {
         return { ok: false, reason: 'conflict', conflicts: answer.conflicts };
       return { ok: false, reason: 'rejected', message: answer.message };
     }
-    this.pending.clear();
+    // Only what went: an upload chosen while this was saving waits for the next one.
+    for (const [path, file] of waiting) {
+      if (this.pending.get(path) === file) this.pending.delete(path);
+    }
     for (const change of changes) {
       if (change.op === 'put') await this.cache?.put(await gitBlobSha(change.bytes), change.bytes);
     }

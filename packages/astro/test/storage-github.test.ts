@@ -215,6 +215,36 @@ describe('GitHub storage', () => {
     ]);
   });
 
+  it('keeps an upload chosen while a save is under way for the next one', async () => {
+    const fake = fakeWith({ 'a.md': 'a\n', 'b.md': 'b\n' });
+    // The save is all but done when the picture is chosen.
+    let meanwhile: (() => Promise<unknown>) | null = null;
+    const store = storageFor(fake, {
+      fetch: async (input, init) => {
+        const work = init?.method === 'PATCH' ? meanwhile : null;
+        if (work) {
+          meanwhile = null;
+          await work();
+        }
+        return fake.fetch(input, init);
+      },
+    });
+    const put = (path: string, text: string, expectedVersion: string | null) => ({
+      changes: [{ op: 'put' as const, path, bytes: encode(text), expectedVersion }],
+      message: { summary: `Save ${path}` },
+    });
+    meanwhile = () => store.commit({ ...put('photo.png', 'png', null), defer: true });
+    const saved = await store.commit(
+      put('a.md', 'a2\n', (await store.read('a.md'))?.version ?? ''),
+    );
+    expect(saved.ok).toBe(true);
+    expect(meanwhile).toBeNull();
+    expect(fake.files()['photo.png']).toBeUndefined();
+
+    await store.commit(put('b.md', 'b2\n', (await store.read('b.md'))?.version ?? ''));
+    expect(fake.log()[0]?.changed.sort()).toEqual(['A\tphoto.png', 'M\tb.md']);
+  });
+
   it('forgets a held upload that’s deleted before the next save', async () => {
     const fake = fakeWith({ 'a.md': 'a\n' });
     const store = storageFor(fake);

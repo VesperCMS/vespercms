@@ -228,3 +228,53 @@ describe('cloud storage', () => {
     expect(original).toBe(cloud.handle);
   });
 });
+
+describe('a save with something else under way', () => {
+  const path = 'src/content/blog/a.md';
+  const upload = 'src/assets/a.png';
+  const bytes = (value: string) => new TextEncoder().encode(value);
+  const edit = (value: string) => ({
+    changes: [{ op: 'put' as const, path, bytes: bytes(value) }],
+    message: { summary: 'Edit' },
+  });
+
+  it('is seen at once, though the drafts were being read as it was made', async () => {
+    const { client } = await signedIn({ [path]: 'one' });
+    const storage = new CloudStorage({ client });
+    // Read before the save, and answered after it: what the studio asks as someone else saves.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const drafts = client.drafts.bind(client);
+    vi.spyOn(client, 'drafts').mockImplementationOnce(async () => {
+      const before = await drafts();
+      await held;
+      return before;
+    });
+    const reading = storage.drafts();
+    const saved = storage.commit(edit('two'));
+    await vi.waitFor(async () => {
+      expect((await drafts()).drafts).toHaveLength(1);
+    });
+    setTimeout(answer, 20);
+    expect(await saved).toMatchObject({ ok: true });
+    await reading;
+    const read = await storage.read(path);
+    expect(new TextDecoder().decode(read?.bytes)).toBe('two');
+  });
+
+  it('keeps an upload chosen meanwhile for the next save', async () => {
+    const { client } = await signedIn({ [path]: 'one' });
+    const storage = new CloudStorage({ client });
+    const saving = storage.commit(edit('two'));
+    await storage.commit({
+      changes: [{ op: 'put', path: upload, bytes: bytes('png') }],
+      message: { summary: 'Upload' },
+      defer: true,
+    });
+    await saving;
+    expect(await storage.read(upload)).not.toBeNull();
+    await storage.commit(edit('three'));
+    const { drafts } = await client.drafts();
+    expect(drafts.flatMap((d) => d.files.map((f) => f.path)).sort()).toEqual([upload, path].sort());
+  });
+});
