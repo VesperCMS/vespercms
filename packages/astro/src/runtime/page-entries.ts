@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { defineMiddleware } from 'astro:middleware';
-import { overlayUrl } from 'virtual:vesper/page';
+import { overlayUrl, studioOrigin } from 'virtual:vesper/page';
 import { dropMarks, marksToComments } from './preview-html.ts';
 import { preview, type PreviewStore } from './preview-marks.ts';
 
@@ -89,6 +89,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 });
 
 function previewScript(store: PreviewStore): string {
-  const data = JSON.stringify({ fields: store.fields, unmarked: store.paused });
+  const data = JSON.stringify({
+    fields: store.fields,
+    unmarked: store.paused,
+    studio: studioOrigin,
+  });
   return `<script type="application/json" id="vesper-preview-fields">${data.replaceAll('<', '\\u003c')}</script><script type="module" src="${overlayUrl}"></script>`;
 }
