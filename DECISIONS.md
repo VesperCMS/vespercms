@@ -1949,6 +1949,12 @@ Rejected: React Aria's own date field (a larger change that replaces the phone's
 
 ---
 
+### 2026-12-29: Focus is kept as the window crosses between panes and one screen
+
+Panes and the single screen are different elements, so crossing 768px (or zooming in) draws the form again and removes the control in focus. The keyboard then started from the top of the page, and a key pressed just before the redraw was lost. `useKeepFocus` (`app/keep-focus.ts`) moves focus to the control's stand-in: by its id where a field has one, else by role and name where only one matches, else to the heading. It looks in a microtask, because React Aria draws tabs and lists in a second pass after the shell's own.
+
+One tree for both layouts would avoid the redraw, but a pane scrolls inside itself and a screen scrolls the page, and the two have different landmarks and headers. That's a larger change than this fault needs.
+
 ### 2026-12-29: A linked item opens beside its entry (a prototype, for Jeremy to try)
 
 **A relation field has a plus button, offers "Add “Jane Smith”" as an unlisted name is typed, and opens the item already picked. Each opens the item's whole form in a pane to the right of the entry, as Sanity does, at Jeremy's request. The new item is an entry of its own, with its own Save draft and Publish, and the field takes it once it's first saved.** wcpl.net's events need this for organizers, venues and series. The first proposal, a small dialog whose item joined the event's draft, was set aside: it could show only some of the item's fields, and one draft holding two entries is harder to follow in Changes.

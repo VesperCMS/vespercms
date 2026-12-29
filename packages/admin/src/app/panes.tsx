@@ -25,6 +25,7 @@ import { collectionIcon } from './collection-icon.ts';
 import type { Studio } from './context.tsx';
 import { useLoad } from './load.ts';
 import { hrefFor, type Route } from './router.ts';
+import { useKeepFocus } from './keep-focus.ts';
 import { useMediaQuery } from './media.ts';
 import { PaneContext, usePane, type PaneInfo } from './pane-context.ts';
 import { PreviewPane } from '../preview/PreviewPane.tsx';
@@ -273,8 +274,13 @@ export function PaneShell({
   // glass has something to frost. Each pane starts its content below it (PaneFrame).
   const [bar, barHeight] = useMeasure('height', 56);
 
+  const shell = useRef<HTMLDivElement>(null);
+  const keepFocus = useKeepFocus(shell, wide);
+
   return (
     <div
+      ref={shell}
+      {...keepFocus}
       className={wide ? 'relative h-dvh overflow-clip' : undefined}
       style={wide ? ({ '--studio-bar': `${String(barHeight)}px` } as CSSProperties) : undefined}
     >
