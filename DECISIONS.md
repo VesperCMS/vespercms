@@ -1899,7 +1899,7 @@ The 4px is less than the text's own padding, so a toolbar in its place above the
 
 ### 2026-10-29: Status words have colour (an exception to spec §10.4)
 
-**Jeremy asked, dogfooding, for colour on the status: live in a green bubble, scheduled in a violet that suits Pine, drafts grey, and the save in the top bar animated. An entry's state is now its first status word on a pill of its colour (`StatusPill`): Live green, Scheduled violet, Draft and Unpublished neutral. The words are the ones the studio already said, and only the first is coloured, so "Scheduled · Sat, Oct 31, 8:00 AM" reads, and is heard, exactly as before. While a save or publish runs, the status dot takes the accent and pulses.** (Since 2026-12-29 the dot shows only then: "The status dot shows only while something is under way".) Spec §10.4 says "No colored status badges. Status is text", and §10.1 counts "five status hues on colored badges" among what made Taproot's admin busy; this entry is the dated note that rule asks for.
+**Jeremy asked, dogfooding, for colour on the status: live in a green bubble, scheduled in a violet that suits Pine, drafts grey, and the save in the top bar animated. An entry's state is now its first status word on a pill of its colour (`StatusPill`): Live green, Scheduled violet, Draft and Unpublished neutral. The words are the ones the studio already said, and only the first is coloured, so "Scheduled · Sat, Oct 31, 8:00 AM" reads, and is heard, exactly as before. While a save or publish runs, the status dot takes the accent and pulses.** (Since 2026-12-29 there is no dot, and the words pulse instead: "The status words pulse, and there is no dot".) Spec §10.4 says "No colored status badges. Status is text", and §10.1 counts "five status hues on colored badges" among what made Taproot's admin busy; this entry is the dated note that rule asks for.
 
 How it's held to the rest of the budget:
 - Two hues and their fills join the tokens, `live`/`live-subtle` and `scheduled`/`scheduled-subtle`, used only by `StatusPill` (`budget.test.ts` allows them in `data.tsx` alone, beside the pulse). Their words pass 6.2:1 to 8.6:1 on their fills in both themes, in `npm run a11y:contrast`. They're extra to the five colour roles a screen may show, inside pills only.
@@ -1911,11 +1911,13 @@ How it's held to the rest of the budget:
 
 Rejected: colouring the whole status line (the save's words would change colour as they change, and the muted text is what passes on glass); a coloured dot alone (too small to tell a hue apart, and colour would be the only signal); Live on every row of every collection; a pill for "Read only" and "Edit as YAML", which say what can be done, not where the entry stands.
 
-### 2026-12-29: The status dot shows only while something is under way
+### 2026-12-29: The status words pulse, and there is no dot
 
-**The dot in the editor's status line is there only while a save or publish runs, in the accent and pulsing, after the words. At rest there is none.** Jeremy asked whether it still had a point. It was the same grey for every state, and since "Status words have colour" the pill beside it says the state. The pulse stays, as Jeremy asked for the save to be animated, and the cloud's own draft saves have no other movement. It follows the words so that a draft saving itself never shifts the pill.
+**While a save or publish runs, the words in the editor's status line pulse; the dot before them is gone.** Jeremy asked whether the dot still had a point, then for the words alone to pulse. At rest it was the same grey for every state, and since "Status words have colour" the pill says the state.
 
-Rejected: no dot at all (nothing would move while a draft saves); the dot before the words only while busy (the pill would jump sideways at every save).
+The pulse goes between the muted text's colour and the content's, never through opacity, so the words pass AA contrast at every moment of it. The pill has its own colour and holds still. Under reduced motion the words hold still too, and still say "Saving…".
+
+Rejected: the dot only while busy, before the words (the pill would jump sideways at every save) or after them (one more thing to look at, for what the words can show themselves).
 
 ### 2026-10-29: Discard changes is in the entry's "…" menu
 

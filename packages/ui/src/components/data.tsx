@@ -117,8 +117,9 @@ export function Table<T extends { id: string }>({
 export type InlineStatusProps = {
   children: ReactNode;
   /**
-   * Something is under way (a save): a small accent dot pulses after the words,
-   * where its coming and going moves none of them; under reduced motion it holds still.
+   * Something is under way (a save): the words pulse between the muted text's
+   * colour and the content's. A `StatusPill` keeps its own colour; under
+   * reduced motion the words hold still.
    */
   busy?: boolean;
   /** Announce changes politely to screen readers (autosave status, spec §10.2 principle 6). */
@@ -142,16 +143,11 @@ export function InlineStatus({
       className={cx(
         'inline-flex items-center gap-2 text-small',
         tone === 'error' ? 'text-danger' : 'text-content-muted',
+        busy && tone !== 'error' && 'animate-status-pulse',
         className,
       )}
     >
       {children}
-      {busy && (
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 animate-status-pulse rounded-full bg-accent"
-        />
-      )}
     </p>
   );
 }
