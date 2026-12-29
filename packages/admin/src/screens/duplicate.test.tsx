@@ -40,7 +40,10 @@ const harbor: EntryDocument = {
   body: '\r\n\r\nThe first boats go out around five.\r\n',
 };
 
-function setup(hash: string, options: { manifest?: Manifest; doc?: EntryDocument } = {}) {
+function setup(
+  hash: string,
+  options: { manifest?: Manifest; doc?: EntryDocument; siteUrl?: string } = {},
+) {
   const api = fakeApi({
     documents: { 'blog/harbor-at-dawn': options.doc ?? harbor },
     pages: [
@@ -55,7 +58,7 @@ function setup(hash: string, options: { manifest?: Manifest; doc?: EntryDocument
   const user = userEvent.setup();
   const result = renderStudio(hash, {
     api,
-    siteUrl: '/',
+    siteUrl: options.siteUrl ?? '/',
     ...(options.manifest ? { manifest: options.manifest } : {}),
   });
   return { ...result, api, user };
@@ -172,6 +175,35 @@ describe('the editor’s copy items and Duplicate', () => {
       expect(await navigator.clipboard.readText()).toBe(
         'https://college.example/blog/harbor-at-dawn/',
       );
+    });
+  });
+
+  it('opens the page on this origin in local mode', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { user } = setup('#/c/blog/e/harbor-at-dawn');
+    await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'View on site' }));
+    expect(open).toHaveBeenCalledWith(
+      `${window.location.origin}/blog/harbor-at-dawn/`,
+      '_blank',
+      'noopener',
+    );
+  });
+
+  it('opens and copies the page on the site’s own address in a hosted studio', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { user } = setup('#/c/blog/e/harbor-at-dawn', {
+      siteUrl: 'https://demo.example/college/',
+      // The domain the site will move to, which isn't where it is yet.
+      manifest: withSite({ site: 'https://college.example', base: '/college/' }),
+    });
+    const page = 'https://demo.example/college/blog/harbor-at-dawn/';
+    await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'View on site' }));
+    expect(open).toHaveBeenCalledWith(page, '_blank', 'noopener');
+    await user.click(
+      within(await openMenu(user)).getByRole('menuitem', { name: 'Copy page address' }),
+    );
+    await waitFor(async () => {
+      expect(await navigator.clipboard.readText()).toBe(page);
     });
   });
 

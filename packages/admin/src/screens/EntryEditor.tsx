@@ -1646,9 +1646,11 @@ function EntryForm({
             items={moreItems}
             onAction={(action) => {
               if (action === 'notes') setNotesOpen(true);
-              if (action === 'view' && viewUrl) window.open(viewUrl, '_blank', 'noopener');
+              if (action === 'view' && viewUrl) {
+                window.open(onSite(viewUrl, siteUrl), '_blank', 'noopener');
+              }
               if (action === 'copy-page' && viewUrl) {
-                void copyLink('Page address', pageAddress(viewUrl, manifest));
+                void copyLink('Page address', pageAddress(viewUrl, siteUrl, manifest));
               }
               if (action === 'copy-link' && editingLink) {
                 void copyLink('Editing link', editingLink);
@@ -2353,14 +2355,24 @@ function useFunctionUrl(
 }
 
 /**
- * The page's full address, to paste anywhere: on Astro's `site` when the
- * site sets one, so a link copied in local mode is the live one, and on
- * the studio's own origin otherwise.
+ * A page's address, a path, on the site itself: a hosted studio has an
+ * origin of its own, so the path alone would open the studio. In local mode
+ * `siteUrl` is a path too, and the site is on the studio's origin.
  */
-function pageAddress(url: string, manifest: Manifest): string {
+function onSite(url: string, siteUrl = '/'): string {
+  return new URL(url, new URL(siteUrl, window.location.href)).href;
+}
+
+/**
+ * The page's full address, to paste anywhere. A hosted studio knows where
+ * the site is, which Astro's `site` may not say yet: a site that hasn't
+ * moved to its domain names the one it will have. In local mode it's on
+ * Astro's `site` when the site sets one, so the link is the live one.
+ */
+function pageAddress(url: string, siteUrl: string | undefined, manifest: Manifest): string {
   const site = manifest.site.urls?.site;
-  const origin = site ? new URL(site).origin : window.location.origin;
-  return new URL(url, origin).href;
+  const hosted = siteUrl !== undefined && URL.canParse(siteUrl);
+  return onSite(url, hosted ? siteUrl : (site ?? '/'));
 }
 
 /** The studio's address for an entry, which survives a reload on any host (hash routing). */
