@@ -1262,6 +1262,19 @@ Phase 4's design is in PLAN.md. Jeremy took every recommendation on 2026-10-20 (
 - A change published while a draft waits still compares the whole file at Publish (`ConflictCompare`), as before.
 - Rejected: locking an entry to one person (a tab left open holds everyone up); merging the body's text by paragraph (a merge that reads wrong is worse than a question); typing together in one paragraph, which waits until a client asks (Jeremy, 2026-12-29).
 
+### 2026-12-29: Who's here comes over one live connection
+
+**In the cloud, each open studio keeps one WebSocket to its site. It says which entry and field the editor is in, and hears two things: who else has an entry open, and that drafts changed. Names show under the entry in the lists, beside Preview in the open entry, and on the field someone is in. Nobody is locked out.** Jeremy agreed to the order on 2026-12-29 (the merge first, this second, typing together only when a client asks), and to its design the same day.
+- **Where it lives in the studio:** a third line on a list's row ("Cal is editing", or "Vi is looking at this" for a viewer), "Cal is here too" in the editor's bar, and "Cal is editing this" at the end of a field's label row. Where the bar has no room (a narrow pane, a phone), it's the form's first line, with the field. It hides behind nothing, and shows nothing while nobody else is here. It's text beside a picture, never a badge.
+- **Their saves come in as they land.** A draft that changed is read again and goes through the same merge as a save ("Two people's edits to one entry are merged by field"), so the two rarely have to choose. A cursor in the body keeps its place in the text: the writing view is made again with the new text, and the position moves past what changed ahead of it.
+- **Announced once.** Someone arriving is a status message; the field they're in isn't, nor is it part of the field's name.
+- **A ticket opens it.** A browser can't put headers on a WebSocket, so it can't prove its key there (DPoP). `POST /live` is proven like any request and gives a ticket, good once for 30 seconds, which goes in the WebSocket's subprotocols: an address is kept in logs. The server checks the page's origin, since CORS doesn't cover WebSockets.
+- **Membership is read before anything is said**, never taken from the connection (spec §7.2). Someone removed or signed out is closed and hears nothing more.
+- **`changed` carries only a version.** The studio reads the drafts through the API as before, so grants and errors have one path. The check once a minute stays, for a network that blocks WebSockets.
+- **It tells the site's members names, never email addresses,** and where people are is neither stored nor logged. Someone idle for ten minutes, or with the tab out of sight for one, no longer shows.
+- `runCloudContract` covers it (`live-contract.ts`), and the fake cloud answers with `ws`, a dev dependency: Node has a WebSocket client and no server.
+- Rejected: asking more often instead (every open tab would keep the site's object awake, and names would still come late); server-sent events (they hold the object awake, where a WebSocket lets it sleep); a lock on the entry or the field (a tab left open holds everyone up); showing people's cursors, which is typing together's half.
+
 ### 2026-12-29: A collection's files are read together, and fetched ahead
 
 wcpl.net's 346 events took over a minute to list in the hosted studio. `ContentService` read a collection's files one after another, and `CloudStorage` batches only the reads that are waiting together, so each file was a request of its own (about 165 ms in the Worker, plus the trip). GitHub mode never showed it, because its storage fetches ahead what it lists.

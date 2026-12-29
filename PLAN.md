@@ -26,6 +26,11 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Before choosing more studio or cloud work, bring any new items from thosegeeks-vesper's `docs/vesper-gaps.md` across and put them to Jeremy.
 - [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed, 3, 4, 11 and 12 built, 8 documented (2026-12-11 to 22), in PR #19; 2, 5 and 6 deferred at Jeremy's word (2026-12-22), each still his call.
 
+**Editing together (Jeremy, 2026-12-29)**
+- [x] Two people's edits to one entry are merged by field (#32), on production since 2026-12-29.
+- [x] Who's here: built here and in vespercms-cloud (2026-12-29; DECISIONS.md, "Who's here comes over one live connection"). It reaches editors once both are merged and the API is deployed.
+- [ ] Typing together in one paragraph waits until a client asks (Jeremy).
+
 **Loose ends**
 - [ ] In the cloud, Publish (or Schedule…) pressed while a draft is saving does nothing, with no word ("Phase 4.5: progress", step 5). Have Publish wait for the save in flight, then save what's left.
 - [ ] Workers, never run for real (gap 6): a Workers Builds build, `vesper deploy init --target workers` with a real token, a Workers Builds deploy hook.
