@@ -179,6 +179,53 @@ export function submissionsContract<F extends Fixture>(
       ok(!JSON.stringify(read).includes('We have your message'), 'without the email’s own words');
     });
 
+    it('lets an admin, and nobody else, set what a form emails', async () => {
+      const fixture = await create();
+      await fixture.forms.keys({ resend: false, akismet: false });
+      const { client } = await signIn(fixture, 'admin');
+      const first = await client.formEmails('contact');
+      equal(first.form.name, 'contact', 'the settings carry their form');
+      equal(first.sendsFrom, null, 'and say while the site can’t send email');
+      const emails = {
+        notify: ['Desk@example.edu'],
+        rules: [
+          {
+            id: 'admissions',
+            when: { field: 'department', op: 'is' as const, value: 'admissions' },
+            notify: ['admissions@example.edu'],
+          },
+        ],
+        confirmTo: 'email',
+        confirmation: { subject: 'Thanks, {name}', body: 'We have your message.' },
+        copy: 'always' as const,
+        replyTo: 'desk@example.edu',
+      };
+      const saved = await client.saveFormEmails('contact', { emails, savedAt: first.savedAt });
+      ok(saved.ok, 'they’re saved');
+      await fixture.forms.keys({ resend: true, akismet: false });
+      const again = await client.formEmails('contact');
+      equal(again.emails, { ...emails, notify: ['desk@example.edu'] }, 'and read back');
+      ok(again.sendsFrom !== null, 'with the address they come from');
+      const late = await client.saveFormEmails('contact', { emails, savedAt: null });
+      equal(late.ok ? null : late.reason, 'conflict', 'an older copy never replaces them');
+      const wrong = await client.saveFormEmails('contact', {
+        emails: { notify: ['nobody'], rules: [], confirmation: { subject: '{message}', body: '' } },
+        savedAt: again.savedAt,
+      });
+      equal(wrong.ok ? null : wrong.reason, 'invalid', 'what can’t work is refused');
+      equal(wrong.ok ? 0 : wrong.problems.length, 2, 'saying each problem');
+      equal(await refusal(client.formEmails('nope')), 404, 'a form the site lacks isn’t there');
+      const handler = await signIn(fixture, 'forms');
+      equal(
+        await Promise.all([
+          refusal(handler.client.formEmails('contact')),
+          refusal(handler.client.saveFormEmails('contact', { emails, savedAt: again.savedAt })),
+        ]),
+        [403, 403],
+        'someone who only handles the form can’t see or change them',
+      );
+    });
+
     it('lets someone who only handles forms sign in, and see only theirs', async () => {
       const fixture = await create();
       await send(fixture, 'contact', contact('Ada', 'Is the library open on Sunday?'));

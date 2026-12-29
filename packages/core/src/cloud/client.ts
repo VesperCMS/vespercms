@@ -18,6 +18,9 @@ import type {
   SaveDraftRequest,
   SaveDraftResponse,
   ScheduleResponse,
+  FormEmailsResponse,
+  SaveFormEmailsRequest,
+  SaveFormEmailsResponse,
   SubmissionResponse,
   SubmissionsChanged,
   SubmissionsExport,
@@ -327,6 +330,13 @@ export class CloudClient {
     status: SubmissionStatus,
   ): Promise<SubmissionsChanged> {
     return this.site('POST', `/forms/${encodeURIComponent(form)}/mark`, { ids, status });
+  }
+  /** What a form emails and to whom. For a site's admins. */
+  formEmails(form: string): Promise<FormEmailsResponse> {
+    return this.site('GET', `/forms/${encodeURIComponent(form)}/settings`);
+  }
+  saveFormEmails(form: string, request: SaveFormEmailsRequest): Promise<SaveFormEmailsResponse> {
+    return this.site('POST', `/forms/${encodeURIComponent(form)}/settings`, request);
   }
   deleteSubmissions(form: string, ids: readonly string[]): Promise<SubmissionsChanged> {
     return this.site('POST', `/forms/${encodeURIComponent(form)}/delete`, { ids });

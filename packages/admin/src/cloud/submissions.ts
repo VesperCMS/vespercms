@@ -3,7 +3,10 @@ import {
   type CloudClient,
   type CloudForm,
   type CloudSubmission,
+  type FormEmailsResponse,
   type FormsAccess,
+  type SaveFormEmailsRequest,
+  type SaveFormEmailsResponse,
   type SubmissionResponse,
   type SubmissionStatus,
   type SubmissionsExport,
@@ -106,6 +109,15 @@ export class SubmissionsStore {
 
   read(form: string, id: string): Promise<SubmissionResponse> {
     return this.ask(this.client.submission(form, id));
+  }
+
+  /** What a form emails and to whom, for a site's admins. */
+  emails(form: string): Promise<FormEmailsResponse> {
+    return this.ask(this.client.formEmails(form));
+  }
+
+  saveEmails(form: string, request: SaveFormEmailsRequest): Promise<SaveFormEmailsResponse> {
+    return this.ask(this.client.saveFormEmails(form, request));
   }
 
   /** Marks submissions, and says how many changed. */

@@ -25,6 +25,7 @@ import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import {
   ContentService,
+  FORM_EMAILS_CONFLICT,
   GitHubStorage,
   LIVE_PING,
   LIVE_PONG,
@@ -57,12 +58,14 @@ import {
   MAX_FORM_BODY,
   SPAM_RETENTION_DAYS,
   SUBMISSION_STATUS_WORDS,
-  answersText,
   backAddress,
-  confirmationField,
+  checkFormSettings,
+  confirmationEmail,
+  confirmationRecipient,
+  formEmails,
   formPage,
   formTitle,
-  mergeConfirmation,
+  notificationEmail,
   pageOrigin,
   readSubmission,
   routeSubmission,
@@ -73,6 +76,7 @@ import {
   submissionsCsv,
   submitterAddress,
   wantsJson,
+  withEmails,
 } from '@vespercms/core/forms';
 
 const ACCESS_TTL = 600;
@@ -135,6 +139,8 @@ export function createCloudFake(options) {
     /** Forms (spec §6.13, §7.6): settings by form, the site's own keys, and what was kept and sent. */
     forms: {
       settings: {},
+      /** Which save each form's emails are, once the studio has saved them. */
+      savedAt: new Map(),
       keys: { resend: false, akismet: false },
       killed: false,
       /** Newest first. */
@@ -684,6 +690,36 @@ export function createCloudFake(options) {
     if (!readsForm(access, name)) return refused();
     const form = all.find((one) => one.name === name);
     if (!form) return error(request, 404, 'not_found', 'This site has no such form.');
+    if (last === 'settings') {
+      if (p.role !== 'admin') return refused();
+      const current = state.forms.settings[name] ?? DEFAULT_FORM_SETTINGS;
+      const savedAt = state.forms.savedAt.get(name) ?? null;
+      if (method === 'GET')
+        return json(request, 200, {
+          form,
+          emails: formEmails(current),
+          savedAt,
+          sendsFrom: state.forms.keys.resend ? 'forms@example.edu' : null,
+        });
+      const body = await request.json().catch(() => null);
+      if (!body?.emails) return error(request, 400, 'invalid_request', 'There’s nothing to save.');
+      if ((body.savedAt ?? null) !== savedAt)
+        return json(request, 200, {
+          ok: false,
+          reason: 'conflict',
+          problems: [FORM_EMAILS_CONFLICT],
+        });
+      const checked = checkFormSettings(withEmails(current, body.emails), form);
+      if (!checked.ok)
+        return json(request, 200, { ok: false, reason: 'invalid', problems: checked.problems });
+      state.forms.settings[name] = { ...checked.settings, paused: current.paused };
+      state.forms.savedAt.set(name, `${new Date(now()).toISOString()}#${token()}`);
+      return json(request, 200, {
+        ok: true,
+        emails: formEmails(checked.settings),
+        savedAt: state.forms.savedAt.get(name),
+      });
+    }
     const wire = ({
       id,
       form,
@@ -1164,19 +1200,19 @@ export function createCloudFake(options) {
       submission.deliveries.push({ kind: email.kind, to: email.to, status: 'sent' });
     };
     if (status === 'spam' || !forms.keys.resend) return done();
-    const submitter = submitterAddress(form, read.values);
+    const recipient = confirmationRecipient(form, settings);
+    const submitter = submitterAddress(form, read.values, recipient);
     for (const to of route.notify) {
       send({
         kind: 'notification',
         to,
         ...(submitter ? { replyTo: submitter } : {}),
-        subject: `New “${formTitle(form)}” submission`,
-        text: answersText(form, read.values),
+        ...notificationEmail(form, 'Example College', read.values),
       });
     }
     // D20, amended: only through the site's own key, never for spam or what
     // Akismet couldn't check, and 3 a day to one address.
-    const to = confirmationField(form) ? submitter : null;
+    const to = recipient ? submitter : null;
     const sentTo = to ? (forms.confirmations.get(to.toLowerCase()) ?? 0) : 0;
     if (to && route.confirmation && spam !== 'unchecked' && sentTo < CONFIRMATIONS_PER_ADDRESS) {
       forms.confirmations.set(to.toLowerCase(), sentTo + 1);
@@ -1184,7 +1220,7 @@ export function createCloudFake(options) {
         kind: 'confirmation',
         to,
         ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
-        ...mergeConfirmation(route.confirmation, form, read.values),
+        ...confirmationEmail(form, settings, route.confirmation, read.values),
       });
     }
     return done();
@@ -1249,6 +1285,7 @@ export function createCloudFake(options) {
     forms: {
       configure: async (form, settings) => {
         state.forms.settings[form] = settings;
+        state.forms.savedAt.delete(form);
       },
       keys: async (keys) => {
         state.forms.keys = { ...keys };

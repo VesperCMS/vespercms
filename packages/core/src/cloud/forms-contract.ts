@@ -364,6 +364,24 @@ export function formsContract(create: () => Promise<Fixture>, t: ContractHarness
       );
     });
 
+    it('adds the person’s answers to their confirmation only when the form says so', async () => {
+      const fixture = await create();
+      const confirmation = { subject: 'Thanks', body: 'We have your message.' };
+      await ready(fixture, { confirmation, copy: 'always' });
+      await post(fixture, good);
+      const text = (await fixture.forms.sent()).find((one) => one.kind === 'confirmation')?.text;
+      ok(text?.startsWith('We have your message.'), 'the site owner’s words come first');
+      ok(text?.includes(good.message), 'then what the person wrote');
+      await ready(fixture, { confirmation, copy: 'always', confirmTo: null });
+      const before = (await fixture.forms.sent()).length;
+      await post(fixture, { ...good, email: 'someone.else@example.edu' });
+      equal(
+        (await fixture.forms.sent()).slice(before).map((one) => one.kind),
+        ['notification'],
+        'and a form set to send none sends none',
+      );
+    });
+
     it('confirms through the site’s own key only, echoing only safe fields, at most 3 a day to one address', async () => {
       const fixture = await create();
       await ready(fixture, {

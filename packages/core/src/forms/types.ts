@@ -61,8 +61,18 @@ export type FormSettings = {
   notify: string[];
   match: 'first' | 'every';
   rules: FormRule[];
-  /** The confirmation email, when the form has `confirmation.emailField`. */
+  /**
+   * Which email question's answer the confirmation goes to; `null` sends
+   * none. Absent: the form's own `confirmation.emailField`.
+   */
+  confirmTo?: string | null;
+  /** The confirmation email, when there's a question to send it to. */
   confirmation?: FormTemplate | null;
+  /**
+   * Adds the person's answers to their confirmation: always, or only when
+   * they tick this question. Absent: never (D20, amended 2026-12-29).
+   */
+  copy?: 'always' | { field: string };
   /** Where replies to a confirmation go. */
   replyTo?: string;
   paused?: boolean;
@@ -71,6 +81,15 @@ export type FormSettings = {
   /** Whether Akismet checks this form, where the site has a key. On unless turned off. */
   akismet?: boolean;
 };
+
+/**
+ * The settings that say what a form emails and to whom, which the studio's
+ * Emails tab changes. The rest stay the dashboard's.
+ */
+export type FormEmails = Pick<
+  FormSettings,
+  'notify' | 'rules' | 'confirmTo' | 'confirmation' | 'copy' | 'replyTo'
+>;
 
 export const DEFAULT_FORM_SETTINGS: FormSettings = { notify: [], match: 'first', rules: [] };
 /** About six months: libraries keep as little about patrons as they can (DECISIONS.md, "Phase 6a's calls"). */

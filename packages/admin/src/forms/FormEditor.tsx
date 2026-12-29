@@ -53,7 +53,8 @@ import {
 } from '../screens/EntryEditor.tsx';
 import { StateWords, isNewInDraft } from '../screens/status.tsx';
 import { FORMS, buildsForms } from './access.ts';
-import { PreviewWithMode } from './FormPreview.tsx';
+import { Emails } from './Emails.tsx';
+import { MailWithMode, PreviewWithMode } from './FormPreview.tsx';
 import {
   DEFAULT_BUTTON,
   DEFAULT_MESSAGE,
@@ -68,6 +69,7 @@ import {
 } from './model.ts';
 import { Inbox } from './Inbox.tsx';
 import { inboxMenu, runInboxMenu, useSubmissions, waitingWords } from './inbox-list.ts';
+import { useFormEmails, type FormEmailsState } from './use-emails.ts';
 import { Questions, questionId, type QuestionIssues } from './Questions.tsx';
 import { setFormPreview, setFormTab, useFormTab, type FormPreviewState } from './store.ts';
 
@@ -175,6 +177,8 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   const { store } = useSubmissions();
   const [tab, setTab] = useTab(name, store && !isNew && !unpublished ? 'submissions' : 'questions');
   const [exportProblem, setExportProblem] = useState<string | null>(null);
+  const emailing = tab === 'emails';
+  const mail = useEmailsOf(name !== null && store && !unpublished ? name : null, emailing);
   const [open, setOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -193,6 +197,8 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     if (!unpublished) setForm(published);
   }
 
+  const { save: saveMail } = mail.state;
+  const mailDirty = mail.dirtyRef;
   const file = useMemo(() => toFile(form), [form]);
   const dirty = useMemo(() => !deepEqual(formFileData(file), saved), [file, saved]);
   const dirtyRef = useRef(dirty);
@@ -278,11 +284,12 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        void save();
+        if (emailing) void saveMail();
+        else void save();
       }
     };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (dirtyRef.current) event.preventDefault();
+      if (dirtyRef.current || mailDirty.current) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
@@ -290,15 +297,17 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onUnload);
     };
-  }, [save]);
+  }, [save, saveMail, emailing, mailDirty]);
   // Beside the list, a submission opens and closes with the form still here, unsaved changes and all.
   const stays = pane !== null;
   useEffect(
     () =>
       setLeaveGuard(
-        (next) => dirtyRef.current && !(stays && next !== undefined && formOf(next) === name),
+        (next) =>
+          (dirtyRef.current || mailDirty.current) &&
+          !(stays && next !== undefined && formOf(next) === name),
       ),
-    [stays, name],
+    [stays, name, mailDirty],
   );
 
   // The cloud: a draft saves itself a moment after typing stops, once the form has
@@ -457,6 +466,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     },
     [names, setTab],
   );
+  const { read, draft: mailDraft } = mail.state;
   const preview = useMemo<FormPreviewState>(
     () => ({
       form: formOfFile(doc?.name ?? 'new-form', {
@@ -469,8 +479,9 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       sent: tab === 'details',
       open: open === null ? null : (names.get(open) ?? null),
       onChoose: choose,
+      ...(tab === 'emails' ? { mail: { read, draft: mailDraft } } : {}),
     }),
-    [doc?.name, file, form.questions, tab, open, names, choose],
+    [doc?.name, file, form.questions, tab, open, names, choose, read, mailDraft],
   );
   usePreviewOf(preview);
   const shownTab = beside && tab === 'preview' ? 'questions' : tab;
@@ -544,7 +555,9 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
         ) : (
           <BackLink className="self-start text-small" />
         )}
-        {inbox && !dirty ? (
+        {emailing ? (
+          <EmailsStatus state={mail.state} />
+        ) : inbox && !dirty ? (
           <Waiting name={name} />
         ) : (
           <InlineStatus busy={saving || publishing} className="h-5 min-w-0">
@@ -557,6 +570,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
+        {emailing && <SaveEmails state={mail.state} />}
         {!cloud && (
           <Button
             variant="primary"
@@ -572,7 +586,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
             Save draft
           </Button>
         )}
-        {cloud && editable && !inbox && (dirty || isNew || draft) && (
+        {cloud && editable && !inbox && !emailing && (dirty || isNew || draft) && (
           <Button
             variant="primary"
             onPress={() => void publish()}
@@ -665,6 +679,19 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
         </>
       ),
     },
+    ...(store && cloud && name !== null
+      ? [
+          {
+            id: 'emails',
+            label: 'Emails',
+            children: unpublished ? (
+              <p className="text-content-muted">Emails are set here once the form is published.</p>
+            ) : (
+              <EmailsPart state={mail.state} name={name} beside={beside} />
+            ),
+          },
+        ]
+      : []),
     {
       id: 'details',
       label: 'Details',
@@ -699,31 +726,33 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
             }}
             className="max-w-xs"
           />
-          <Select
-            label="Confirmation email"
-            description={
-              emails.length === 0
-                ? 'To send one, add an “Email address” question first.'
-                : 'Its words are set with the notifications.'
-            }
-            options={[
-              ...emails.map((one) => ({
-                value: one.key,
-                label: `Send to the answer to “${shownLabel(one)}”`,
-              })),
-              { value: 'none', label: 'Don’t send one' },
-            ]}
-            value={emails.some((one) => one.key === form.confirm) ? form.confirm : 'none'}
-            onChange={(value) => {
-              setForm((now) => ({ ...now, confirm: value === 'none' ? null : value }));
-            }}
-          />
+          {!cloud && (
+            <Select
+              label="Confirmation email"
+              description={
+                emails.length === 0
+                  ? 'To send one, add an “Email address” question first.'
+                  : 'Its words are set in the hosted studio, on the form’s Emails tab.'
+              }
+              options={[
+                ...emails.map((one) => ({
+                  value: one.key,
+                  label: `Send to the answer to “${shownLabel(one)}”`,
+                })),
+                { value: 'none', label: 'Don’t send one' },
+              ]}
+              value={emails.some((one) => one.key === form.confirm) ? form.confirm : 'none'}
+              onChange={(value) => {
+                setForm((now) => ({ ...now, confirm: value === 'none' ? null : value }));
+              }}
+            />
+          )}
           {cloud && (
             <section className="flex flex-col items-start gap-2 border-t border-border pt-6">
-              <h2 className="m-0 text-heading-3 text-content">Where it goes</h2>
+              <h2 className="m-0 text-heading-3 text-content">Who sees what people send</h2>
               <p className="text-content-muted">
-                Who gets an email, who sees submissions and how long they’re kept don’t need a
-                publish. They change at once.
+                Who sees submissions and how long they’re kept don’t need a publish. They change at
+                once.
               </p>
               <Link
                 href={`${cloud.dashboardUrl}/forms`}
@@ -731,7 +760,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
                 rel="noopener"
                 icon="view-on-site"
               >
-                Open notifications and access
+                Open access and storage
               </Link>
             </section>
           )}
@@ -1046,18 +1075,82 @@ function InboxOnly({ name }: { name: string }) {
   );
 }
 
-/** The bar of a form with nothing in it to save. */
+/** A form's emails, read once their tab has been opened and kept while the form is. */
+function useEmailsOf(name: string | null, open: boolean) {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  const state = useFormEmails(opened ? name : null);
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = state.dirty;
+  }, [state.dirty]);
+  return { state, dirtyRef };
+}
+
+function EmailsPart({
+  state,
+  name,
+  beside,
+}: {
+  state: FormEmailsState;
+  name: string;
+  beside: boolean;
+}) {
+  const { cloud } = useStudio();
+  const dashboard = `${cloud?.dashboardUrl ?? ''}/forms`;
+  return (
+    <div className="flex flex-col gap-8">
+      <Emails
+        state={state}
+        keysUrl={`${dashboard}/keys`}
+        settingsUrl={`${dashboard}/${encodeURIComponent(name)}/settings`}
+      />
+      {!beside && state.draft && <MailWithMode mail={state} />}
+    </div>
+  );
+}
+
+function SaveEmails({ state }: { state: FormEmailsState }) {
+  if (!state.draft || (!state.dirty && !state.saving)) return null;
+  return (
+    <Button variant="primary" onPress={() => void state.save()} isPending={state.saving}>
+      Save
+    </Button>
+  );
+}
+
+function EmailsStatus({ state }: { state: FormEmailsState }) {
+  const { saving, dirty, savedAt } = state;
+  return (
+    <InlineStatus busy={saving} className="h-5 min-w-0">
+      <span className="min-w-0 truncate">
+        {saving
+          ? 'Saving…'
+          : dirty
+            ? 'Unsaved changes'
+            : savedAt
+              ? `Saved ${formatRelative(savedAt.toISOString())}`
+              : 'No changes'}
+      </span>
+    </InlineStatus>
+  );
+}
+
+/** The bar of a form with nothing in it to save but its emails. */
 function InboxBar({
   name,
   title,
   admin,
   dashboardUrl,
+  emails,
   onProblem,
 }: {
   name: string;
   title: string;
   admin: boolean;
   dashboardUrl: string;
+  /** While its Emails tab shows. */
+  emails?: FormEmailsState | undefined;
   onProblem: (message: string) => void;
 }) {
   const { store } = useSubmissions();
@@ -1070,8 +1163,9 @@ function InboxBar({
         ) : (
           <BackLink className="self-start text-small" />
         )}
-        <Waiting name={name} />
+        {emails ? <EmailsStatus state={emails} /> : <Waiting name={name} />}
       </div>
+      {emails && <SaveEmails state={emails} />}
       <Menu
         label={`More actions for ${title}`}
         items={inboxMenu(admin)}
@@ -1087,12 +1181,43 @@ function InboxBar({
 function CodeForm({ form }: { form: FormManifest }) {
   const pane = usePane();
   const beside = useMediaQuery(PREVIEW) && pane !== null;
-  const preview = useMemo<FormPreviewState>(() => ({ form, sent: false, open: null }), [form]);
-  usePreviewOf(preview);
   const title = formTitle(form);
   const { cloud } = useStudio();
   const { store } = useSubmissions();
   const [tab, setTab] = useTab(form.name, store ? 'submissions' : 'questions');
+  const emailing = tab === 'emails';
+  const mail = useEmailsOf(store ? form.name : null, emailing);
+  const { read, draft, save } = mail.state;
+  const mailDirty = mail.dirtyRef;
+  const preview = useMemo<FormPreviewState>(
+    () => ({ form, sent: false, open: null, ...(emailing ? { mail: { read, draft } } : {}) }),
+    [form, emailing, read, draft],
+  );
+  usePreviewOf(preview);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!emailing || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+      event.preventDefault();
+      void save();
+    };
+    const onUnload = (event: BeforeUnloadEvent) => {
+      if (mailDirty.current) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [emailing, save, mailDirty]);
+  useEffect(
+    () =>
+      setLeaveGuard(
+        (next) =>
+          mailDirty.current && !(pane !== null && next !== undefined && formOf(next) === form.name),
+      ),
+    [mailDirty, pane, form.name],
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const questions = (
     <>
@@ -1143,6 +1268,7 @@ function CodeForm({ form }: { form: FormManifest }) {
           title={title}
           admin
           dashboardUrl={cloud.dashboardUrl}
+          emails={emailing ? mail.state : undefined}
           onProblem={setProblem}
         />
       }
@@ -1160,6 +1286,11 @@ function CodeForm({ form }: { form: FormManifest }) {
                 ) : null,
             },
             { id: 'questions', label: 'Questions', children: questions },
+            {
+              id: 'emails',
+              label: 'Emails',
+              children: <EmailsPart state={mail.state} name={form.name} beside={beside} />,
+            },
           ]}
           selected={tab}
           onSelectedChange={setTab}

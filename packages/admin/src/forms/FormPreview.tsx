@@ -2,6 +2,7 @@ import type { DataObject } from '@vespercms/core';
 import { formHtml, readSubmission, type FormIssue } from '@vespercms/core/forms';
 import { Button, ToggleButton } from '@vespercms/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MailPreview, type MailMode, type MailState } from './MailPreview.tsx';
 import { useFormPreview, type FormPreviewState } from './store.ts';
 
 /*
@@ -54,6 +55,7 @@ const STYLE = `
 export function FormPreviewPane() {
   const state = useFormPreview();
   const [mode, setMode] = useState<Mode>('try');
+  const [mailMode, setMailMode] = useState<MailMode>('person');
   if (!state) return null;
   return (
     <section
@@ -66,7 +68,9 @@ export function FormPreviewPane() {
         <h2 id="form-preview-title" className="min-w-0 flex-1 truncate text-label text-content">
           Preview
         </h2>
-        {state.sent ? (
+        {state.mail ? (
+          <MailModes mode={mailMode} onMode={setMailMode} />
+        ) : state.sent ? (
           <span className="text-small text-content-muted">After someone sends it</span>
         ) : (
           state.onChoose && <Modes mode={mode} onMode={setMode} />
@@ -77,10 +81,14 @@ export function FormPreviewPane() {
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
         role="group"
-        aria-label="The form as people see it"
+        aria-label={state.mail ? 'The email as it arrives' : 'The form as people see it'}
         className="min-h-0 flex-1 overflow-y-auto p-6 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
-        <FormPreview state={state} mode={mode} />
+        {state.mail ? (
+          <MailPreview mail={state.mail} mode={mailMode} />
+        ) : (
+          <FormPreview state={state} mode={mode} />
+        )}
       </div>
     </section>
   );
@@ -97,20 +105,65 @@ export function PreviewWithMode({ state }: { state: FormPreviewState }) {
   );
 }
 
+/** The two emails, with their choice above them where there's no preview beside the form. */
+export function MailWithMode({ mail }: { mail: MailState }) {
+  const [mode, setMode] = useState<MailMode>('person');
+  return (
+    <section className="flex flex-col gap-3 border-t border-border pt-6">
+      <h2 className="m-0 text-heading-3 text-content">Preview</h2>
+      <MailModes mode={mode} onMode={setMode} />
+      <MailPreview mail={mail} mode={mode} />
+    </section>
+  );
+}
+
 function Modes({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   return (
-    <div role="group" aria-label="What the preview does" className="flex gap-1">
-      {(
-        [
-          ['try', 'Try it'],
-          ['edit', 'Click to edit'],
-        ] as const
-      ).map(([id, words]) => (
+    <Choices
+      label="What the preview does"
+      choices={[
+        ['try', 'Try it'],
+        ['edit', 'Click to edit'],
+      ]}
+      chosen={mode}
+      onChoose={onMode}
+    />
+  );
+}
+
+function MailModes({ mode, onMode }: { mode: MailMode; onMode: (mode: MailMode) => void }) {
+  return (
+    <Choices
+      label="Which email"
+      choices={[
+        ['person', 'To the sender'],
+        ['staff', 'To staff'],
+      ]}
+      chosen={mode}
+      onChoose={onMode}
+    />
+  );
+}
+
+function Choices<T extends string>({
+  label,
+  choices,
+  chosen,
+  onChoose,
+}: {
+  label: string;
+  choices: readonly (readonly [T, string])[];
+  chosen: T;
+  onChoose: (one: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1">
+      {choices.map(([id, words]) => (
         <ToggleButton
           key={id}
-          isSelected={mode === id}
+          isSelected={chosen === id}
           onChange={() => {
-            onMode(id);
+            onChoose(id);
           }}
         >
           {words}

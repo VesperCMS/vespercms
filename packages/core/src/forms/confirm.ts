@@ -92,10 +92,16 @@ export function answerText(field: FieldModel, value: unknown): string {
 
 /**
  * Every answer as "Label: answer" lines, in the form's order, for a
- * notification and its text version. Fields left empty are left out.
+ * notification and its text version. Fields left empty are left out, and so
+ * is the one named `without`.
  */
-export function answersText(form: FormManifest, values: DataObject): string {
+export function answersText(
+  form: FormManifest,
+  values: DataObject,
+  without: string | null = null,
+): string {
   return formLeaves(form.fields)
+    .filter((field) => fieldName(field) !== without)
     .flatMap((field) => {
       const answer = answerText(field, valueAt(values, fieldName(field)));
       if (answer === '') return [];
@@ -139,11 +145,14 @@ function plainText(value: DataValue | undefined): string {
 
 /**
  * The submitter's address, for a notification's reply-to and the
- * confirmation: `confirmation.emailField`'s answer, else the first email
- * field's. Null when there's none.
+ * confirmation: `named`'s answer (`confirmationRecipient`), else the first
+ * email field's. Null when there's none.
  */
-export function submitterAddress(form: FormManifest, values: DataObject): string | null {
-  const named = confirmationField(form);
+export function submitterAddress(
+  form: FormManifest,
+  values: DataObject,
+  named: string | null = confirmationField(form),
+): string | null {
   const fields = formLeaves(form.fields).filter((field) => formControl(field) === 'email');
   const field = (named ? fields.find((one) => fieldName(one) === named) : undefined) ?? fields[0];
   const value = field ? valueAt(values, fieldName(field)) : undefined;

@@ -31,6 +31,18 @@ export {
   templateIssues,
 } from './confirm.ts';
 export {
+  RETENTION_CHOICES,
+  addressesIn,
+  checkFormSettings,
+  confirmationEmail,
+  confirmationRecipient,
+  formEmails,
+  notificationEmail,
+  wantsCopy,
+  withEmails,
+  type SettingsCheck,
+} from './settings.ts';
+export {
   RULE_OPERATOR_WORDS,
   SUBMISSION_STATUS_WORDS,
   answerRows,

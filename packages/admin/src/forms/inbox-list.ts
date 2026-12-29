@@ -73,7 +73,7 @@ export function inboxMenu(admin: boolean): MenuItem[] {
     { id: 'export', label: 'Export what’s shown' },
     ...(admin
       ? [
-          { id: 'settings', label: 'Notifications and access', icon: 'view-on-site' as const },
+          { id: 'settings', label: 'Access and storage', icon: 'view-on-site' as const },
           { id: 'test', label: 'Test a submission', icon: 'view-on-site' as const },
         ]
       : []),
