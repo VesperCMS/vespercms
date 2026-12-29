@@ -1603,6 +1603,133 @@
         },
         {
           "path": [
+            "photos"
+          ],
+          "kind": "array",
+          "required": false,
+          "label": "Photos",
+          "children": [
+            {
+              "path": [
+                "photos",
+                "[]"
+              ],
+              "kind": "object",
+              "required": true,
+              "label": "Item",
+              "widget": "image",
+              "children": [
+                {
+                  "path": [
+                    "photos",
+                    "[]",
+                    "src"
+                  ],
+                  "kind": "image",
+                  "required": true,
+                  "label": "Src",
+                  "inferredWidget": "image",
+                  "widget": "image"
+                },
+                {
+                  "path": [
+                    "photos",
+                    "[]",
+                    "alt"
+                  ],
+                  "kind": "string",
+                  "required": true,
+                  "label": "Alt",
+                  "inferredWidget": "text",
+                  "widget": "text"
+                },
+                {
+                  "path": [
+                    "photos",
+                    "[]",
+                    "decorative"
+                  ],
+                  "kind": "boolean",
+                  "required": false,
+                  "label": "Decorative",
+                  "inferredWidget": "switch",
+                  "widget": "switch"
+                },
+                {
+                  "path": [
+                    "photos",
+                    "[]",
+                    "focus"
+                  ],
+                  "kind": "object",
+                  "required": false,
+                  "label": "Focal point",
+                  "children": [
+                    {
+                      "path": [
+                        "photos",
+                        "[]",
+                        "focus",
+                        "x"
+                      ],
+                      "kind": "number",
+                      "required": true,
+                      "label": "X",
+                      "constraints": {
+                        "min": 0,
+                        "max": 1
+                      },
+                      "inferredWidget": "number",
+                      "widget": "number"
+                    },
+                    {
+                      "path": [
+                        "photos",
+                        "[]",
+                        "focus",
+                        "y"
+                      ],
+                      "kind": "number",
+                      "required": true,
+                      "label": "Y",
+                      "constraints": {
+                        "min": 0,
+                        "max": 1
+                      },
+                      "inferredWidget": "number",
+                      "widget": "number"
+                    }
+                  ],
+                  "extraKeys": "strip",
+                  "inferredWidget": "group",
+                  "widget": "group"
+                },
+                {
+                  "path": [
+                    "photos",
+                    "[]",
+                    "crops"
+                  ],
+                  "kind": "unknown",
+                  "required": false,
+                  "label": "Crops",
+                  "unknownReason": "record",
+                  "inferredWidget": "raw",
+                  "widget": "raw"
+                }
+              ],
+              "extraKeys": "strip",
+              "inferredWidget": "group"
+            }
+          ],
+          "constraints": {
+            "max": 12
+          },
+          "inferredWidget": "repeater",
+          "widget": "repeater"
+        },
+        {
+          "path": [
             "sessions"
           ],
           "kind": "array",
@@ -2587,5 +2714,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "163fd49906a08e9c06a7dbda299780fed6701186efacc31058d8019650333b61"
+  "hash": "d76600a7cf22ae991d64ebddda36803539617b5b10abf87eaba24b680cb91bfa"
 }

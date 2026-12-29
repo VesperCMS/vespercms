@@ -24,8 +24,12 @@ export async function checkUpload(
   const prepared = await prepareUpload(file, options);
   if (!prepared.ok) return { step: 'refused', message: prepared.message };
   // The site's files are keyed by git blob SHA (MediaItem.hash), so the upload is too.
-  const hash = await gitBlobSha(prepared.upload.bytes);
-  const existing = media.find((item) => item.hash === hash);
+  // As it was chosen counts too: a photo a developer added kept the metadata hygiene removes.
+  const hashes = [
+    await gitBlobSha(prepared.upload.bytes),
+    await gitBlobSha(new Uint8Array(await file.arrayBuffer())),
+  ];
+  const existing = media.find((item) => hashes.includes(item.hash));
   if (existing) return { step: 'duplicate', upload: prepared.upload, existing: existing.path };
   if (prepared.upload.large) return { step: 'confirm-large', upload: prepared.upload };
   return { step: 'ready', upload: prepared.upload };

@@ -26,13 +26,16 @@ import {
   useDrop,
   type KeyboardEvent,
 } from 'react-aria-components';
+import { useStudio } from '../app/context.tsx';
 import { useFileUrl } from '../app/file-url.tsx';
 import { formatCount } from '../app/format.ts';
 import { useEditor } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
-import { REVEAL_EVENT } from '../editor/reveal.ts';
-import { keyOf, pathKey, type ValuePath } from '../editor/values.ts';
+import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
+import { fieldId, keyOf, pathKey, type ValuePath } from '../editor/values.ts';
+import { PicturesPicker } from '../media/PicturesPicker.tsx';
 import type { WidgetProps } from '../types.ts';
+import { imageReference, uploadFolder } from './image.tsx';
 import { changeKind, changeSummary, kindRow, kindValue } from './union.tsx';
 
 type GroupProps = WidgetProps<DataValue> & { path: ValuePath };
@@ -246,14 +249,23 @@ function inWords(labels: readonly string[]): string {
  * offers the kinds, each row's "…" menu adds one below it or changes its
  * kind, and a change that would remove content asks first (DECISIONS.md,
  * "Blocks are a discriminated union of objects").
+ *
+ * A list of images adds from one dialog, several at a time (DECISIONS.md, "A
+ * list of images adds several at once").
  */
 export function RepeaterWidget({ value, onChange, field, path, disabled, id }: GroupProps) {
   const editor = useEditor();
+  const { manifest, widgets } = useStudio();
   const items: DataValue[] = Array.isArray(value) ? value : [];
   const item = field.children?.[0];
   const names = itemNames(field);
   const kinds = item?.kind === 'union' ? (item.variants ?? []) : null;
   const asRows = item?.kind === 'object' || kinds !== null || isImageItem(item);
+  // A site's own widget for the item decides itself what an item holds, so it starts empty.
+  const pictures = isImageItem(item) && !(item?.widget && widgets[item.widget]);
+  // "Gallery" has no plural of its own, and "Added 3 gallery" would say the wrong thing.
+  const several = names.many === names.one ? { one: 'image', many: 'images' } : names;
+  const [picking, setPicking] = useState(false);
   const max = field.constraints?.max;
   const full = max !== undefined && items.length >= max;
   const status = useRef<HTMLParagraphElement>(null);
@@ -392,6 +404,35 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     );
   };
 
+  /**
+   * Pictures at the end of the list. Those with alt text to write open, at the first one's.
+   * A `late` one leaves focus alone: the editor has gone on to something else.
+   */
+  const addPictures = (paths: readonly string[], late: boolean) => {
+    const added = paths.slice(0, max === undefined ? undefined : max - items.length);
+    if (!item || disabled || added.length === 0) return;
+    const newIds = added.map(() => newItemId());
+    const describes = item.children?.some((child) => keyOf(child) === 'alt') === true;
+    setKept([...ids, ...newIds]);
+    if (describes) setOpen((now) => new Set([...now, ...newIds]));
+    update([
+      ...items,
+      ...added.map((at): DataValue => {
+        const src = imageReference(item, at, editor.entryPath);
+        const fresh = emptyItem(item);
+        return item.kind === 'object' ? { ...(isPlainObject(fresh) ? fresh : {}), src } : src;
+      }),
+    ]);
+    announce(`Added ${formatCount(added.length, several.one, several.many)}.`);
+    if (late) return;
+    // Once the dialog has gone: until then, the page beneath it can't take focus.
+    focusWhenShown(
+      describes
+        ? `${fieldId([...path, items.length], editor.idPrefix)}-alt`
+        : `${id}-row-${newIds[0] ?? ''}`,
+    );
+  };
+
   // Only the list a row is dragged from takes the drop. Until then every list stands aside,
   // so the lists inside its open rows let the drag through, and no row lands in another list.
   const [dragged, setDragged] = useState<string | null>(null);
@@ -481,6 +522,7 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
       act(index)(action);
     },
     toggle,
+    addPictures,
     menu: setMenuFor,
     dragStart: setDragged,
     dragEnd: () => {
@@ -492,8 +534,16 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
   useLayoutEffect(() => {
     actions.current = now;
   });
+  // An upload can end after the entry has gone from the screen.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const addLabel = `Add ${names.one}`;
+  const addLabel = `Add ${pictures ? several.many : names.one}`;
   const allOpen = items.length > 0 && ids.every((itemId) => open.has(itemId));
   return (
     <div className="relative flex flex-col gap-3">
@@ -594,7 +644,8 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
             icon="add"
             isDisabled={disabled || full}
             onPress={() => {
-              insertAt(items.length, kinds?.[0]);
+              if (pictures) setPicking(true);
+              else insertAt(items.length, kinds?.[0]);
             }}
           >
             {addLabel}
@@ -607,6 +658,23 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
         )}
       </div>
       <p ref={status} role="status" className="sr-only" />
+      {pictures && (
+        <PicturesPicker
+          isOpen={picking}
+          onOpenChange={setPicking}
+          names={several}
+          room={max === undefined ? Infinity : max - items.length}
+          folder={uploadFolder(
+            resolveMediaPath(imageSource(items.at(-1) ?? null), editor.entryPath),
+            manifest.site.srcDir,
+            editor.collection.name,
+          )}
+          onAdd={(paths, late = false) => {
+            // Through the ref: an upload that ends as the dialog closes must add to the list as it is then.
+            if (mounted.current) actions.current.addPictures(paths, late);
+          }}
+        />
+      )}
       <Dialog
         title={pending ? `Change ${pending.from} to ${pending.to.label}?` : ''}
         role="alertdialog"
@@ -654,6 +722,7 @@ type ListActions = {
   move: (from: number, to: number) => void;
   act: (index: number, action: string) => void;
   toggle: (itemId: string, expanded: boolean) => void;
+  addPictures: (paths: readonly string[], late: boolean) => void;
   /** Opens an item's menu, or closes the open one. */
   menu: (itemId: string | null) => void;
   dragStart: (itemId: string) => void;

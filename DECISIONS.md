@@ -1568,6 +1568,17 @@ What GitHub's documentation and changelog said on 2026-10-19 (checked then; see 
 
 **Spec §6.8 makes an entry and its uploaded image one commit, but the studio uploads when a file is chosen. A change set can now be deferred (`ChangeSet.defer`). `GitHubStorage` holds its new files, shows them in `list` and `read` meanwhile (so previews and duplicate checks see them), and sends them with the next commit; one deleted first is simply forgotten.** The media picker, which fields and the body editor use, defers. The Media screen doesn't, since nothing else will be saved with it, and local mode writes every upload at once as before. A held file is lost if the tab closes before the publish; the unsaved-changes guard covers that, and no orphan file reaches the repository.
 
+### 2026-12-29: A list of images adds several at once
+
+**A list whose items are images has one button, "Add photos" (from the list's label), which opens a dialog that takes several files at once, or several ticked among the images already in the site. They join the end of the list in the order chosen. Jeremy asked for it on 2026-12-29, for Willow Tree's project galleries: adding one meant Add, Choose image, Upload and the file, for each photo.**
+- **It replaces the empty row.** Add used to add an item with no picture, which couldn't be saved until one was chosen. One button that always asks which pictures is quieter than a second button beside it (spec §10.4), and cancelling now changes nothing.
+- **New items open, with focus in the first one's alt text,** since each needs its own before the entry saves. Items with no alt text (a plain `image()`) stay closed, with focus on the first new row.
+- **Everything is prepared before anything is uploaded.** What can't be used and what's over 5 MB is then one question for the whole batch, not one per file. Files are prepared one at a time, because decoding several large photos together can run a phone out of memory.
+- **A duplicate uses the file already in the site, without asking.** One question per duplicate would undo the point, and reusing was already the first choice offered. The check now also compares the file as it was chosen, not only as cleaned: a photo a developer added keeps metadata an upload loses, so its hash never matched.
+- **Closing the dialog during the uploads stops the rest and keeps what was already uploaded in the list.** Dropping those would leave files in the site that nothing uses; in GitHub mode they'd go out with the next publish.
+- A list whose item has the site's own widget still adds an empty item, since only that widget knows what an item holds. So does a list of objects that hold an image among other fields.
+- Rejected: dropping files onto the list (the rows' own drag and drop is there, and it needs a keyboard equivalent anyway, which this is); several uploads side by side (each names itself against the folder's files, so two with one name would race).
+
 ### 2026-10-19: Duplicate uploads are found by git blob SHA
 
 **`MediaItem.hash` is the file's git blob SHA, which every storage mode already has, so listing Media reads no file. The studio hashes an upload the same way.** With SHA-256, listing Media in GitHub mode would have downloaded every image in the site.

@@ -156,6 +156,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **The crop step loads `sharp` from Astro's own Sharp service module, never with an import of its own.** A site's `sharp` can differ from the one Astro brings, and a second libvips in one process fails to load (DECISIONS.md, "The crop step loads the sharp Astro loads").
 
+**A list of images adds through `PicturesPicker`, which prepares every file before it uploads any, and hands over what did upload even when it's closed part way.** An upload nothing uses would otherwise go out with the next publish (DECISIONS.md, "A list of images adds several at once").
+
 **A focal-point or crop edit writes only the entry, never the image file.** Edits are non-destructive (spec §6.6); the studio e2e test hashes every file under `src/` to prove it.
 
 ### Static output, any host
