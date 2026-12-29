@@ -9,7 +9,8 @@ import { Button, Checkbox, Dialog, Drawer, Link, TextArea } from '@vespercms/ui'
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { formatCount, formatRelative } from '../app/format.ts';
-import { hrefFor, navigate, parseRoute } from '../app/router.ts';
+import { hrefFor, navigate, parseRoute, type KnownRoute } from '../app/router.ts';
+import { formOfPath } from '@vespercms/core/forms';
 import { siteZone } from '../schedule/times.ts';
 import { DeployLine, useDrafts } from './editor.tsx';
 
@@ -127,14 +128,22 @@ export function DraftsWaiting() {
   );
 }
 
-/** The entry a draft's file belongs to, for "Open". */
-function entryOf(
+/** The entry or form a draft's file belongs to, for "Open". */
+function placeOf(
   manifest: Parameters<typeof collectionOf>[0],
   path: string,
-): { collection: string; id: string } | null {
+  op: 'put' | 'delete',
+): KnownRoute | null {
+  const form = formOfPath(manifest, path);
+  // A form the draft deletes has nothing left to open.
+  if (form !== null) return op === 'delete' ? null : { screen: 'form', name: form };
   const owner = collectionOf(manifest, path);
   if (!owner?.relative) return null;
-  return { collection: owner.collection.name, id: defaultEntryId(owner.relative) };
+  return {
+    screen: 'edit',
+    collection: owner.collection.name,
+    id: defaultEntryId(owner.relative),
+  };
 }
 
 type Outcome =
@@ -246,7 +255,7 @@ function ChangesDrawer() {
           ) : (
             <ul className="m-0 flex list-none flex-col gap-4 p-0">
               {drafts.map((draft) => {
-                const open = draft.files.map((f) => entryOf(manifest, f.path)).find(Boolean);
+                const open = draft.files.map((f) => placeOf(manifest, f.path, f.op)).find(Boolean);
                 const review = reviews.find((r) => r.id === draft.review);
                 const canAct = actionable.includes(draft);
                 const meta = [
@@ -284,11 +293,7 @@ function ChangesDrawer() {
                     <span className="flex flex-wrap gap-3">
                       {open && (
                         <Link
-                          href={hrefFor({
-                            screen: 'edit',
-                            collection: open.collection,
-                            id: open.id,
-                          })}
+                          href={hrefFor(open)}
                           onPress={() => {
                             changes.setOpen(false);
                           }}

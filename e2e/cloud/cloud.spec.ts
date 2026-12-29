@@ -273,12 +273,19 @@ async function publishedAs(page: Page, path: string): Promise<string> {
   return text(path);
 }
 
+/** A studio whose live connection never opens: it finds out what others did when it saves. */
+async function withoutLive(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/live$/, (socket) => socket.close());
+}
+
 test('two people on one entry: edits to different fields are both kept', async ({
   page: ada,
   browser,
 }) => {
+  await withoutLive(ada);
   await signIn(ada, 'u_admin', '#/c/blog/e/welcome');
   const cal = await (await browser.newContext()).newPage();
+  await withoutLive(cal);
   await signIn(cal, 'u_contributor', '#/c/blog/e/welcome');
   const summary = cal.getByRole('textbox', { name: 'Summary' });
   await expect(summary).toBeVisible();
@@ -292,7 +299,9 @@ test('two people on one entry: edits to different fields are both kept', async (
 
   // Cal opened the entry before any of that, and types in another field.
   await summary.fill('A summary from Cal, who had the old version open.');
-  await expect(cal.getByText(/^Ada Admin changed .*Body while you were editing\./)).toBeVisible();
+  await expect(
+    cal.getByText(/^Ada changed .*Body\. That’s in the form now, with your own changes\./),
+  ).toBeVisible();
   await expect(cal.getByRole('textbox', { name: 'Title' })).toHaveValue('Welcome, from Ada');
   await expect(cal.getByRole('textbox', { name: 'Body' })).toContainText('Ada wrote this.');
   await expect(summary).toHaveValue('A summary from Cal, who had the old version open.');
@@ -302,7 +311,7 @@ test('two people on one entry: edits to different fields are both kept', async (
 
   // Ada, still in the version before Cal's, takes Cal's change the same way.
   await ada.getByRole('textbox', { name: 'Title' }).fill('Welcome, from Ada again');
-  await expect(ada.getByText(/^Cal Contributor changed Summary/)).toBeVisible();
+  await expect(ada.getByText(/^Cal changed Summary\./)).toBeVisible();
   await expect(ada.getByText(/^Draft saved/)).toBeVisible();
   const published = await publishedAs(ada, 'src/content/blog/welcome.md');
   expect(published).toContain('Welcome, from Ada again');
@@ -315,8 +324,10 @@ test('two people on one field: the second chooses, and a reload asks again', asy
   page: ada,
   browser,
 }) => {
+  await withoutLive(ada);
   await signIn(ada, 'u_admin', '#/c/blog/e/welcome');
   const cal = await (await browser.newContext()).newPage();
+  await withoutLive(cal);
   await signIn(cal, 'u_contributor', '#/c/blog/e/welcome');
   const title = cal.getByRole('textbox', { name: 'Title' });
   await expect(title).toBeVisible();
@@ -355,6 +366,99 @@ test('two people on one field: the second chooses, and a reload asks again', asy
   const published = await publishedAs(ada, 'src/content/blog/welcome.md');
   expect(published).toContain('Ada’s summary.');
   await cal.context().close();
+});
+
+test('says someone is in the item they opened beside an entry, and back in the entry once it closes', async ({
+  page: ada,
+  browser,
+}) => {
+  await ada.setViewportSize({ width: 1600, height: 900 });
+  await signIn(ada, 'u_admin', '#/c/blog/e/harbor-at-dawn');
+  await expect(ada.getByRole('textbox', { name: 'Body' })).toBeVisible();
+  const cal = await (await browser.newContext()).newPage();
+  await signIn(cal, 'u_contributor', '#/c/blog/e/harbor-at-dawn');
+  await expect(cal.getByText('Ada is here too')).toBeVisible();
+
+  const form = (depth: number) => ada.locator(`[data-form="${String(depth)}"]`);
+  await form(0)
+    .getByRole('button', { name: /^Open / })
+    .first()
+    .click();
+  await expect(form(1).getByRole('textbox', { name: 'Name' })).toBeVisible();
+  await expect(cal.getByText('Ada is here too')).toHaveCount(0);
+
+  // The last form used counts: both are still open.
+  await form(0).getByRole('textbox', { name: 'Summary' }).click();
+  await expect(cal.getByText('Ada is editing this', { exact: true })).toBeVisible();
+  await form(1).getByRole('textbox', { name: 'Name' }).click();
+  await expect(cal.getByText('Ada is here too')).toHaveCount(0);
+  await form(1)
+    .getByRole('button', { name: /^Close/ })
+    .click();
+  await expect(cal.getByText('Ada is here too')).toBeVisible();
+  await cal.context().close();
+});
+
+test('says who else is here, where they are, and brings their changes in as they save', async ({
+  page: ada,
+  browser,
+}) => {
+  await ada.setViewportSize({ width: 1600, height: 900 });
+  await signIn(ada, 'u_admin', '#/c/blog/e/welcome');
+  await expect(ada.getByRole('textbox', { name: 'Body' })).toBeVisible();
+  await expect(ada.getByText(/here too/)).toHaveCount(0);
+
+  const cal = await (await browser.newContext()).newPage();
+  await signIn(cal, 'u_contributor', '#/c/blog/e/welcome');
+  await expect(ada.getByText('Cal is here too')).toBeVisible();
+  await expect(cal.getByText('Ada is here too')).toBeVisible();
+  const row = ada.getByRole('row', { name: /Cal is editing/ });
+  await expect(row).toContainText('Cal is editing');
+
+  // The field Cal is in says so, and Ada's own field name doesn't change with it.
+  const summary = cal.getByRole('textbox', { name: 'Summary' });
+  await summary.click();
+  await expect(ada.getByText('Cal is editing this', { exact: true })).toBeVisible();
+  await expect(ada.getByRole('textbox', { name: 'Summary', exact: true })).toBeVisible();
+  await axe(ada);
+  await ada.getByRole('textbox', { name: 'Summary' }).click();
+  await expect(
+    ada.getByText('Cal is editing this too. You’ll choose if you both change it.'),
+  ).toBeVisible();
+
+  // Ada is in the body when Cal's summary comes in: nothing under Ada's hands moves.
+  const body = ada.getByRole('textbox', { name: 'Body' });
+  await body.click();
+  await ada.waitForTimeout(100);
+  await ada.keyboard.press('ControlOrMeta+End');
+  await summary.fill('A summary from Cal, as Ada watched.');
+  await expect(ada.getByRole('textbox', { name: 'Summary' })).toHaveValue(
+    'A summary from Cal, as Ada watched.',
+  );
+  await expect(ada.getByText('Cal changed Summary. That’s in the form now.')).toBeVisible();
+  await expect(body).toBeFocused();
+
+  // Both write in the body, one after the other, and Ada's cursor keeps its place in the text.
+  await expect(cal.getByText(/^Draft saved/)).toBeVisible();
+  await cal.getByRole('textbox', { name: 'Body' }).click();
+  // The editor puts its own cursor back a moment after a click.
+  await cal.waitForTimeout(100);
+  await cal.keyboard.press('ControlOrMeta+Home');
+  await cal.keyboard.type('Cal began it. ');
+  await expect(body).toContainText('Cal began it.');
+  await expect(body).toBeFocused();
+  await ada.keyboard.type(' Ada ended it.');
+  await expect(body).toContainText(/Ada ended it\.$/);
+  await expect(cal.getByRole('textbox', { name: 'Body' })).toContainText('Ada ended it.');
+  await axe(ada);
+
+  // On a phone it's the form's first line, and says where they are.
+  await ada.setViewportSize({ width: 390, height: 800 });
+  await expect(ada.getByText(/^Cal is here too, in Body$/)).toBeVisible();
+  await axe(ada);
+
+  await cal.context().close();
+  await expect(ada.getByText(/here too/)).toHaveCount(0);
 });
 
 test('keeps unsaved changes on this device while the cloud is down, through a reload', async ({
@@ -408,6 +512,36 @@ const siteWall = (at: Date) =>
   })
     .format(at)
     .replace(' ', 'T');
+
+test('publishes an entry together with the new item it uses, as one commit', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, 'u_admin', '#/c/blog/e/harbor-at-dawn');
+  const form = (depth: number) => page.locator(`[data-form="${String(depth)}"]`);
+  await page.getByRole('button', { name: 'Add to People for Author' }).click();
+  await form(1).getByRole('textbox', { name: 'Name' }).fill('Zed Quill');
+  await form(1).getByRole('textbox', { name: 'Email' }).fill('zed@example.com');
+  await form(1).getByRole('button', { name: 'Save draft' }).click();
+  await expect(form(0).getByRole('combobox', { name: /^Author/ })).toHaveValue('Zed Quill');
+  await expect(form(0).getByRole('status').first()).toHaveText(/Draft saved/);
+  await form(1)
+    .getByRole('button', { name: /^Close/ })
+    .click();
+
+  const commits = github.log().length;
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish what it uses too?' });
+  // Authors share one file the site already has: the new one is still found.
+  await expect(dialog.getByText('Zed Quill')).toBeVisible();
+  // React Aria's announcement of the saving button outlives that button by some seconds.
+  await expect(page.locator('[data-live-announcer] [role="img"]')).toHaveCount(0, {
+    timeout: 10_000,
+  });
+  await axe(page);
+  await dialog.getByRole('button', { name: 'Publish both' }).click();
+  await expect.poll(() => github.log().length).toBe(commits + 1);
+  expect(text(HARBOR)).toContain('author: zed-quill');
+  expect(text('src/data/authors.json')).toContain('Zed Quill');
+});
 
 test('rebuilds at a scheduled time through the workflow’s dispatch, once', async ({ page }) => {
   await control('schedule', { trigger: 'dispatch', holdScheduledDrafts: false });

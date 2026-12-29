@@ -145,11 +145,20 @@ test('by keyboard: the entry’s tabs, Content and Details, at any width', async
   // Narrow (and at 200% zoom on a laptop): the same tabs, and the same one chosen.
   await page.setViewportSize({ width: 600, height: 900 });
   await expect(details).toHaveAttribute('aria-selected', 'true');
-  await details.focus();
+  // The form is drawn again on one screen, and focus stays on the same tab.
+  await expect(page.locator('main [role="tab"]:focus')).toHaveText('Details');
   await page.keyboard.press('ArrowLeft');
   await expect(content).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('textbox', { name: 'Summary' })).toBeVisible();
+  const summary = page.getByRole('textbox', { name: 'Summary' });
+  await expect(summary).toBeVisible();
   await expectAccessible(page);
+
+  // And back to panes, from a field.
+  await summary.focus();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('[data-form="0"] textarea:focus')).toHaveCount(1);
+  await expect(summary).toBeFocused();
 });
 
 /** How many colours a screenshot holds, counted in the page, which can decode a PNG. */

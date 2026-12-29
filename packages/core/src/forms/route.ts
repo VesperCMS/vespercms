@@ -1,4 +1,6 @@
 import { isPlainObject, type DataObject, type DataValue } from '../files/equal.ts';
+import type { FormManifest } from '../manifest/types.ts';
+import { fieldName, formLeaves } from './fields.ts';
 import type { FormCondition, FormRoute, FormSettings } from './types.ts';
 
 /*
@@ -10,11 +12,20 @@ import type { FormCondition, FormRoute, FormSettings } from './types.ts';
  * Values are compared as text, ignoring case and the space around them. A
  * list of choices "is" a value when it includes it; a yes-or-no is "yes" or
  * "no".
+ *
+ * A rule about a question the form no longer asks never fires: every
+ * submission would match its "is not" or "is empty".
  */
 
-export function routeSubmission(settings: FormSettings, values: DataObject): FormRoute {
+export function routeSubmission(
+  settings: FormSettings,
+  values: DataObject,
+  form: Pick<FormManifest, 'fields'>,
+): FormRoute {
+  const asked = form.fields && new Set(formLeaves(form.fields).map(fieldName));
   const fired = [];
   for (const rule of settings.rules) {
+    if (asked && !asked.has(rule.when.field)) continue;
     if (!conditionHolds(rule.when, values)) continue;
     fired.push(rule);
     if (settings.match === 'first') break;

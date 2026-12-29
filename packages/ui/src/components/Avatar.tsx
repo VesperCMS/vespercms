@@ -6,7 +6,8 @@ export type AvatarProps = {
   name: string;
   /** Their picture's address. Without one, or when it fails to load, the initials show. */
   src?: string | undefined;
-  size?: 24 | 32;
+  /** 20 sits on a line of small text. */
+  size?: 20 | 24 | 32;
   className?: string;
 };
 
@@ -32,7 +33,11 @@ export function Avatar({ name, src, size = 24, className }: AvatarProps) {
       aria-hidden="true"
       className={cx(
         'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-subtle font-semibold text-accent',
-        size === 32 ? 'size-8 text-small' : 'size-6 text-caption',
+        size === 32
+          ? 'size-8 text-small'
+          : size === 20
+            ? 'size-5 text-caption'
+            : 'size-6 text-caption',
         className,
       )}
     >

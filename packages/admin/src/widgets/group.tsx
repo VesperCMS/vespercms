@@ -7,34 +7,26 @@ import {
   type FieldModel,
   type FieldVariant,
 } from '@vespercms/core';
-import { Button, Chevron, cx, Dialog, focusRing, Icon, Menu, type MenuItem } from '@vespercms/ui';
-import {
-  memo,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type DragEvent,
-  type RefObject,
-} from 'react';
+import { Button, Chevron, cx, Dialog, focusRing, Menu, type MenuItem } from '@vespercms/ui';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   Button as RACButton,
   Disclosure,
   DisclosurePanel,
   Heading,
-  useDrag,
   useDrop,
   type KeyboardEvent,
 } from 'react-aria-components';
 import { useStudio } from '../app/context.tsx';
 import { useFileUrl } from '../app/file-url.tsx';
 import { formatCount } from '../app/format.ts';
-import { useEditor } from '../editor/context.tsx';
+import { idScope, useEditor } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
 import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
 import { fieldId, keyOf, pathKey, type ValuePath } from '../editor/values.ts';
 import { PicturesPicker } from '../media/PicturesPicker.tsx';
 import type { WidgetProps } from '../types.ts';
+import { DragHandle, LandingLine, landingIn, type Landing } from './row-drag.tsx';
 import { imageReference, uploadFolder } from './image.tsx';
 import { changeKind, changeSummary, kindRow, kindValue } from './union.tsx';
 
@@ -234,9 +226,6 @@ const newItemId = () => `item${String(++lastItemId)}`;
 
 /** A dragged row carries only this, so nothing else on the page (a Markdown field) takes it as text. */
 const DRAG_TYPE = 'application/x-vesper-list-item';
-
-/** Where a dragged row would land: before the row at `slot`, drawn as a line `top` pixels down the list. */
-type Landing = { slot: number; top: number };
 
 /** A change of kind that would remove content, waiting for the person to confirm it. */
 type PendingChange = {
@@ -462,9 +451,9 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     // Once the dialog has gone: until then, the page beneath it can't take focus.
     focusWhenShown(
       described
-        ? `${fieldId(at, editor.idPrefix)}-alt`
+        ? `${fieldId(at, idScope(editor))}-alt`
         : words
-          ? fieldId([...path, items.length, keyOf(words)], editor.idPrefix)
+          ? fieldId([...path, items.length, keyOf(words)], idScope(editor))
           : `${id}-row-${newIds[0] ?? ''}`,
     );
   };
@@ -473,31 +462,8 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
   // so the lists inside its open rows let the drag through, and no row lands in another list.
   const [dragged, setDragged] = useState<string | null>(null);
   const [landing, setLanding] = useState<Landing | null>(null);
-  const landingAt = (y: number): Landing | null => {
-    const element = list.current;
-    const from = dragged === null ? -1 : ids.indexOf(dragged);
-    if (!element || from === -1) return null;
-    const box = element.getBoundingClientRect();
-    const rows = [...element.children].map((child) => child.getBoundingClientRect());
-    // Before the first row whose middle is below the pointer.
-    const found = rows.findIndex((row) => box.top + y < row.top + row.height / 2);
-    const slot = found === -1 ? rows.length : found;
-    const before = rows[slot - 1];
-    const after = rows[slot];
-    // Either side of the dragged row is where it is already.
-    if (slot === from || slot === from + 1 || (!before && !after)) return null;
-    // The line sits in the middle of the gap, or as far outside the first or last row.
-    const half = (Number.parseFloat(getComputedStyle(element).rowGap) || 0) / 2;
-    const top =
-      before && after
-        ? (before.bottom + after.top) / 2
-        : before
-          ? before.bottom + half
-          : (after?.top ?? 0) - half;
-    // Drawn beside the list, in the widget's own box.
-    const frame = element.parentElement?.getBoundingClientRect() ?? box;
-    return { slot, top: top - frame.top };
-  };
+  const landingAt = (y: number): Landing | null =>
+    landingIn(list.current, dragged === null ? -1 : ids.indexOf(dragged), y);
   const { dropProps } = useDrop({
     ref: list,
     isDisabled: dragged === null,
@@ -651,14 +617,7 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
           );
         })}
       </ol>
-      {/* Beside the list, not in it: a list holds only its items. */}
-      {landing && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 rounded-full bg-accent"
-          style={{ top: landing.top }}
-        />
-      )}
+      <LandingLine landing={landing} />
       <div className="flex flex-col items-start gap-1">
         {kinds && kinds.length > 1 ? (
           <Menu
@@ -865,58 +824,6 @@ function RowThumbnail({ src, entryPath }: { src: string; entryPath: string }) {
   );
 }
 
-/**
- * A row's drag handle, for the pointer only: no Tab stop, and hidden from
- * screen readers, which move items with Alt+↑/↓ and the "…" menu. Those say
- * where the item lands; a drag mode would only add a stop to every row.
- *
- * The drag is set up here and not in the row: React Aria draws whatever uses
- * it again at the first key after a click, which was every row in the entry.
- */
-function DragHandle({
-  itemId,
-  header,
-  actions,
-  onDragging,
-}: {
-  itemId: string;
-  header: RefObject<HTMLDivElement | null>;
-  actions: RefObject<ListActions>;
-  onDragging: (dragging: boolean) => void;
-}) {
-  const { dragProps } = useDrag({
-    // No drag button: the keyboard moves items with Alt+↑/↓ and the menu instead.
-    hasDragButton: true,
-    getItems: () => [{ [DRAG_TYPE]: itemId }],
-    getAllowedDropOperations: () => ['move'],
-    onDragStart: () => {
-      onDragging(true);
-      actions.current.dragStart(itemId);
-    },
-    onDragEnd: () => {
-      onDragging(false);
-      actions.current.dragEnd();
-    },
-  });
-  return (
-    <span
-      {...dragProps}
-      aria-hidden="true"
-      onDragStart={(event: DragEvent<HTMLElement>) => {
-        dragProps.onDragStart?.(event);
-        // The row's header follows the pointer, not the handle alone and not an open row's fields.
-        const row = header.current;
-        if (!row || event.defaultPrevented) return;
-        const box = row.getBoundingClientRect();
-        event.dataTransfer.setDragImage(row, event.clientX - box.left, event.clientY - box.top);
-      }}
-      className="ml-1 inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-content-muted hover:text-content active:cursor-grabbing"
-    >
-      <Icon name="drag" />
-    </span>
-  );
-}
-
 type ItemRowProps = ItemMenuProps & {
   /** The item's field, the list's path, and the item's own path as a key. */
   field: FieldModel;
@@ -1021,7 +928,19 @@ const ItemRow = memo(function ItemRow(props: ItemRowProps) {
         )}
       >
         {!disabled && (
-          <DragHandle itemId={itemId} header={header} actions={actions} onDragging={setDragging} />
+          <DragHandle
+            type={DRAG_TYPE}
+            itemId={itemId}
+            header={header}
+            onStart={() => {
+              setDragging(true);
+              actions.current.dragStart(itemId);
+            }}
+            onEnd={() => {
+              setDragging(false);
+              actions.current.dragEnd();
+            }}
+          />
         )}
         {headingLevel ? (
           <Heading level={headingLevel} className="m-0 min-w-0 flex-1">

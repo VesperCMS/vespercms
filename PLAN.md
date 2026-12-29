@@ -16,6 +16,10 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Move thosegeeks.com and washcofair.com to `0.1.0-next.2`, using its features (2026-11-10, both pushed to their `main`). What each took, and Jeremy's calls on setting them up, are under "Dogfooding thosegeeks.com" and "Dogfooding washcofair.com", below.
 - [ ] Ship `CHANGELOG.md` in the packages (thosegeeks gap 19): in #13, out with the next prerelease.
 
+**Linked items in panes (prototype, 2026-12-29)**
+- [ ] Jeremy tries it, then decides: keep it, change it or drop it. On `claude/project-thread-jh3m51`; how it works is in `DECISIONS.md` ("A linked item opens beside its entry").
+- [ ] If kept: whether the browser's Back button should close the pane first, a per-field switch to turn adding off, and a docs page.
+
 **Finish Phase 4.5**
 - [ ] The free tier's real-world check ("Tests, mapped to Done when", 2). `jeremybise/vesper-github-test` is the playground on Cloudflare Pages from Phase 3, older than scheduling, with GitHub Actions off. Bring it up to `main` without the playground's `VESPER_BUILD_TIME` line, sign in in GitHub mode rather than the cloud (whose trigger would fire at the exact time instead), turn Actions on, and run `vesper deploy init --target hook --rebuild-every 15 --url https://vesper-github-test.pages.dev` (the playground has no `site`, and a scheduled run reads the live `schedule.json`). Jeremy adds a Pages deploy hook as the `VESPER_BUILD_HOOK` secret. A post scheduled in the studio must be live after the first run past its time.
 - [ ] Then mark Phase 4.5 done here and in `CLAUDE.md`.
@@ -25,6 +29,11 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Gap 12 in Safari on a Mac: the Schedule dialog's empty "Comes down" should stay blank until it's used. Checked only in Chromium.
 - [ ] Before choosing more studio or cloud work, bring any new items from thosegeeks-vesper's `docs/vesper-gaps.md` across and put them to Jeremy.
 - [ ] wcpl.net's gaps ("Dogfooding wcpl.net", below): 1, 7 and 10 fixed, 3, 4, 11 and 12 built, 8 documented (2026-12-11 to 22), in PR #19; 2, 5 and 6 deferred at Jeremy's word (2026-12-22), each still his call.
+
+**Editing together (Jeremy, 2026-12-29)**
+- [x] Two people's edits to one entry are merged by field (#32), on production since 2026-12-29.
+- [x] Who's here: built here and in vespercms-cloud (2026-12-29; DECISIONS.md, "Who's here comes over one live connection"). It reaches editors once both are merged and the API is deployed.
+- [ ] Typing together in one paragraph waits until a client asks (Jeremy).
 
 **Loose ends**
 - [ ] In the cloud, Publish (or Schedule…) pressed while a draft is saving does nothing, with no word ("Phase 4.5: progress", step 5). Have Publish wait for the save in flight, then save what's left.
@@ -63,7 +72,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Client sites on it, ahead of step 3 (Jeremy, 2026-12-27): xcdllc.com, then willowtreepartners.com, both Astro 7 with Keystatic. Copies of both built with no schema change and the same HTML.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
 - [ ] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`.
-- [ ] Forms for editors (Jeremy, 2026-12-29), in this order: an editor inserts a form from the studio (built, 2026-12-29); a visual form builder, whose forms are files in the site's repository and which only site admins use at first; then the inbox in the studio, for people who only handle forms too. The builder must keep showing the answers to a field that's renamed or removed: the inbox and the export now show only the form's current fields.
+- [ ] Forms for editors (Jeremy, 2026-12-29), in this order: an editor inserts a form from the studio (built, 2026-12-29); a visual form builder on a Forms screen for site admins, whose forms are files in the site's repository (built, 2026-12-29; DECISIONS.md, "The Forms screen"); then the inbox in the studio, for people who only handle forms too. A site gets the first two with the next release, and the hosted studio when the cloud is deployed.
 - [ ] Proposed by Jeremy, to see first (2026-12-10): site settings (people, forms, keys, the domain) move into the studio for its admins, and app.vespercms.com shrinks to sign-in, the list of sites and billing.
 
 **Click-to-edit (Jeremy, 2026-12-22)**

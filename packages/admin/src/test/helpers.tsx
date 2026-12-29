@@ -2,11 +2,14 @@ import type {
   CollectionSummary,
   EntryDocument,
   EntrySummary,
+  FormDocument,
+  FormSummary,
   Manifest,
   MediaItem,
   PageLink,
   PageTree,
   RedirectsDocument,
+  SaveFormRequest,
   ScheduledChange,
 } from '@vespercms/core';
 import { act, render, waitFor } from '@testing-library/react';
@@ -47,6 +50,8 @@ export type FakeData = {
   scheduled?: ScheduledChange[];
   trees?: Record<string, PageTree>;
   redirects?: RedirectsDocument;
+  forms?: FormSummary[];
+  formDocuments?: Record<string, FormDocument>;
   /** Local mode's git user, for the user menu. */
   person?: string;
 };
@@ -107,6 +112,20 @@ export function fakeApi(data: FakeData = {}): {
     saveRedirects: vi.fn((request: { redirects: unknown[] }) =>
       Promise.resolve({ ok: true, version: 'v2', redirects: request.redirects, warnings: [] }),
     ),
+    listForms: vi.fn(() => Promise.resolve(data.forms ?? [])),
+    readForm: vi.fn((name: string) => {
+      const doc = data.formDocuments?.[name];
+      return doc ? Promise.resolve(structuredClone(doc)) : notFound(name);
+    }),
+    saveForm: vi.fn((request: SaveFormRequest) =>
+      Promise.resolve({
+        ok: true,
+        name: request.name ?? 'new-form',
+        path: `src/forms/${request.name ?? 'new-form'}.yaml`,
+        version: 'v2',
+      }),
+    ),
+    deleteForm: vi.fn(() => Promise.resolve({ ok: true })),
     publishesOnSave: vi.fn(() => false),
     person: vi.fn(() => Promise.resolve({ name: data.person ?? null })),
   } as never;

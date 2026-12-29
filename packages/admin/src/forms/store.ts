@@ -1,0 +1,42 @@
+import type { FormManifest } from '@vespercms/core';
+import { useSyncExternalStore } from 'react';
+
+/*
+ * What the form editor and the preview beside it share, as the entry editor
+ * and its preview do (preview/store.ts): the panes hold both, and neither
+ * holds the other.
+ */
+
+export type FormPreviewState = {
+  form: FormManifest;
+  /** Shows what people see once they've sent it, in place of the questions. */
+  sent: boolean;
+  /** The name of the question open in the builder. */
+  open: string | null;
+  /** Opens a question that was clicked; absent for a form that can't be changed here. */
+  onChoose?: (name: string) => void;
+};
+
+let state: FormPreviewState | null = null;
+const listeners = new Set<() => void>();
+
+export function setFormPreview(next: FormPreviewState | null): void {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useFormPreview(): FormPreviewState | null {
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+/** Whether a form is open, for the panes: they don't draw again at every key in it. */
+export function useHasFormPreview(): boolean {
+  return useSyncExternalStore(subscribe, () => state !== null);
+}

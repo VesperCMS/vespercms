@@ -188,6 +188,32 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 - **A site with no forms** gets a text field and a warning, not an empty list nobody can choose from.
 - Decided with it (Jeremy, 2026-12-29), for the builder: its forms are saved as files in the site's repository, like other content, and go live with a publish; only site admins build forms at first.
 
+### 2026-12-29: A form made in the studio is a file in the site's repository
+
+**The builder writes `src/forms/<name>.yaml`: a title, the words after sending, the button, the confirmation's question, and a list of questions, each with a name, its words and a kind of answer. Jeremy chose files over the cloud's own store, so a form has drafts, history and a publish like any content, and goes with the site if it leaves.**
+- **One more source of `FormManifest`, and nothing after it changes.** `buildManifest` turns each file into the same field models a schema gives, so `<Form>`, its script, the cloud's checks, routing and the inbox don't know which made a form. `fromFile` marks them for the studio.
+- **Eleven kinds, not every widget.** A question is one of the things people ask. A schema stays the way to a group, a web address, a length or a pattern.
+- **A question's name is settled once and never follows its words again.** Answers, routing rules and the confirmation are stored under it. A new question's name comes from its words when the editor leaves them, or saves.
+- **Code wins.** A form in `forms.config.ts` with a file's name is the one drawn, and the build stops with an error that names both. A site whose own collection reads `src/forms` keeps it: `formsFolder` is then absent, and the studio makes no forms there.
+- **`site.formsFolder` says the site's Vesper can read them.** The hosted studio is newer than the sites it edits, and a form saved for a Vesper that ignores it would never appear.
+- **Rejected: writing `forms.config.ts`.** It's TypeScript a developer wrote, and the studio never edits code. **Rejected: a collection.** A site would have to declare it, and its schema would be Vesper's to change.
+
+### 2026-12-29: Site admins build forms
+
+**In the cloud, only a site's admins have the Forms screen, and core's grants refuse anyone else's change to a form's file, whatever folders they were given.** A form asks the public for personal details, and what's asked is a decision for whoever answers for the site. Jeremy chose admins to start with; a forms access level that builds can follow. The check is in `fileAccess`, so the API, the fake and the studio say the same. On your own computer, whoever has the site has the screen. GitHub mode has none: its sites have no cloud for a form to post to.
+
+### 2026-12-29: The Forms screen
+
+**Forms is a line under Site in the structure pane (and in the Site menu on a phone), then a list and an editor in the panes entries use. Its editor has two tabs, Questions and Details, and a preview beside it. Jeremy approved the design as a clickable page first (2026-12-29).**
+- **It saves, drafts and publishes with the entry editor's own words and pieces.** A form is one more thing with a draft, and a second vocabulary for it would be one to learn. A new form waits for its first save by hand, since its file is named from its title.
+- **Questions are rows that open in place, one at a time,** as list items do, with the same handle (`widgets/row-drag.tsx`), Alt+↑/↓ and "…". One open question is what the preview marks.
+- **The preview is core's `formHtml` in a frame with no scripts,** so it's the site's own markup. It can't have the site's styles without running the site, and says so. It's a picture: its controls take no focus, and a click on a question opens it, which the rows do for the keyboard. Below 72rem it's a third tab.
+- **Removing a question people were asked says what happens to its answers.** They stay with their submissions, in the inbox and the export, marked "No longer asked" (`droppedAnswers`). A question never published goes at once. A routing rule about a removed question never fires (`routeSubmission` takes the form), since "is not" and "is empty" would match every submission.
+- **A form on a page can't be deleted,** because the site's build would stop. The pages are listed. Pages in the site's code can't be looked through, and the words say so.
+- **Notifications, routing and who sees submissions stay in the dashboard,** one link away: they change at once and hold addresses, which don't belong in a repository.
+- **Each choice has an icon-only "x" to remove it (an exception to spec §10.4),** named "Remove choice 2". The words beside every choice would be louder than the choices.
+- **In `astro dev`, saving a form doesn't wait for the site's config to load again.** The Forms screen's API uses the last model (`SiteModelCache.beforeForms`), since it reads the files itself; loading takes seconds. The studio's page loads again on the way out of Forms, so Insert offers the new form.
+
 ### 2026-11-15: <Form>'s script redraws nothing as a field is left
 
 **Errors are added, and the summary changes, only when the form is sent; a field's error goes as soon as its answer is fixed, while it's typed or chosen.** The first version checked each field on blur. Fixing the last answer and clicking Send moved focus off the field on mousedown, the redraw shifted the page, and the mouseup landed beside the button: the click never happened and nothing was sent (the e2e tests found it, 2026-11-15). A screen reader user meets the same problems from the summary either way.
@@ -1262,6 +1288,20 @@ Phase 4's design is in PLAN.md. Jeremy took every recommendation on 2026-10-20 (
 - A change published while a draft waits still compares the whole file at Publish (`ConflictCompare`), as before.
 - Rejected: locking an entry to one person (a tab left open holds everyone up); merging the body's text by paragraph (a merge that reads wrong is worse than a question); typing together in one paragraph, which waits until a client asks (Jeremy, 2026-12-29).
 
+### 2026-12-29: Who's here comes over one live connection
+
+**In the cloud, each open studio keeps one WebSocket to its site. It says which entry and field the editor is in, and hears two things: who else has an entry open, and that drafts changed. Names show under the entry in the lists, beside Preview in the open entry, and on the field someone is in. Nobody is locked out.** Jeremy agreed to the order on 2026-12-29 (the merge first, this second, typing together only when a client asks), and to its design the same day.
+- **Where it lives in the studio:** a third line on a list's row ("Cal is editing", or "Vi is looking at this" for a viewer), "Cal is here too" in the editor's bar, and "Cal is editing this" at the end of a field's label row. Where the bar has no room (a narrow pane, a phone), it's the form's first line, with the field. It hides behind nothing, and shows nothing while nobody else is here. It's text beside a picture, never a badge.
+- **Their saves come in as they land.** A draft that changed is read again and goes through the same merge as a save ("Two people's edits to one entry are merged by field"), so the two rarely have to choose. A cursor in the body keeps its place in the text: the writing view is made again with the new text, and the position moves past what changed ahead of it.
+- **Announced once.** Someone arriving is a status message; the field they're in isn't, nor is it part of the field's name.
+- **With a linked item open beside its entry, the form last used counts.** A person is in one place at a time: opening the item moves them there, and leaving a field doesn't count as using its form, since the cursor is on its way to the other one.
+- **A ticket opens it.** A browser can't put headers on a WebSocket, so it can't prove its key there (DPoP). `POST /live` is proven like any request and gives a ticket, good once for 30 seconds, which goes in the WebSocket's subprotocols: an address is kept in logs. The server checks the page's origin, since CORS doesn't cover WebSockets.
+- **Membership is read before anything is said**, never taken from the connection (spec §7.2). Someone removed or signed out is closed and hears nothing more.
+- **`changed` carries only a version.** The studio reads the drafts through the API as before, so grants and errors have one path. The check once a minute stays, for a network that blocks WebSockets.
+- **It tells the site's members names, never email addresses,** and where people are is neither stored nor logged. Someone idle for ten minutes, or with the tab out of sight for one, no longer shows.
+- `runCloudContract` covers it (`live-contract.ts`), and the fake cloud answers with `ws`, a dev dependency: Node has a WebSocket client and no server.
+- Rejected: asking more often instead (every open tab would keep the site's object awake, and names would still come late); server-sent events (they hold the object awake, where a WebSocket lets it sleep); a lock on the entry or the field (a tab left open holds everyone up); showing people's cursors, which is typing together's half.
+
 ### 2026-12-29: A collection's files are read together, and fetched ahead
 
 wcpl.net's 346 events took over a minute to list in the hosted studio. `ContentService` read a collection's files one after another, and `CloudStorage` batches only the reads that are waiting together, so each file was a request of its own (about 165 ms in the Worker, plus the trip). GitHub mode never showed it, because its storage fetches ahead what it lists.
@@ -1948,6 +1988,26 @@ Why: Jeremy saw a default time in Schedule's "Comes down" and asked for it to be
 Rejected: React Aria's own date field (a larger change that replaces the phone's native picker), and hiding the ghost in Safari only by its user agent.
 
 ---
+
+### 2026-12-29: Focus is kept as the window crosses between panes and one screen
+
+Panes and the single screen are different elements, so crossing 768px (or zooming in) draws the form again and removes the control in focus. The keyboard then started from the top of the page, and a key pressed just before the redraw was lost. `useKeepFocus` (`app/keep-focus.ts`) moves focus to the control's stand-in: by its id where a field has one, else by role and name where only one matches, else to the heading. It looks in a microtask, because React Aria draws tabs and lists in a second pass after the shell's own.
+
+One tree for both layouts would avoid the redraw, but a pane scrolls inside itself and a screen scrolls the page, and the two have different landmarks and headers. That's a larger change than this fault needs.
+
+### 2026-12-29: A linked item opens beside its entry (a prototype, for Jeremy to try)
+
+**A relation field has a plus button, offers "Add “Jane Smith”" as an unlisted name is typed, and opens the item already picked. Each opens the item's whole form in a pane to the right of the entry, as Sanity does, at Jeremy's request. The new item is an entry of its own, with its own Save draft and Publish, and the field takes it once it's first saved.** wcpl.net's events need this for organizers, venues and series. The first proposal, a small dialog whose item joined the event's draft, was set aside: it could show only some of the item's fields, and one draft holding two entries is harder to follow in Changes.
+
+- **Panes.** With an item open, the lists fold to strips and the two forms share the row from about 1,050 pixels. Narrower, the item takes the screen with "Back to the entry". Two forms show at most; going deeper folds the first to a strip named after its entry.
+- **The pane says what it holds, by the field's name:** "New Venue entry" until it's saved, then "Venue · Barter Theatre" (Jeremy's request). The collection's name can be another word ("Event places"), so it's used only for a list field, whose label names many.
+- **Folded forms stay mounted, hidden.** Nothing typed is lost, so every form's ids carry its depth (`formScope`), and Ctrl+S saves the form that has focus.
+- **Open items aren't in the address.** A reload, or the browser's Back button, returns to the entry or leaves it, with the usual warning when work is unsaved. Putting them in the address would need a route that names two entries and their fields.
+- **Abandoning the entry** leaves a saved item in Changes as a draft. One never saved leaves nothing.
+- **Publish asks.** An entry whose item was never published went live without it, and nothing said so (this was so before the panes). Publish now names such items, and what they use in turn, and offers to publish them as one commit, or only the entry. A new item in a shared data file is found by reading the published file.
+- **The plus is an icon-only button, an exception to spec §10.4.** It sits beside every relation field, where words would crowd the field out in half a pane. It has a name ("Add to Event organizers for Organizer") and a tooltip.
+- **Not offered in a block's settings.** They're a dialog over the form, and a pane would open beneath it.
+- Closing an item gives focus to the plus or Open button that opened it, never to the search box: focus alone would open its list.
 
 ## Vesper's own site
 

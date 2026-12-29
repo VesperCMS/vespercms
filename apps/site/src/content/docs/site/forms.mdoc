@@ -1,11 +1,29 @@
 ---
 title: Forms
-summary: Define a form in code, put it on a page with one component, and handle what people send in your site's dashboard. Forms are part of Vesper Cloud.
+summary: Make a form in the studio or in code, put it on a page, and handle what people send in your site's dashboard. Forms are part of Vesper Cloud.
 ---
 
-A form's fields live in your code, in `src/forms.config.ts`. Where its submissions go (who's notified, routing rules, the confirmation email) lives in your site's dashboard, so a site admin can change it without a deploy. Forms are part of Vesper Cloud: a built site posts each form to the cloud, which checks it, keeps it and sends its emails.
+Make a form in the studio, or define it in your code. Either way it's a file in your site's repository. Where its submissions go (who's notified, routing rules, the confirmation email) lives in your site's dashboard, so a site admin can change it without a deploy. Forms are part of Vesper Cloud: a built site posts each form to the cloud, which checks it, keeps it and sends its emails.
 
-## Define a form
+## Make a form in the studio
+
+A site admin finds **Forms** in the studio, under **Site**. It lists every form, the ones in your code included, and **New form** starts one with a name, an email address and a message.
+
+- **Questions** are rows that open where they are. Each has its words, a kind of answer, help text and whether people must answer it. Drag a row to move it, or press Alt+↑ and Alt+↓ on it. The kinds are a short answer, a long answer, an email address, a phone number, choose one, choose one from a menu, choose several, a tick box, a number, a date and a time.
+- **Details** has the message people see after sending, the button's words, and which email address question gets the confirmation. It also lists the pages the form is on.
+- **The preview** shows the form as it will be asked, without your site's fonts and colours. Click a question in it to edit it.
+
+A form is saved, kept as a draft and published like a page. It can be put on a page once it's published and your site has been rebuilt.
+
+Change a question's words whenever you like: answers people already gave stay with it. Remove a question and those answers stay with their submissions, in the inbox and in exports, marked "No longer asked". A form that's on a page can't be deleted until it's taken off.
+
+Each form is a file, `src/forms/<name>.yaml`, which a developer can edit too. Keep each question's `name`: its answers are stored under it. If a form in your code has the same name as a file, the build stops and says so.
+
+Only site admins can make or change forms in the hosted studio. On your own computer, `astro dev`'s studio has the same screen. A form written in code is shown there but can't be changed.
+
+## Define a form in code
+
+For a group of questions, a web address, a length limit or a pattern, write the form as a schema:
 
 ```ts
 // src/forms.config.ts
@@ -77,7 +95,7 @@ It inherits your site's font and colours. Theme it with `--vesper-form-error` (e
 
 ## Let editors add a form
 
-An editor can put any form you've defined on a page and choose which one by its title.
+An editor can put any of the site's forms on a page and choose which one by its title.
 
 **In a Markdoc body,** add the `form` tag to `markdoc.config.mjs`. The studio's Insert menu and its "/" list then have **Form**:
 

@@ -1,6 +1,7 @@
 import { Extension, type AnyExtension, type Editor } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { Markdown, type MarkdownManager } from '@tiptap/markdown';
+import type { Node } from '@tiptap/pm/model';
 import {
   NodeSelection,
   Plugin,
@@ -44,6 +45,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { FieldPeople } from '../cloud/people.tsx';
 import { NoteText } from '../a11y/FieldNotes.tsx';
 import { useStudio } from '../app/context.tsx';
 import { pageSuggestions, usePages } from '../editor/PagePicker.tsx';
@@ -99,6 +101,8 @@ import { TableView } from './TableView.tsx';
 import { CardView, ContainerView, ImageView, InlineView, SourceView } from './views.tsx';
 
 export type BodyEditorProps = {
+  /** The text's id, which its label and help follow; `entry-body` when absent. */
+  id?: string;
   /** The body text, LF line endings, without the line breaks after the frontmatter. */
   value: string;
   onChange: (value: string) => void;
@@ -116,6 +120,8 @@ export type BodyEditorProps = {
   notes?: readonly A11yNote[];
   /** Filled with the editor's actions, for the entry's notes drawer. */
   apiRef?: RefObject<BodyApi | null>;
+  /** Changes when `value` comes from someone else's save: the writing view reads its text only when it's made. */
+  drawn?: number;
   /** The level the body's top headings should have (the collection's `headingStart`); 2 when absent. */
   headingStart?: number;
 };
@@ -126,6 +132,8 @@ export type BodyApi = {
   reveal: (note: A11yNote) => void;
   /** The same for an offset in the body's text: a block chosen in the preview. */
   revealAt: (offset: number) => void;
+  /** Keeps the cursor, if it's in the text, for when `drawn` next changes. */
+  hold: () => void;
 };
 
 const FORMAT_NAMES: Record<BodyFormat, string> = { md: 'Markdown', mdx: 'MDX', mdoc: 'Markdoc' };
@@ -141,21 +149,27 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
   const [mode, setMode] = useState<'writing' | 'source'>('writing');
   // Each switch back to the writing view rebuilds it from the current text.
   const [generation, setGeneration] = useState(0);
+  const { id = 'entry-body' } = props;
   const formatName = FORMAT_NAMES[props.format];
   const blocking = (props.issues ?? []).filter((issue) => issue.level === 'error');
   const notes = props.notes ?? [];
   // The writing view registers how it reveals a place; the source view is a plain text area.
   const writingReveal = useRef<((offset: number) => void) | null>(null);
+  const writing = useRef<Editor | null>(null);
+  const held = useRef<HeldCursor | null>(null);
   const modeRef = useRef(mode);
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
-  const revealRange = useCallback((start: number, end: number) => {
-    const textarea = document.getElementById('entry-body');
-    if (modeRef.current === 'source' && textarea instanceof HTMLTextAreaElement)
-      revealInSource(textarea, start, end);
-    else writingReveal.current?.(start);
-  }, []);
+  const revealRange = useCallback(
+    (start: number, end: number) => {
+      const textarea = document.getElementById(id);
+      if (modeRef.current === 'source' && textarea instanceof HTMLTextAreaElement)
+        revealInSource(textarea, start, end);
+      else writingReveal.current?.(start);
+    },
+    [id],
+  );
   const reveal = useCallback(
     (note: A11yNote) => {
       if (note.target.kind === 'body') revealRange(note.target.start, note.target.end);
@@ -170,6 +184,16 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
       revealAt: (offset) => {
         revealRange(offset, offset);
       },
+      hold: () => {
+        const editor = writing.current;
+        held.current = editor?.isFocused
+          ? {
+              doc: editor.state.doc,
+              anchor: editor.state.selection.anchor,
+              head: editor.state.selection.head,
+            }
+          : null;
+      },
     };
     return () => {
       apiRef.current = null;
@@ -180,11 +204,12 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
     // A region named "Body": the text's own headings stay real headings, so
     // people can move through them while editing, and screen readers say
     // they're in the body when a heading list or quick navigation lands there.
-    <section aria-labelledby="entry-body-label" className="flex flex-col gap-2">
+    <section aria-labelledby={`${id}-label`} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id="entry-body-label" className="text-label text-content">
+        <span id={`${id}-label`} className="text-label text-content">
           Body
         </span>
+        <FieldPeople path={props.entryPath} field="" className="ml-auto" />
         <Button
           variant="quiet"
           onPress={() => {
@@ -196,16 +221,20 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
         </Button>
       </div>
       {mode === 'writing' ? (
-        <WritingView key={generation} {...props} revealRef={writingReveal} />
+        <WritingView
+          key={`${String(generation)}:${String(props.drawn ?? 0)}`}
+          {...props}
+          revealRef={writingReveal}
+          editorRef={writing}
+          heldRef={held}
+        />
       ) : (
         <>
           <textarea
-            id="entry-body"
-            aria-labelledby="entry-body-label"
-            aria-describedby={cx(
-              'entry-body-source-help',
-              blocking.length > 0 && 'entry-body-issues',
-            )}
+            id={id}
+            data-entry-body=""
+            aria-labelledby={`${id}-label`}
+            aria-describedby={cx(`${id}-source-help`, blocking.length > 0 && `${id}-issues`)}
             aria-invalid={blocking.length > 0 || undefined}
             value={props.value}
             onChange={(event) => {
@@ -216,11 +245,11 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
             disabled={props.disabled}
             className={cx(inputClass, 'resize-y font-mono text-small leading-relaxed')}
           />
-          <p id="entry-body-source-help" className="text-small text-content-muted">
+          <p id={`${id}-source-help`} className="text-small text-content-muted">
             The whole body as {formatName}, exactly as it’s saved.
           </p>
           {blocking.length > 0 && (
-            <ul id="entry-body-issues" className="flex flex-col gap-1 text-small text-danger">
+            <ul id={`${id}-issues`} className="flex flex-col gap-1 text-small text-danger">
               {blocking.map((issue) => (
                 <li key={`${String(issue.line)}${issue.message}`}>
                   Line {issue.line}: {issue.message}
@@ -230,7 +259,7 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
           )}
         </>
       )}
-      <BodyNotes notes={notes} lines={mode === 'source'} onShow={reveal} />
+      <BodyNotes id={id} notes={notes} lines={mode === 'source'} onShow={reveal} />
     </section>
   );
 });
@@ -240,10 +269,13 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
  * what it's about and has a Show button that takes the cursor there.
  */
 function BodyNotes({
+  id: body,
   notes,
   lines,
   onShow,
 }: {
+  /** The body's own id. */
+  id: string;
   notes: readonly A11yNote[];
   /** In the source view, each note says its line. */
   lines: boolean;
@@ -252,12 +284,12 @@ function BodyNotes({
   if (notes.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
-      <p id="entry-body-a11y-label" className="text-label text-content">
+      <p id={`${body}-a11y-label`} className="text-label text-content">
         Accessibility notes in the body
       </p>
-      <ul aria-labelledby="entry-body-a11y-label" className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul aria-labelledby={`${body}-a11y-label`} className="m-0 flex list-none flex-col gap-2 p-0">
         {notes.map((note, index) => {
-          const id = `entry-body-a11y-${String(index)}`;
+          const id = `${body}-a11y-${String(index)}`;
           return (
             <li
               key={id}
@@ -414,6 +446,17 @@ function bodyShortcuts(options: {
   });
 }
 
+type HeldCursor = { doc: Node; anchor: number; head: number };
+
+/** Where a position in `before` is in `after`: past whatever changed ahead of it. */
+function movedPosition(before: Node, after: Node, pos: number): number {
+  const start = before.content.findDiffStart(after.content);
+  if (start === null || pos <= start) return pos;
+  const end = before.content.findDiffEnd(after.content);
+  if (!end || pos < end.a) return Math.min(start, after.content.size);
+  return Math.min(pos + end.b - end.a, after.content.size);
+}
+
 /** The text's start or end: a text position, or the block there, as the arrow keys select it. */
 function toEdge(editor: Editor, edge: 'start' | 'end'): boolean {
   const { doc } = editor.state;
@@ -489,7 +532,14 @@ function WritingView({
   partials = null,
   headingStart = 2,
   revealRef,
-}: BodyEditorProps & { revealRef: RefObject<((offset: number) => void) | null> }) {
+  editorRef,
+  heldRef,
+  id = 'entry-body',
+}: BodyEditorProps & {
+  revealRef: RefObject<((offset: number) => void) | null>;
+  editorRef: RefObject<Editor | null>;
+  heldRef: RefObject<HeldCursor | null>;
+}) {
   const { manifest, loadMdxProps } = useStudio();
   const model = useRef<{ built: BodyDocument; initial: Map<string, string> } | null>(null);
   const onChangeRef = useRef(onChange);
@@ -569,9 +619,10 @@ function WritingView({
     editorProps: {
       handleScrollToSelection: (view) => scrollClearOfToolbar(view, toolbarRef.current),
       attributes: (state) => ({
-        id: 'entry-body',
-        'aria-labelledby': 'entry-body-label',
-        'aria-describedby': 'entry-body-help',
+        id,
+        'data-entry-body': '',
+        'aria-labelledby': `${id}-label`,
+        'aria-describedby': `${id}-help`,
         // The frame around the toolbar and text draws the boundary and the focus ring.
         class: 'vesper-body min-h-72 resize-y overflow-y-auto px-4 py-3 text-body outline-none',
         // A textbox, or a combobox while the "/" list is open.
@@ -595,6 +646,19 @@ function WritingView({
       // The caret starts in the first text instead, as when an editor is given its content.
       const start = Selection.findFrom(created.state.doc.resolve(0), 1, true);
       if (start) created.view.dispatch(created.state.tr.setSelection(start));
+      // Drawn again with someone else's words in it, the cursor goes back where it was.
+      const cursor = heldRef.current;
+      heldRef.current = null;
+      if (cursor) {
+        const { doc, tr } = created.state;
+        // In this editor's own schema: nodes of the last editor's never compare as equal.
+        const before = created.schema.nodeFromJSON(cursor.doc.toJSON());
+        const at = (pos: number) => doc.resolve(movedPosition(before, doc, pos));
+        created.view.dispatch(
+          tr.setSelection(TextSelection.between(at(cursor.anchor), at(cursor.head))),
+        );
+        created.view.focus();
+      }
       model.current = { built, initial: snapshot(created.getJSON(), containers) };
     },
     onUpdate: ({ editor: updated }) => {
@@ -710,6 +774,13 @@ function WritingView({
     };
   }, [editor, format, containers, manifest.markdoc, revealRef]);
 
+  useEffect(() => {
+    editorRef.current = editor;
+    return () => {
+      editorRef.current = null;
+    };
+  }, [editor, editorRef]);
+
   const announcement = useEditorState({
     editor,
     selector: ({ editor: e }) => selectionAnnouncement(e, { catalog, containers }),
@@ -726,8 +797,8 @@ function WritingView({
         <div
           className={cx(
             'rounded-md border border-border-strong bg-surface-raised',
-            'has-[#entry-body:focus-visible]:outline-2 has-[#entry-body:focus-visible]:outline-solid has-[#entry-body:focus-visible]:outline-offset-2 has-[#entry-body:focus-visible]:outline-focus',
-            'has-[#entry-body:focus-visible]:ring-6 has-[#entry-body:focus-visible]:ring-(color:--glow-focus)',
+            'has-[[data-entry-body]:focus-visible]:outline-2 has-[[data-entry-body]:focus-visible]:outline-solid has-[[data-entry-body]:focus-visible]:outline-offset-2 has-[[data-entry-body]:focus-visible]:outline-focus',
+            'has-[[data-entry-body]:focus-visible]:ring-6 has-[[data-entry-body]:focus-visible]:ring-(color:--glow-focus)',
           )}
         >
           {/*
@@ -777,7 +848,7 @@ function WritingView({
         <div className="sr-only" role="status">
           {said}
         </div>
-        <p id="entry-body-help" className="text-small text-content-muted">
+        <p id={`${id}-help`} className="text-small text-content-muted">
           Ctrl+B bold, Ctrl+I italic, Ctrl+K link.
           {hasBlocks
             ? ' Type / to insert a block or a table. Arrow onto a block and press Enter for its settings, or onto a table for its cells; Alt+↑ and Alt+↓ move it.'

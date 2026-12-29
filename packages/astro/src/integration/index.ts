@@ -251,6 +251,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             cloud: () => cloud,
           }),
           studioPlugin({
+            srcDir,
             root,
             cache,
             configFiles: Object.values(files),

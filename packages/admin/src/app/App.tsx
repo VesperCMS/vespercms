@@ -35,6 +35,7 @@ export function App({
   const { route, pending, leave, stay } = useRouter();
   const panes = useMediaQuery(PANES);
   const navigation = useNavigationCount(route);
+  useFreshForms(route);
 
   const studio = useMemo<Studio | null>(() => {
     if (!api) return null;
@@ -98,7 +99,7 @@ export function App({
             if (!open) stay();
           }}
         >
-          <p className="mb-6">Your changes to this entry haven’t been saved. They’ll be lost.</p>
+          <p className="mb-6">Your changes here haven’t been saved. They’ll be lost.</p>
           <div className="flex flex-wrap justify-end gap-3">
             <Button onPress={stay}>Keep editing</Button>
             <Button variant="danger" onPress={leave}>
@@ -151,6 +152,29 @@ function useNavigationCount(route: Route): { count: number } {
     setCount((n) => n + 1);
   }, [key]);
   return useMemo(() => ({ count }), [count]);
+}
+
+/**
+ * In `astro dev` a form saved here is one of the site's at once, but the
+ * manifest came with the page, so Insert wouldn't offer it. The page is
+ * loaded again on the way out of the Forms screens: a navigation the leave
+ * guard has let through, so nothing unsaved is lost.
+ */
+function useFreshForms(route: Route): void {
+  const stale = useRef(false);
+  useEffect(() => {
+    const changed = () => {
+      stale.current = true;
+    };
+    window.addEventListener('vesper:forms-changed', changed);
+    return () => {
+      window.removeEventListener('vesper:forms-changed', changed);
+    };
+  }, []);
+  const inForms = route.screen.startsWith('form');
+  useEffect(() => {
+    if (stale.current && !inForms) window.location.reload();
+  }, [inForms, route]);
 }
 
 /** True when the editor signed in with GitHub, or is on the way back from doing so. */

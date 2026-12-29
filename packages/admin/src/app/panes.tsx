@@ -1,6 +1,7 @@
 import type { CollectionManifest } from '@vespercms/core';
-import { cx, focusRing, Icon } from '@vespercms/ui';
+import { Button, cx, Dialog, focusRing, Icon } from '@vespercms/ui';
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -11,6 +12,11 @@ import {
 } from 'react';
 import { shownTo } from '../cloud/access.ts';
 import { DraftsWaiting, useDraftsWaiting } from '../cloud/changes.tsx';
+import { FORMS, buildsForms } from '../forms/access.ts';
+import { FormEditor } from '../forms/FormEditor.tsx';
+import { FormPreviewPane } from '../forms/FormPreview.tsx';
+import { FormsPane } from '../forms/FormsPane.tsx';
+import { useHasFormPreview } from '../forms/store.ts';
 import { EntryEditor } from '../screens/EntryEditor.tsx';
 import { EntryList } from '../screens/EntryList.tsx';
 import { Home } from '../screens/Home.tsx';
@@ -24,10 +30,23 @@ import { collectionIcon } from './collection-icon.ts';
 import type { Studio } from './context.tsx';
 import { useLoad } from './load.ts';
 import { hrefFor, type Route } from './router.ts';
+import { useKeepFocus } from './keep-focus.ts';
 import { useMediaQuery } from './media.ts';
 import { PaneContext, usePane, type PaneInfo } from './pane-context.ts';
 import { PreviewPane } from '../preview/PreviewPane.tsx';
 import { PREVIEW, usePreview } from '../preview/store.ts';
+import { focusWhenShown } from '../editor/reveal.ts';
+import { FormPlaceContext, type FormPlace } from '../linked/place.ts';
+import {
+  answerAsking,
+  bringForward,
+  clearLinked,
+  closeLinked,
+  formTitle,
+  itemsFor,
+  useLinked,
+  type LinkedItem,
+} from '../linked/store.ts';
 import { PaneFrame, Screen, StudioHeader, useLeadHeading, useMeasure } from './Screen.tsx';
 
 /*
@@ -51,6 +70,8 @@ type Width = PaneInfo['width'];
 /** Least widths in rem. A folded pane is a strip. */
 const WIDTH: Record<Width, number> = { structure: 15, list: 22, flex: 30 };
 const STRIP = 2.75;
+/** The least a form's preview takes beside the builder. */
+const FORM_PREVIEW = 24;
 
 const widthClass: Record<Width, string> = {
   structure: 'w-60 shrink-0',
@@ -80,6 +101,8 @@ type PaneSpec = {
   title: string;
   width: Width;
   content: ReactNode;
+  /** An entry's form: 0 for the route's own, then the items opened from it (linked/store.ts). */
+  form?: { depth: number; item?: LinkedItem };
 };
 
 const COLLAPSED_KEY = 'vesper:collapsed-panes';
@@ -143,6 +166,39 @@ function folded(
 }
 
 /**
+ * With linked items open, the lists fold away and the form in front shares
+ * the row with the one it was opened from, where both fit. Every other form
+ * is a strip, still in the page behind it, so nothing typed in it is lost.
+ */
+function foldedForms(
+  panes: PaneSpec[],
+  room: number,
+  front: number,
+  keep: string | null,
+): Set<string> {
+  const forms = panes.filter((pane) => pane.form);
+  const fold = (list: string | null, shown: readonly number[]) =>
+    new Set(
+      panes
+        .filter((pane) => (pane.form ? !shown.includes(pane.form.depth) : pane.id !== list))
+        .map((pane) => pane.id),
+    );
+  const need = (out: Set<string>) =>
+    panes.reduce((sum, pane) => sum + (out.has(pane.id) ? STRIP : WIDTH[pane.width]), 0);
+  const beside = front > 0 ? front - 1 : 1;
+  const pair = beside < forms.length ? [front, beside] : [front];
+  // Both forms with the list opened by hand, both without it, then one form with and without.
+  for (const [list, shown] of [
+    [keep, pair],
+    [keep, [front]],
+  ] as const) {
+    const out = fold(list, shown);
+    if (need(out) <= room) return out;
+  }
+  return fold(null, [front]);
+}
+
+/**
  * The studio's screens. Wide, they're panes; narrow, the deepest pane alone
  * is the screen. Both are the same tree, so crossing the width keeps the
  * open entry as it is, unsaved changes included.
@@ -160,20 +216,51 @@ export function PaneShell({
   const [collapsed, setCollapsed] = useCollapsed();
   const [opened, setOpened] = useState<{ key: string; pane: string } | null>(null);
   const routeKey = JSON.stringify(route);
-  const all = panesFor(route, studio, wide);
-  const panes = wide ? all : all.slice(-1);
+  const linked = useLinked();
+  const items = itemsFor(linked, route);
+  const base = panesFor(route, studio, wide);
+  // Items opened from the entry's relation fields, each a form beside it.
+  const all = base.at(-1)?.form
+    ? [...base, ...items.map((item, i) => linkedPane(item, i + 1, studio))]
+    : base;
+  const forms = all.filter((pane) => pane.form);
+  const shared = forms.length > 1;
+  const front = shared ? Math.min(linked.front ?? forms.length - 1, forms.length - 1) : 0;
+  const panes = wide ? all : shared ? forms : all.slice(-1);
   // A strip the studio folded, opened by hand, stays open until the next navigation.
   const keep = opened?.key === routeKey ? opened.pane : null;
-  const last = panes.at(-1);
+  const last = shared ? forms[front] : panes.at(-1);
+  // Another entry was opened: what was beside the last one is gone.
+  const stale = linked.items.length > 0 && items.length === 0;
+  useEffect(() => {
+    if (stale) clearLinked();
+  }, [stale]);
+  // A linked item that closes gives focus back to the control that opened it.
+  const before = useRef(items);
+  useEffect(() => {
+    const was = before.current;
+    before.current = items;
+    const closed = was[items.length];
+    if (closed && items.length < was.length && items.every((item, i) => item.key === was[i]?.key))
+      setTimeout(() => {
+        focusWhenShown(closed.from);
+      }, 0);
+  }, [items]);
   // The preview takes the lists' place while it's on: the form and the page (spec §10.3).
   const on = usePreview((state) => state.on);
-  const previewing =
-    useMediaQuery(PREVIEW) && wide && on && studio.preview === true && route.screen === 'edit';
+  const roomy = useMediaQuery(PREVIEW) && wide;
+  const previewing = roomy && on && studio.preview === true && route.screen === 'edit' && !shared;
+  // A form's preview is always beside it where there's room: it needs no page of the site.
+  const formPreview = useHasFormPreview() && roomy;
   const fold = previewing
     ? new Set(panes.filter((pane) => pane !== last && pane.id !== keep).map((pane) => pane.id))
-    : wide
-      ? folded(panes, room, collapsed, keep)
-      : new Set<string>();
+    : shared
+      ? wide
+        ? foldedForms(panes, room, front, keep)
+        : new Set(panes.filter((pane) => pane !== last).map((pane) => pane.id))
+      : wide
+        ? folded(panes, room - (formPreview ? FORM_PREVIEW : 0), collapsed, keep)
+        : new Set<string>();
   const home = route.screen === 'home' || route.screen === 'changes';
 
   // Collapsing removes the button that was pressed, so focus goes to the strip in its place,
@@ -191,8 +278,13 @@ export function PaneShell({
   // glass has something to frost. Each pane starts its content below it (PaneFrame).
   const [bar, barHeight] = useMeasure('height', 56);
 
+  const shell = useRef<HTMLDivElement>(null);
+  const keepFocus = useKeepFocus(shell, wide);
+
   return (
     <div
+      ref={shell}
+      {...keepFocus}
       className={wide ? 'relative h-dvh overflow-clip' : undefined}
       style={wide ? ({ '--studio-bar': `${String(barHeight)}px` } as CSSProperties) : undefined}
     >
@@ -211,7 +303,7 @@ export function PaneShell({
           const kind = pane.kind;
           const info: PaneInfo | null = wide
             ? {
-                landmark: deepest ? 'main' : 'nav',
+                landmark: deepest ? 'main' : pane.form ? 'region' : 'nav',
                 level: deepest ? 1 : 2,
                 focusTarget: deepest,
                 width: pane.width,
@@ -223,8 +315,52 @@ export function PaneShell({
                       },
                     }
                   : {}),
+                ...(pane.form && pane.form.depth > 0
+                  ? {
+                      onClose: () => {
+                        closeLinked(pane.form?.depth ?? 0);
+                      },
+                    }
+                  : {}),
               }
             : null;
+          if (pane.form) {
+            const { depth, item } = pane.form;
+            const covered = fold.has(pane.id);
+            return (
+              <Fragment key={pane.id}>
+                {covered && wide && (
+                  <PaneStrip
+                    id={pane.id}
+                    title={formTitle(depth) ?? pane.title}
+                    onOpen={() => {
+                      focusNext.current = `[data-form="${String(depth)}"] h1`;
+                      bringForward(depth);
+                    }}
+                  />
+                )}
+                {/* Out of sight, never out of the page: its unsaved changes are in it. */}
+                <div
+                  data-pane={pane.id}
+                  data-form={depth}
+                  hidden={covered}
+                  className={
+                    wide && !covered
+                      ? cx(
+                          'flex min-h-0 flex-col',
+                          paneEdge,
+                          previewing && deepest ? 'w-120 shrink-0' : widthClass[pane.width],
+                        )
+                      : undefined
+                  }
+                >
+                  <FormPlaceContext.Provider value={placeOf(depth, item, shared, deepest, covered)}>
+                    <PaneContext.Provider value={info}>{pane.content}</PaneContext.Provider>
+                  </FormPlaceContext.Provider>
+                </div>
+              </Fragment>
+            );
+          }
           return fold.has(pane.id) ? (
             <PaneStrip
               key={pane.id}
@@ -255,8 +391,36 @@ export function PaneShell({
           );
         })}
         {previewing && <PreviewPane />}
+        {formPreview && <FormPreviewPane />}
         {wide && last && last.width !== 'flex' && (home ? <WaitingPane /> : <Filler />)}
       </div>
+      <Dialog
+        title="Close without saving?"
+        role="alertdialog"
+        isOpen={linked.asking !== null}
+        onOpenChange={(open) => {
+          if (!open) answerAsking(false);
+        }}
+      >
+        <p className="mb-6">The changes to this item haven’t been saved. They’ll be lost.</p>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button
+            onPress={() => {
+              answerAsking(false);
+            }}
+          >
+            Keep editing
+          </Button>
+          <Button
+            variant="danger"
+            onPress={() => {
+              answerAsking(true);
+            }}
+          >
+            Close without saving
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }
@@ -318,11 +482,52 @@ function PaneStrip({ id, title, onOpen }: { id: string; title: string; onOpen: (
       style={{ paddingTop: 'calc(var(--studio-bar, 0px) + var(--spacing) * 4)' }}
     >
       <Icon name="pane-expand" size={18} />
-      <span aria-hidden="true" className="[writing-mode:vertical-rl]">
+      <span aria-hidden="true" className="max-h-80 truncate [writing-mode:vertical-rl]">
         {title}
       </span>
     </button>
   );
+}
+
+/** One object per state, so a form is drawn again only when its place changes. */
+const places = new Map<string, FormPlace>();
+function placeOf(
+  depth: number,
+  item: LinkedItem | undefined,
+  shared: boolean,
+  front: boolean,
+  covered: boolean,
+): FormPlace {
+  const key = JSON.stringify([depth, item, shared, front, covered]);
+  const place = places.get(key) ?? {
+    depth,
+    ...(item ? { item } : {}),
+    shared,
+    front,
+    covered,
+  };
+  if (!places.has(key)) places.set(key, place);
+  return place;
+}
+
+/** An item opened from a relation field, as a pane. Its form is drawn anew once a new item has an ID. */
+function linkedPane(item: LinkedItem, depth: number, studio: Studio): PaneSpec {
+  const collection = studio.collection(item.collection);
+  return {
+    id: `linked:${String(depth)}`,
+    title: collection?.label ?? item.collection,
+    width: 'flex',
+    form: { depth, item },
+    content: collection ? (
+      <EntryEditor
+        key={`${String(item.key)}:${item.id ?? ''}`}
+        collection={collection}
+        id={item.id}
+      />
+    ) : (
+      <NotFound message={`This site has no collection called “${item.collection}”.`} />
+    ),
+  };
 }
 
 /** The panes a route shows, from the structure pane to the deepest. */
@@ -348,6 +553,26 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
   if (route.screen === 'media') return [structure, flex('media', 'Media', <MediaBrowser />)];
   if (route.screen === 'redirects') {
     return [structure, flex('redirects', 'Redirects', <Redirects />)];
+  }
+  if (
+    buildsForms(studio) &&
+    (route.screen === 'forms' || route.screen === 'form' || route.screen === 'form-new')
+  ) {
+    const name = route.screen === 'form' ? route.name : null;
+    const list: PaneSpec = {
+      id: `list:${FORMS.trim()}`,
+      kind: 'list',
+      title: 'Forms',
+      width: 'list',
+      content: <FormsPane current={name} />,
+    };
+    return route.screen === 'forms'
+      ? [structure, list]
+      : [
+          structure,
+          list,
+          flex('entry', 'Form', <FormEditor key={JSON.stringify(route)} name={name} />),
+        ];
   }
   if (route.screen === 'scheduled') {
     return [structure, flex('scheduled', 'Scheduled', <ScheduledView />)];
@@ -385,10 +610,8 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
     const tree = collection.presentation.tree === true && collection.source.loader === 'glob';
     // A singleton's list only leads to its one entry, so it opens beside the collections.
     if (collection.presentation.singleton) {
-      return [
-        structure,
-        flex('entry', collection.label, editor ?? <EntryList collection={collection} />),
-      ];
+      const pane = flex('entry', collection.label, editor ?? <EntryList collection={collection} />);
+      return [structure, editor ? { ...pane, form: { depth: 0 } } : pane];
     }
     // The list is a pane of its own, with all its tools, whether or not an entry is open
     // beside it. One screen at a time, a flat collection's list is its table.
@@ -405,7 +628,9 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
         <EntryList collection={collection} />
       ),
     };
-    return editor ? [structure, list, flex('entry', 'Entry', editor)] : [structure, list];
+    return editor
+      ? [structure, list, { ...flex('entry', collection.label, editor), form: { depth: 0 } }]
+      : [structure, list];
   }
   return [structure, flex('missing', 'Not found', <NotFound />)];
 }
@@ -415,6 +640,8 @@ function hereOf(route: Route): string | null {
   if ('collection' in route) return `c:${route.collection}`;
   if (route.screen === 'media') return 'media';
   if (route.screen === 'redirects') return 'redirects';
+  if (route.screen === 'forms' || route.screen === 'form' || route.screen === 'form-new')
+    return 'forms';
   return null;
 }
 
@@ -505,6 +732,8 @@ function StructurePane({ route, studio }: { route: Route; studio: Studio }) {
         <Subheading className="mt-6 mb-1 px-4 text-small text-content-muted">Site</Subheading>
         <ul className="flex flex-col gap-0.5">
           {item('media', hrefFor({ screen: 'media' }), 'Media', <Icon name="media" size={18} />)}
+          {buildsForms(studio) &&
+            item('forms', hrefFor({ screen: 'forms' }), 'Forms', <Icon name="forms" size={18} />)}
           {/* Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them. */}
           {(!cloud || cloud.wholeSite) &&
             item(

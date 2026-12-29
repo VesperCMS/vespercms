@@ -1,6 +1,7 @@
 import {
   CloudError,
   changeAccess,
+  collectionOf,
   editsAnything,
   encodeChange,
   fileAccess,
@@ -20,7 +21,9 @@ import {
 } from '@vespercms/core';
 import { ApiError, type StudioApi } from '../app/api.ts';
 import { createBrowserApi } from '../app/browser-api.ts';
+import { entriesChanged } from '../app/entries-changed.ts';
 import { keyValueStore } from '../app/idb.ts';
+import { LivePeople, type OpenLiveSocket } from './live.ts';
 import type { CloudSettings } from './session.ts';
 import { CloudStorage } from './storage.ts';
 
@@ -39,6 +42,8 @@ export type CloudConnection = {
   client: CloudClient;
   storage: CloudStorage;
   drafts: DraftsStore;
+  /** Who else is here, and where. */
+  live: LivePeople;
   /** What the member may do to a file. */
   access: (path: string) => { edit: boolean; publish: boolean };
   /** What the member may do with a whole draft: the API refuses the same (spec §7.5). */
@@ -67,9 +72,17 @@ export class DraftsStore {
   private readonly client: CloudClient;
   private readonly storage: CloudStorage;
   private readonly scheduled: boolean;
+  private readonly manifest: Manifest | undefined;
 
   /** `scheduled`: the site has a scheduled collection, so the schedule is read with the drafts. */
-  constructor(client: CloudClient, storage: CloudStorage, scheduled = false) {
+  constructor(
+    client: CloudClient,
+    storage: CloudStorage,
+    scheduled = false,
+    /** Which collection a changed file is in, for the lists to read again. */
+    manifest?: Manifest,
+  ) {
+    this.manifest = manifest;
     this.client = client;
     this.storage = storage;
     this.scheduled = scheduled;
@@ -105,6 +118,24 @@ export class DraftsStore {
     ]);
     this.snapshot = { drafts, reviews, version, ...(schedule ? { schedule } : {}) };
     this.emit();
+  }
+
+  /**
+   * Asks again for what others have done, and has the lists read the
+   * collections it touched: someone's new title shows in them too.
+   */
+  async check(): Promise<void> {
+    const before = versionsOf(this.snapshot.drafts);
+    await this.refresh();
+    const after = versionsOf(this.snapshot.drafts);
+    if (!this.manifest) return;
+    const touched = new Set<string>();
+    for (const path of new Set([...before.keys(), ...after.keys()])) {
+      if (before.get(path) === after.get(path)) continue;
+      const name = collectionOf(this.manifest, path)?.collection.name;
+      if (name !== undefined) touched.add(name);
+    }
+    for (const name of touched) entriesChanged(name);
   }
 
   /** The draft holding a file, if one does. */
@@ -201,6 +232,15 @@ export class DraftsStore {
   }
 }
 
+/** Every drafted file's version, `''` for one the draft deletes. */
+function versionsOf(drafts: readonly Draft[]): Map<string, string> {
+  return new Map(
+    drafts.flatMap((draft) =>
+      draft.files.map((file) => [file.path, file.op === 'put' ? file.version : ''] as const),
+    ),
+  );
+}
+
 /** The cloud's errors in the studio's terms: plain words, and a status the screens understand. */
 export function cloudApiError(error: unknown, onExpired?: () => void): unknown {
   if (error instanceof CloudError) {
@@ -227,6 +267,8 @@ export type ConnectOptions = {
   loadUrlFunctions?: Parameters<typeof createBrowserApi>[0]['loadUrlFunctions'];
   routes?: readonly (readonly [string, string])[];
   onExpired?: () => void;
+  /** Opens the live connection: the browser's WebSocket unless a test passes its own. */
+  openLive?: OpenLiveSocket;
 };
 
 /** The studio's back end over the cloud, and the connection screens use. */
@@ -241,7 +283,23 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     options.client,
     storage,
     options.manifest.collections.some((c) => c.presentation.schedule),
+    options.manifest,
   );
+  const drafts = store;
+  let checking: ReturnType<typeof setTimeout> | undefined;
+  const live = new LivePeople({
+    client: options.client,
+    userId: options.user.id,
+    ...(options.openLive ? { open: options.openLive } : {}),
+    onChanged: (version) => {
+      // A moment later, so this studio's own save has its answer, which brings the drafts with it.
+      clearTimeout(checking);
+      checking = setTimeout(() => {
+        if (version !== null && version === drafts.get().version) return;
+        void drafts.check().catch(() => undefined);
+      }, 300);
+    },
+  });
   const api = createBrowserApi({
     storage,
     manifest: options.manifest,
@@ -260,7 +318,8 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     dashboardUrl: `${options.settings.app.replace(/\/+$/, '')}/sites/${encodeURIComponent(options.settings.project)}`,
     client: options.client,
     storage,
-    drafts: store,
+    drafts,
+    live,
     access: (path) => fileAccess(member, options.manifest, path),
     draftAccess: (draft) => {
       const result = changeAccess(
@@ -287,5 +346,6 @@ export function contentFiles(manifest: Manifest): (path: string) => boolean {
   const folders = manifest.collections.flatMap(({ source }) =>
     source.loader === 'glob' && source.base !== '.' ? [`${source.base}/`] : [],
   );
+  if (manifest.site.formsFolder !== undefined) folders.push(`${manifest.site.formsFolder}/`);
   return (path) => CONTENT.test(path) && folders.some((folder) => path.startsWith(folder));
 }

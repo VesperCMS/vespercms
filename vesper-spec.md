@@ -692,7 +692,7 @@ import { Form } from 'vespercms/components';
 **Behavior**
 
 - The cloud validates against the same schema, taken from the manifest.
-- **Form definitions live in code** (`forms.config.ts`): fields, validation and labels.
+- **Form definitions live in code** (`forms.config.ts`): fields, validation and labels. A form a site admin makes in the studio is a file in the same repository, `src/forms/<name>.yaml` (added 2026-12-29: DECISIONS.md, "A form made in the studio is a file in the site's repository").
 - **Delivery settings live in the dashboard**, editable by site admins without a deploy: notification recipients, routing rules, confirmation email and integrations. Those are operational settings, not content.
 - **File upload fields:**
 

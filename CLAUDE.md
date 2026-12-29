@@ -232,6 +232,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Decide whether a conditional field shows with core's `conditionMet`, in `Field`, never in a widget of its own.** Every place a field is drawn then agrees, and the field keeps its value while hidden (DECISIONS.md, "Fields can show only when a sibling has a value").
 
+**A form's ids, and anything looked up by them, go through `formScope` and `useFormPlace`, never a fixed id: two entry forms can be on the page at once.** An item opened from a relation field has a form of its own beside the entry's, and a folded form stays mounted, hidden (DECISIONS.md, "A linked item opens beside its entry").
+
 **A widget takes its value from its props, and only what depends on another field reads `useEntryValues()`; never put the values back into `EditorState`.** Whatever reads them is drawn again on every key, and that made typing take half a second on a long page (DECISIONS.md, "A key draws again only the field it's typed in").
 
 **Move focus to a field with `focusWhenShown` (`editor/reveal.ts`), never `element.focus()` alone.** A field inside a closed list item, or on a tab that isn't chosen, is in the page but hidden; it asks every item around the field to open first (DECISIONS.md, "Top-level groups are sections, and list items are rows that open in place").
@@ -290,6 +292,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Two people's edits to one entry are put together by `reconcile` (core's `mergeValues`), and unsaved changes are kept and put back only with what they began from (`StartedFrom`); never put a kept copy straight over a newer entry.** "Reload this entry" did that, and the other person's draft was lost with no word (DECISIONS.md, "Two people's edits to one entry are merged by field").
 
+**Say where the editor is, and read who else is here, only through `LivePeople` (`cloud/live.ts`) and `cloud/people.tsx`, and never make anything wait for it.** It only adds: without the live connection the studio works as before, asking once a minute (DECISIONS.md, "Who's here comes over one live connection").
+
+**Who's here is text beside a picture, outside every label, and only someone arriving is announced.** A field's name must not change as others move about, and a word at every move would drown the editor (spec §10.4).
+
 **A cloud draft passes the same checks as a save; the publish gate applies to Publish, never to a draft.** A draft is then always a file the site could build (DECISIONS.md, "A draft passes the same checks as a save").
 
 ### Forms
@@ -297,6 +303,12 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 **Draw a form only with core's `formHtml`, and read a post only with `readSubmission` and `routeSubmission`.** `<Form>`, the cloud's page after a failed post, the fake cloud, the dev API and the script must agree on markup and on what they refuse (DECISIONS.md, "A form is drawn by core's `formHtml`…").
 
 **A field that names a form is `fields.form()`, or `form()` from `vespercms/markdoc` in a Markdoc body, never a list of names typed into a schema.** The manifest offers the site's forms by title and refuses one that's gone, which would fail the build (DECISIONS.md, "An editor puts a form on a page by choosing it from the site's forms").
+
+**Read and write a form made in the studio with core's `FormService` and `forms/file.ts`, and never change a saved question's `name`.** Its answers, routing rules and confirmation are stored under it (DECISIONS.md, "A form made in the studio is a file in the site's repository").
+
+**Whatever shows a submission shows `droppedAnswers` too, marked "No longer asked".** Site admins remove questions in the builder, and the answers already given must not vanish with them (DECISIONS.md, "The Forms screen").
+
+**Only a site's admins change a form's file: `fileAccess` says so in core, and `buildsForms` decides whether the Forms screen is there.** What a site asks the public is its admins' decision (DECISIONS.md, "Site admins build forms").
 
 **A confirmation repeats back only what `mergeConfirmation` fills: fields `safeToEcho` says are safe.** D20; a template can't be made to send a stranger the sender's words.
 
@@ -333,7 +345,7 @@ Treat these like lint rules. Breaking one needs a dated note in `DECISIONS.md`.
 - At most one primary (accent-filled) button per screen.
 - At most two levels of navigation visible at once.
 - No colored status badges. Status is text. The one exception is the state's first word on its pill, `StatusPill`: Live green, Scheduled violet, Draft and Unpublished neutral, with the rest of the status plain text (DECISIONS.md, "Status words have colour").
-- No icon-only buttons except close, overflow ("…"), drag handles, the outline's expand toggle and the body editor's formatting tools (DECISIONS.md, 2026-10-18), all with accessible names; the formatting tools also show a tooltip. Phase 4.5 adds the menu half of the split Publish ▾ button (DECISIONS.md, "Where scheduling lives in the studio"). The panes' collapse button is one too, with a tooltip (DECISIONS.md, "The studio is panes, full width"). So is the user menu's button, the person's picture and a chevron, named by their name (DECISIONS.md, "The user menu's button is the person's picture"). Everywhere else an icon sits beside its words, and icons come only from the kit's `Icon` (Lucide).
+- No icon-only buttons except close, overflow ("…"), drag handles, the outline's expand toggle and the body editor's formatting tools (DECISIONS.md, 2026-10-18), all with accessible names; the formatting tools also show a tooltip. The plus beside a relation field is one too, with a tooltip (DECISIONS.md, "A linked item opens beside its entry"). Phase 4.5 adds the menu half of the split Publish ▾ button (DECISIONS.md, "Where scheduling lives in the studio"). The panes' collapse button is one too, with a tooltip (DECISIONS.md, "The studio is panes, full width"). So is the user menu's button, the person's picture and a chevron, named by their name (DECISIONS.md, "The user menu's button is the person's picture"), and the "x" that removes one of a question's choices (DECISIONS.md, "The Forms screen"). Everywhere else an icon sits beside its words, and icons come only from the kit's `Icon` (Lucide).
 - At most five color tokens beyond neutrals on any screen: accent, accent-subtle, danger, focus, plus optional warning. Status pills add the live and scheduled hues and their fills, and nothing else uses them.
 - No tabs inside the editor but Content, Details and the collection's own (DECISIONS.md, "The entry editor has tabs").
 - Body text 15–16px, line-height ≥ 1.5, two font weights.

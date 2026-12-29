@@ -51,7 +51,7 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
 - `{% pictures /%}` (Picture gallery): self-closing.
   - `items` (Pictures): a list. Required.
 - `{% form /%}` (Form): self-closing.
-  - `name` (Which form): one of `contact` (Contact us). Required.
+  - `name` (Which form): one of `contact` (Contact us), `room-booking` (Book a study room). Required.
 - `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text.
   - `title` (Full form): text. Required. What the abbreviation stands for.
 
@@ -73,6 +73,7 @@ MDX bodies may use these components, which the studio edits as blocks and checks
 - **Renaming a field or a choice changes what the cloud receives.** Routing rules in the dashboard name fields and choices, so a rename can stop a rule from matching. Say so when you rename one.
 - **The cloud checks only a field’s type, length, format and choices.** A `.refine()` never runs on a submission. Fields named `_vesper_page`, `_vesper_hp`, `_vesper_manifest` or `cf-turnstile-response` are refused.
 - **Forms:** `contact`.
+- **Forms made in the studio:** `room-booking`, each in `src/forms/<name>.yaml`. A site admin changes these on the studio’s Forms screen. Editing one by hand, never change a question’s `name`: people’s answers are stored under it.
 
 ### Collections
 
@@ -131,7 +132,7 @@ Markdown (`.md`) or MDX (`.mdx`) files in `src/content/pages/`, matching `**/[^_
     - `caption`: text. Optional.
   - `type: form`: One of the site’s forms.
     - `heading`: text. Optional.
-    - `form`: one of `contact` (Contact us). Required.
+    - `form`: one of `contact` (Contact us), `room-booking` (Book a study room). Required.
 - `brochure`: a path to a file. Optional.
 - `hideFromSearch` (Hide from site search): `true` or `false`. Default `false`. The page stays on the site. It just won’t show up in the site’s own search.
 

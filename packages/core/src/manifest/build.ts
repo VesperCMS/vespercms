@@ -20,6 +20,8 @@ import type { NativeTarget } from '../urls/hosts.ts';
 import { DEFAULT_URL_SETTINGS, type UrlEntry, type UrlSettings } from '../urls/pattern.ts';
 import { formDiagnostics } from '../forms/diagnostics.ts';
 import { formTitle } from '../forms/fields.ts';
+import { formFileIssues, formOfFile, formShapeIssues, readFormFile } from '../forms/file.ts';
+import type { DataValue } from '../files/equal.ts';
 import { walkSchema } from '../schema/walk.ts';
 import { searchHiddenField } from '../search/fields.ts';
 import { resolveWidgets, type FormChoice, type WidgetDefinition } from '../widgets/resolve.ts';
@@ -110,6 +112,8 @@ export type ManifestInput = {
     contentConfig?: string;
     /** Astro's URL settings, when the manifest is built inside Astro. */
     urls?: Partial<Omit<UrlSettings, 'timeZone'>>;
+    /** Where forms made in the studio are kept, relative to the site root. */
+    formsFolder?: string;
   };
   collections: CollectionInput[];
   config?: {
@@ -137,7 +141,10 @@ export type ManifestInput = {
     config: MarkdocConfigLike;
     options: { allowHTML?: boolean; ignoreIndentation?: boolean };
   };
+  /** The forms in the site's code (forms.config.ts). */
   forms?: { name: string; schema: unknown; options?: Record<string, unknown> }[];
+  /** The forms made in the studio: each file's parsed values, or why it couldn't be read. */
+  formFiles?: { name: string; path: string; value?: DataValue; problem?: string }[];
   /**
    * The site's icon set, which draws the icons the site names: a lookup, or
    * the drawings by name. Whoever loaded the config supplies it from the
@@ -167,11 +174,17 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
     }
   }
 
+  const formsFolder = formsFolderOf(input);
+  const fileForms = formsFolder === undefined ? [] : formsFromFiles(input, diagnostics);
   // What a field that chooses a form offers (`fields.form()`).
-  const formChoices = (input.forms ?? []).map((form) => ({
-    value: form.name,
-    label: formTitle({ name: form.name, fields: null, options: form.options ?? {} }),
-  }));
+  const formChoices = [
+    ...(input.forms ?? []).map((form) => ({
+      name: form.name,
+      fields: null,
+      options: form.options ?? {},
+    })),
+    ...fileForms,
+  ].map((form) => ({ value: form.name, label: formTitle(form) }));
   const icons = iconSetOf(input.icons);
   if (!icons && Object.values(configured).some((c) => typeof c.icon === 'string')) {
     diagnostics.push({
@@ -209,6 +222,8 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
   });
   for (const [i, form] of forms.entries())
     diagnostics.push(...formDiagnostics(form, input.forms?.[i]?.schema));
+  for (const form of fileForms) diagnostics.push(...formDiagnostics(form, undefined));
+  forms.push(...fileForms);
 
   const images = imagesOf(input.config?.images);
   diagnostics.push(...ratioDiagnostics(collections, images.ratios));
@@ -243,6 +258,7 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
         : {}),
       images,
       ...(a11y ? { a11y } : {}),
+      ...(formsFolder !== undefined ? { formsFolder } : {}),
     },
     collections,
     forms,
@@ -256,6 +272,55 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
     generator: input.generator ?? { name: '@vespercms/core', version: '0.0.0' },
     hash: await manifestHash(content),
   };
+}
+
+/** The folder forms are kept in, unless one of the site's collections already reads it. */
+function formsFolderOf(input: ManifestInput): string | undefined {
+  const folder = input.site.formsFolder;
+  if (folder === undefined) return undefined;
+  const owned = input.collections.some(({ loader }) => {
+    if (loader.kind === 'file') return loader.path.startsWith(`${folder}/`);
+    if (loader.kind !== 'glob') return false;
+    const base = loader.base.replace(/\/+$/, '');
+    if (base === folder || base.startsWith(`${folder}/`)) return true;
+    const inside = base === '.' || base === '' ? folder : folder.slice(base.length + 1);
+    return (
+      (base === '.' || base === '' || folder.startsWith(`${base}/`)) &&
+      globMatcher(loader.pattern)(`${inside}/form.yaml`)
+    );
+  });
+  return owned ? undefined : folder;
+}
+
+/** The forms made in the studio, less the ones the site couldn't be built with, which are said. */
+function formsFromFiles(input: ManifestInput, diagnostics: Diagnostic[]): FormManifest[] {
+  const inCode = new Set((input.forms ?? []).map((form) => form.name));
+  return (input.formFiles ?? []).flatMap(({ name, path, value, problem }) => {
+    const say = (message: string) => {
+      diagnostics.push({
+        level: 'error',
+        code: 'form-file',
+        message: `${path}: ${message}`,
+        collection: `form:${name}`,
+      });
+    };
+    if (problem !== undefined) {
+      say(problem);
+      return [];
+    }
+    if (inCode.has(name)) {
+      say(
+        `forms.config.ts already has a form called "${name}", so this file is left out. Rename one of them.`,
+      );
+      return [];
+    }
+    const file = readFormFile(value);
+    const shape = formShapeIssues(value);
+    const issues = shape.length > 0 ? shape : formFileIssues(file);
+    for (const issue of issues)
+      say(`${issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}${issue.message}`);
+    return issues.length > 0 ? [] : [formOfFile(name, file)];
+  });
 }
 
 function markdocOf(

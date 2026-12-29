@@ -16,6 +16,8 @@ export type PaneInfo = {
   width: 'structure' | 'list' | 'flex';
   /** Folds the pane into a strip, when people may: every pane but the deepest. */
   onCollapse?: () => void;
+  /** Closes a linked item's pane (linked/store.ts). */
+  onClose?: () => void;
 };
 
 export const PaneContext = createContext<PaneInfo | null>(null);

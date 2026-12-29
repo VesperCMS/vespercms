@@ -23,12 +23,14 @@ import {
 } from 'react';
 import { shownTo } from '../cloud/access.ts';
 import { ChangesButton } from '../cloud/changes.tsx';
+import { buildsForms } from '../forms/access.ts';
 import { useStudio, VESPER_NAME } from './context.tsx';
 import { NavigationContext } from './navigation.ts';
 import { collectionIcon } from './collection-icon.ts';
 import { hrefFor, navigate, parseRoute } from './router.ts';
 import { usePane } from './pane-context.ts';
 import { UserMenu } from './UserMenu.tsx';
+import { useFormPlace } from '../linked/place.ts';
 
 export type ScreenProps = {
   /** The screen's one `h1`, and the start of the page title. */
@@ -66,6 +68,7 @@ export function Screen({
   children,
 }: ScreenProps) {
   const pane = usePane();
+  const { covered } = useFormPlace();
   const heading = useRef<HTMLHeadingElement>(null);
   useLeadHeading(title, heading);
   const [header, headerHeight] = useMeasure('height', 56);
@@ -96,7 +99,8 @@ export function Screen({
       {/* The editor's bar has its own way back, so on a narrow screen it needs the room. */}
       <StudioHeader bar={bar ?? <DefaultBar />} headerRef={header} homeLink={bar === undefined} />
       <main
-        id="main"
+        // A form out of sight behind another leaves the id to the one that shows.
+        {...(covered ? {} : { id: 'main' })}
         tabIndex={-1}
         className={cx('mx-auto max-w-6xl px-4 pb-16 outline-none', hideTitle ? 'pt-8' : 'pt-12')}
       >
@@ -130,7 +134,10 @@ export function useLeadHeading(title: string, heading: RefObject<HTMLElement | n
   const { siteName } = useStudio();
   const navigation = useContext(NavigationContext);
   const pane = usePane();
-  const leads = !pane || pane.focusTarget;
+  const { covered } = useFormPlace();
+  const leads = !covered && (!pane || pane.focusTarget);
+  // The shell makes the pane's description afresh as it draws, so the effect below takes only this.
+  const inPane = pane !== null;
 
   useEffect(() => {
     if (leads) document.title = `${title} · ${siteName}`;
@@ -139,9 +146,9 @@ export function useLeadHeading(title: string, heading: RefObject<HTMLElement | n
   useEffect(() => {
     if (leads && navigation.count > 0) {
       // A pane's heading stays in view, and a scroll to it moved a list from where it was left.
-      heading.current?.focus({ preventScroll: pane !== null });
+      heading.current?.focus({ preventScroll: inPane });
     }
-  }, [navigation.count, leads, pane, heading]);
+  }, [navigation.count, leads, inPane, heading]);
 }
 
 /**
@@ -263,6 +270,14 @@ export function PaneFrame({
             {title}
           </Heading>
           {actions}
+          {pane?.onClose && (
+            <IconButton
+              icon="close"
+              label={`Close ${title}`}
+              onPress={pane.onClose}
+              className="-mr-2"
+            />
+          )}
           {pane?.onCollapse && (
             <Tooltip text={`Collapse ${title}`}>
               <IconButton
@@ -300,7 +315,9 @@ export function StudioHeader({
   const { siteName } = useStudio();
   const pane = usePane();
   return (
-    <>
+    // Sticky and frosted, so the page stays present as it scrolls beneath.
+    <header ref={headerRef} className="glass-bar sticky top-0 z-40 shadow-glass-edge">
+      {/* In the banner: hidden forms can come before it, and axe then wants it in a landmark. */}
       <a
         href="#main"
         onClick={(event) => {
@@ -312,49 +329,46 @@ export function StudioHeader({
       >
         Skip to content
       </a>
-      {/* Sticky and frosted, so the page stays present as it scrolls beneath. */}
-      <header ref={headerRef} className="glass-bar sticky top-0 z-40 shadow-glass-edge">
-        <div
-          className={cx(
-            'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:gap-x-4',
-            bar !== undefined && !pane && 'mx-auto max-w-6xl',
-          )}
-        >
-          {/*
-           * The site's name takes no room of its own in the wrap, then grows into
-           * what's left, so a long one is cut short instead of pushing the
-           * person's menu onto a line of its own. Beside the editor's bar, it's
-           * its own width.
-           */}
-          <div className={cx('min-w-0', homeLink ? 'flex flex-1 basis-0' : 'hidden sm:flex')}>
-            <a
-              href={hrefFor({ screen: 'home' })}
-              className={cx(
-                'inline-flex min-w-0 items-center gap-2 rounded-sm text-heading-3 tracking-tight text-content no-underline',
-                // Only Vesper's own name is lowercase; a site's shows as the site writes it.
-                siteName === VESPER_NAME && 'lowercase',
-                'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus',
-                'focus-visible:ring-6 focus-visible:ring-(color:--glow-focus)',
-              )}
-            >
-              {/*
-               * Decorative: the link is named by the site's name beside it. Left
-               * out on a narrow screen, where the editor's bar needs the room
-               * (DECISIONS.md).
-               */}
-              <VesperMark size={20} className="hidden shrink-0 sm:block" />
-              <span className="truncate">{siteName}</span>
-            </a>
-          </div>
-          {bar ?? (
-            <div className="ml-auto flex items-center gap-2">
-              <ChangesButton />
-              <UserMenu />
-            </div>
-          )}
+      <div
+        className={cx(
+          'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:gap-x-4',
+          bar !== undefined && !pane && 'mx-auto max-w-6xl',
+        )}
+      >
+        {/*
+         * The site's name takes no room of its own in the wrap, then grows into
+         * what's left, so a long one is cut short instead of pushing the
+         * person's menu onto a line of its own. Beside the editor's bar, it's
+         * its own width.
+         */}
+        <div className={cx('min-w-0', homeLink ? 'flex flex-1 basis-0' : 'hidden sm:flex')}>
+          <a
+            href={hrefFor({ screen: 'home' })}
+            className={cx(
+              'inline-flex min-w-0 items-center gap-2 rounded-sm text-heading-3 tracking-tight text-content no-underline',
+              // Only Vesper's own name is lowercase; a site's shows as the site writes it.
+              siteName === VESPER_NAME && 'lowercase',
+              'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus',
+              'focus-visible:ring-6 focus-visible:ring-(color:--glow-focus)',
+            )}
+          >
+            {/*
+             * Decorative: the link is named by the site's name beside it. Left
+             * out on a narrow screen, where the editor's bar needs the room
+             * (DECISIONS.md).
+             */}
+            <VesperMark size={20} className="hidden shrink-0 sm:block" />
+            <span className="truncate">{siteName}</span>
+          </a>
         </div>
-      </header>
-    </>
+        {bar ?? (
+          <div className="ml-auto flex items-center gap-2">
+            <ChangesButton />
+            <UserMenu />
+          </div>
+        )}
+      </div>
+    </header>
   );
 }
 
@@ -364,7 +378,8 @@ export function StudioHeader({
  * and the cloud's Changes on a line of their own.
  */
 function DefaultBar() {
-  const { manifest, siteUrl, cloud } = useStudio();
+  const studio = useStudio();
+  const { manifest, siteUrl, cloud } = studio;
   const route = parseRoute(window.location.hash);
   const here = 'collection' in route ? route.collection : null;
   const items = manifest.collections
@@ -400,6 +415,9 @@ function DefaultBar() {
           triggerText="Site"
           items={[
             { id: 'media', label: 'Media', icon: 'media' as const },
+            ...(buildsForms(studio)
+              ? [{ id: 'forms', label: 'Forms', icon: 'forms' as const }]
+              : []),
             // Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them.
             ...(!cloud || cloud.wholeSite
               ? [{ id: 'redirects', label: 'Redirects', icon: 'redirects' as const }]
@@ -408,6 +426,7 @@ function DefaultBar() {
           ]}
           onAction={(id) => {
             if (id === 'media') navigate({ screen: 'media' });
+            if (id === 'forms') navigate({ screen: 'forms' });
             if (id === 'redirects') navigate({ screen: 'redirects' });
             if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
           }}

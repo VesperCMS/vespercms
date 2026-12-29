@@ -188,9 +188,9 @@ function resolveField(
     if (forms.length === 0) {
       warn(
         'no-forms',
-        `Field "${where}" chooses one of the site's forms, but there are none in src/forms.config.ts. It's a text field until there are.`,
+        `Field "${where}" chooses one of the site's forms, but it has none yet, in src/forms.config.ts or made in the studio. It's a text field until there are.`,
       );
-      return { ...resolved, widget: inferred };
+      return { ...resolved, widget: inferred, choosesForm: true };
     }
     // From here on it's a choice like any other, so the studio's controls, its
     // checks and the agent guide need no word of forms. A name that isn't
@@ -200,6 +200,8 @@ function resolveField(
       ...rest,
       kind: 'enum',
       constraints: { options: forms.map((form) => ({ ...form })) },
+      // Only for finding where a form is used, before it's deleted.
+      choosesForm: true,
     };
     const control = inferWidget(choice);
     return { ...choice, inferredWidget: control, widget: control };

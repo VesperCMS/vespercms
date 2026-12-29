@@ -95,7 +95,7 @@ Each helper returns **plain Zod with `.meta()` attached**, imported from `astro/
 | `fields.email()` | `z.email().meta({ widget: 'email', autocomplete: 'email' })` | `"a@b.com"` |
 | `fields.datetime()` | `z.coerce.date().meta({ widget: 'datetime' })` | ISO 8601 |
 | `fields.time()` | `z.iso.time({ precision: -1 }).meta({ widget: 'time' })` | `"18:00"` (24-hour) |
-| `fields.form()` | `z.string().meta({ widget: 'form' })` | `"contact"`, one of `src/forms.config.ts`'s forms |
+| `fields.form()` | `z.string().meta({ widget: 'form' })` | `"contact"`, one of the site's forms |
 | `fields.reference(collection)` | `z.string().meta({ vesper: { kind: 'reference', collection } })` | An entry's ID (for tag and component schemas) |
 | `fields.select(options)` | `z.enum([...]).meta({ widgetOptions: { labels } })` | `"value"` |
 | `fields.icon(names)` | `z.enum([...]).meta({ widget: 'icon' })` | `"calendar-days"` |
@@ -385,7 +385,7 @@ vesper({ cloud: { project: 'site_…' } })
 
 ## Forms (spec §6.13, `vespercms/forms`)
 
-A form's fields are code, in `src/forms.config.ts`; where its submissions go (who's notified, routing rules, the confirmation email) is set in the site's dashboard. Forms are part of Vesper Cloud.
+A form's fields are code, in `src/forms.config.ts`, or a file a site admin made on the studio's Forms screen, `src/forms/<name>.yaml`; where its submissions go (who's notified, routing rules, the confirmation email) is set in the site's dashboard. Forms are part of Vesper Cloud.
 
 ```ts
 // src/forms.config.ts

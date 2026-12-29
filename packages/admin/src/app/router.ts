@@ -15,6 +15,10 @@ export type Route =
   | { screen: 'copy'; collection: string; id: string }
   | { screen: 'media' }
   | { screen: 'redirects' }
+  /** The site's forms, for the people who may build them (forms/access.ts). */
+  | { screen: 'forms' }
+  | { screen: 'form'; name: string }
+  | { screen: 'form-new' }
   /** Every change still to come across the site (spec §6.17). */
   | { screen: 'scheduled' }
   /** Home with the cloud's Changes open: review emails link here. Home alone elsewhere. */
@@ -29,6 +33,12 @@ export function parseRoute(hash: string): Route {
   if (parts.length === 0) return { screen: 'home' };
   if (parts[0] === 'media' && parts.length === 1) return { screen: 'media' };
   if (parts[0] === 'redirects' && parts.length === 1) return { screen: 'redirects' };
+  if (parts[0] === 'forms') {
+    if (parts.length === 1) return { screen: 'forms' };
+    if (parts[1] === 'new' && parts.length === 2) return { screen: 'form-new' };
+    if (parts[1] === 'f' && parts[2] !== undefined && parts.length === 3)
+      return { screen: 'form', name: parts[2] };
+  }
   if (parts[0] === 'scheduled' && parts.length === 1) return { screen: 'scheduled' };
   if (parts[0] === 'changes' && parts.length === 1) return { screen: 'changes' };
   if (parts[0] === 'c' && parts[1]) {
@@ -57,6 +67,12 @@ export function hrefFor(route: KnownRoute): string {
       return '#/media';
     case 'redirects':
       return '#/redirects';
+    case 'forms':
+      return '#/forms';
+    case 'form':
+      return `#/forms/f/${enc(route.name)}`;
+    case 'form-new':
+      return '#/forms/new';
     case 'scheduled':
       return '#/scheduled';
     case 'changes':
@@ -84,21 +100,24 @@ export function navigate(route: KnownRoute, options: { replace?: boolean } = {})
 }
 
 /**
- * The open screen's unsaved-changes check. Only one screen holds one at a
- * time. Returns a function that removes it.
+ * The open forms' unsaved-changes checks: one each, for an entry and the
+ * items opened beside it. A check is given where the navigation goes, or
+ * nothing when only asked whether anything is unsaved.
  */
-let leaveGuard: (() => boolean) | null = null;
+type LeaveGuard = (next?: Route) => boolean;
+const leaveGuards = new Set<LeaveGuard>();
 
-export function setLeaveGuard(hasUnsavedChanges: () => boolean): () => void {
-  leaveGuard = hasUnsavedChanges;
+/** Adds a form's check. Returns a function that removes it. */
+export function setLeaveGuard(guard: LeaveGuard): () => void {
+  leaveGuards.add(guard);
   return () => {
-    if (leaveGuard === hasUnsavedChanges) leaveGuard = null;
+    leaveGuards.delete(guard);
   };
 }
 
-/** Whether the open screen has unsaved changes. */
-export function hasUnsavedChanges(): boolean {
-  return leaveGuard?.() ?? false;
+/** Whether any open form has unsaved changes, or would lose them by going to `next`. */
+export function hasUnsavedChanges(next?: Route): boolean {
+  return [...leaveGuards].some((guard) => guard(next));
 }
 
 export type RouterState = {
@@ -127,7 +146,7 @@ export function useRouter(): RouterState {
       const next = window.location.hash;
       // Browsers can report one change twice (and tests dispatch their own); nothing moved.
       if (next === current.current) return;
-      if (!allowNext.current && leaveGuard?.()) {
+      if (!allowNext.current && hasUnsavedChanges(parseRoute(next))) {
         // replaceState doesn't fire hashchange, so this doesn't loop.
         window.history.replaceState(null, '', current.current || '#/');
         setPending(next);
@@ -146,7 +165,7 @@ export function useRouter(): RouterState {
   const leave = useCallback(() => {
     if (pending === null) return;
     allowNext.current = true;
-    leaveGuard = null;
+    leaveGuards.clear();
     setPending(null);
     window.location.hash = pending;
   }, [pending]);

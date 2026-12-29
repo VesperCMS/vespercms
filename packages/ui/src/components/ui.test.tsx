@@ -138,6 +138,29 @@ describe('Select, Combobox and MultiCombobox', () => {
     await expectNoViolations();
   });
 
+  it('Combobox offers to add what was typed, unless it’s listed already', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onCreate = vi.fn();
+    render(
+      <Combobox
+        label="Organizer"
+        options={[{ value: 'ada', label: 'Ada Moreno' }]}
+        value={null}
+        onChange={onChange}
+        onCreate={onCreate}
+      />,
+    );
+    const input = screen.getByRole('combobox', { name: 'Organizer' });
+    await user.type(input, 'ada moreno');
+    expect(screen.queryByRole('option', { name: /^Add/ })).not.toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, 'Jane Smith');
+    await user.click(await screen.findByRole('option', { name: 'Add “Jane Smith”' }));
+    expect(onCreate).toHaveBeenCalledWith('Jane Smith');
+    expect(onChange).not.toHaveBeenCalledWith(expect.stringContaining('create'));
+  });
+
   it('Combobox filters as you type', async () => {
     const onChange = vi.fn();
     render(<Combobox label="Author" options={options} value={null} onChange={onChange} />);

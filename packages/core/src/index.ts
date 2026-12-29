@@ -365,3 +365,13 @@ export * from './cloud/index.ts';
 // Forms (spec §6.13, §7.6): `./forms` is the browser's subset; the build's diagnostics are here.
 export * from './forms/index.ts';
 export { formDiagnostics } from './forms/diagnostics.ts';
+export {
+  FormService,
+  offersForms,
+  type DeleteFormResult,
+  type FormDocument,
+  type FormSummary,
+  type FormUse,
+  type SaveFormRequest,
+  type SaveFormResult,
+} from './studio/forms.ts';

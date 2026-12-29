@@ -27,6 +27,7 @@ import { collectionIcon } from '../app/collection-icon.ts';
 import { PaneFrame, useLeadHeading } from '../app/Screen.tsx';
 import { entryShownTo, mayCreateIn } from '../cloud/access.ts';
 import { useDrafts } from '../cloud/editor.tsx';
+import { RowPeopleLine, useRowPeople, type RowPeople } from '../cloud/people.tsx';
 import { hasUpcoming, rowData, siteZone } from '../schedule/times.ts';
 import {
   compareBy,
@@ -108,6 +109,8 @@ type Row = TreeNode & {
   fields: string[];
   state: EntryState | null;
   after: string[];
+  /** Who else has it open. */
+  people: RowPeople | undefined;
   /** The entry open beside the list. */
   current: boolean;
   children: Row[];
@@ -150,6 +153,7 @@ export function ListPane({
   const { api, cloud, manifest } = useStudio();
   const { zone } = siteZone(manifest);
   const { drafts } = useDrafts();
+  const people = useRowPeople();
   const memory = memoryOf(api, collection.name);
   const heading = useRef<HTMLHeadingElement>(null);
   useLeadHeading(collection.label, heading);
@@ -238,11 +242,12 @@ export function ListPane({
           fields,
           state,
           after,
+          people: people.get(entry.path),
           current: entry.id === currentId,
           children: [],
         };
       });
-  }, [visible, query, filter, sort, collection, currentId, zone, drafts, cloud]);
+  }, [visible, query, filter, sort, collection, currentId, zone, drafts, cloud, people]);
 
   // In order, whole and editable: then rows move. Searching, filtering or another sort
   // would leave neighbours out of sight, and a member who can't see every entry can't
@@ -442,7 +447,9 @@ export function ListPane({
             inset={4}
             // A row's name is this text, so it carries what the row shows: the title first, for type-ahead.
             textValue={(row) =>
-              [row.title, row.meta, row.current ? 'open now' : ''].filter(Boolean).join(', ')
+              [row.title, row.meta, row.people?.text, row.current ? 'open now' : '']
+                .filter(Boolean)
+                .join(', ')
             }
             onAction={(row) => {
               navigate({ screen: 'edit', collection: collection.name, id: row.entryId });
@@ -469,6 +476,7 @@ export function ListPane({
                       {row.after.join(' · ')}
                     </span>
                   )}
+                  <RowPeopleLine row={row.people} className="mt-1 text-caption" />
                 </span>
                 {ordering && (
                   <Menu

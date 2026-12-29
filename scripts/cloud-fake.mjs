@@ -22,9 +22,14 @@
 // it runs what fell due, as the real cloud's alarm would.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
+import { WebSocketServer } from 'ws';
 import {
   ContentService,
   GitHubStorage,
+  LIVE_PING,
+  LIVE_PONG,
+  LIVE_PROTOCOL,
+  LIVE_TICKET_MS,
   changeAccess,
   clearDrafts,
   collectionOf,
@@ -32,7 +37,9 @@ import {
   discardDraft,
   draftForWire,
   emptyDraftState,
+  peopleFor,
   publishChangeSet,
+  readLiveRequest,
   rebaseDraft,
   saveDraft,
   toBase64,
@@ -91,6 +98,9 @@ export function createCloudFake(options) {
     reviews: [],
     /** Commit SHA to what the host reported. */
     deploys: new Map(),
+    /** Who's here: tickets not used yet, and each open connection by ID. */
+    tickets: new Map(),
+    live: new Map(),
     /** Whether the site's preview is running. */
     preview: false,
     /** Emails the cloud would have sent. */
@@ -180,7 +190,7 @@ export function createCloudFake(options) {
   function issue(p, jkt, family, startedAt) {
     const access = token();
     const refresh = token();
-    state.access.set(access, { person: p.id, jkt, expires: seconds() + ACCESS_TTL });
+    state.access.set(access, { person: p.id, jkt, family, expires: seconds() + ACCESS_TTL });
     state.refresh.set(refresh, {
       person: p.id,
       jkt,
@@ -304,6 +314,10 @@ export function createCloudFake(options) {
       for (const [key, value] of state.refresh) {
         if (value.family === held.family) state.refresh.delete(key);
       }
+      for (const [key, value] of state.access) {
+        if (value.family === held.family) state.access.delete(key);
+      }
+      sayWhoIsHere();
     }
     return json(request, 200, { ok: true });
   }
@@ -342,7 +356,104 @@ export function createCloudFake(options) {
     // Membership is read now, never from the token (spec §7.2).
     const p = person(held.person);
     if (!p) return { response: error(request, 403, 'forbidden', 'You’re no longer on this site.') };
-    return { person: p, member: memberOf(p) };
+    return { person: p, member: memberOf(p), family: held.family };
+  }
+
+  /** Closes the connections of anyone who left the site or signed out, before anything is said. */
+  function connections() {
+    for (const [id, one] of state.live) {
+      const signedIn = [...state.refresh.values()].some((held) => held.family === one.family);
+      if (person(one.user.id) && signedIn) continue;
+      state.live.delete(id);
+      one.socket.close(4401, 'Signed out');
+    }
+    return [...state.live.values()];
+  }
+  function sayWhoIsHere() {
+    const all = connections();
+    for (const one of all) {
+      one.socket.send(JSON.stringify({ type: 'people', people: peopleFor(one.id, all) }));
+    }
+  }
+  /** Drafts or reviews changed: every open studio is told. */
+  function sayChanged() {
+    const message = JSON.stringify({ type: 'changed', version: String(state.drafts.version) });
+    for (const one of connections()) one.socket.send(message);
+  }
+
+  /**
+   * Lets a WebSocket in on its ticket, or answers null. `socket` is the
+   * cloud's end, `{ send, close }`; what comes back takes what the studio
+   * says, and hears when it's gone.
+   */
+  function openLive({ path, protocols, origin }, socket) {
+    const [protocol, ticket] = protocols;
+    const held = state.tickets.get(ticket);
+    state.tickets.delete(ticket);
+    if (path !== `/api/sites/${site.id}/live` || protocol !== LIVE_PROTOCOL) return null;
+    if (!held || held.expires < Date.now() || !origin || !studioOrigin(origin)) return null;
+    const p = person(held.person);
+    if (!p) return null;
+    const one = {
+      id: token(),
+      user: {
+        id: p.id,
+        name: p.name,
+        ...(p.picture ? { avatar: `${base}/api/avatars/${p.id}.svg` } : {}),
+      },
+      family: held.family,
+      place: null,
+      socket,
+    };
+    state.live.set(one.id, one);
+    sayWhoIsHere();
+    return {
+      message: (text) => {
+        if (text === LIVE_PING) return socket.send(LIVE_PONG);
+        const said = readLiveRequest(text);
+        if (!said || !state.live.has(one.id)) return;
+        if (said.type === 'here') one.place = said.place;
+        sayWhoIsHere();
+      },
+      closed: () => {
+        if (state.live.delete(one.id)) sayWhoIsHere();
+      },
+    };
+  }
+
+  /** A WebSocket to the fake without a server, as `runCloudContract` and the studio's tests open one. */
+  async function connect(url, protocols, origin) {
+    const listeners = { message: [], close: [] };
+    let open = true;
+    const later = (kind, value) =>
+      queueMicrotask(() => listeners[kind].forEach((listener) => listener(value)));
+    const end = (kind) => {
+      if (!open) return;
+      open = false;
+      later('close');
+      if (kind === 'studio') theirs?.closed();
+    };
+    const early = [];
+    let ready = false;
+    const theirs = openLive(
+      { path: new URL(url).pathname, protocols, origin },
+      {
+        send: (text) => (ready ? later('message', text) : early.push(text)),
+        close: () => end('cloud'),
+      },
+    );
+    if (!theirs) return null;
+    // What was said as it opened waits for a listener, as a browser's does.
+    setTimeout(() => {
+      ready = true;
+      early.forEach((text) => later('message', text));
+    }, 0);
+    return {
+      send: (text) => queueMicrotask(() => open && theirs.message(text)),
+      close: () => end('studio'),
+      onMessage: (listener) => listeners.message.push(listener),
+      onClose: (listener) => listeners.close.push(listener),
+    };
   }
 
   const draftById = (id) => state.drafts.drafts.find((d) => d.id === id);
@@ -521,6 +632,15 @@ export function createCloudFake(options) {
     const method = request.method;
     let found;
 
+    if (rest === '/live' && method === 'POST') {
+      const ticket = token();
+      state.tickets.set(ticket, {
+        person: p.id,
+        family: who.family,
+        expires: Date.now() + LIVE_TICKET_MS,
+      });
+      return json(request, 200, { ticket });
+    }
     if (rest === '/tree' && method === 'GET') {
       const [head, entries] = await Promise.all([published.head(), published.list()]);
       return json(request, 200, { commit: head.version, entries });
@@ -765,6 +885,7 @@ export function createCloudFake(options) {
         at: new Date(now()).toISOString(),
         body: String(body.body ?? ''),
       });
+      state.drafts.version += 1;
       if (body.action === 'request-changes') {
         review.state = 'changes-requested';
         const requester = person(review.requestedBy.id);
@@ -873,7 +994,7 @@ export function createCloudFake(options) {
           ? 'spam'
           : 'ham'
         : 'off';
-    const route = routeSubmission(settings, read.values);
+    const route = routeSubmission(settings, read.values, form);
     const status = spam === 'spam' || route.spam ? 'spam' : 'new';
     forms.submissions.unshift({
       id: `sub_${token()}`,
@@ -930,7 +1051,10 @@ export function createCloudFake(options) {
     const match = /^\/sites\/([\w-]+)(\/.*)$/.exec(rest);
     if (!match || match[1] !== site.id)
       return error(request, 404, 'not_found', 'There’s no such site.');
-    return siteRequest(request, url, match[2]);
+    const before = state.drafts.version;
+    const response = await siteRequest(request, url, match[2]);
+    if (state.drafts.version !== before) sayChanged();
+    return response;
   }
 
   return {
@@ -941,6 +1065,13 @@ export function createCloudFake(options) {
     published,
     handle,
     fetch: (input, init) => handle(input instanceof Request ? input : new Request(input, init)),
+    openLive,
+    connect,
+    /** Takes someone off the site, as a site admin would in the dashboard. */
+    remove: (id) => {
+      const at = people.findIndex((p) => p.id === id);
+      if (at !== -1) people.splice(at, 1);
+    },
     /** What the host reports for a commit, as GitHub's statuses would tell the cloud. */
     setDeploy: (commit, status) => state.deploys.set(commit, status),
     /** Changes someone's role or grants, as a site admin would in the dashboard. */
@@ -973,7 +1104,9 @@ export function createCloudFake(options) {
     /** Moves scheduling's clock on by `ms` and runs what fell due, as the alarm would. */
     advance: async (ms) => {
       state.schedule.ahead += ms;
+      const before = state.drafts.version;
       await fire();
+      if (state.drafts.version !== before) sayChanged();
     },
   };
 }
@@ -1010,6 +1143,7 @@ export function serveCloudFake(fake, port, host = '127.0.0.1', options = {}) {
       }
       if (req.url === '/__test/down') {
         fake.state.down = input.down === true;
+        if (fake.state.down) for (const one of fake.state.live.values()) one.socket.close(1012);
         return answer({ ok: true });
       }
       if (req.url === '/__test/deploy') {
@@ -1091,5 +1225,29 @@ export function serveCloudFake(fake, port, host = '127.0.0.1', options = {}) {
   // timer could fire late, as a test's request arrived on that connection, and
   // reset it (the studio's checks for new drafts made that happen).
   server.keepAliveTimeout = 0;
+  const sockets = new WebSocketServer({ noServer: true, handleProtocols: () => LIVE_PROTOCOL });
+  server.on('upgrade', (req, stream, head) => {
+    const protocols = (req.headers['sec-websocket-protocol'] ?? '').split(',').map((p) => p.trim());
+    let ws = null;
+    const theirs = fake.state.down
+      ? null
+      : fake.openLive(
+          { path: req.url ?? '', protocols, origin: req.headers.origin ?? null },
+          {
+            // What's said as it opens is sent once it has.
+            send: (text) => (ws ? ws.send(text) : setImmediate(() => ws?.send(text))),
+            close: (code, reason) => ws?.close(code, reason),
+          },
+        );
+    if (!theirs) {
+      stream.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return;
+    }
+    sockets.handleUpgrade(req, stream, head, (opened) => {
+      ws = opened;
+      ws.on('message', (data) => theirs.message(data.toString()));
+      ws.on('close', () => theirs.closed());
+    });
+  });
   return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
 }

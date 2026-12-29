@@ -137,6 +137,8 @@ export type FieldModel = {
    * a value").
    */
   showWhen?: FieldCondition;
+  /** A choice among the site's forms (`fields.form()`): its value is a form's name. */
+  choosesForm?: true;
   /** Unions: the key whose value says which kind an object is (`type`). */
   discriminator?: string;
   /** Unions: each kind, in schema order. A union has no `children`; see `childrenFor`. */
