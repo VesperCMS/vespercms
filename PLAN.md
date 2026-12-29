@@ -16,6 +16,10 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Move thosegeeks.com and washcofair.com to `0.1.0-next.2`, using its features (2026-11-10, both pushed to their `main`). What each took, and Jeremy's calls on setting them up, are under "Dogfooding thosegeeks.com" and "Dogfooding washcofair.com", below.
 - [ ] Ship `CHANGELOG.md` in the packages (thosegeeks gap 19): in #13, out with the next prerelease.
 
+**Linked items in panes (prototype, 2026-12-29)**
+- [ ] Jeremy tries it, then decides: keep it, change it or drop it. On `claude/project-thread-jh3m51`; how it works is in `DECISIONS.md` ("A linked item opens beside its entry").
+- [ ] If kept: whether the browser's Back button should close the pane first, a per-field switch to turn adding off, and a docs page.
+
 **Finish Phase 4.5**
 - [ ] The free tier's real-world check ("Tests, mapped to Done when", 2). `jeremybise/vesper-github-test` is the playground on Cloudflare Pages from Phase 3, older than scheduling, with GitHub Actions off. Bring it up to `main` without the playground's `VESPER_BUILD_TIME` line, sign in in GitHub mode rather than the cloud (whose trigger would fire at the exact time instead), turn Actions on, and run `vesper deploy init --target hook --rebuild-every 15 --url https://vesper-github-test.pages.dev` (the playground has no `site`, and a scheduled run reads the live `schedule.json`). Jeremy adds a Pages deploy hook as the `VESPER_BUILD_HOOK` secret. A post scheduled in the studio must be live after the first run past its time.
 - [ ] Then mark Phase 4.5 done here and in `CLAUDE.md`.

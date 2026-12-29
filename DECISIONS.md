@@ -1975,6 +1975,26 @@ Rejected: React Aria's own date field (a larger change that replaces the phone's
 
 ---
 
+### 2026-12-29: Focus is kept as the window crosses between panes and one screen
+
+Panes and the single screen are different elements, so crossing 768px (or zooming in) draws the form again and removes the control in focus. The keyboard then started from the top of the page, and a key pressed just before the redraw was lost. `useKeepFocus` (`app/keep-focus.ts`) moves focus to the control's stand-in: by its id where a field has one, else by role and name where only one matches, else to the heading. It looks in a microtask, because React Aria draws tabs and lists in a second pass after the shell's own.
+
+One tree for both layouts would avoid the redraw, but a pane scrolls inside itself and a screen scrolls the page, and the two have different landmarks and headers. That's a larger change than this fault needs.
+
+### 2026-12-29: A linked item opens beside its entry (a prototype, for Jeremy to try)
+
+**A relation field has a plus button, offers "Add “Jane Smith”" as an unlisted name is typed, and opens the item already picked. Each opens the item's whole form in a pane to the right of the entry, as Sanity does, at Jeremy's request. The new item is an entry of its own, with its own Save draft and Publish, and the field takes it once it's first saved.** wcpl.net's events need this for organizers, venues and series. The first proposal, a small dialog whose item joined the event's draft, was set aside: it could show only some of the item's fields, and one draft holding two entries is harder to follow in Changes.
+
+- **Panes.** With an item open, the lists fold to strips and the two forms share the row from about 1,050 pixels. Narrower, the item takes the screen with "Back to the entry". Two forms show at most; going deeper folds the first to a strip named after its entry.
+- **The pane says what it holds, by the field's name:** "New Venue entry" until it's saved, then "Venue · Barter Theatre" (Jeremy's request). The collection's name can be another word ("Event places"), so it's used only for a list field, whose label names many.
+- **Folded forms stay mounted, hidden.** Nothing typed is lost, so every form's ids carry its depth (`formScope`), and Ctrl+S saves the form that has focus.
+- **Open items aren't in the address.** A reload, or the browser's Back button, returns to the entry or leaves it, with the usual warning when work is unsaved. Putting them in the address would need a route that names two entries and their fields.
+- **Abandoning the entry** leaves a saved item in Changes as a draft. One never saved leaves nothing.
+- **Publish asks.** An entry whose item was never published went live without it, and nothing said so (this was so before the panes). Publish now names such items, and what they use in turn, and offers to publish them as one commit, or only the entry. A new item in a shared data file is found by reading the published file.
+- **The plus is an icon-only button, an exception to spec §10.4.** It sits beside every relation field, where words would crowd the field out in half a pane. It has a name ("Add to Event organizers for Organizer") and a tooltip.
+- **Not offered in a block's settings.** They're a dialog over the form, and a pane would open beneath it.
+- Closing an item gives focus to the plus or Open button that opened it, never to the search box: focus alone would open its list.
+
 ## Vesper's own site
 
 ### 2026-10-21: vespercms.com is a plain Astro site edited with Vesper, not Starlight

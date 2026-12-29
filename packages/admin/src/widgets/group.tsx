@@ -20,7 +20,7 @@ import {
 import { useStudio } from '../app/context.tsx';
 import { useFileUrl } from '../app/file-url.tsx';
 import { formatCount } from '../app/format.ts';
-import { useEditor } from '../editor/context.tsx';
+import { idScope, useEditor } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
 import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
 import { fieldId, keyOf, pathKey, type ValuePath } from '../editor/values.ts';
@@ -451,9 +451,9 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     // Once the dialog has gone: until then, the page beneath it can't take focus.
     focusWhenShown(
       described
-        ? `${fieldId(at, editor.idPrefix)}-alt`
+        ? `${fieldId(at, idScope(editor))}-alt`
         : words
-          ? fieldId([...path, items.length, keyOf(words)], editor.idPrefix)
+          ? fieldId([...path, items.length, keyOf(words)], idScope(editor))
           : `${id}-row-${newIds[0] ?? ''}`,
     );
   };

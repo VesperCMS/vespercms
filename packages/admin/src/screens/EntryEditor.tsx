@@ -67,6 +67,7 @@ import { ClashNotice, listed, someone } from '../editor/ClashNotice.tsx';
 import { copiedValues } from '../editor/copy.ts';
 import {
   EditorContext,
+  idScope,
   useEditor,
   useEntryValues,
   ValuesContext,
@@ -93,6 +94,19 @@ import {
   setIn,
   type ValuePath,
 } from '../editor/values.ts';
+import { formScope, useFormPlace } from '../linked/place.ts';
+import {
+  closeLinked,
+  keepLinkedFor,
+  linkedSaved,
+  nameForm,
+  staysOpenAt,
+  takePicked,
+  useLinked,
+  watchUnsaved,
+} from '../linked/store.ts';
+import { PublishTogether, unpublishedUses, type UnpublishedUse } from '../linked/publish.tsx';
+import { withId } from '../widgets/reference-id.ts';
 import type { BodyChecks } from '../body/checks.ts';
 import type { BodyApi } from '../body/BodyEditor.tsx';
 import { isMac } from '../body/shortcuts.ts';
@@ -138,6 +152,7 @@ export function EntryEditor({
   copy?: boolean;
 }) {
   const { api } = useStudio();
+  const { depth } = useFormPlace();
   const [load, reload] = useLoad<EntryDocument | null>(
     () => (id === null ? Promise.resolve(null) : api.readEntry(collection.name, id)),
     id ?? '',
@@ -163,9 +178,13 @@ export function EntryEditor({
     return (
       <Screen title="Couldn’t open this entry">
         <p className="mb-4">{load.message}</p>
-        <Link icon="back" href={hrefFor({ screen: 'list', collection: collection.name })}>
-          Back to {collection.label}
-        </Link>
+        {depth > 0 ? (
+          <BackToEntry depth={depth} />
+        ) : (
+          <Link icon="back" href={hrefFor({ screen: 'list', collection: collection.name })}>
+            Back to {collection.label}
+          </Link>
+        )}
       </Screen>
     );
   }
@@ -223,6 +242,11 @@ function EntryForm({
   parent?: string;
 }) {
   const { api, siteUrl, manifest, loadMdxProps, account, cloud, preview: hasPreview } = useStudio();
+  // One of several forms side by side, or the only one (linked/store.ts).
+  const { depth, item: linkedItem, shared, front } = useFormPlace();
+  const scope = formScope(depth);
+  const saveId = scope ? `${scope}-save` : SAVE_ID;
+  const bodyId = scope ? `${scope}-body` : 'entry-body';
   // GitHub mode publishes on save: the button and its words say so (spec §6.8).
   const publishes = api.publishesOnSave();
   /** The entry being edited: none yet for a new one, a copy included. */
@@ -244,11 +268,16 @@ function EntryForm({
   // without those leading line breaks, and saves add them back.
   const bodyPrefix = /^(?:\r?\n)+/.exec(doc?.body ?? '')?.[0] ?? '';
   const bodyEol = lineEndings(doc?.body ?? '').dominant;
+  // What was typed in the relation field a new item was started from.
+  const startingName = linkedItem?.name;
   const initial = useMemo<FormState>(() => {
-    if (!doc) return { values: initialValues(collection.fields), body: '', raw: '' };
+    if (!doc) {
+      const values = named(collection, initialValues(collection.fields), startingName);
+      return { values, body: '', raw: '' };
+    }
     const form = formStateOf(doc);
     return copy ? { ...form, values: copiedValues(collection, form.values) } : form;
-  }, [doc, copy, collection]);
+  }, [doc, copy, collection, startingName]);
 
   /** Where unsaved changes are kept: by entry, with a copy apart from its original and from new entries. */
   const keptId = copy && doc ? `${doc.id}\ncopy` : (entry?.id ?? null);
@@ -393,12 +422,27 @@ function EntryForm({
   }, [body, checks, isContent]);
   const bodyErrors = bodyIssues.filter((issue) => issue.level === 'error');
   const titleText = titleOf(values, arranged.title) || entryId || 'New entry';
+  // Beside another form, what a new item is matters more than its name, which is in the title field.
+  const kind = linkedItem ? (linkedItem.kind ?? collection.label) : null;
+  const newKind =
+    linkedItem && isNew
+      ? linkedItem.kind
+        ? `New ${linkedItem.kind} entry`
+        : `New entry in ${collection.label}`
+      : null;
+  const formTitle = newKind ?? titleText;
+  useEffect(() => {
+    nameForm(depth, formTitle);
+  }, [depth, formTitle]);
 
   // Issues are shown under the deepest field that's on screen for them.
   const targets = useMemo(
     () =>
-      issues.map((issue) => ({ issue, target: issueTarget(collection.fields ?? [], issue.path) })),
-    [issues, collection.fields],
+      issues.map((issue) => ({
+        issue,
+        target: issueTarget(collection.fields ?? [], issue.path, scope),
+      })),
+    [issues, collection.fields, scope],
   );
   const issueMap = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -444,8 +488,8 @@ function EntryForm({
   const placeOf = useCallback(
     (note: A11yNote) => {
       if (note.target.kind === 'body')
-        return { key: 'body', label: 'Body', focusId: 'entry-body', top: '' };
-      const target = issueTarget(collection.fields ?? [], note.target.path);
+        return { key: 'body', label: 'Body', focusId: bodyId, top: '' };
+      const target = issueTarget(collection.fields ?? [], note.target.path, scope);
       return {
         key: pathKey(target.path) || 'entry',
         label: issuePlace(collection.fields ?? [], note.target.path, values),
@@ -453,7 +497,7 @@ function EntryForm({
         top: String(note.target.path[0] ?? ''),
       };
     },
-    [collection.fields, values],
+    [collection.fields, values, scope, bodyId],
   );
   // Grouped under each field in the order the form shows them: title, main fields, body, Details.
   const noteGroups = useMemo<NoteGroup[]>(() => {
@@ -505,6 +549,25 @@ function EntryForm({
   const setValue = useCallback((path: ValuePath, value: DataValue) => {
     setValues((current) => setIn(current, path, value));
   }, []);
+  // A new item saved in the pane beside this form goes into the field that asked for it.
+  const { picked } = useLinked();
+  const [pickedSaid, setPickedSaid] = useState(0);
+  useEffect(() => {
+    const mine = picked.filter((one) => one.depth === depth);
+    if (mine.length === 0 || !editable) return;
+    setValues((current) =>
+      mine.reduce((now, { path, many, id }) => {
+        const held = getIn(now, path);
+        return setIn(
+          now,
+          path,
+          many ? [...(Array.isArray(held) ? held : []), id] : withId(held, id),
+        );
+      }, current),
+    );
+    setPickedSaid((n) => n + 1);
+    takePicked(depth);
+  }, [picked, depth, editable]);
   const editor = useMemo<EditorState>(
     () => ({
       collection,
@@ -515,8 +578,20 @@ function EntryForm({
       isNew,
       entryId,
       entryPath,
+      ...(scope ? { formId: scope } : {}),
     }),
-    [collection, setValue, issueMap, noteMap, editable, sourceOnly, isNew, entryId, entryPath],
+    [
+      collection,
+      setValue,
+      issueMap,
+      noteMap,
+      editable,
+      sourceOnly,
+      isNew,
+      entryId,
+      entryPath,
+      scope,
+    ],
   );
 
   /**
@@ -686,12 +761,18 @@ function EntryForm({
           entriesChanged(collection.name);
           if (!auto) setSavedPulse((n) => n + 1);
           // "Save anyway" goes with the summary, so focus moves to Save.
-          if (pastGate) focusWhenShown(SAVE_ID);
+          if (pastGate) focusWhenShown(saveId);
           if (isNew || result.id !== entryId) {
-            navigate(
-              { screen: 'edit', collection: collection.name, id: result.id },
-              { replace: true },
-            );
+            if (depth > 0) linkedSaved(depth, result.id);
+            else {
+              const route = {
+                screen: 'edit',
+                collection: collection.name,
+                id: result.id,
+              } as const;
+              keepLinkedFor(route);
+              navigate(route, { replace: true });
+            }
           }
         } else if (result.reason === 'invalid' && auto) {
           // A draft is a file the site could build: until it is, it stays on this device.
@@ -755,6 +836,8 @@ function EntryForm({
       copy,
       doc,
       keptId,
+      depth,
+      saveId,
       clash,
       meet,
       status,
@@ -776,14 +859,17 @@ function EntryForm({
     // The buttons just pressed are gone: on to the next choice, or to the field itself.
     if (left.length > 0) clashHeading.current?.focus();
     else if (item.kind === 'field')
-      focusWhenShown(issueTarget(collection.fields ?? [], item.path).focusId);
-    else if (item.kind === 'body') focusWhenShown('entry-body');
+      focusWhenShown(issueTarget(collection.fields ?? [], item.path, scope).focusId);
+    else if (item.kind === 'body') focusWhenShown(bodyId);
   };
 
   // Ctrl+S / ⌘S saves; unsaved changes are protected from navigation and reloads.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        // With forms side by side, it saves the one the keyboard is in.
+        const within = event.target instanceof Element ? event.target.closest('[data-form]') : null;
+        if (within ? within.getAttribute('data-form') !== String(depth) : !front) return;
         event.preventDefault();
         void save();
       }
@@ -797,8 +883,35 @@ function EntryForm({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onUnload);
     };
-  }, [save]);
-  useEffect(() => setLeaveGuard(() => dirtyRef.current), []);
+  }, [save, depth, front]);
+  useEffect(() => {
+    if (depth === 0) return setLeaveGuard(() => dirtyRef.current);
+    const unwatch = watchUnsaved(depth, () => dirtyRef.current);
+    // The entry's first save changes the address, and leaves this form open beside it.
+    const unguard = setLeaveGuard((next) => dirtyRef.current && !(next && staysOpenAt(next)));
+    return () => {
+      unwatch();
+      unguard();
+    };
+  }, [depth]);
+  // A linked item opens without a navigation, so it takes focus itself: in a new
+  // item's title, where typing starts, or on an existing one's heading.
+  const firstField = arranged.title ? fieldId([keyOf(arranged.title)], scope) : null;
+  useEffect(() => {
+    if (depth === 0) return;
+    const timer = setTimeout(() => {
+      if (isNew && firstField) focusWhenShown(firstField);
+      else
+        document
+          .querySelector<HTMLElement>(`[data-form="${String(depth)}"] h1`)
+          ?.focus({ preventScroll: true });
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+    };
+    // Once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The cloud: a draft saves itself a moment after typing stops (spec §7.4).
   // A new entry waits for its first save by hand, since its file name comes
@@ -815,7 +928,11 @@ function EntryForm({
 
   // Unsaved changes are kept on this device as they're typed (spec §6.9), and
   // put back if the page reloads before they reach the cloud.
-  const keptAt = cloud ? keptKey(cloud.client.settings.project, collection.name, keptId) : null;
+  // Not for a new linked item: a reload comes back to the entry alone, and the next new one starts empty.
+  const keptAt =
+    cloud && !(depth > 0 && isNew)
+      ? keptKey(cloud.client.settings.project, collection.name, keptId)
+      : null;
   // Until the kept copy has been looked for, nothing is written or cleared:
   // the editor opens clean, and clearing then would lose what it's about to restore.
   const [keptChecked, setKeptChecked] = useState(false);
@@ -880,14 +997,40 @@ function EntryForm({
     if (keptAt) void keptChanges().delete(keptAt);
   };
 
+  /** Items this entry uses that aren't published yet, while Publish asks about them. */
+  const [together, setTogether] = useState<{
+    uses: readonly UnpublishedUse[];
+    override?: DataObject;
+  } | null>(null);
+  const findUses = async (current: DataObject): Promise<readonly UnpublishedUse[]> => {
+    if (!cloud) return [];
+    // Not knowing must not stop a publish: it then goes as it did before.
+    return unpublishedUses({
+      cloud,
+      api,
+      manifest,
+      fields: collection.fields ?? [],
+      values: current,
+      except: pathRef.current,
+    }).catch(() => []);
+  };
+
   /** Publishes the entry's draft, saving it first (spec §7.4). The publish gate applies here. */
-  const publishDraft = async (override?: DataObject) => {
+  const publishDraft = async (override?: DataObject, along?: readonly string[]) => {
     if (!cloud || publishing) return;
     setCloudNotice(null);
     if (blockOn.size > 0 && (await recheck()).some((note) => blockOn.has(note.rule))) {
       setGateRefused(true);
       setRefusals((n) => n + 1);
       return;
+    }
+    // What it uses that isn't on the site yet is offered with it, before anything is saved or sent.
+    if (along === undefined) {
+      const uses = await findUses(override ?? values);
+      if (uses.length > 0) {
+        setTogether({ uses, ...(override ? { override } : {}) });
+        return;
+      }
     }
     if ((dirtyRef.current || isNew || override) && !(await save(override ? { override } : {})))
       return;
@@ -900,13 +1043,14 @@ function EntryForm({
         setCloudNotice({ kind: 'nothing', text: 'There’s nothing new to publish.' });
         return;
       }
+      const ids = [...new Set([draft.id, ...(along ?? [])])];
       // A site that holds scheduled drafts keeps this one until its time (spec §6.17).
       const until = holdUntil(
         cloud.drafts.get().schedule,
         timesOf(collection, override ?? values).publishAt,
       );
       if (until) {
-        const held = await cloud.drafts.hold([draft.id], until);
+        const held = await cloud.drafts.hold(ids, until);
         setCloudNotice(
           held.ok
             ? {
@@ -917,7 +1061,7 @@ function EntryForm({
         );
         return;
       }
-      const result = await cloud.drafts.publish([draft.id]);
+      const result = await cloud.drafts.publish(ids);
       if (result.ok) setCloudNotice({ kind: 'published', commit: result.commit });
       else if (result.reason === 'conflict') {
         const conflict = result.conflicts.find((c) => c.path === path) ?? result.conflicts[0];
@@ -953,10 +1097,17 @@ function EntryForm({
         setCloudNotice({ kind: 'nothing', text: 'There’s nothing new to review.' });
         return;
       }
-      await cloud.drafts.requestReview([draft.id], note);
+      const uses = (await findUses(values)).filter((use) => use.sendable);
+      await cloud.drafts.requestReview(
+        [...new Set([draft.id, ...uses.map((use) => use.draft)])],
+        note,
+      );
       setCloudNotice({
         kind: 'review-requested',
-        text: 'Sent for review. An approver will publish it or ask for changes.',
+        text:
+          uses.length === 0
+            ? 'Sent for review. An approver will publish it or ask for changes.'
+            : `Sent for review, with ${uses.map((use) => `“${use.title}”`).join(' and ')}. An approver will publish them or ask for changes.`,
       });
     } catch (error) {
       setCloudNotice({
@@ -973,6 +1124,12 @@ function EntryForm({
     await cloud.drafts.discard(entryDraft.id);
     dirtyRef.current = false;
     if (keptAt) await keptChanges().delete(keptAt);
+    // A linked item that was never published is gone with its draft.
+    if (depth > 0 && isNewInDraft([entryDraft], filePath)) {
+      entriesChanged(collection.name);
+      closeLinked(depth);
+      return;
+    }
     onReload();
   };
 
@@ -982,7 +1139,10 @@ function EntryForm({
     setConfirmDelete(false);
     if (result.ok) {
       dirtyRef.current = false;
-      navigate({ screen: 'list', collection: collection.name }, { replace: true });
+      if (depth > 0) {
+        entriesChanged(collection.name);
+        closeLinked(depth);
+      } else navigate({ screen: 'list', collection: collection.name }, { replace: true });
     } else {
       setNotice({
         kind: result.reason === 'conflict' ? 'conflict' : 'error',
@@ -1005,7 +1165,8 @@ function EntryForm({
   // The site's page beside the form (spec §6.12): what it shows, and what's chosen on it.
   const previewOn = usePreview((state) => state.on);
   const chosen = usePreview((state) => state.chosen);
-  const previewable = useMediaQuery(PREVIEW) && hasPreview === true && !isNew && pane !== null;
+  const previewable =
+    useMediaQuery(PREVIEW) && hasPreview === true && !isNew && pane !== null && !shared;
   useEffect(() => {
     if (!previewable || !previewOn || entryId === null) return;
     setPreviewEntry({
@@ -1021,15 +1182,20 @@ function EntryForm({
     bodyRef.current = body;
   }, [body]);
   useEffect(() => {
-    if (!chosen || chosen.field.collection !== collection.name || chosen.field.id !== entryId)
+    if (
+      depth > 0 ||
+      !chosen ||
+      chosen.field.collection !== collection.name ||
+      chosen.field.id !== entryId
+    )
       return;
     let tries = 40;
     let timer = setTimeout(function go() {
       // The page's frame has the keyboard until the studio's window takes it back.
       window.focus();
       if (chosen.field.path.length > 0) {
-        focusWhenShown(issueTarget(collection.fields ?? [], chosen.field.path).focusId);
-      } else if (bodyApi.current && document.getElementById('entry-body')) {
+        focusWhenShown(issueTarget(collection.fields ?? [], chosen.field.path, scope).focusId);
+      } else if (bodyApi.current && document.getElementById(bodyId)) {
         bodyApi.current.revealAt(findInSource(bodyRef.current, chosen.text ?? '') ?? 0);
       } else if (tries-- > 0) {
         // The body editor loads the first time an entry with a body is opened.
@@ -1041,7 +1207,7 @@ function EntryForm({
     return () => {
       clearTimeout(timer);
     };
-  }, [chosen, collection, entryId]);
+  }, [chosen, collection, entryId, depth, bodyId, scope]);
   const editingLink = !isNew && entryId ? editingLinkOf(collection.name, entryId) : null;
   /** A link to copy that the clipboard refused: shown, selected, to copy by hand. */
   const [copyByHand, setCopyByHand] = useState<{ label: string; text: string } | null>(null);
@@ -1099,7 +1265,12 @@ function EntryForm({
     ...(editingLink
       ? [{ id: 'copy-link', label: 'Copy editing link', icon: 'link' as const }]
       : []),
-    ...(!isNew && entryId && editable && status === 'editable' && !collection.presentation.singleton
+    ...(!isNew &&
+    entryId &&
+    editable &&
+    status === 'editable' &&
+    depth === 0 &&
+    !collection.presentation.singleton
       ? [{ id: 'duplicate', label: 'Duplicate', icon: 'duplicate' as const }]
       : []),
     ...(unpublishable
@@ -1322,17 +1493,23 @@ function EntryForm({
   const bar = (
     <div ref={barRef} className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
       <div className="flex min-w-0 flex-1 flex-col">
-        {!pane && (
+        {!pane && depth > 0 && <BackToEntry depth={depth} />}
+        {!pane && depth === 0 && (
           <Link icon="back" href={back.href} className="min-w-0 self-start text-small">
             <span className="min-w-0 truncate">{back.label}</span>
           </Link>
         )}
         {/* Among panes, the title field is the pane's heading; with no field, the heading shows. */}
         {pane && Boolean(arranged.title) && !sourceOnly && (
-          <span className="truncate font-semibold text-content">{titleText}</span>
+          <span className="truncate font-semibold text-content">
+            {kind && !newKind && <span className="font-normal text-content-muted">{kind} · </span>}
+            {formTitle}
+          </span>
         )}
         <InlineStatus busy={saving || publishing} className="h-5 min-w-0">
           <span className="min-w-0 truncate">
+            {/* One screen at a time, the way back takes the title's line. */}
+            {!pane && kind && `${newKind ?? kind} · `}
             <StateWords state={state} />
             {state ? ' · ' : ''}
             <span>{statusLine}</span>
@@ -1359,8 +1536,8 @@ function EntryForm({
         )}
         {editable && !cloud && (
           <Button
-            id={SAVE_ID}
-            variant="primary"
+            id={saveId}
+            variant={front ? 'primary' : 'secondary'}
             onPress={() => void save()}
             isPending={saving}
             pulse={savedPulse}
@@ -1377,8 +1554,8 @@ function EntryForm({
         )}
         {editable && cloud && (dirty || isNew || entryDraft) && !review && (
           <Button
-            id={SAVE_ID}
-            variant="primary"
+            id={saveId}
+            variant={front ? 'primary' : 'secondary'}
             onPress={() => void (access?.publish ? publishDraft() : startReview())}
             isPending={publishing}
             pulse={savedPulse}
@@ -1389,7 +1566,7 @@ function EntryForm({
         {editable && cloud && (dirty || isNew || entryDraft) && !review && scheduleMenu}
         {moreItems.length > 0 && (
           <Menu
-            label={`More actions for ${titleText}`}
+            label={`More actions for ${formTitle}`}
             items={moreItems}
             onAction={(action) => {
               if (action === 'notes') setNotesOpen(true);
@@ -1424,7 +1601,7 @@ function EntryForm({
     // Body problems join the summary once a save is refused, and update as they're fixed.
     ...(refusals > 0
       ? bodyErrors.map((issue) => ({
-          fieldId: 'entry-body',
+          fieldId: bodyId,
           message: `Body, line ${String(issue.line)}: ${issue.message}`,
         }))
       : []),
@@ -1449,6 +1626,7 @@ function EntryForm({
       }
     >
       <BodyEditor
+        id={bodyId}
         key={redraws[''] ?? 0}
         value={body}
         onChange={setBody}
@@ -1469,12 +1647,15 @@ function EntryForm({
   const heading =
     copy && doc
       ? `${collection.presentation.tree ? 'New page' : 'New entry'}, a copy of ${titleOf(decodeData(doc.data), arranged.title) || doc.id}`
-      : titleText;
+      : formTitle;
   return (
     <Screen title={heading} hideTitle={Boolean(arranged.title) && !sourceOnly} bar={bar} column>
       <EditorContext.Provider value={editor}>
         <ValuesContext.Provider value={values}>
           <div className="mx-auto flex max-w-editor flex-col gap-6">
+            <p aria-live="polite" className="sr-only">
+              {pickedSaid > 0 ? 'The new item is chosen in this entry.' : ''}
+            </p>
             {doc?.message && (
               <p className="rounded-md border border-warning bg-surface-raised p-4">
                 {doc.message}
@@ -1762,6 +1943,18 @@ function EntryForm({
       </Dialog>
       {cloud && (
         <>
+          <PublishTogether
+            title={titleText}
+            uses={together?.uses ?? null}
+            onClose={() => {
+              setTogether(null);
+            }}
+            onPublish={(ids) => {
+              const override = together?.override;
+              setTogether(null);
+              void publishDraft(override, ids);
+            }}
+          />
           <Dialog
             title="Discard this draft?"
             role="alertdialog"
@@ -1926,6 +2119,32 @@ const SAVE_ID = 'entry-save';
 /** The bar's least width, in pixels, with room for the notes' count as a button (36rem). */
 const NOTES_ROOM = 576;
 
+/** One screen at a time: closes a linked item, back to the entry it was opened from. */
+function BackToEntry({ depth }: { depth: number }) {
+  return (
+    <Button
+      variant="quiet"
+      icon="back"
+      className="-ml-3 min-h-8 self-start px-3"
+      onPress={() => {
+        closeLinked(depth);
+      }}
+    >
+      Back to the entry
+    </Button>
+  );
+}
+
+/** A new item's values, with what was typed in the relation field as its title. */
+function named(
+  collection: CollectionManifest,
+  values: DataObject,
+  name: string | undefined,
+): DataObject {
+  const { title } = arrangeFields(collection);
+  return name !== undefined && title ? { ...values, [keyOf(title)]: name } : values;
+}
+
 /** Where a new page will go in the tree: under its parent, named by title. */
 function ParentNote({ collection, parent }: { collection: CollectionManifest; parent: string }) {
   const { api } = useStudio();
@@ -1954,7 +2173,7 @@ function TitleField({ field }: { field: FieldModel }) {
   const value = getIn(values, path);
   return (
     <HeadingField
-      id={fieldId(path)}
+      id={fieldId(path, idScope(editor))}
       label={field.label}
       required={field.required}
       value={typeof value === 'string' ? value : ''}

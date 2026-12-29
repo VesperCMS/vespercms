@@ -99,6 +99,8 @@ import { TableView } from './TableView.tsx';
 import { CardView, ContainerView, ImageView, InlineView, SourceView } from './views.tsx';
 
 export type BodyEditorProps = {
+  /** The text's id, which its label and help follow; `entry-body` when absent. */
+  id?: string;
   /** The body text, LF line endings, without the line breaks after the frontmatter. */
   value: string;
   onChange: (value: string) => void;
@@ -141,6 +143,7 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
   const [mode, setMode] = useState<'writing' | 'source'>('writing');
   // Each switch back to the writing view rebuilds it from the current text.
   const [generation, setGeneration] = useState(0);
+  const { id = 'entry-body' } = props;
   const formatName = FORMAT_NAMES[props.format];
   const blocking = (props.issues ?? []).filter((issue) => issue.level === 'error');
   const notes = props.notes ?? [];
@@ -150,12 +153,15 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
-  const revealRange = useCallback((start: number, end: number) => {
-    const textarea = document.getElementById('entry-body');
-    if (modeRef.current === 'source' && textarea instanceof HTMLTextAreaElement)
-      revealInSource(textarea, start, end);
-    else writingReveal.current?.(start);
-  }, []);
+  const revealRange = useCallback(
+    (start: number, end: number) => {
+      const textarea = document.getElementById(id);
+      if (modeRef.current === 'source' && textarea instanceof HTMLTextAreaElement)
+        revealInSource(textarea, start, end);
+      else writingReveal.current?.(start);
+    },
+    [id],
+  );
   const reveal = useCallback(
     (note: A11yNote) => {
       if (note.target.kind === 'body') revealRange(note.target.start, note.target.end);
@@ -180,9 +186,9 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
     // A region named "Body": the text's own headings stay real headings, so
     // people can move through them while editing, and screen readers say
     // they're in the body when a heading list or quick navigation lands there.
-    <section aria-labelledby="entry-body-label" className="flex flex-col gap-2">
+    <section aria-labelledby={`${id}-label`} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id="entry-body-label" className="text-label text-content">
+        <span id={`${id}-label`} className="text-label text-content">
           Body
         </span>
         <Button
@@ -200,12 +206,10 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
       ) : (
         <>
           <textarea
-            id="entry-body"
-            aria-labelledby="entry-body-label"
-            aria-describedby={cx(
-              'entry-body-source-help',
-              blocking.length > 0 && 'entry-body-issues',
-            )}
+            id={id}
+            data-entry-body=""
+            aria-labelledby={`${id}-label`}
+            aria-describedby={cx(`${id}-source-help`, blocking.length > 0 && `${id}-issues`)}
             aria-invalid={blocking.length > 0 || undefined}
             value={props.value}
             onChange={(event) => {
@@ -216,11 +220,11 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
             disabled={props.disabled}
             className={cx(inputClass, 'resize-y font-mono text-small leading-relaxed')}
           />
-          <p id="entry-body-source-help" className="text-small text-content-muted">
+          <p id={`${id}-source-help`} className="text-small text-content-muted">
             The whole body as {formatName}, exactly as it’s saved.
           </p>
           {blocking.length > 0 && (
-            <ul id="entry-body-issues" className="flex flex-col gap-1 text-small text-danger">
+            <ul id={`${id}-issues`} className="flex flex-col gap-1 text-small text-danger">
               {blocking.map((issue) => (
                 <li key={`${String(issue.line)}${issue.message}`}>
                   Line {issue.line}: {issue.message}
@@ -230,7 +234,7 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
           )}
         </>
       )}
-      <BodyNotes notes={notes} lines={mode === 'source'} onShow={reveal} />
+      <BodyNotes id={id} notes={notes} lines={mode === 'source'} onShow={reveal} />
     </section>
   );
 });
@@ -240,10 +244,13 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
  * what it's about and has a Show button that takes the cursor there.
  */
 function BodyNotes({
+  id: body,
   notes,
   lines,
   onShow,
 }: {
+  /** The body's own id. */
+  id: string;
   notes: readonly A11yNote[];
   /** In the source view, each note says its line. */
   lines: boolean;
@@ -252,12 +259,12 @@ function BodyNotes({
   if (notes.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">
-      <p id="entry-body-a11y-label" className="text-label text-content">
+      <p id={`${body}-a11y-label`} className="text-label text-content">
         Accessibility notes in the body
       </p>
-      <ul aria-labelledby="entry-body-a11y-label" className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul aria-labelledby={`${body}-a11y-label`} className="m-0 flex list-none flex-col gap-2 p-0">
         {notes.map((note, index) => {
-          const id = `entry-body-a11y-${String(index)}`;
+          const id = `${body}-a11y-${String(index)}`;
           return (
             <li
               key={id}
@@ -489,6 +496,7 @@ function WritingView({
   partials = null,
   headingStart = 2,
   revealRef,
+  id = 'entry-body',
 }: BodyEditorProps & { revealRef: RefObject<((offset: number) => void) | null> }) {
   const { manifest, loadMdxProps } = useStudio();
   const model = useRef<{ built: BodyDocument; initial: Map<string, string> } | null>(null);
@@ -569,9 +577,10 @@ function WritingView({
     editorProps: {
       handleScrollToSelection: (view) => scrollClearOfToolbar(view, toolbarRef.current),
       attributes: (state) => ({
-        id: 'entry-body',
-        'aria-labelledby': 'entry-body-label',
-        'aria-describedby': 'entry-body-help',
+        id,
+        'data-entry-body': '',
+        'aria-labelledby': `${id}-label`,
+        'aria-describedby': `${id}-help`,
         // The frame around the toolbar and text draws the boundary and the focus ring.
         class: 'vesper-body min-h-72 resize-y overflow-y-auto px-4 py-3 text-body outline-none',
         // A textbox, or a combobox while the "/" list is open.
@@ -726,8 +735,8 @@ function WritingView({
         <div
           className={cx(
             'rounded-md border border-border-strong bg-surface-raised',
-            'has-[#entry-body:focus-visible]:outline-2 has-[#entry-body:focus-visible]:outline-solid has-[#entry-body:focus-visible]:outline-offset-2 has-[#entry-body:focus-visible]:outline-focus',
-            'has-[#entry-body:focus-visible]:ring-6 has-[#entry-body:focus-visible]:ring-(color:--glow-focus)',
+            'has-[[data-entry-body]:focus-visible]:outline-2 has-[[data-entry-body]:focus-visible]:outline-solid has-[[data-entry-body]:focus-visible]:outline-offset-2 has-[[data-entry-body]:focus-visible]:outline-focus',
+            'has-[[data-entry-body]:focus-visible]:ring-6 has-[[data-entry-body]:focus-visible]:ring-(color:--glow-focus)',
           )}
         >
           {/*
@@ -777,7 +786,7 @@ function WritingView({
         <div className="sr-only" role="status">
           {said}
         </div>
-        <p id="entry-body-help" className="text-small text-content-muted">
+        <p id={`${id}-help`} className="text-small text-content-muted">
           Ctrl+B bold, Ctrl+I italic, Ctrl+K link.
           {hasBlocks
             ? ' Type / to insert a block or a table. Arrow onto a block and press Enter for its settings, or onto a table for its cells; Alt+↑ and Alt+↓ move it.'
