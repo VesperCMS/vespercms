@@ -157,4 +157,37 @@ describe('MediaService', () => {
     expect(await media.remove('src/assets/blog/unused.webp')).toMatchObject({ ok: true });
     expect(await storage.read('src/assets/blog/unused.webp')).toBeNull();
   });
+
+  it('keeps what the site’s own code uses, and finds a name an entry writes encoded', async () => {
+    const storage = await MemoryStorage.create({
+      'src/content/blog/harbor.md': '---\ntitle: Harbor\n---\n![Map](/images/town%20map.png)\n',
+      'src/data/authors.json': '[]\n',
+      'src/layouts/Base.astro':
+        '---\nimport logo from \'../assets/logo.png\';\n---\n<img src="/bg.png" />',
+      'src/components/Partners.astro': "import.meta.glob('/src/assets/partners/*.png');",
+      'astro.config.mjs': "export default { logo: './src/assets/docs.png' };",
+      'src/assets/logo.png': png,
+      'src/assets/docs.png': png,
+      'src/assets/partners/bank.png': png,
+      'src/assets/old.png': png,
+      'public/bg.png': png,
+      'public/favicon.svg': png,
+      'public/images/town map.png': png,
+    });
+    const media = new MediaService(storage, new ContentService(storage, manifest));
+    const items = await media.list();
+    expect(items.filter((i) => i.usedBySite).map((i) => i.path)).toEqual([
+      'public/bg.png',
+      'public/favicon.svg',
+      'src/assets/docs.png',
+      'src/assets/logo.png',
+      'src/assets/partners/bank.png',
+    ]);
+    expect(items.find((i) => i.path === 'public/images/town map.png')?.usedBy).toHaveLength(1);
+    expect(await media.remove('src/assets/logo.png')).toMatchObject({
+      ok: false,
+      message: 'It’s part of the site’s design, so a developer needs to take it out first.',
+    });
+    expect(await media.remove('src/assets/old.png')).toMatchObject({ ok: true });
+  });
 });

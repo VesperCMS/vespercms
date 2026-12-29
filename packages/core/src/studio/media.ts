@@ -1,3 +1,4 @@
+import { decodeUtf8 } from '../files/text.ts';
 import { gitBlobSha } from '../storage/git-blob-sha.ts';
 import { normalizePath } from '../storage/paths.ts';
 import type { StorageAdapter, StorageEntry } from '../storage/types.ts';
@@ -111,6 +112,17 @@ export type MediaServiceOptions = {
   roots?: string[];
 };
 
+/**
+ * Files that hold the site's own code and settings: its templates name logos,
+ * icons and backgrounds no entry does.
+ */
+const SOURCE_FILE =
+  /\.(astro|html|[cm]?[jt]sx?|vue|svelte|css|scss|sass|less|json|ya?ml|toml|webmanifest|xml|txt|md|mdx|mdoc)$/i;
+const SOURCE_MAX_BYTES = 512 * 1024;
+const CONFIG_FILES = ['mjs', 'ts', 'js', 'mts'].map((ending) => `astro.config.${ending}`);
+/** Browsers ask for these by name, so nothing in the site need mention them. */
+const BROWSER_ICON = /^public\/(favicon|apple-touch-icon)[^/]*$/i;
+
 export class MediaService {
   private readonly storage: StorageAdapter;
   private readonly content: ContentService;
@@ -124,7 +136,11 @@ export class MediaService {
 
   async list(): Promise<MediaItem[]> {
     const files = await this.files();
-    const entries = await this.content.scanEntries();
+    const entries = (await this.content.scanEntries()).map((entry) => ({
+      ...entry,
+      text: withDecoded(entry.text),
+    }));
+    const sources = await this.sources(new Set(entries.map((entry) => entry.path)));
     const items: MediaItem[] = [];
     for (const file of files) {
       // The version is the git blob SHA, a hash of the bytes: nothing needs reading.
@@ -137,6 +153,9 @@ export class MediaService {
         usedBy: entries
           .filter((entry) => mentions(entry.text, file.path, entry.path))
           .map(({ collection, id, title }) => ({ collection, id, title })),
+        ...(BROWSER_ICON.test(file.path) || sources.some((text) => namedIn(text, file.path))
+          ? { usedBySite: true }
+          : {}),
       });
     }
     return items;
@@ -199,6 +218,13 @@ export class MediaService {
       const names = item.usedBy.map((u) => `“${u.title}”`).join(', ');
       return { ok: false, reason: 'error', message: `It’s still used on ${names}.` };
     }
+    if (item.usedBySite) {
+      return {
+        ok: false,
+        reason: 'error',
+        message: 'It’s part of the site’s design, so a developer needs to take it out first.',
+      };
+    }
     const result = await this.storage.commit({
       changes: [{ op: 'delete', path, ...(item.version ? { expectedVersion: item.version } : {}) }],
       message: { summary: `Delete ${path.slice(path.lastIndexOf('/') + 1)}` },
@@ -209,6 +235,28 @@ export class MediaService {
       : { ok: false, reason: 'error', message: result.message };
   }
 
+  /** The text of the site's own files, less the entries, which say for themselves where a file is used. */
+  private async sources(entries: ReadonlySet<string>): Promise<string[]> {
+    const folders = new Set(this.roots.map((root) => root.slice(0, root.indexOf('/') + 1) || root));
+    const listed = await Promise.all([
+      ...[...folders].map((folder) => this.storage.list({ prefix: folder })),
+      this.storage.list({ prefix: 'astro.config.' }),
+    ]);
+    const wanted = listed
+      .flat()
+      .filter(
+        ({ path, size }) =>
+          !entries.has(path) &&
+          size <= SOURCE_MAX_BYTES &&
+          (path.includes('/') ? SOURCE_FILE.test(path) : CONFIG_FILES.includes(path)),
+      );
+    const read = await Promise.all(wanted.map(({ path }) => this.storage.read(path)));
+    return read.flatMap((file) => {
+      const text = file ? decodeUtf8(file.bytes) : null;
+      return text === null ? [] : [withDecoded(text)];
+    });
+  }
+
   private async files(): Promise<StorageEntry[]> {
     const found: StorageEntry[] = [];
     for (const root of this.roots) {
@@ -217,6 +265,31 @@ export class MediaService {
     }
     return found.sort((a, b) => (a.path < b.path ? -1 : 1));
   }
+}
+
+/** A text and, where it has any, its percent-encoded names as they're read: `my%20photo.jpg`. */
+function withDecoded(text: string): string {
+  if (!/%[0-9a-f]{2}/i.test(text)) return text;
+  const decoded = text.replace(/(?:%[0-9a-f]{2})+/gi, (encoded) => {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return encoded;
+    }
+  });
+  return `${text}\n${decoded}`;
+}
+
+/**
+ * Whether the site's code may use a file. Its name anywhere counts, and so
+ * does a glob over its folder: code can build an address in ways a search
+ * can't follow, and a file kept needlessly costs less than one deleted.
+ */
+function namedIn(text: string, mediaPath: string): boolean {
+  const slash = mediaPath.lastIndexOf('/');
+  if (text.includes(mediaPath.slice(slash + 1))) return true;
+  const folder = dirOf(mediaPath).split('/').slice(1).join('/');
+  return folder !== '' && text.includes(`${folder}/*`);
 }
 
 /** Whether an entry's text refers to a media file, in any of the ways Astro resolves one. */

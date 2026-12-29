@@ -36,7 +36,7 @@ export function MediaBrowser() {
   const shown = items.filter(
     (item) =>
       (folder === 'all' || dirOf(item.path) === folder) &&
-      (show === 'all' || item.usedBy.length === 0) &&
+      (show === 'all' || !isUsed(item)) &&
       (query.trim() === '' || item.path.toLowerCase().includes(query.trim().toLowerCase())),
   );
   const uploadFolder = folder === 'all' ? `${manifest.site.srcDir}/assets` : folder;
@@ -172,7 +172,7 @@ export function MediaBrowser() {
               {dirOf(item.path)} · {fileSize(item.size)}
             </p>
             <UsedOn item={item} />
-            {item.usedBy.length === 0 && (
+            {!isUsed(item) && (
               <div>
                 <Button
                   variant="quiet"
@@ -231,9 +231,17 @@ export function MediaBrowser() {
   );
 }
 
+function isUsed(item: MediaItem): boolean {
+  return item.usedBy.length > 0 || item.usedBySite === true;
+}
+
 function UsedOn({ item }: { item: MediaItem }) {
   if (item.usedBy.length === 0)
-    return <p className="text-small text-content-muted">Not used on any page</p>;
+    return (
+      <p className="text-small text-content-muted">
+        {item.usedBySite ? 'Used in the site’s design' : 'Not used on any page'}
+      </p>
+    );
   return (
     <p className="text-small">
       Used on{' '}
