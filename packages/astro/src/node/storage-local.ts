@@ -15,6 +15,9 @@ import {
 /** Folders that are never content. Listing skips them; writing into them is refused. */
 const SKIPPED = new Set(['node_modules', '.git', 'dist', '.astro', '.vesper']);
 
+/** What `writeAtomically` calls a file until it's whole. */
+const TEMPORARY = /\.vesper-[\da-f-]{36}\.tmp$/;
+
 /** Windows refuses to replace a file while anything has it open, briefly. */
 const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const RENAME_DELAYS = [10, 20, 40, 80, 160, 320, 640];
@@ -80,11 +83,18 @@ export class LocalStorage implements StorageAdapter {
         if (dirent.isDirectory()) {
           if (!SKIPPED.has(dirent.name)) await visit(path);
         } else if (dirent.isFile() && path.startsWith(prefix)) {
+          // Another save's file, on its way into place: not a file of the site.
+          if (TEMPORARY.test(dirent.name)) continue;
           const absolutePath = join(this.root, ...path.split('/'));
-          const [bytes, stat] = await Promise.all([
-            fs.readFile(absolutePath),
-            fs.stat(absolutePath),
-          ]);
+          const read = await Promise.all([fs.readFile(absolutePath), fs.stat(absolutePath)]).catch(
+            (error: unknown) => {
+              // Deleted or moved since the folder was read, as if the list had come a moment later.
+              if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+              throw error;
+            },
+          );
+          if (!read) continue;
+          const [bytes, stat] = read;
           entries.push({
             path,
             version: await gitBlobSha(new Uint8Array(bytes)),
