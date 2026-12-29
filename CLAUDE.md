@@ -290,6 +290,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Evaluate grants with core's `fileAccess` / `changeAccess`, matched on file paths, never entry IDs.** The API and the studio must refuse and hide the same things, and an ID can come from a `slug` field the editor controls.
 
+**Only a site admin changes the site's code through the cloud; everyone else's changes are entries, order files, media and redirects.** When the studio starts writing another kind of file, `isContent` in `cloud/grants.ts` has to know it, or editors are refused (DECISIONS.md, "Editors change content, and site admins the site's code").
+
 **A publish names people only through core's `publishChangeSet` (the publisher, then each draft's authors, once each), never with trailers added by hand.** The fake and the real cloud then credit the same people in the same order, at no-reply addresses (DECISIONS.md, "A publish credits every draft's author").
 
 **Keep the DPoP key and its tokens in IndexedDB, never a cloud token in localStorage or sessionStorage, and renew inside the Web Lock.** The key can't be exported, so a copied token is useless; two tabs renewing at once would end the sign-in (DECISIONS.md, "Token renewals run one tab at a time").
