@@ -266,6 +266,97 @@ test('shows a change published elsewhere beside the draft, and keeps the draft o
   expect(text(HARBOR)).toContain('title: Harbor at dawn, mine\n');
 });
 
+/** Publishes the entry open on a page, and gives the file as it was committed. */
+async function publishedAs(page: Page, path: string): Promise<string> {
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Published. The site is building now.')).toBeVisible();
+  return text(path);
+}
+
+test('two people on one entry: edits to different fields are both kept', async ({
+  page: ada,
+  browser,
+}) => {
+  await signIn(ada, 'u_admin', '#/c/blog/e/welcome');
+  const cal = await (await browser.newContext()).newPage();
+  await signIn(cal, 'u_contributor', '#/c/blog/e/welcome');
+  const summary = cal.getByRole('textbox', { name: 'Summary' });
+  await expect(summary).toBeVisible();
+  await expect(cal.getByRole('textbox', { name: 'Body' })).toBeVisible();
+
+  await ada.getByRole('textbox', { name: 'Title' }).fill('Welcome, from Ada');
+  await ada.getByRole('textbox', { name: 'Body' }).click();
+  await ada.keyboard.press('ControlOrMeta+Home');
+  await ada.keyboard.type('Ada wrote this. ');
+  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+
+  // Cal opened the entry before any of that, and types in another field.
+  await summary.fill('A summary from Cal, who had the old version open.');
+  await expect(cal.getByText(/^Ada Admin changed .*Body while you were editing\./)).toBeVisible();
+  await expect(cal.getByRole('textbox', { name: 'Title' })).toHaveValue('Welcome, from Ada');
+  await expect(cal.getByRole('textbox', { name: 'Body' })).toContainText('Ada wrote this.');
+  await expect(summary).toHaveValue('A summary from Cal, who had the old version open.');
+  await expect(summary).toBeFocused();
+  await expect(cal.getByText(/^Draft saved/)).toBeVisible();
+  await axe(cal);
+
+  // Ada, still in the version before Cal's, takes Cal's change the same way.
+  await ada.getByRole('textbox', { name: 'Title' }).fill('Welcome, from Ada again');
+  await expect(ada.getByText(/^Cal Contributor changed Summary/)).toBeVisible();
+  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+  const published = await publishedAs(ada, 'src/content/blog/welcome.md');
+  expect(published).toContain('Welcome, from Ada again');
+  expect(published).toContain('A summary from Cal');
+  expect(published).toContain('Ada wrote this.');
+  await cal.context().close();
+});
+
+test('two people on one field: the second chooses, and a reload asks again', async ({
+  page: ada,
+  browser,
+}) => {
+  await signIn(ada, 'u_admin', '#/c/blog/e/welcome');
+  const cal = await (await browser.newContext()).newPage();
+  await signIn(cal, 'u_contributor', '#/c/blog/e/welcome');
+  const title = cal.getByRole('textbox', { name: 'Title' });
+  await expect(title).toBeVisible();
+  await ada.getByRole('textbox', { name: 'Title' }).fill('Ada’s title');
+  await ada.getByRole('textbox', { name: 'Summary' }).fill('Ada’s summary.');
+  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+
+  await title.fill('Cal’s title');
+  const choice = cal.getByRole('region', { name: 'Ada Admin changed this too' });
+  await expect(choice.getByRole('group', { name: 'Theirs: Title' })).toHaveText('Ada’s title');
+  await expect(choice.getByRole('group', { name: 'Yours: Title' })).toHaveText('Cal’s title');
+  await expect(cal.getByText('Not saved yet: choose which changes to keep')).toBeVisible();
+  await axe(cal);
+
+  // The question survives a reload: this used to save Cal's copy over Ada's.
+  await cal.waitForTimeout(500);
+  await cal.reload();
+  await expect(choice).toBeVisible();
+  await cal.waitForTimeout(2_000);
+  await ada.reload();
+  await expect(ada.getByRole('textbox', { name: 'Title' })).toHaveValue('Ada’s title');
+
+  await choice.getByRole('button', { name: 'Use theirs: Title' }).click();
+  await expect(choice).toHaveCount(0);
+  await expect(title).toHaveValue('Ada’s title');
+  await expect(title).toBeFocused();
+
+  // And the other way: keeping one's own saves it over theirs, knowingly.
+  await ada.getByRole('textbox', { name: 'Title' }).fill('Ada’s second title');
+  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+  await title.fill('Cal’s second title');
+  await choice.getByRole('button', { name: 'Keep yours: Title' }).click();
+  await expect(cal.getByText(/^Draft saved/)).toBeVisible();
+  await ada.reload();
+  await expect(ada.getByRole('textbox', { name: 'Title' })).toHaveValue('Cal’s second title');
+  const published = await publishedAs(ada, 'src/content/blog/welcome.md');
+  expect(published).toContain('Ada’s summary.');
+  await cal.context().close();
+});
+
 test('keeps unsaved changes on this device while the cloud is down, through a reload', async ({
   page,
 }) => {

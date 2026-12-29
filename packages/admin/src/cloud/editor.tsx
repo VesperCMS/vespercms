@@ -237,7 +237,11 @@ export function RequestReviewDialog({
  * Unsaved changes kept on this device while the cloud can't be reached
  * (spec §6.9): written as they're typed, cleared once a draft is saved.
  */
-export type KeptChanges = { values: unknown; body: string; raw: string };
+export type KeptChanges = KeptForm & {
+  /** The entry they began from: someone else may have changed it by the time they're put back. */
+  from?: { version: string; saved: KeptForm };
+};
+type KeptForm = { values: unknown; body: string; raw: string };
 
 let keptStore: ReturnType<typeof keyValueStore<KeptChanges>> | null = null;
 export function keptChanges() {
