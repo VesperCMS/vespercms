@@ -248,6 +248,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A body blocks saving only for what the site's build would fail on (`validateMarkdocBody`'s filter); everything else is a warning. Unknown tags and functions block only in the dev API (`siteConfig`), which has the site's whole config.** Blocking on less would let a broken build through, and blocking on more would stop saves whenever the studio knows less of the config than Astro does.
 
+**Make a new block with `newNode` (`body/commands.ts`), never with an empty paragraph put inside by hand.** A tag may take no text, and ProseMirror throws on content its schema doesn't allow (DECISIONS.md, "A new frame starts with what its tag allows").
+
+**Something new that's drawn beside the panes goes inside a `Boundary` (`app/Boundary.tsx`), and an effect that runs a caller's function catches its errors and reports them.** React takes down everything up to the nearest boundary, and one Insert item blanked the whole studio (DECISIONS.md, "One failure never blanks the studio").
+
 **An inline node view sets no `contentEditable` inside itself; ProseMirror already makes the view's own element non-editable.** ProseMirror's caret handling steps over a non-editable element inside a node view as if it were a widget, and on a Mac ⌘← and ⌘→ beside a chip at either end of a line then did nothing (DECISIONS.md, "A chip is non-editable once, on its own element").
 
 **On a Mac, ⇧⌘← and ⇧⌘→ beside a chip are left to the browser through `handleDOMEvents`, and no line key is bound to a textblock command.** ProseMirror's own Shift step selected only the chip, and a textblock command goes to the paragraph's ends, which breaks wrapped lines (DECISIONS.md, "⇧⌘← and ⇧⌘→ beside a chip are the browser's").
