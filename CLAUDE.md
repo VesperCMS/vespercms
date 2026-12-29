@@ -290,6 +290,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Keep a cloud sign-in in progress in `localStorage` under its state, never `sessionStorage`.** An email sign-in link finishes it in the tab the mail client opens (DECISIONS.md, "A sign-in in progress can finish in any tab").
 
+**Two people's edits to one entry are put together by `reconcile` (core's `mergeValues`), and unsaved changes are kept and put back only with what they began from (`StartedFrom`); never put a kept copy straight over a newer entry.** "Reload this entry" did that, and the other person's draft was lost with no word (DECISIONS.md, "Two people's edits to one entry are merged by field").
+
 **A cloud draft passes the same checks as a save; the publish gate applies to Publish, never to a draft.** A draft is then always a file the site could build (DECISIONS.md, "A draft passes the same checks as a save").
 
 ### Forms

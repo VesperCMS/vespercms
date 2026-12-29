@@ -1250,6 +1250,18 @@ Rejected: waiting before `close()` until no file is empty (Starlight's workaroun
 
 Phase 4's design is in PLAN.md. Jeremy took every recommendation on 2026-10-20 (calls 1 to 9, and the smaller defaults). The facts behind the calls were checked that day, with the sources below.
 
+### 2026-12-29: Two people's edits to one entry are merged by field
+
+**When a save finds that someone else saved the entry since it was opened, the studio reads it again, puts both people's edits together field by field and saves the result, saying who changed what. Only a field both changed, differently, waits for the editor to choose. Changes kept on this device carry the entry they began from, so putting them back goes through the same merge.** Jeremy agreed to it on 2026-12-29.
+- Why: the second of two editors was told to reload, and the reload put their kept copy back over the first one's draft and saved it a second later. The first editor's work was gone, in fields the second never touched, and neither was told. Reproduced with two browsers.
+- `mergeValues` in core compares three versions: what the edits began from, mine and theirs. A plain group merges field by field. Everything else is one value: an image's alt text describes its file, a list's rows have no identity to match, a group with a widget of its own (a map's latitude and longitude) means one thing, and so does a group whose fields show only for a sibling's value (a repeat and its days). The body is one value too.
+- A clash stops autosave until it's settled, and survives a reload, because the kept copy keeps its old starting point until then. The notice sits where the conflict notice always has, at the top of the form, and doesn't take focus from someone typing.
+- A field that takes someone else's value is drawn again, since Markdown, number and YAML controls keep their own text. The cursor goes back where it was.
+- It runs in every mode: in local mode the other person is an editor or a git pull, and in GitHub mode someone who published.
+- The entry that's gone, or that changed between fields and YAML, keeps the old notice.
+- A change published while a draft waits still compares the whole file at Publish (`ConflictCompare`), as before.
+- Rejected: locking an entry to one person (a tab left open holds everyone up); merging the body's text by paragraph (a merge that reads wrong is worse than a question); typing together in one paragraph, which waits until a client asks (Jeremy, 2026-12-29).
+
 ### 2026-12-29: A collection's files are read together, and fetched ahead
 
 wcpl.net's 346 events took over a minute to list in the hosted studio. `ContentService` read a collection's files one after another, and `CloudStorage` batches only the reads that are waiting together, so each file was a request of its own (about 165 ms in the Worker, plus the trip). GitHub mode never showed it, because its storage fetches ahead what it lists.
@@ -1899,7 +1911,7 @@ The 4px is less than the text's own padding, so a toolbar in its place above the
 
 ### 2026-10-29: Status words have colour (an exception to spec §10.4)
 
-**Jeremy asked, dogfooding, for colour on the status: live in a green bubble, scheduled in a violet that suits Pine, drafts grey, and the save in the top bar animated. An entry's state is now its first status word on a pill of its colour (`StatusPill`): Live green, Scheduled violet, Draft and Unpublished neutral. The words are the ones the studio already said, and only the first is coloured, so "Scheduled · Sat, Oct 31, 8:00 AM" reads, and is heard, exactly as before. While a save or publish runs, the status dot takes the accent and pulses.** Spec §10.4 says "No colored status badges. Status is text", and §10.1 counts "five status hues on colored badges" among what made Taproot's admin busy; this entry is the dated note that rule asks for.
+**Jeremy asked, dogfooding, for colour on the status: live in a green bubble, scheduled in a violet that suits Pine, drafts grey, and the save in the top bar animated. An entry's state is now its first status word on a pill of its colour (`StatusPill`): Live green, Scheduled violet, Draft and Unpublished neutral. The words are the ones the studio already said, and only the first is coloured, so "Scheduled · Sat, Oct 31, 8:00 AM" reads, and is heard, exactly as before. While a save or publish runs, the status dot takes the accent and pulses.** (Since 2026-12-29 there is no dot, and the words pulse instead: "The status words pulse, and there is no dot".) Spec §10.4 says "No colored status badges. Status is text", and §10.1 counts "five status hues on colored badges" among what made Taproot's admin busy; this entry is the dated note that rule asks for.
 
 How it's held to the rest of the budget:
 - Two hues and their fills join the tokens, `live`/`live-subtle` and `scheduled`/`scheduled-subtle`, used only by `StatusPill` (`budget.test.ts` allows them in `data.tsx` alone, beside the pulse). Their words pass 6.2:1 to 8.6:1 on their fills in both themes, in `npm run a11y:contrast`. They're extra to the five colour roles a screen may show, inside pills only.
@@ -1910,6 +1922,14 @@ How it's held to the rest of the budget:
 - Where it shows: the editor's status line, the entry list's Status column, a list pane's rows and the page tree. The Scheduled view lists changes ("Goes live", "Comes down"), not states, and stays text.
 
 Rejected: colouring the whole status line (the save's words would change colour as they change, and the muted text is what passes on glass); a coloured dot alone (too small to tell a hue apart, and colour would be the only signal); Live on every row of every collection; a pill for "Read only" and "Edit as YAML", which say what can be done, not where the entry stands.
+
+### 2026-12-29: The status words pulse, and there is no dot
+
+**While a save or publish runs, the words in the editor's status line pulse; the dot before them is gone.** Jeremy asked whether the dot still had a point, then for the words alone to pulse. At rest it was the same grey for every state, and since "Status words have colour" the pill says the state.
+
+The pulse goes between the muted text's colour and the content's, never through opacity, so the words pass AA contrast at every moment of it. The pill has its own colour and holds still. Under reduced motion the words hold still too, and still say "Saving…".
+
+Rejected: the dot only while busy, before the words (the pill would jump sideways at every save) or after them (one more thing to look at, for what the words can show themselves).
 
 ### 2026-10-29: Discard changes is in the entry's "…" menu
 

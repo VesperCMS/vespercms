@@ -211,9 +211,7 @@ test('scheduling when an event comes down publishes one commit of just its times
   );
 });
 
-test('reports a change published elsewhere as a conflict, and offers to reload', async ({
-  page,
-}) => {
+test('asks which to keep when the same field was changed elsewhere', async ({ page }) => {
   await signIn(page, '#/c/docs/e/getting-started');
   const title = page.getByRole('textbox', { name: 'Title' });
   await expect(title).toHaveValue('Getting started');
@@ -225,9 +223,16 @@ test('reports a change published elsewhere as a conflict, and offers to reload',
   });
   await title.fill('Getting started here');
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  const alert = page.getByRole('alert').filter({ hasText: 'changed' });
-  await expect(alert).toBeVisible();
-  await alert.getByRole('button', { name: 'Reload this entry' }).click();
+  const choice = page.getByRole('region', { name: 'Someone changed this too' });
+  await expect(choice.getByRole('group', { name: 'Theirs: Title' })).toHaveText(
+    'Getting started now',
+  );
+  await expect(choice.getByRole('group', { name: 'Yours: Title' })).toHaveText(
+    'Getting started here',
+  );
+  await axe(page);
+  await choice.getByRole('button', { name: 'Use theirs: Title' }).click();
+  await expect(choice).toHaveCount(0);
   await expect(title).toHaveValue('Getting started now');
 });
 

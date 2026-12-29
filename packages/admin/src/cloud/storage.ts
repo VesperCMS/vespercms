@@ -257,6 +257,8 @@ export class CloudStorage implements StorageAdapter {
       message: changeSet.message,
     });
     if (!answer.ok) {
+      // Refused for what the snapshot doesn't show yet: whoever reads next has to see it.
+      this.invalidate();
       if (answer.reason === 'conflict')
         return { ok: false, reason: 'conflict', conflicts: answer.conflicts };
       return { ok: false, reason: 'rejected', message: answer.message };

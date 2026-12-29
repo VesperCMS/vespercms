@@ -228,6 +228,9 @@ export {
   type UploadResponse,
 } from './studio/protocol.ts';
 
+// Two people's edits to one entry, put together by field.
+export { mergeValues, type MergedValues, type ValueClash } from './studio/merge.ts';
+
 // The studio's content operations over any storage adapter.
 export {
   ContentService,
