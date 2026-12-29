@@ -1,7 +1,7 @@
 import { scheduleTime, type CollectionManifest, type DataObject } from '@vespercms/core';
 import { Button } from '@vespercms/ui';
 import { useId } from 'react';
-import { useEditor } from '../editor/context.tsx';
+import { idScope, useEditor } from '../editor/context.tsx';
 import { fieldId, pathKey } from '../editor/values.ts';
 import { useNow } from './now.ts';
 import { scheduleKeys, timesOf } from './times.ts';
@@ -50,7 +50,7 @@ export function ScheduleSummary({
       {problems.length > 0 && <p className="m-0 text-small text-danger">{problems.join(' ')}</p>}
       {!editor.disabled && schedule && (
         // Its id is the time field's, so the error summary's links land here.
-        <Button id={fieldId([schedule.publishAt])} onPress={onChange}>
+        <Button id={fieldId([schedule.publishAt], idScope(editor))} onPress={onChange}>
           Change schedule…
         </Button>
       )}

@@ -23,6 +23,8 @@ export type EditorState = {
   entryId: string | null;
   /** Prefix for field ids in a form that isn't the entry's own (a block's settings). */
   idPrefix?: string;
+  /** Starts the ids of a form open beside another (linked/place.ts), so the two never share one. */
+  formId?: string;
 };
 
 export const EditorContext = createContext<EditorState | null>(null);
@@ -34,6 +36,11 @@ export function useEntryValues(): DataObject {
   const values = useContext(ValuesContext);
   if (!values) throw new Error('useEntryValues() must be used inside an entry editor.');
   return values;
+}
+
+/** What this form's field ids start with. */
+export function idScope(editor: EditorState): string | undefined {
+  return editor.idPrefix ?? editor.formId;
 }
 
 export function useEditor(): EditorState {
