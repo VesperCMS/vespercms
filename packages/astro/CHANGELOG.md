@@ -1,5 +1,19 @@
 # vespercms
 
+## 0.1.0-next.6
+
+### Minor Changes
+
+- 866f793: The hosted studio can preview a site from a private running copy of it: `astro dev` with `VESPER_PREVIEW_STUDIO` set to the studio's address shows its pages there, with no studio and no way to write files of its own.
+
+### Patch Changes
+
+- Updated dependencies [866f793]
+- Updated dependencies [b42c0e1]
+- Updated dependencies [a32c43a]
+  - @vespercms/core@0.1.0-next.6
+  - @vespercms/admin@0.1.0-next.6
+
 ## 0.1.0-next.5
 
 ### Patch Changes
