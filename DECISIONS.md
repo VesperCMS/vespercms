@@ -623,7 +623,7 @@ Built 2026-10-26, at `#/c/<collection>/e/<id>/copy`, with these differences from
 - **In a tree,** the copy goes right after its original only when the folder's `_order.yaml` lists the original. An original the order leaves out sorts by title, and the copy, also left out, sorts beside it; listing only the copy would put it before its original.
 - **Only entries edited as fields can be duplicated.** One edited as raw frontmatter has no menu item, and its `/copy` address says it can't be.
 - **The copy's heading,** which takes focus, reads "New entry, a copy of Harbor at dawn", or "New page, …" in a tree: collections have no singular name to say "New blog post". Its unsaved changes are kept apart from the original's and from a new entry's.
-- **"Copy page address"** writes the address on Astro's `site` when the site sets one, else on the studio's origin. A function-form `url` gets View on site and Copy page address from the site's page list.
+- **"Copy page address"** writes the address on Astro's `site` when the site sets one, else on the studio's origin. In a hosted studio (amended 2026-12-29) it and View on site use the site's registered address instead: the studio is on another origin, and `site` can name a domain the site hasn't moved to yet, as wcpl.net's demo does. A function-form `url` gets View on site and Copy page address from the site's page list.
 
 ### 2026-10-21: ⌘K opens the palette, except inside text
 
