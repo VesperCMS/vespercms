@@ -308,7 +308,11 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Whatever shows a submission shows `droppedAnswers` too, marked "No longer asked".** Site admins remove questions in the builder, and the answers already given must not vanish with them (DECISIONS.md, "The Forms screen").
 
-**Only a site's admins change a form's file: `fileAccess` says so in core, and `buildsForms` decides whether the Forms screen is there.** What a site asks the public is its admins' decision (DECISIONS.md, "Site admins build forms").
+**Read and change submissions in the studio only through `SubmissionsStore` (`cloud/submissions.ts`), and tell one with core's `forms/inbox.ts`; read a list only while it shows.** Each reading is on the site's record, and the dashboard, the API and the studio must say the same of a submission (DECISIONS.md, "Submissions in the studio").
+
+**Someone who only handles forms has `Member.role` `'forms'`: check `formsOnly` before the studio asks the cloud for anything but forms.** The API refuses them the rest, pages and drafts included.
+
+**Only a site's admins change a form's file: `fileAccess` says so in core, and `buildsForms` decides who builds and `seesForms` whether the Forms screen is there.** What a site asks the public is its admins' decision (DECISIONS.md, "Site admins build forms").
 
 **A confirmation repeats back only what `mergeConfirmation` fills: fields `safeToEcho` says are safe.** D20; a template can't be made to send a stranger the sender's words.
 
@@ -347,7 +351,7 @@ Treat these like lint rules. Breaking one needs a dated note in `DECISIONS.md`.
 - No colored status badges. Status is text. The one exception is the state's first word on its pill, `StatusPill`: Live green, Scheduled violet, Draft and Unpublished neutral, with the rest of the status plain text (DECISIONS.md, "Status words have colour").
 - No icon-only buttons except close, overflow ("…"), drag handles, the outline's expand toggle and the body editor's formatting tools (DECISIONS.md, 2026-10-18), all with accessible names; the formatting tools also show a tooltip. The plus beside a relation field is one too, with a tooltip (DECISIONS.md, "A linked item opens beside its entry"). Phase 4.5 adds the menu half of the split Publish ▾ button (DECISIONS.md, "Where scheduling lives in the studio"). The panes' collapse button is one too, with a tooltip (DECISIONS.md, "The studio is panes, full width"). So is the user menu's button, the person's picture and a chevron, named by their name (DECISIONS.md, "The user menu's button is the person's picture"), and the "x" that removes one of a question's choices (DECISIONS.md, "The Forms screen"). Everywhere else an icon sits beside its words, and icons come only from the kit's `Icon` (Lucide).
 - At most five color tokens beyond neutrals on any screen: accent, accent-subtle, danger, focus, plus optional warning. Status pills add the live and scheduled hues and their fills, and nothing else uses them.
-- No tabs inside the editor but Content, Details and the collection's own (DECISIONS.md, "The entry editor has tabs").
+- No tabs inside the editor but Content, Details and the collection's own (DECISIONS.md, "The entry editor has tabs"). A form's are Submissions, Questions and Details.
 - Body text 15–16px, line-height ≥ 1.5, two font weights.
 - Spacing only from the token scale. Hairline borders only.
 - Type sizes and radii only from the tokens: `text-title`, `text-heading-1`–`3`, `text-body`, `text-label`, `text-small`, `text-caption`; `rounded-sm`, `-md`, `-lg`, `-full` (DECISIONS.md, "One type scale replaces Tailwind's sizes").

@@ -214,6 +214,18 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 - **Each choice has an icon-only "x" to remove it (an exception to spec §10.4),** named "Remove choice 2". The words beside every choice would be louder than the choices.
 - **In `astro dev`, saving a form doesn't wait for the site's config to load again.** The Forms screen's API uses the last model (`SiteModelCache.beforeForms`), since it reads the files itself; loading takes seconds. The studio's page loads again on the way out of Forms, so Insert offers the new form.
 
+### 2026-12-29: Submissions in the studio
+
+**What people send is read and handled in the studio, in the panes its entries use: a form's Submissions tab lists them, and one opens beside the list. Jeremy approved the design as a clickable page first (2026-12-29). The dashboard's inbox stays.**
+- **Someone who only handles forms can sign in to the studio, and it's their forms and nothing else.** A librarian who answers one form had to use the dashboard, which is the admins' place. Their sign-in names no role on the site (`Member.role` is `'forms'`), and the API refuses them everything but `/forms`: no pages, drafts, preview or live connection. Losing their last form ends the sign-in, as losing a role does.
+- **Submissions is the first of a form's tabs in the cloud,** then Questions and Details. People come to a form daily to read it and rarely to change it. A form that's still a draft opens on its questions, and says submissions come once it's published. Someone who doesn't build forms gets the list with no tabs.
+- **A submission takes the preview's place beside the form.** On another tab it's out of sight and the preview is back, and the builder stays mounted throughout, so unsaved questions survive reading one (`PaneSpec.kept`, `forms/store.ts`'s tabs). The leave guard asks only when the form itself would go.
+- **New is what the list shows first,** with Handled, Spam and All one menu away, and a search over every answer. An inbox is for what's left to do.
+- **Choosing rows puts what can be done with them where Show was,** so the rows don't move under the pointer. Deleting always asks, since nothing can bring a submission back.
+- **Reading a list is on the site's record, so the studio reads it only while it shows, and again only when something changed.** The counts, asked for once a minute, hold no answers and aren't recorded.
+- **How a submission is told is core's (`forms/inbox.ts`):** its rows, the words for a rule, what a search looks in and the export. The dashboard, the API and the fake use the same, so none of them can leave out a "No longer asked" answer.
+- **Who sees what, notifications and the test panel stay in the dashboard,** one link away for admins, as before.
+
 ### 2026-11-15: <Form>'s script redraws nothing as a field is left
 
 **Errors are added, and the summary changes, only when the form is sent; a field's error goes as soon as its answer is fixed, while it's typed or chosen.** The first version checked each field on blur. Fixing the last answer and clicking Send moved focus off the field on mousedown, the redraw shifted the page, and the mouseup landed beside the button: the click never happened and nothing was sent (the e2e tests found it, 2026-11-15). A screen reader user meets the same problems from the summary either way.

@@ -149,6 +149,14 @@ The cloud takes a post only from one of the site's registered addresses (its pro
 
 In `astro dev`, a form posts to the dev server instead. It checks the submission as the cloud would, keeps it in `.vesper/forms/<name>.jsonl` on your machine and sends nothing, so you can try a form, with JavaScript or without, before the site is connected.
 
+## Read what people send
+
+In the hosted studio, each form's **Submissions** tab lists what people sent, newest first. It shows the ones still to handle; **Show** switches to **Handled**, **Spam** or **All**, and the search looks in every answer. Choose one to read it beside the list: its answers, where it went and whether each email was sent. **Mark handled** takes it off the list, and says who handled it. Tick several to mark them, move them to **Spam** or delete them together. The "…" menu exports what's shown as a spreadsheet (CSV).
+
+Site admins see every form. Someone who only handles forms can sign in to the studio too: they see the forms they were given, and nothing else of the site. A site admin gives them access in the dashboard.
+
+The dashboard has the same submissions, and everything below.
+
 ## In the dashboard
 
 Each site's **Forms** page lists its forms, how many submissions are new, and whether any is paused.
@@ -181,4 +189,4 @@ A submission past its time is deleted for good. There's no bin.
 
 ### Who sees submissions
 
-Site admins see every form. Anyone else can be given a site's forms, every form or only some, apart from what they edit: a librarian can answer the Ask a Librarian inbox without being able to change pages. Someone with only forms access sees those forms in the dashboard and nothing else, and can't sign in to the studio. Every read of a submission, every export and every change is in the site's audit log.
+Site admins see every form. Anyone else can be given a site's forms, every form or only some, apart from what they edit: a librarian can answer the Ask a Librarian inbox without being able to change pages. Someone with only forms access sees those forms, in the studio and the dashboard, and nothing else. Every read of a submission, every export and every change is in the site's audit log.
