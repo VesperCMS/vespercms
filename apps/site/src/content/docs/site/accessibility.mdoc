@@ -90,7 +90,7 @@ What it doesn't check:
 
 - **Colour contrast**, and anything else that needs a rendered page. jsdom has no layout.
 - **What your scripts add.** The page's own scripts never run.
-- **Astro's redirect pages and the studio**, which are skipped.
+- **Astro's redirect pages**, which are skipped.
 
 It adds about a tenth of a second a page, plus a few seconds to start.
 
@@ -131,7 +131,7 @@ Each page with issues lists them in plain words. An issue's `level` is `error` f
 
 ### From a page to its entry
 
-Vesper traces each built page to the entry that produced it through the collection's `url` in `vesper.config.ts`, the same addresses the studio uses. The report then gives the entry's file and its link in the studio, so you can fix it there. Pages no entry produced, such as listings, the 404 page and pages of collections without a `url`, have `"entry": null`. See [Pages and URLs](/docs/content/pages-and-urls/).
+Vesper traces each built page to the entry that produced it through the collection's `url` in `vesper.config.ts`, the same addresses the studio uses. The report then gives the entry's file and its link in `astro dev`'s studio, so you can fix it there. Pages no entry produced, such as listings, the 404 page and pages of collections without a `url`, have `"entry": null`. See [Pages and URLs](/docs/content/pages-and-urls/).
 
 ### Fail the build
 

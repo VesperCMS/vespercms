@@ -34,6 +34,15 @@ A few more rules:
 
 Every save is checked against your schema. A problem shows under its field and in a summary at the top of the form.
 
+## Adding an item from a reference
+
+An editor who picks an event's venue may find it isn't there yet. A reference field can make it without leaving the event:
+
+- **The plus** beside the field opens a new, empty item. Typing a name that isn't in the list offers it too, as in "Add “Jane Smith”", and starts the item with that title.
+- **Open**, on an item already picked, opens that one.
+
+Either way the item's whole form opens in a pane beside the entry, headed by what it is, such as "New Venue entry". On a narrow screen it takes the screen, with a way back to the entry. The item is an entry of its own, with its own Save, and the field takes it once it's first saved.
+
 ## Raw YAML fields
 
 When Vesper has no control for a type, it shows the value as a small YAML text box marked "Edited as YAML", instead of hiding it or guessing. That happens for:
@@ -141,7 +150,7 @@ summary: z.string().meta({
 
 `.meta()` works before or after `.optional()` and `.default()`. Values must be plain data: a function in `widgetOptions` is dropped, with a warning.
 
-The built-in widgets you can name are `text`, `textarea`, `markdown`, `email`, `url`, `slug`, `color`, `file`, `number`, `switch`, `date`, `datetime`, `time`, `select`, `radio`, `icon`, `tags`, `multiselect`, `group`, `union`, `repeater`, `reference`, `references`, `image`, `geo` and `raw`. A name that doesn't exist, or a widget that can't edit the field's type (`color` on a number), falls back to the control the type implies. Vesper warns in the terminal, naming the field and the widget.
+The built-in widgets you can name are `text`, `textarea`, `markdown`, `email`, `url`, `slug`, `color`, `file`, `number`, `switch`, `date`, `datetime`, `time`, `select`, `radio`, `icon`, `tags`, `multiselect`, `group`, `union`, `repeater`, `reference`, `references`, `form`, `image`, `geo` and `raw`. A name that doesn't exist, or a widget that can't edit the field's type (`color` on a number), falls back to the control the type implies. Vesper warns in the terminal, naming the field and the widget.
 
 ## Fields that come and go
 

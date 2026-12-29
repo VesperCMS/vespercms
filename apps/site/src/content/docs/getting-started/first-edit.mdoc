@@ -11,7 +11,7 @@ npm run dev
 
 ## Home
 
-The first screen, headed Content, lists your collections, with how many entries each has. Collections with `singleton: true`, such as site settings, are listed under Settings. On a wide screen that list is a pane on the left, with Media, Redirects and View site under Site, and it stays there as you open things beside it (see "Panes" below). Until you choose something, the rest of the window is empty. On a narrow one, the first screen also says when each collection was last edited, and the top bar takes two lines: the site's name with your picture, then the Content menu, which reaches the same collections, and the Site menu, with Media, Redirects and View site. Your picture, at the end of the top bar, opens a menu with Appearance: System follows your computer's light or dark setting, and Light or Dark keeps the studio that way in this browser. In local mode the picture is the initials of git's `user.name`; signed in, it's your account's, and in GitHub mode your GitHub picture. The menu says who you are.
+The first screen, headed Content, lists your collections, with how many entries each has. Collections with `singleton: true`, such as site settings, are listed under Settings. On a wide screen that list is a pane on the left, with Media, Forms, Redirects and View site under Site, and it stays there as you open things beside it (see "Panes" below). Until you choose something, the rest of the window is empty. On a narrow one, the first screen also says when each collection was last edited, and the top bar takes two lines: the site's name with your picture, then the Content menu, which reaches the same collections, and the Site menu, with Media, Forms, Redirects and View site. Your picture, at the end of the top bar, opens a menu with Appearance: System follows your computer's light or dark setting, and Light or Dark keeps the studio that way in this browser. In local mode the picture is the initials of git's `user.name`; signed in, it's your account's, and in GitHub mode your GitHub picture. The menu says who you are.
 
 ## A collection's list
 
@@ -23,7 +23,7 @@ New entry starts one. Its file is named after its title the first time you save 
 
 The title field is the page's heading. Below it are tabs: **Content** holds the main fields, in your schema's order, then the body, and **Details** the secondary fields: slugs, dates, tags, `draft`, ordering and SEO. The arrow keys move between tabs. A field's `.meta({ placement: 'details' })` or `'main'` overrides the rule, and a collection can add tabs of its own, such as SEO (see [Fields](/docs/content/fields/)).
 
-The top bar also has the entry's status ("No changes", "Unsaved changes", "Saved just now", or "Read only" for an entry you can't edit), after its coloured word as in the list ("Live · Saved just now"), Save, and a "…" menu. The dot before the status pulses while a save runs. The status has a line of its own, under the entry's title, or on a narrow screen under the way back to the list, so the bar keeps its size as the status changes. The menu has:
+The top bar also has the entry's status ("No changes", "Unsaved changes", "Saved just now", or "Read only" for an entry you can't edit), after its coloured word as in the list ("Live · Saved just now"), Save, and a "…" menu. The words pulse while a save runs. The status has a line of its own, under the entry's title, or on a narrow screen under the way back to the list, so the bar keeps its size as the status changes. The menu has:
 
 - **View on site** and **Copy page address**, for a collection with a `url`. The address is the page's full address, on Astro's `site` when your config sets one, so one copied while working locally is the live page's.
 - **Copy editing link**, the studio's address for this entry, to send to a colleague. It opens the entry after a reload, and after signing in.
@@ -47,7 +47,7 @@ When you save:
 - Your schema checks the values. Problems show under their fields and in a summary at the top, and nothing is written.
 - Only the entry's own file changes, apart from the page-tree cases below.
 - The change is spliced into that file: only the bytes of the values you changed are rewritten. Comments, quoting, key order and line endings stay as they were, and in the body only the blocks you touched change.
-- If the file changed on disk since you opened it, nothing is written, and the studio offers Reload this entry.
+- If the file changed since you opened it, by a `git pull` or another editor, both sets of changes are kept, field by field, and the studio says what changed. Where you both changed the same field, it shows the two and asks which to keep before it saves.
 
 The one exception is frontmatter with YAML anchors, aliases or tags, which can't be edited in place. It's rewritten in a standard layout, and the studio says so.
 
@@ -102,5 +102,5 @@ In a build, `vesper:content` is Astro's own module, except that it leaves out th
 
 ## Next steps
 
-- [Publish](/docs/getting-started/publishing/) your edits, yourself or from the deployed site.
+- [Publish](/docs/getting-started/publishing/) your edits, yourself or from the site's hosted studio.
 - See how [fields](/docs/content/fields/) in your schema become controls.
