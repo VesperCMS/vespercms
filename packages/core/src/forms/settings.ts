@@ -201,10 +201,13 @@ export function wantsCopy(settings: Pick<FormSettings, 'copy'>, values: DataObje
 /**
  * What the person who sent it gets: the site owner's words, with only what's
  * safe to echo filled in, and their answers beneath when the form's settings
- * say so.
+ * say so. Anyone can type someone else's address, so a copy says why it came,
+ * and carries no link that the site's owner didn't write (DECISIONS.md, "A
+ * confirmation can carry a copy of the answers").
  */
 export function confirmationEmail(
   form: FormManifest,
+  site: string,
   settings: Pick<FormSettings, 'copy'>,
   template: FormTemplate,
   values: DataObject,
@@ -213,8 +216,18 @@ export function confirmationEmail(
   if (!wantsCopy(settings, values)) return merged;
   // Their yes to a copy says nothing they don't know.
   const asked = typeof settings.copy === 'object' ? settings.copy.field : null;
+  const answers = answersText(form, values, asked).replace(LINKS, '[link removed]');
   return {
     subject: merged.subject,
-    text: `${merged.text.trimEnd()}\n\nWhat you sent:\n\n${answersText(form, values, asked)}`,
+    text: [
+      merged.text.trimEnd(),
+      'What you sent:',
+      answers.trimEnd(),
+      `You’re getting this because someone gave this address in “${formTitle(form)}” on ${site}. If it wasn’t you, you can ignore it.`,
+    ].join('\n\n'),
   };
 }
+
+/** What a mail app would make a link of: an address with a scheme, or a bare `name.tld`, but not an email address. */
+const LINKS =
+  /\b[a-z][a-z0-9+.-]*:\/\/\S+|(?<![\w@.-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?![\p{L}\p{N}@.-]*@)(?:[/?#:]\S*)?/giu;

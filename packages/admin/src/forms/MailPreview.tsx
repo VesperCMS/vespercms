@@ -46,7 +46,7 @@ function Mail({
     return <Nothing>Nobody is emailed. Submissions wait under Submissions.</Nothing>;
   const email =
     mode === 'person'
-      ? confirmationEmail(form, settings, template, values)
+      ? confirmationEmail(form, siteName, settings, template, values)
       : notificationEmail(form, siteName, values);
   const rows = [
     ['From', sendsFrom ? `${siteName} <${sendsFrom}>` : siteName],

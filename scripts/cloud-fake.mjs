@@ -1220,7 +1220,7 @@ export function createCloudFake(options) {
         kind: 'confirmation',
         to,
         ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
-        ...confirmationEmail(form, settings, route.confirmation, read.values),
+        ...confirmationEmail(form, 'Example College', settings, route.confirmation, read.values),
       });
     }
     return done();
