@@ -1,3 +1,5 @@
+import type { FormManifest } from '../manifest/types.ts';
+import type { FormSubmission, SubmissionStatus } from '../forms/types.ts';
 import type {
   ChangeSet,
   CommitTrailers,
@@ -81,8 +83,14 @@ export type TokenResponse = {
   refresh_token: string;
   user: CloudUser;
   site: { id: string; name: string };
+  /** Someone who only handles forms has the role `forms`, which can change nothing on the site. */
   member: Member;
+  /** Whose submissions they may read and handle. Absent: none. A site admin's is `all`. */
+  forms?: FormsAccess;
 };
+
+/** Every form of the site, or these, by name. */
+export type FormsAccess = 'all' | readonly string[];
 
 /** `POST /sign-out`: ends the refresh token. */
 export type SignOutRequest = { refresh_token: string; site: string };
@@ -241,6 +249,91 @@ export type HoldRequest = { drafts: string[]; at: string };
 export type HoldResponse =
   | { ok: true; version: string; event: CloudScheduledEvent }
   | { ok: false; reason: 'forbidden' | 'rejected'; message: string };
+
+/**
+ * A site's submissions (spec §6.13), for whoever has access to its forms:
+ * site admins, and people given some forms, who may have no other role. Each
+ * request reads that access again, and a form outside it answers 403. A
+ * submission's IP address, what a spam check was sent and an email's own
+ * words are never in an answer. The cloud keeps a record of who read,
+ * changed and exported what.
+ */
+
+/** `GET /sites/{site}/forms`: the forms this person may read, in the site's order. */
+export type CloudForm = {
+  name: string;
+  title: string;
+  total: number;
+  /** How many wait to be handled. */
+  new: number;
+  /** It takes nothing now: a site admin paused it, or the cloud stopped it. */
+  paused: boolean;
+};
+export type CloudFormsResponse = { forms: CloudForm[] };
+
+export type CloudSubmission = Pick<
+  FormSubmission,
+  'id' | 'form' | 'values' | 'status' | 'spam' | 'createdAt'
+> & {
+  /** Who marked it handled, and when, while it is. The name is all that's left of someone removed. */
+  handledBy: { id: string; name: string } | null;
+  handledAt: string | null;
+  /** When it's deleted by itself, or null when it's kept until someone deletes it. */
+  expiresAt: string | null;
+};
+
+/** What a list or an export holds: one status or all, and only what matches every word searched for. */
+export type SubmissionsQuery = { status?: SubmissionStatus; search?: string };
+
+/** `GET /sites/{site}/forms/{form}?status=…&search=…&offset=…&limit=…`, newest first. */
+export type SubmissionsResponse = {
+  /** The form as the deployed site asks it. */
+  form: FormManifest;
+  paused: boolean;
+  items: CloudSubmission[];
+  /** How many match, whatever the page. */
+  total: number;
+  /** How many the form has of each status, whatever the search. */
+  counts: Record<SubmissionStatus, number>;
+};
+
+/** An email a submission asked for: a notification to the site's people, or the sender's confirmation. */
+export type SubmissionDelivery = {
+  kind: 'notification' | 'confirmation';
+  to: string;
+  /** `queued`: on its way, or to be tried again. */
+  status: 'queued' | 'sent' | 'failed';
+  /** Why it hasn't been sent, when a try failed. */
+  error?: string;
+};
+
+/** `GET /sites/{site}/forms/{form}/{submission}`. */
+export type SubmissionResponse = {
+  form: FormManifest;
+  submission: CloudSubmission;
+  deliveries: SubmissionDelivery[];
+  /** The rules that caught it, as sentences. Empty when none did. */
+  rules: string[];
+};
+
+/** `POST /sites/{site}/forms/{form}/mark`: at most `MAX_SUBMISSIONS` at a time. */
+export type MarkSubmissionsRequest = { ids: string[]; status: SubmissionStatus };
+/** `POST /sites/{site}/forms/{form}/delete`: gone for good, their emails' records too. */
+export type DeleteSubmissionsRequest = { ids: string[] };
+/** The submissions that changed or went. Any that were already gone are left out. */
+export type SubmissionsChanged = { ids: string[] };
+
+/** `GET /sites/{site}/forms/{form}/export?status=…&search=…`: everything that matches. */
+export type SubmissionsExport = { csv: string; count: number };
+
+/** A page of submissions, and the most a request may change at once. */
+export const SUBMISSIONS_PAGE = 50;
+export const MAX_SUBMISSIONS = 200;
+
+/** Whether this access reaches a form. */
+export function readsForm(access: FormsAccess | undefined, form: string): boolean {
+  return access === 'all' || (access?.includes(form) ?? false);
+}
 
 /** `GET /sites/{site}/status?commit=…`: what the host reported for a published commit (spec §6.16). */
 export type DeployStatus = {

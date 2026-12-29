@@ -21,9 +21,9 @@ import {
   type RefObject,
   type UIEvent,
 } from 'react';
-import { shownTo } from '../cloud/access.ts';
+import { formsOnly, shownTo } from '../cloud/access.ts';
 import { ChangesButton } from '../cloud/changes.tsx';
-import { buildsForms } from '../forms/access.ts';
+import { seesForms } from '../forms/access.ts';
 import { useStudio, VESPER_NAME } from './context.tsx';
 import { NavigationContext } from './navigation.ts';
 import { collectionIcon } from './collection-icon.ts';
@@ -312,7 +312,7 @@ export function StudioHeader({
   /** False drops the site's name, the link home, on a narrow screen (the editor's bar). */
   homeLink?: boolean;
 }) {
-  const { siteName } = useStudio();
+  const { siteName, cloud } = useStudio();
   const pane = usePane();
   return (
     // Sticky and frosted, so the page stays present as it scrolls beneath.
@@ -363,7 +363,7 @@ export function StudioHeader({
         </div>
         {bar ?? (
           <div className="ml-auto flex items-center gap-2">
-            <ChangesButton />
+            {!formsOnly(cloud) && <ChangesButton />}
             <UserMenu />
           </div>
         )}
@@ -393,6 +393,14 @@ function DefaultBar() {
         icon: 'node' in icon ? icon.node : icon.name,
       };
     });
+  // Someone who only handles forms has one place here: the forms.
+  if (formsOnly(cloud)) {
+    return (
+      <div className="ml-auto flex min-w-0">
+        <UserMenu />
+      </div>
+    );
+  }
   // Two lines, the person's menu beside the site's name and the site's menus below, flush
   // with it: one line wrapped as it pleased, the menus pushed right under the name.
   return (
@@ -415,9 +423,7 @@ function DefaultBar() {
           triggerText="Site"
           items={[
             { id: 'media', label: 'Media', icon: 'media' as const },
-            ...(buildsForms(studio)
-              ? [{ id: 'forms', label: 'Forms', icon: 'forms' as const }]
-              : []),
+            ...(seesForms(studio) ? [{ id: 'forms', label: 'Forms', icon: 'forms' as const }] : []),
             // Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them.
             ...(!cloud || cloud.wholeSite
               ? [{ id: 'redirects', label: 'Redirects', icon: 'redirects' as const }]

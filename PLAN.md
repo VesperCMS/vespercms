@@ -68,11 +68,12 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
   - [ ] Retire `templates/oauth-relay` and `githubSettings` once no site uses them.
 - [x] Release `0.1.0-next.4`, the first with the hosted studio (2026-12-27).
 - [ ] Release `0.1.0-next.5`, with pictures shown in body text (#23), and put every site on it with a Netlify preview (Jeremy, 2026-12-27): wcpl.net, washcofair.com, thosegeeks.com, xcdllc.com and willowtreepartners.com.
-- [ ] Release `0.1.0-next.6`, with several photos added at once (#25), long lists that open faster (#26) and the hosted preview's trial (#27), and put the wcpl.net demo on it (Jeremy, 2026-12-29).
+- [x] Release `0.1.0-next.6`, with several photos added at once (#25), long lists that open faster (#26) and the hosted preview's trial (#27), and put the wcpl.net demo on it (Jeremy, 2026-12-29).
+- [ ] Release `0.1.0-next.7`, with the form builder, submissions in the studio, two people editing one entry, and menus that never cover their button, and put the sites already on Vesper on it (Jeremy, 2026-12-29).
 - [ ] Client sites on it, ahead of step 3 (Jeremy, 2026-12-27): xcdllc.com, then willowtreepartners.com, both Astro 7 with Keystatic. Copies of both built with no schema change and the same HTML.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
 - [ ] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`.
-- [ ] Forms for editors (Jeremy, 2026-12-29), in this order: an editor inserts a form from the studio (built, 2026-12-29); a visual form builder on a Forms screen for site admins, whose forms are files in the site's repository (built, 2026-12-29; DECISIONS.md, "The Forms screen"); then the inbox in the studio, for people who only handle forms too. A site gets the first two with the next release, and the hosted studio when the cloud is deployed.
+- [ ] Forms for editors (Jeremy, 2026-12-29), in this order: an editor inserts a form from the studio (built, 2026-12-29); a visual form builder on a Forms screen for site admins, whose forms are files in the site's repository (built, 2026-12-29; DECISIONS.md, "The Forms screen"); then submissions in the studio, for people who only handle forms too (built, 2026-12-29; DECISIONS.md, "Submissions in the studio"). A site gets the first two with the next release, and the hosted studio when the cloud is deployed.
 - [ ] Proposed by Jeremy, to see first (2026-12-10): site settings (people, forms, keys, the domain) move into the studio for its admins, and app.vespercms.com shrinks to sign-in, the list of sites and billing.
 
 **Click-to-edit (Jeremy, 2026-12-22)**
@@ -262,7 +263,7 @@ From Akismet's, Resend's and Cloudflare's pages, checked 2026-11-15:
 | **`scripts/cloud-fake.mjs`:** the form endpoints, plus `/__test/forms` to set a form's routing, pause it, give the site its keys, and read what it stored and sent. Its Akismet stand-in calls `akismet-guaranteed-spam` spam, as Akismet does. | **`apps/cloud-app`:** the forms pages (list, inbox, CSV, one submission, settings, test panel), the site's Email and spam keys, and forms access in People. |
 | **The playground's** contact form, through `defineForm` and `<Form name="contact" />`. | **`scripts/`:** `forms off|on`. **Tests:** the contract against the real API, `forms.test.ts`, and e2e. |
 
-The studio shows nothing of forms (§6.9's rule stands): a form's definition is code, and its delivery settings live in the dashboard.
+The studio showed nothing of forms at first: a form's definition was code. Since 2026-12-29 it builds them and shows what people send (DECISIONS.md, "The Forms screen" and "Submissions in the studio"); its delivery settings live in the dashboard.
 
 ### How it works
 
@@ -354,7 +355,7 @@ The app reads and changes submissions only through the `Dashboard` RPC (cloud DE
 
 - **On the public site:** `<Form>` is the site's own page; Vesper adds only its form, at the size of the site's text. The success message and the error summary are the only states with words of Vesper's. A paused form says "This form isn't taking submissions right now." in place of its fields.
 - **In the dashboard:** Forms is a link on the site's page, beside People, never a new level of navigation; the breadcrumb is Sites › Site › Forms › Form. Each screen has one primary button at most (Save on settings, none on the inbox, whose bulk actions are secondary). Status is text: New, Handled, Spam. Without a Resend key, the forms page says "Form emails are off until this site has a Resend key." and links to Email and spam.
-- **In the studio:** nothing.
+- **In the studio:** nothing at first. Since 2026-12-29, Forms is a line under Site, with a form's submissions, questions and details as its tabs (DECISIONS.md, "The Forms screen" and "Submissions in the studio").
 
 ### Tests, mapped to "Done when"
 

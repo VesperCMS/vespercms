@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App } from '../app/App.tsx';
 import { startSignIn as startGitHubSignIn, type GitHubStudioSettings } from '../github/session.ts';
 import type { Account, StudioOptions } from '../types.ts';
+import { formsOnly } from './access.ts';
 import { connect, contentFiles } from './connection.ts';
 import type { OpenLiveSocket } from './live.ts';
 import {
@@ -108,6 +109,7 @@ export function CloudGate({
             user: ready.user,
             member: ready.member,
             siteName: ready.siteName,
+            ...(ready.forms ? { forms: ready.forms } : {}),
             manifest: options.manifest,
             loadMdxProps: options.loadMdxProps ?? noProps,
             ...(options.loadUrlFunctions ? { loadUrlFunctions: options.loadUrlFunctions } : {}),
@@ -123,24 +125,28 @@ export function CloudGate({
   // The site's content is fetched ahead, so the first click on a long list finds it here.
   // If that fails, each list reads its own files when it's opened.
   const manifest = options.manifest;
+  // Someone who only handles forms has no pages, drafts or company to ask about.
+  const edits = !formsOnly(connected?.connection);
   useEffect(() => {
+    if (!edits) return;
     void connected?.connection.storage.warm(contentFiles(manifest)).catch(() => undefined);
-  }, [connected, manifest]);
+  }, [connected, edits, manifest]);
 
   useEffect(() => {
     if (!connected) return;
-    const drafts = connected.connection.drafts;
+    const { drafts, submissions } = connected.connection;
     // One check at a time: coming back into view and the timer can coincide.
     let checking = false;
     const check = () => {
       if (checking) return;
       checking = true;
-      void drafts
-        .check()
-        .catch(() => undefined)
-        .finally(() => {
-          checking = false;
-        });
+      void Promise.all([
+        edits ? drafts.check().catch(() => undefined) : undefined,
+        // How many wait at each form: a count, never the answers.
+        submissions?.refresh(),
+      ]).finally(() => {
+        checking = false;
+      });
     };
     check();
     // Other people's drafts and reviews arrive while this tab is open: an
@@ -155,10 +161,13 @@ export function CloudGate({
       document.removeEventListener('visibilitychange', whenSeen);
       window.clearInterval(timer);
     };
-  }, [connected]);
+  }, [connected, edits]);
 
   const live = !fetcher || openLive !== undefined;
-  useEffect(() => (live ? connected?.connection.live.start() : undefined), [connected, live]);
+  useEffect(
+    () => (live && edits ? connected?.connection.live.start() : undefined),
+    [connected, live, edits],
+  );
 
   const account = useMemo<Account | null>(
     () =>
@@ -171,7 +180,10 @@ export function CloudGate({
               : {}),
             description: `Signed in to Vesper as ${connected.connection.user.name}`,
             signOutLabel: 'Sign out of Vesper',
-            dashboardUrl: connected.connection.dashboardUrl,
+            // The site's own page there is for its admins.
+            dashboardUrl: formsOnly(connected.connection)
+              ? `${connected.connection.dashboardUrl}/forms`
+              : connected.connection.dashboardUrl,
             signOut: leave,
             signInAgain: signIn,
             expired,

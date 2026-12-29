@@ -1,4 +1,5 @@
 import type { CollectionManifest } from '@vespercms/core';
+import { formTitle } from '@vespercms/core/forms';
 import { Button, cx, Dialog, focusRing, Icon } from '@vespercms/ui';
 import {
   Fragment,
@@ -10,13 +11,14 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { shownTo } from '../cloud/access.ts';
+import { formsOnly, shownTo } from '../cloud/access.ts';
 import { DraftsWaiting, useDraftsWaiting } from '../cloud/changes.tsx';
-import { FORMS, buildsForms } from '../forms/access.ts';
+import { FORMS, buildsForms, seesForms } from '../forms/access.ts';
 import { FormEditor } from '../forms/FormEditor.tsx';
 import { FormPreviewPane } from '../forms/FormPreview.tsx';
 import { FormsPane } from '../forms/FormsPane.tsx';
-import { useHasFormPreview } from '../forms/store.ts';
+import { useFormTab, useHasFormPreview } from '../forms/store.ts';
+import { Submission } from '../forms/Submission.tsx';
 import { EntryEditor } from '../screens/EntryEditor.tsx';
 import { EntryList } from '../screens/EntryList.tsx';
 import { Home } from '../screens/Home.tsx';
@@ -42,7 +44,7 @@ import {
   bringForward,
   clearLinked,
   closeLinked,
-  formTitle,
+  formTitle as linkedTitle,
   itemsFor,
   useLinked,
   type LinkedItem,
@@ -103,6 +105,8 @@ type PaneSpec = {
   content: ReactNode;
   /** An entry's form: 0 for the route's own, then the items opened from it (linked/store.ts). */
   form?: { depth: number; item?: LinkedItem };
+  /** Stays in the page while it's folded: what's typed in it would be lost. */
+  kept?: boolean;
 };
 
 const COLLAPSED_KEY = 'vesper:collapsed-panes';
@@ -227,9 +231,15 @@ export function PaneShell({
   const shared = forms.length > 1;
   const front = shared ? Math.min(linked.front ?? forms.length - 1, forms.length - 1) : 0;
   const panes = wide ? all : shared ? forms : all.slice(-1);
+  // A form's Submissions tab and the submission beside it go together: on another tab the
+  // submission is out of sight, and the builder's preview has its place.
+  const inbox = useInboxOpen(route, studio);
+  const reading = wide && route.screen === 'submission' ? all.at(-1) : undefined;
+  const away = reading && !inbox ? reading : undefined;
   // A strip the studio folded, opened by hand, stays open until the next navigation.
   const keep = opened?.key === routeKey ? opened.pane : null;
-  const last = shared ? forms[front] : panes.at(-1);
+  const shownPanes = panes.filter((pane) => pane !== away);
+  const last = shared ? forms[front] : shownPanes.at(-1);
   // Another entry was opened: what was beside the last one is gone.
   const stale = linked.items.length > 0 && items.length === 0;
   useEffect(() => {
@@ -251,7 +261,9 @@ export function PaneShell({
   const roomy = useMediaQuery(PREVIEW) && wide;
   const previewing = roomy && on && studio.preview === true && route.screen === 'edit' && !shared;
   // A form's preview is always beside it where there's room: it needs no page of the site.
-  const formPreview = useHasFormPreview() && roomy;
+  const formPreview = useHasFormPreview() && roomy && !inbox;
+  // Room for the submission the list opens, where the two fit.
+  const toRead = wide && inbox && route.screen === 'form' && room >= 2 * WIDTH.flex + 2 * STRIP;
   const fold = previewing
     ? new Set(panes.filter((pane) => pane !== last && pane.id !== keep).map((pane) => pane.id))
     : shared
@@ -259,7 +271,12 @@ export function PaneShell({
         ? foldedForms(panes, room, front, keep)
         : new Set(panes.filter((pane) => pane !== last).map((pane) => pane.id))
       : wide
-        ? folded(panes, room - (formPreview ? FORM_PREVIEW : 0), collapsed, keep)
+        ? folded(
+            shownPanes,
+            room - (formPreview ? FORM_PREVIEW : toRead ? WIDTH.flex : 0),
+            collapsed,
+            keep,
+          )
         : new Set<string>();
   const home = route.screen === 'home' || route.screen === 'changes';
 
@@ -303,9 +320,10 @@ export function PaneShell({
           const kind = pane.kind;
           const info: PaneInfo | null = wide
             ? {
-                landmark: deepest ? 'main' : pane.form ? 'region' : 'nav',
+                landmark: deepest ? 'main' : pane.form || pane.width === 'flex' ? 'region' : 'nav',
                 level: deepest ? 1 : 2,
-                focusTarget: deepest,
+                // Going back to the tabs isn't a navigation, so the form doesn't take focus.
+                focusTarget: away ? pane === away : deepest,
                 width: pane.width,
                 ...(!deepest && kind
                   ? {
@@ -332,7 +350,7 @@ export function PaneShell({
                 {covered && wide && (
                   <PaneStrip
                     id={pane.id}
-                    title={formTitle(depth) ?? pane.title}
+                    title={linkedTitle(depth) ?? pane.title}
                     onOpen={() => {
                       focusNext.current = `[data-form="${String(depth)}"] h1`;
                       bringForward(depth);
@@ -361,37 +379,45 @@ export function PaneShell({
               </Fragment>
             );
           }
-          return fold.has(pane.id) ? (
+          const covered = fold.has(pane.id);
+          const strip = covered && (
             <PaneStrip
-              key={pane.id}
+              key="strip"
               id={pane.id}
               title={pane.title}
               onOpen={() => {
-                focusNext.current = `[data-pane="${CSS.escape(pane.id)}"] [data-collapse]`;
+                focusNext.current = `[data-pane="${CSS.escape(pane.id)}"] ${pane.kept ? 'h2' : '[data-collapse]'}`;
                 if (kind && collapsed.has(kind)) setCollapsed(kind, false);
                 else setOpened({ key: routeKey, pane: pane.id });
               }}
             />
-          ) : (
-            <div
-              key={pane.id}
-              data-pane={pane.id}
-              className={
-                wide
-                  ? cx(
-                      'flex min-h-0 flex-col',
-                      paneEdge,
-                      previewing && deepest ? 'w-120 shrink-0' : widthClass[pane.width],
-                    )
-                  : undefined
-              }
-            >
-              <PaneContext.Provider value={info}>{pane.content}</PaneContext.Provider>
-            </div>
+          );
+          if (covered && !pane.kept) return <Fragment key={pane.id}>{strip}</Fragment>;
+          return (
+            <Fragment key={pane.id}>
+              {strip}
+              <div
+                key="pane"
+                data-pane={pane.id}
+                hidden={covered || pane === away}
+                className={
+                  wide && !covered && pane !== away
+                    ? cx(
+                        'flex min-h-0 flex-col',
+                        paneEdge,
+                        previewing && deepest ? 'w-120 shrink-0' : widthClass[pane.width],
+                      )
+                    : undefined
+                }
+              >
+                <PaneContext.Provider value={info}>{pane.content}</PaneContext.Provider>
+              </div>
+            </Fragment>
           );
         })}
         {previewing && <PreviewPane />}
         {formPreview && <FormPreviewPane />}
+        {toRead && <ToRead />}
         {wide && last && last.width !== 'flex' && (home ? <WaitingPane /> : <Filler />)}
       </div>
       <Dialog
@@ -440,6 +466,32 @@ const paneEdge = cx(
 /** Room for the entry a list opens: empty until one is chosen. */
 function Filler() {
   return <div aria-hidden="true" data-filler="" className="min-w-0 flex-1 bg-surface-sunken" />;
+}
+
+/** Room for the submission a form's list opens. */
+function ToRead() {
+  return (
+    <div
+      data-pane="to-read"
+      className="flex min-w-0 flex-1 items-center justify-center bg-surface-sunken p-6 text-content-muted"
+    >
+      <p>Choose a submission to read it.</p>
+    </div>
+  );
+}
+
+/**
+ * Whether the open form shows what people sent. Until its editor has said
+ * which tab it's on, only a link to a submission says so, or that there's
+ * nothing else to show: someone who doesn't build forms has no tabs.
+ */
+function useInboxOpen(route: Route, studio: Studio): boolean {
+  const form =
+    route.screen === 'form' ? route.name : route.screen === 'submission' ? route.form : null;
+  const tab = useFormTab(form);
+  if (form === null || !studio.cloud?.submissions) return false;
+  if (!buildsForms(studio)) return true;
+  return tab === undefined ? route.screen === 'submission' : tab === 'submissions';
 }
 
 const WAITING: PaneInfo = { landmark: 'region', level: 2, focusTarget: false, width: 'flex' };
@@ -532,6 +584,10 @@ function linkedPane(item: LinkedItem, depth: number, studio: Studio): PaneSpec {
 
 /** The panes a route shows, from the structure pane to the deepest. */
 function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
+  // Someone who only handles forms has their forms, whatever the address says.
+  if (formsOnly(studio.cloud)) {
+    return formPanes(route, studio) ?? formPanes({ screen: 'forms' }, studio) ?? [];
+  }
   const structure: PaneSpec = {
     id: 'structure',
     kind: 'structure',
@@ -554,26 +610,8 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
   if (route.screen === 'redirects') {
     return [structure, flex('redirects', 'Redirects', <Redirects />)];
   }
-  if (
-    buildsForms(studio) &&
-    (route.screen === 'forms' || route.screen === 'form' || route.screen === 'form-new')
-  ) {
-    const name = route.screen === 'form' ? route.name : null;
-    const list: PaneSpec = {
-      id: `list:${FORMS.trim()}`,
-      kind: 'list',
-      title: 'Forms',
-      width: 'list',
-      content: <FormsPane current={name} />,
-    };
-    return route.screen === 'forms'
-      ? [structure, list]
-      : [
-          structure,
-          list,
-          flex('entry', 'Form', <FormEditor key={JSON.stringify(route)} name={name} />),
-        ];
-  }
+  const forms = formPanes(route, studio);
+  if (forms) return [structure, ...forms];
   if (route.screen === 'scheduled') {
     return [structure, flex('scheduled', 'Scheduled', <ScheduledView />)];
   }
@@ -635,12 +673,55 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
   return [structure, flex('missing', 'Not found', <NotFound />)];
 }
 
+/** The Forms screens' panes, or null for a route that isn't theirs or this person's. */
+function formPanes(route: Route, studio: Studio): PaneSpec[] | null {
+  if (!seesForms(studio)) return null;
+  const name =
+    route.screen === 'form' ? route.name : route.screen === 'submission' ? route.form : null;
+  const list: PaneSpec = {
+    id: `list:${FORMS.trim()}`,
+    kind: 'list',
+    title: 'Forms',
+    width: 'list',
+    content: <FormsPane current={name} />,
+  };
+  if (route.screen === 'forms') return [list];
+  if (route.screen === 'submission' && !studio.cloud?.submissions) return null;
+  if (name === null && !(route.screen === 'form-new' && buildsForms(studio))) return null;
+  const found = studio.manifest.forms.find((form) => form.name === name);
+  const form: PaneSpec = {
+    id: 'entry',
+    title: found ? formTitle(found) : 'Form',
+    width: 'flex',
+    kept: true,
+    // The same form, with or without a submission open beside it.
+    content: <FormEditor key={name ?? ' new'} name={name} />,
+  };
+  return route.screen === 'submission'
+    ? [
+        list,
+        form,
+        {
+          id: 'submission',
+          title: 'Submission',
+          width: 'flex',
+          content: <Submission key={`${route.form}:${route.id}`} form={route.form} id={route.id} />,
+        },
+      ]
+    : [list, form];
+}
+
 /** Where a route is, for the structure pane's current item. */
 function hereOf(route: Route): string | null {
   if ('collection' in route) return `c:${route.collection}`;
   if (route.screen === 'media') return 'media';
   if (route.screen === 'redirects') return 'redirects';
-  if (route.screen === 'forms' || route.screen === 'form' || route.screen === 'form-new')
+  if (
+    route.screen === 'forms' ||
+    route.screen === 'form' ||
+    route.screen === 'form-new' ||
+    route.screen === 'submission'
+  )
     return 'forms';
   return null;
 }
@@ -732,7 +813,7 @@ function StructurePane({ route, studio }: { route: Route; studio: Studio }) {
         <Subheading className="mt-6 mb-1 px-4 text-small text-content-muted">Site</Subheading>
         <ul className="flex flex-col gap-0.5">
           {item('media', hrefFor({ screen: 'media' }), 'Media', <Icon name="media" size={18} />)}
-          {buildsForms(studio) &&
+          {seesForms(studio) &&
             item('forms', hrefFor({ screen: 'forms' }), 'Forms', <Icon name="forms" size={18} />)}
           {/* Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them. */}
           {(!cloud || cloud.wholeSite) &&

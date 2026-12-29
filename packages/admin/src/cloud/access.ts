@@ -50,3 +50,8 @@ export function treeCovered(
     (grant) => grant.collection === collection && grantMatches(grant.match, path),
   );
 }
+
+/** True for someone who handles forms here and nothing else: the studio is their forms. */
+export function formsOnly(cloud: CloudConnection | undefined): boolean {
+  return cloud?.member.role === 'forms';
+}

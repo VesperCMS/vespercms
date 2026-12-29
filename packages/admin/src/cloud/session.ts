@@ -7,6 +7,7 @@ import {
   type CloudStudioSettings,
   type CloudTokens,
   type CloudUser,
+  type FormsAccess,
   type Member,
 } from '@vespercms/core';
 import { keyValueStore, type KeyValueStore } from '../app/idb.ts';
@@ -35,6 +36,8 @@ export type StoredSession = {
   user?: CloudUser;
   member?: Member;
   siteName?: string;
+  /** Which forms' submissions they may read; absent when none. */
+  forms?: FormsAccess;
 };
 
 /*
@@ -155,6 +158,8 @@ export type CloudSignedIn = {
   user: CloudUser;
   member: Member;
   siteName: string;
+  /** Which forms' submissions they may read; absent when none. */
+  forms?: FormsAccess;
 };
 
 export type CloudSignIn =
@@ -220,6 +225,8 @@ export async function finishCloudSignIn(
       user: tokens.user,
       member: tokens.member,
       siteName: tokens.site.name,
+      // Set even when it's gone, so access taken back leaves the kept session too.
+      forms: tokens.forms,
     });
     await store.put(settings.project, session);
     return {
@@ -229,6 +236,7 @@ export async function finishCloudSignIn(
       user: tokens.user,
       member: tokens.member,
       siteName: tokens.site.name,
+      ...(tokens.forms ? { forms: tokens.forms } : {}),
     };
   } catch (thrown) {
     return {
@@ -261,6 +269,8 @@ export async function resumeCloudSession(
       user: tokens.user,
       member: tokens.member,
       siteName: tokens.site.name,
+      // Set even when it's gone, so access taken back leaves the kept session too.
+      forms: tokens.forms,
     });
     await store.put(settings.project, session);
     return {
@@ -269,6 +279,7 @@ export async function resumeCloudSession(
       user: tokens.user,
       member: tokens.member,
       siteName: tokens.site.name,
+      ...(tokens.forms ? { forms: tokens.forms } : {}),
     };
   } catch (thrown) {
     if (thrown instanceof CloudError && thrown.status >= 400 && thrown.status < 500) {

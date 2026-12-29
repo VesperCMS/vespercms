@@ -2,6 +2,7 @@
 import type { Server } from 'node:http';
 import type {
   CloudStudioSettings,
+  CloudSubmission,
   DeployStatus,
   DraftState,
   Grant,
@@ -12,15 +13,20 @@ import type {
   ScheduledEventState,
   ScheduleTrigger,
   SiteRole,
+  SubmissionResponse,
 } from '@vespercms/core';
+import type { FormsFixture } from '@vespercms/core/cloud-testing';
 import type { GitHubFake } from './github-fake.mjs';
 
 export type CloudPerson = {
   id: string;
   name: string;
   email: string;
-  role: SiteRole;
+  /** Absent: they're not on the site, and may only have `forms`. */
+  role?: SiteRole;
   grants?: Grant[] | null;
+  /** The forms whose submissions they may read. A site admin reads them all. */
+  forms?: string[] | null;
   /** Serve a picture for them, as the cloud does for someone who has one. */
   picture?: boolean;
 };
@@ -56,6 +62,9 @@ export type CloudFakeState = {
     >;
     rebuilds: { at: string; via: 'hook' | 'dispatch' }[];
   };
+  forms: {
+    submissions: (CloudSubmission & Pick<SubmissionResponse, 'deliveries'> & { fired: string[] })[];
+  };
 };
 
 export type CloudFake = {
@@ -67,7 +76,10 @@ export type CloudFake = {
   handle: (request: Request) => Promise<Response>;
   fetch: typeof fetch;
   setDeploy: (commit: string, status: DeployStatus) => void;
-  setMember: (id: string, member: { role?: SiteRole; grants?: Grant[] | null }) => void;
+  setMember: (
+    id: string,
+    member: { role?: SiteRole; grants?: Grant[] | null; forms?: string[] | null },
+  ) => void;
   setSchedule: (settings: {
     trigger?: ScheduleTrigger;
     holdScheduledDrafts?: boolean;
@@ -77,6 +89,8 @@ export type CloudFake = {
   connect: (url: string, protocols: string[], origin: string) => Promise<LiveSocket | null>;
   /** Takes someone off the site. */
   remove: (id: string) => void;
+  /** The site's forms, as `runCloudContract` sets them up. */
+  forms: FormsFixture;
   dispatches: () => { event_type: string; client_payload: Record<string, unknown> }[];
   advance: (ms: number) => Promise<void>;
 };

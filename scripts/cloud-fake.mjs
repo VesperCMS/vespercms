@@ -30,6 +30,8 @@ import {
   LIVE_PONG,
   LIVE_PROTOCOL,
   LIVE_TICKET_MS,
+  MAX_SUBMISSIONS,
+  SUBMISSIONS_PAGE,
   changeAccess,
   clearDrafts,
   collectionOf,
@@ -40,6 +42,7 @@ import {
   peopleFor,
   publishChangeSet,
   readLiveRequest,
+  readsForm,
   rebaseDraft,
   saveDraft,
   toBase64,
@@ -48,9 +51,12 @@ import {
 import {
   CONFIRMATIONS_PER_ADDRESS,
   DEFAULT_FORM_SETTINGS,
+  DEFAULT_RETENTION_DAYS,
   FORM_REFUSALS,
   FORM_STATUS,
   MAX_FORM_BODY,
+  SPAM_RETENTION_DAYS,
+  SUBMISSION_STATUS_WORDS,
   answersText,
   backAddress,
   confirmationField,
@@ -60,7 +66,11 @@ import {
   pageOrigin,
   readSubmission,
   routeSubmission,
+  ruleSentence,
+  searchText,
+  searchWords,
   sentAddress,
+  submissionsCsv,
   submitterAddress,
   wantsJson,
 } from '@vespercms/core/forms';
@@ -74,7 +84,7 @@ const REFRESH_MAX = 7 * 24 * 3600;
  *   github: import('./github-fake.mjs').GitHubFake,
  *   manifest: import('@vespercms/core').Manifest,
  *   site: { id: string, name: string, origins: string[], root?: string, studio?: string },
- *   people: { id: string, name: string, email: string, role: import('@vespercms/core').SiteRole, grants?: import('@vespercms/core').Grant[] | null, picture?: boolean }[],
+ *   people: { id: string, name: string, email: string, role?: import('@vespercms/core').SiteRole, grants?: import('@vespercms/core').Grant[] | null, forms?: string[] | null, picture?: boolean }[],
  *   base?: string,
  *   preview?: string,
  * }} options
@@ -182,8 +192,11 @@ export function createCloudFake(options) {
     });
   const error = (request, status, code, message) => json(request, status, { error: code, message });
   const token = () => randomBytes(24).toString('base64url');
-  const person = (id) => people.find((p) => p.id === id) ?? null;
-  const memberOf = (p) => ({ role: p.role, grants: p.grants ?? null });
+  /** Someone on the site, or given some of its forms. Anyone else may as well not exist. */
+  const person = (id) => people.find((p) => p.id === id && (p.role || p.forms?.length)) ?? null;
+  const memberOf = (p) => (p.role ? { role: p.role, grants: p.grants ?? null } : { role: 'forms' });
+  /** Whose submissions they may read: a site admin's are every form's (`FormsAccess`). */
+  const formsOf = (p) => (p.role === 'admin' ? 'all' : p.forms?.length ? p.forms : undefined);
   const by = (p) => ({ id: p.id, name: p.name });
   const seen = (jti) => state.jtis.has(jti) || (state.jtis.add(jti), false);
 
@@ -212,6 +225,7 @@ export function createCloudFake(options) {
       },
       site: { id: site.id, name: site.name },
       member: memberOf(p),
+      ...(formsOf(p) ? { forms: formsOf(p) } : {}),
     };
   }
 
@@ -625,12 +639,148 @@ export function createCloudFake(options) {
     return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
   }
 
+  /** When a submission goes by itself: spam after 30 days, the rest after the form's retention, or never. */
+  const expiresAt = (submission) => {
+    const settings = state.forms.settings[submission.form] ?? DEFAULT_FORM_SETTINGS;
+    const days =
+      submission.status === 'spam'
+        ? SPAM_RETENTION_DAYS
+        : (settings.retentionDays ?? DEFAULT_RETENTION_DAYS);
+    return days === 0
+      ? null
+      : new Date(Date.parse(submission.createdAt) + days * DAY).toISOString();
+  };
+  const formPaused = (name) => state.forms.killed || state.forms.settings[name]?.paused === true;
+
+  /** The site's submissions, for people with access to its forms, read again on every request. */
+  async function submissionsRequest(request, url, rest, p) {
+    const method = request.method;
+    const access = formsOf(p);
+    const refused = () =>
+      error(request, 403, 'forbidden', 'You don’t have access to this. Ask a site admin.');
+    if (!access) return refused();
+    const all = manifest.forms ?? [];
+    const kept = state.forms.submissions;
+    const count = (name, status) =>
+      kept.filter((one) => one.form === name && (!status || one.status === status)).length;
+    if (rest === '/forms' && method === 'GET') {
+      return json(request, 200, {
+        forms: all
+          .filter((form) => readsForm(access, form.name))
+          .map((form) => ({
+            name: form.name,
+            title: formTitle(form),
+            total: count(form.name),
+            new: count(form.name, 'new'),
+            paused: formPaused(form.name),
+          })),
+      });
+    }
+    const [name = '', last, ...more] = rest
+      .slice('/forms/'.length)
+      .split('/')
+      .map(decodeURIComponent);
+    if (more.length > 0) return error(request, 404, 'not_found', 'Not found.');
+    if (!readsForm(access, name)) return refused();
+    const form = all.find((one) => one.name === name);
+    if (!form) return error(request, 404, 'not_found', 'This site has no such form.');
+    const wire = ({
+      id,
+      form,
+      values,
+      status,
+      spam,
+      createdAt,
+      handledBy,
+      handledAt,
+      expiresAt,
+    }) => ({
+      ...{ id, form, values, status, spam, createdAt, handledBy, handledAt, expiresAt },
+    });
+    const query = url.searchParams;
+    const status = query.get('status');
+    if (status !== null && !(status in SUBMISSION_STATUS_WORDS))
+      return error(request, 400, 'invalid_request', 'There’s no such status.');
+    const words = searchWords(query.get('search') ?? '');
+    const matching = () =>
+      kept.filter(
+        (one) =>
+          one.form === name &&
+          (status === null || one.status === status) &&
+          words.every((word) => searchText(one.values).includes(word)),
+      );
+    if (last === undefined && method === 'GET') {
+      const found = matching();
+      const offset = Math.max(0, Number(query.get('offset')) || 0);
+      const limit = Math.min(Number(query.get('limit')) || SUBMISSIONS_PAGE, SUBMISSIONS_PAGE);
+      return json(request, 200, {
+        form,
+        paused: formPaused(name),
+        items: found.slice(offset, offset + limit).map(wire),
+        total: found.length,
+        counts: {
+          new: count(name, 'new'),
+          handled: count(name, 'handled'),
+          spam: count(name, 'spam'),
+        },
+      });
+    }
+    if (last === 'export' && method === 'GET') {
+      const found = matching();
+      return json(request, 200, { csv: submissionsCsv(form, found), count: found.length });
+    }
+    if ((last === 'mark' || last === 'delete') && method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const ids = Array.isArray(body?.ids) ? body.ids : [];
+      if (ids.length === 0 || ids.length > MAX_SUBMISSIONS)
+        return error(request, 400, 'invalid_request', 'Choose some submissions first.');
+      const chosen = kept.filter((one) => one.form === name && ids.includes(one.id));
+      if (last === 'delete') {
+        state.forms.submissions = kept.filter((one) => !chosen.includes(one));
+      } else {
+        if (!(body.status in SUBMISSION_STATUS_WORDS))
+          return error(request, 400, 'invalid_request', 'There’s no such status.');
+        for (const one of chosen) {
+          one.status = body.status;
+          one.handledBy = body.status === 'handled' ? by(p) : null;
+          one.handledAt = body.status === 'handled' ? new Date(now()).toISOString() : null;
+          one.expiresAt = expiresAt(one);
+        }
+      }
+      return json(request, 200, { ids: chosen.map((one) => one.id) });
+    }
+    const one = kept.find((each) => each.form === name && each.id === last);
+    if (!one || method !== 'GET')
+      return error(request, 404, 'not_found', 'This submission is gone.');
+    const rules = state.forms.settings[name]?.rules ?? [];
+    return json(request, 200, {
+      form,
+      submission: wire(one),
+      deliveries: one.deliveries,
+      rules: one.fired.map((id) => {
+        const rule = rules.find((each) => each.id === id);
+        return rule ? ruleSentence(rule, form) : 'A rule that has since been removed.';
+      }),
+    });
+  }
+
   async function siteRequest(request, url, rest) {
     const who = await authenticate(request);
     if (who.response) return who.response;
     const { person: p, member } = who;
     const method = request.method;
     let found;
+
+    if (rest === '/forms' || rest.startsWith('/forms/'))
+      return submissionsRequest(request, url, rest, p);
+    // Someone who only handles forms has nothing past them.
+    if (member.role === 'forms')
+      return error(
+        request,
+        403,
+        'forbidden',
+        'You can handle this site’s forms, and nothing else.',
+      );
 
     if (rest === '/live' && method === 'POST') {
       const ticket = token();
@@ -933,10 +1083,7 @@ export function createCloudFake(options) {
     const refuse = (error) =>
       json(request, FORM_STATUS[error], { ok: false, error, message: FORM_REFUSALS[error] });
     if (project !== site.id) return refuse('not-found');
-    const paused = () =>
-      (manifest.forms ?? [])
-        .map((form) => form.name)
-        .filter((form) => forms.killed || forms.settings[form]?.paused === true);
+    const paused = () => (manifest.forms ?? []).map((form) => form.name).filter(formPaused);
     if (name === 'config' && request.method === 'GET')
       return json(request, 200, { paused: paused() });
     const form = (manifest.forms ?? []).find((one) => one.name === name);
@@ -996,7 +1143,7 @@ export function createCloudFake(options) {
         : 'off';
     const route = routeSubmission(settings, read.values, form);
     const status = spam === 'spam' || route.spam ? 'spam' : 'new';
-    forms.submissions.unshift({
+    const submission = {
       id: `sub_${token()}`,
       form: name,
       values: read.values,
@@ -1004,11 +1151,22 @@ export function createCloudFake(options) {
       spam,
       fired: route.fired,
       createdAt: new Date(now()).toISOString(),
-    });
+      handledBy: null,
+      handledAt: null,
+      expiresAt: null,
+      deliveries: [],
+    };
+    submission.expiresAt = expiresAt(submission);
+    forms.submissions.unshift(submission);
+    /** Sends an email with the site's key, and keeps that it went. */
+    const send = (email) => {
+      forms.sent.push(email);
+      submission.deliveries.push({ kind: email.kind, to: email.to, status: 'sent' });
+    };
     if (status === 'spam' || !forms.keys.resend) return done();
     const submitter = submitterAddress(form, read.values);
     for (const to of route.notify) {
-      forms.sent.push({
+      send({
         kind: 'notification',
         to,
         ...(submitter ? { replyTo: submitter } : {}),
@@ -1022,7 +1180,7 @@ export function createCloudFake(options) {
     const sentTo = to ? (forms.confirmations.get(to.toLowerCase()) ?? 0) : 0;
     if (to && route.confirmation && spam !== 'unchecked' && sentTo < CONFIRMATIONS_PER_ADDRESS) {
       forms.confirmations.set(to.toLowerCase(), sentTo + 1);
-      forms.sent.push({
+      send({
         kind: 'confirmation',
         to,
         ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
@@ -1100,6 +1258,10 @@ export function createCloudFake(options) {
       },
       submissions: async (form) => state.forms.submissions.filter((one) => one.form === form),
       sent: async () => [...state.forms.sent],
+      access: async (id, forms) => {
+        const p = people.find((one) => one.id === id || one.id === `u_${id}`);
+        if (p) p.forms = forms;
+      },
     },
     /** Moves scheduling's clock on by `ms` and runs what fell due, as the alarm would. */
     advance: async (ms) => {
@@ -1120,7 +1282,7 @@ export function createCloudFake(options) {
  * - `POST /__test/deploy` `{ commit, state, url? }`: what the host reports;
  * - `POST /__test/schedule` `{ trigger?, holdScheduledDrafts?, publicRepository? }`;
  * - `POST /__test/advance` `{ ms }`: scheduling's clock moves on, and what fell due runs;
- * - `POST /__test/forms` `{ form?, settings?, keys?, kill?, reset? }`: a form's settings, the site's keys, the kill switch, and `reset` to clear the rate limits;
+ * - `POST /__test/forms` `{ form?, settings?, keys?, kill?, reset?, submissions? }`: a form's settings, the site's keys, the kill switch, `reset` to clear the rate limits, and submissions in place of any kept;
  * - `GET /__test/state`: drafts, reviews, emails, held changes, rebuilds, and forms' submissions and sent emails.
  *
  * Every request carries the client's address as `cf-connecting-ip`, set
@@ -1169,6 +1331,21 @@ export function serveCloudFake(fake, port, host = '127.0.0.1', options = {}) {
         if (input.reset === true) {
           fake.state.forms.posts.clear();
           fake.state.forms.confirmations.clear();
+        }
+        // Submissions as if sent before, newest first, whatever their time and wherever they went.
+        if (Array.isArray(input.submissions)) {
+          fake.state.forms.submissions = input.submissions.map((one, i) => ({
+            id: `sub_seed_${String(i)}`,
+            status: 'new',
+            spam: 'off',
+            fired: [],
+            createdAt: new Date().toISOString(),
+            handledBy: null,
+            handledAt: null,
+            expiresAt: null,
+            deliveries: [],
+            ...one,
+          }));
         }
         return answer({ ok: true });
       }

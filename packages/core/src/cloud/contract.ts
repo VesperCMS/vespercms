@@ -4,6 +4,7 @@ import type { Member } from './grants.ts';
 import { CloudClient, CloudError, authorizeUrl, createPkce } from './client.ts';
 import { createDpopKey } from './dpop.ts';
 import { formsContract, type FormsFixture } from './forms-contract.ts';
+import { submissionsContract } from './submissions-contract.ts';
 import { liveContract, type LiveFixture } from './live-contract.ts';
 import {
   encodeChange,
@@ -11,6 +12,7 @@ import {
   type CloudScheduledEvent,
   type CloudStudioSettings,
   type CloudUser,
+  type FormsAccess,
   type ScheduleTrigger,
 } from './protocol.ts';
 
@@ -30,7 +32,8 @@ import {
  * - `admin`: site admin;
  * - `editor`: an editor granted `pages` under `admissions/**`, publishing allowed;
  * - `contributor`: a contributor with no grants (the whole site, never publishing);
- * - `viewer`: a viewer.
+ * - `viewer`: a viewer;
+ * - `forms`: no role on the site, only access to the submissions of its `contact` form.
  *
  * Scheduled publishing starts with no trigger, nothing held and a private
  * repository, until `setSchedule` says otherwise.
@@ -44,6 +47,8 @@ export function eventFile(title: string, at: string): string {
   return `---\ntitle: ${title}\npublishAt: ${at}\n---\n${title}\n`;
 }
 
+export type FixturePerson = 'admin' | 'editor' | 'contributor' | 'viewer' | 'forms';
+
 export type CloudFixture = {
   settings: CloudStudioSettings;
   /** A registered origin for the site's studio. */
@@ -51,7 +56,7 @@ export type CloudFixture = {
   /** How the suite reaches the app and the API. */
   fetch: typeof fetch;
   /** Who the app signs in next, as if they'd signed in on its page. */
-  signInAs: (person: 'admin' | 'editor' | 'contributor' | 'viewer') => void;
+  signInAs: (person: FixturePerson) => void;
   /** Someone publishes straight to the repository, outside the cloud. */
   publishElsewhere: (path: string, text: string) => Promise<void>;
   /** A published file's text, or null. */
@@ -74,13 +79,18 @@ export type CloudFixture = {
   advance: (ms: number) => Promise<void>;
   /** The rebuilds the cloud asked the host or the site's workflow for, oldest first, each with the time it was for. */
   rebuilds: () => Promise<{ at: string }[]>;
-  /** The site's forms (`forms-contract.ts`): its deployed manifest has `CONTACT_FORM`. */
+  /** The site's forms (`forms-contract.ts`): its deployed manifest has `CONTACT_FORM` and `FEEDBACK_FORM`. */
   forms: FormsFixture;
   /** WebSockets, for who's here (`live-contract.ts`). */
   live: LiveFixture;
 };
 
-export { CONTACT_FORM, type FormsFixture, type SentFormEmail } from './forms-contract.ts';
+export {
+  CONTACT_FORM,
+  FEEDBACK_FORM,
+  type FormsFixture,
+  type SentFormEmail,
+} from './forms-contract.ts';
 export type { LiveFixture } from './live-contract.ts';
 
 const encoder = new TextEncoder();
@@ -100,8 +110,13 @@ export function runCloudContract(
   /** Signs a person in through the app, as the studio does, and hands back a client. */
   async function signIn(
     fixture: CloudFixture,
-    person: 'admin' | 'editor' | 'contributor' | 'viewer',
-  ): Promise<{ client: CloudClient; member: Member; user: CloudUser }> {
+    person: FixturePerson,
+  ): Promise<{
+    client: CloudClient;
+    member: Member;
+    user: CloudUser;
+    forms: FormsAccess | undefined;
+  }> {
     fixture.signInAs(person);
     const redirectUri = `${fixture.origin}/admin/`;
     const { verifier, challenge } = await createPkce();
@@ -125,7 +140,7 @@ export function runCloudContract(
       fetch: fixture.fetch,
     });
     const tokens = await client.exchangeCode({ code, verifier, redirectUri });
-    return { client, member: tokens.member, user: tokens.user };
+    return { client, member: tokens.member, user: tokens.user, forms: tokens.forms };
   }
 
   const pathOf = 'src/content/pages/admissions/apply.md';
@@ -697,6 +712,7 @@ export function runCloudContract(
     });
 
     formsContract(create, t);
+    submissionsContract(create, signIn, t);
     liveContract(create, signIn, t);
   });
 }

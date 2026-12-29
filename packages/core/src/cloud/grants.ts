@@ -31,7 +31,12 @@ export type Grant = {
 };
 
 export type Member = {
-  role: SiteRole;
+  /**
+   * `forms`: someone who only handles the forms they were given
+   * (`FormsAccess`). They aren't on the site otherwise, and may see and
+   * change nothing else of it.
+   */
+  role: SiteRole | 'forms';
   /** `null` or absent: the whole site. An array: only what the grants cover. */
   grants?: readonly Grant[] | null;
 };
@@ -44,6 +49,11 @@ export type FileAccess = {
 
 const NONE: FileAccess = { edit: false, publish: false };
 
+/** The roles that change nothing: a viewer sees the site, someone who only handles forms not even that. */
+function changesNothing(member: Member): boolean {
+  return member.role === 'viewer' || member.role === 'forms';
+}
+
 /** Folders where media lives (spec §6.6.1), relative to the site root. */
 export function mediaRoots(manifest: Manifest): string[] {
   return [`${manifest.site.srcDir}/assets/`, 'public/'];
@@ -52,7 +62,7 @@ export function mediaRoots(manifest: Manifest): string[] {
 /** True when the member's grants cover the whole site. */
 export function wholeSite(member: Member): boolean {
   if (member.role === 'admin') return true;
-  if (member.role === 'viewer') return false;
+  if (changesNothing(member)) return false;
   return member.grants === null || member.grants === undefined;
 }
 
@@ -112,7 +122,7 @@ export function collectionOf(
 
 /** What a member may do to one file of the site. */
 export function fileAccess(member: Member, manifest: Manifest, path: string): FileAccess {
-  if (member.role === 'viewer') return NONE;
+  if (changesNothing(member)) return NONE;
   // Forms decide what's asked of the public, so they're an admin's to make (DECISIONS.md).
   if (member.role !== 'admin' && formOfPath(manifest, path) !== null) return NONE;
   if (wholeSite(member)) return { edit: true, publish: rolePublishes(member) };
@@ -135,7 +145,7 @@ export function fileAccess(member: Member, manifest: Manifest, path: string): Fi
 
 /** True when the member may edit at least one thing, which is what a new upload needs. */
 export function editsAnything(member: Member): boolean {
-  if (member.role === 'viewer') return false;
+  if (changesNothing(member)) return false;
   return wholeSite(member) || (member.grants?.length ?? 0) > 0;
 }
 
@@ -147,7 +157,7 @@ function publishesAnything(member: Member): boolean {
 
 /** True when the member may change some entry in the collection. */
 export function editsInCollection(member: Member, collection: string): boolean {
-  if (member.role === 'viewer') return false;
+  if (changesNothing(member)) return false;
   return wholeSite(member) || (member.grants ?? []).some((g) => g.collection === collection);
 }
 
@@ -169,11 +179,14 @@ export function changeAccess(
   manifest: Manifest,
   changes: readonly FileChange[],
 ): ChangeAccess {
-  if (member.role === 'viewer') {
+  if (changesNothing(member)) {
     return {
       ok: false,
       path: firstPath(changes),
-      message: 'You can view this site, not change it.',
+      message:
+        member.role === 'forms'
+          ? 'You can handle this site’s forms, not change its pages.'
+          : 'You can view this site, not change it.',
     };
   }
   let publish = rolePublishes(member);

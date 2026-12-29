@@ -10,5 +10,10 @@ export function buildsForms({ cloud, account }: Pick<Studio, 'cloud' | 'account'
   return cloud ? cloud.member.role === 'admin' : account === undefined;
 }
 
+/** Whether the Forms screen is here: to build them, or to read what people send. */
+export function seesForms(studio: Pick<Studio, 'cloud' | 'account'>): boolean {
+  return buildsForms(studio) || studio.cloud?.submissions !== undefined;
+}
+
 /** What the lists beside the builder listen for, in place of a collection's name (entries-changed.ts). */
 export const FORMS = ' forms';

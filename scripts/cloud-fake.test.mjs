@@ -1,7 +1,13 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CONTACT_FORM, FAIR_AT, eventFile, runCloudContract } from '@vespercms/core/cloud-testing';
+import {
+  CONTACT_FORM,
+  FAIR_AT,
+  FEEDBACK_FORM,
+  eventFile,
+  runCloudContract,
+} from '@vespercms/core/cloud-testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createCloudFake } from './cloud-fake.mjs';
 import { createGitHubFake } from './github-fake.mjs';
@@ -37,7 +43,7 @@ const manifest = {
       },
     },
   ],
-  forms: [CONTACT_FORM],
+  forms: [CONTACT_FORM, FEEDBACK_FORM],
 };
 
 const ORIGIN = 'https://site.example';
@@ -76,6 +82,7 @@ function setup() {
         role: 'contributor',
       },
       { id: 'u_viewer', name: 'Vi Viewer', email: 'vi@example.edu', role: 'viewer' },
+      { id: 'u_forms', name: 'Fay Forms', email: 'fay@example.edu', forms: ['contact'] },
     ],
   });
   return { github, cloud };
