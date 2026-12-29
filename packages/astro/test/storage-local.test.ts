@@ -99,9 +99,9 @@ describe('LocalStorage', () => {
       Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`c/${String(i)}.md`, 'x'])),
     );
     const store = new LocalStorage(root);
-    let saving = true;
+    const done = new AbortController();
     const saves = (async () => {
-      for (let i = 0; saving; i++) {
+      for (let i = 0; !done.signal.aborted; i++) {
         await store.commit({
           changes: [
             { op: 'put', path: 'c/0.md', bytes: new TextEncoder().encode(String(i)) },
@@ -120,7 +120,7 @@ describe('LocalStorage', () => {
         expect(paths.filter((path) => !path.endsWith('.md'))).toEqual([]);
       }
     } finally {
-      saving = false;
+      done.abort();
       await saves;
     }
   });

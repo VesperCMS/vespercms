@@ -1429,6 +1429,8 @@ Hosts that check authors: Netlify holds a private repository's deploys from auth
 
 **The studio renews its tokens inside a Web Lock named for the project, and first adopts tokens another tab already stored.** Refresh tokens rotate, and a used one coming back ends the whole sign-in, which is what makes a stolen one useless. Two tabs renewing at once would sign each other out.
 
+A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again later (2026-12-29). Those answers say nothing about the token, and one person's failed attempts could otherwise sign out everyone at the same address.
+
 ### 2026-10-20: What a grant shows in the studio
 
 **The studio hides what a member can't change (spec §7.5): their menus and home screen list the collections they edit, lists show the entries their grants cover, and Redirects appear only with the whole site. A folder grant's page tree shows its branches and the pages above them, which open but don't change. Viewers see everything, read-only.** Reordering a page needs its parent's folder too, since the order file lives there. A page move by someone with a folder grant is refused, because a move rewrites the site's redirects file, which needs the whole site (Jeremy kept this on 2026-10-21, below).
@@ -2015,6 +2017,8 @@ Rejected: the dot only while busy, before the words (the pill would jump sideway
 **An empty `date` or `datetime-local` field in the studio (the Schedule dialog's times, and the date and date-time widgets) is drawn blank until it's clicked or a key is pressed in it, and blank again when it's left with nothing in it. `useBlankWhenEmpty` (`widgets/blank-date.ts`) sets `data-blank`, and `studio.css` hides `::-webkit-datetime-edit` under it. Tab, Shift, Escape, Enter and the modifier keys pass through without showing it, and a date typed partway (`validity.badInput`) stays in sight.**
 
 Why: Jeremy saw a default time in Schedule's "Comes down" and asked for it to be blank. Nothing sets one: Safari on macOS draws today's date and time, greyed, in an empty date field, and it reads as a time already chosen (WebKit bug 233215). The dialog focuses that field as it opens, so focus alone mustn't show it. Chrome and Edge lose their "mm/dd/yyyy" with it; the label says what goes there, and the parts appear as soon as someone types. Firefox draws neither and is unchanged. Checked in Chromium, and by unit tests; not yet in Safari itself.
+
+A date and time keeps the text as typed for as long as the value is the same instant (2026-12-29). Typing 2027 passes through the years 2, 20 and 202, and `Date.UTC` reads 2 as 1902, so the field was rewritten under the typist and ended on 1907.
 
 Rejected: React Aria's own date field (a larger change that replaces the phone's native picker), and hiding the ghost in Safari only by its user agent.
 
