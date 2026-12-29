@@ -4,6 +4,7 @@ import { Component, memo, Suspense, useEffect, useRef, useState, type ReactNode 
 import { useStudio } from '../app/context.tsx';
 import type { WidgetProps } from '../types.ts';
 import { builtinWidget } from '../widgets/registry.ts';
+import { FieldPeople } from '../cloud/people.tsx';
 import { FieldNotes } from '../a11y/FieldNotes.tsx';
 import { useEditor, useEntryValues } from './context.tsx';
 import { fieldId, getIn, pathKey, type ValuePath } from './values.ts';
@@ -185,6 +186,11 @@ const FieldBody = memo(function FieldBody({
       {errors.join(' ')}
     </p>
   ) : null;
+  // Someone else in this field: said on the entry's own top-level fields.
+  const people =
+    path.length === 1 && !editor.idPrefix ? (
+      <FieldPeople path={editor.entryPath} field={String(path[0])} />
+    ) : null;
   const noteList = notesId ? <FieldNotes id={notesId} notes={notes} /> : null;
 
   if (!Custom && builtin.group) {
@@ -226,6 +232,7 @@ const FieldBody = memo(function FieldBody({
             </>
           )}
         </legend>
+        {people}
         {help}
         {control}
         {error}
@@ -237,10 +244,13 @@ const FieldBody = memo(function FieldBody({
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label id={`${id}-label`} htmlFor={id} className="text-label text-content">
-        {text}
-        {mark}
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <label id={`${id}-label`} htmlFor={id} className="text-label text-content">
+          {text}
+          {mark}
+        </label>
+        {people}
+      </div>
       {control}
       {help}
       {error}

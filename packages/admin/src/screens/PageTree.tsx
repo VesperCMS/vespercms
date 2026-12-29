@@ -18,6 +18,7 @@ import { useStudio } from '../app/context.tsx';
 import { onEntriesChanged } from '../app/entries-changed.ts';
 import { mayCreateIn, treeCovered } from '../cloud/access.ts';
 import { useDrafts } from '../cloud/editor.tsx';
+import { RowPeopleLine, useRowPeople, type RowPeople } from '../cloud/people.tsx';
 import { siteZone } from '../schedule/times.ts';
 import { useLoad } from '../app/load.ts';
 import { hrefFor, navigate } from '../app/router.ts';
@@ -50,6 +51,8 @@ type Row = Omit<PageTreeNode, 'id' | 'children'> & {
   entryId?: string;
   /** The page open beside the outline. */
   current?: boolean;
+  /** Who else has the page open. */
+  people?: RowPeople;
   children: Row[];
 };
 
@@ -69,6 +72,7 @@ export function PageTree({
 }) {
   const { api, cloud, manifest } = useStudio();
   const { drafts } = useDrafts();
+  const people = useRowPeople();
   const pane = usePane();
   const [load, reload] = useLoad(() => api.pageTree(collection.name), collection.name);
   // A row knows no schedule times, so a scheduled collection's rows never claim Live.
@@ -108,8 +112,8 @@ export function PageTree({
   const editable = collection.editable;
   // Fresh rows when the open page changes: the tree reuses a row whose item is the same object.
   const shown = useMemo(
-    () => withCurrent(matching(rows, needle), currentId),
-    [rows, needle, currentId],
+    () => withPeople(withCurrent(matching(rows, needle), currentId), people),
+    [rows, needle, currentId, people],
   );
   const matches = needle ? flatten(rows).filter((row) => hits(row, needle)).length : 0;
   const currentKey =
@@ -336,7 +340,11 @@ export function PageTree({
             items={shown}
             inset={pane ? 4 : 1}
             // A row's name is this text: the title first, for type-ahead.
-            textValue={(row) => (row.current ? `${row.title}, open now` : row.title)}
+            textValue={(row) =>
+              [row.title, row.people?.text, row.current ? 'open now' : '']
+                .filter(Boolean)
+                .join(', ')
+            }
             // While searching, every page above a match is open, and the outline's own state waits.
             expandedKeys={needle ? allKeys(shown) : expanded}
             onExpandedChange={(keys) => {
@@ -359,6 +367,7 @@ export function PageTree({
                     <span className="block truncate font-mono text-caption text-content-muted">
                       {row.url ?? `${row.path}/`}
                     </span>
+                    <RowPeopleLine row={row.people} className="mt-1 text-caption" />
                   </span>
                   <span className="shrink-0 text-small text-content-muted">
                     <StateWords state={state} />
@@ -718,6 +727,18 @@ function withCurrent(rows: Row[], currentId: string | null): Row[] {
     current: row.entryId !== undefined && row.entryId === currentId,
     children: withCurrent(row.children, currentId),
   }));
+}
+
+function withPeople(rows: Row[], people: ReadonlyMap<string, RowPeople>): Row[] {
+  if (people.size === 0) return rows;
+  return rows.map(({ people: _before, ...row }) => {
+    const here = row.file === undefined ? undefined : people.get(row.file);
+    return {
+      ...row,
+      ...(here ? { people: here } : {}),
+      children: withPeople(row.children, people),
+    };
+  });
 }
 
 function flatten(rows: Row[]): Row[] {

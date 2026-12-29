@@ -16,6 +16,7 @@ import { hrefFor, navigate } from '../app/router.ts';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { Screen } from '../app/Screen.tsx';
 import { useDrafts } from '../cloud/editor.tsx';
+import { RowPeopleLine, useRowPeople, type RowPeople } from '../cloud/people.tsx';
 import { hasUpcoming, rowData, siteZone } from '../schedule/times.ts';
 import { StateWords, entryState, isNewInDraft, kindText, type EntryState } from './status.tsx';
 
@@ -30,6 +31,7 @@ export function EntryList({ collection }: { collection: CollectionManifest }) {
   const { api, cloud, manifest } = useStudio();
   const { zone } = siteZone(manifest);
   const { drafts } = useDrafts();
+  const people = useRowPeople();
   const [load] = useLoad(() => api.listEntries(collection.name), collection.name);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -163,7 +165,13 @@ export function EntryList({ collection }: { collection: CollectionManifest }) {
           }
           emptyState={entries.length === 0 ? 'No entries yet.' : 'No entries match.'}
           renderCell={(entry, column) => (
-            <Cell entry={entry} column={column} state={stateOf(entry)} collection={collection} />
+            <Cell
+              entry={entry}
+              column={column}
+              state={stateOf(entry)}
+              collection={collection}
+              people={people.get(entry.path)}
+            />
           )}
         />
       )}
@@ -183,11 +191,13 @@ function Cell({
   column,
   state,
   collection,
+  people,
 }: {
   entry: EntrySummary;
   column: string;
   state: EntryState | null;
   collection: CollectionManifest;
+  people: RowPeople | undefined;
 }) {
   if (column === 'title') {
     return (
@@ -198,6 +208,7 @@ function Cell({
             {entry.id}
           </span>
         )}
+        <RowPeopleLine row={people} className="mt-1 text-small font-normal" />
       </span>
     );
   }

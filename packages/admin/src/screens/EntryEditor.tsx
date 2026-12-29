@@ -108,9 +108,11 @@ import {
   RequestReviewDialog,
   keptChanges,
   keptKey,
+  useDrafts,
   useEntryDraft,
   type KeptChanges,
 } from '../cloud/editor.tsx';
+import { FieldPeople, HereToo, shortName, useWhereIAm } from '../cloud/people.tsx';
 import { NotesDrawer, notesCount, type NoteGroup } from '../a11y/NotesDrawer.tsx';
 
 // Tiptap and the Markdown tooling are most of the studio's weight, and only
@@ -281,7 +283,12 @@ function EntryForm({
   /** Bumped by field when a value comes from someone else: some widgets keep their own text. */
   const [redraws, setRedraws] = useState<Record<string, number>>({});
   /** Where the cursor was in a field about to be drawn again. */
-  const cursor = useRef<{ id: string; start: number | null; end: number | null } | null>(null);
+  const cursor = useRef<{
+    id: string;
+    text: string;
+    start: number | null;
+    end: number | null;
+  } | null>(null);
   const [version, setVersion] = useState<string | null>(entry?.version ?? null);
   const [entryId, setEntryId] = useState<string | null>(entry?.id ?? null);
   const [saving, setSaving] = useState(false);
@@ -326,14 +333,21 @@ function EntryForm({
     const at = cursor.current;
     cursor.current = null;
     const element = at && document.getElementById(at.id);
-    if (!at || !element || element === document.activeElement) return;
-    element.focus();
+    if (!at || !element) return;
+    if (element !== document.activeElement) element.focus();
+    // Their words can come before the cursor, and a new value sends it to the end.
     if (
       at.start !== null &&
       (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
     )
-      element.setSelectionRange(at.start, at.end);
+      element.setSelectionRange(
+        movedOffset(at.text, element.value, at.start),
+        movedOffset(at.text, element.value, at.end ?? at.start),
+      );
   }, [redraws]);
+
+  /** Tells the others which field this editor is in. */
+  const setMyField = useWhereIAm(isNew ? null : filePath, editable);
 
   const arranged = useMemo(() => arrangeFields(collection), [collection]);
   // As local mode has always had it; the cloud's draft lookups use `filePath`.
@@ -530,10 +544,12 @@ function EntryForm({
         const text = active instanceof HTMLTextAreaElement || isTextInput(active) ? active : null;
         cursor.current = {
           id: active.id,
+          text: text?.value ?? '',
           start: text?.selectionStart ?? null,
           end: text?.selectionEnd ?? null,
         };
       }
+      if (found.taken.body) bodyApi.current?.hold();
       formRef.current = found.form;
       setValues(found.form.values);
       setBody(found.form.body);
@@ -554,6 +570,10 @@ function EntryForm({
         : last.id === cloud.user.id
           ? 'You, in another window,'
           : last.name;
+      const mine = last !== undefined && last.id === cloud?.user.id;
+      const short = last && !mine ? shortName(last.name, []) : by;
+      if (last && !mine) cloud.live.changed(pathRef.current ?? filePath, keys, last.name);
+      const own = !deepEqual(found.form, found.saved);
       const names = [
         ...found.taken.fields.map(
           (key) => (collection.fields ?? []).find((field) => keyOf(field) === key)?.label ?? key,
@@ -563,7 +583,7 @@ function EntryForm({
       ];
       setMerged(
         names.length > 0
-          ? `${someone(by)} changed ${listed(names)} while you were editing. That’s in the form now, with your own changes.`
+          ? `${someone(short)} changed ${listed(names)}. That’s in the form now${own ? ', with your own changes' : ''}.`
           : null,
       );
       setClash(found.clashes.length > 0 ? { items: found.clashes, by, from } : null);
@@ -812,12 +832,41 @@ function EntryForm({
     };
   }, [cloud, isNew, editable, dirty, saving, save, offline, retries, clash]);
 
-  // Unsaved changes are kept on this device as they're typed (spec §6.9), and
-  // put back if the page reloads before they reach the cloud.
-  const keptAt = cloud ? keptKey(cloud.client.settings.project, collection.name, keptId) : null;
   // Until the kept copy has been looked for, nothing is written or cleared:
   // the editor opens clean, and clearing then would lose what it's about to restore.
   const [keptChecked, setKeptChecked] = useState(false);
+
+  // Someone else's save comes into the open form as it lands, so two people
+  // rarely have to choose between versions. The drafts' version changes with
+  // any draft, and this entry's own says whether it's this one.
+  const draftsVersion = useDrafts().version;
+  useEffect(() => {
+    if (!cloud || isNew || !entryId || !version || saving || publishing || clash || !keptChecked)
+      return;
+    let current = true;
+    void api
+      .readEntry(collection.name, entryId)
+      .then((latest) => {
+        if (!current || latest.version === version || latest.status !== status) return;
+        const began = { version, saved };
+        meet(
+          reconcile(collection.fields ?? [], saved, formRef.current, latest),
+          began,
+          latest.version,
+        );
+      })
+      // Deleted, or out of reach: a save says so, if there is one.
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+    // Asked when the drafts change or a save ends, not as the form does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftsVersion, version, saving, publishing, clash, keptChecked]);
+
+  // Unsaved changes are kept on this device as they're typed (spec §6.9), and
+  // put back if the page reloads before they reach the cloud.
+  const keptAt = cloud ? keptKey(cloud.client.settings.project, collection.name, keptId) : null;
   useEffect(() => {
     if (!keptAt || !keptChecked) return;
     if (!dirty) {
@@ -1236,6 +1285,25 @@ function EntryForm({
         }}
       />
     ) : null;
+  /** The others are told which field the cursor is in: the wrapper hears focus, from a field's dialogs too. */
+  const inField = (key: string, children: ReactNode) =>
+    cloud ? (
+      <div
+        key={`in:${key}`}
+        role="presentation"
+        className="contents"
+        onFocus={() => {
+          setMyField(key);
+        }}
+        onBlur={() => {
+          setMyField(null);
+        }}
+      >
+        {children}
+      </div>
+    ) : (
+      children
+    );
   /** The schedule's fields give way to its summary, where the first of them would be. */
   const scheduledKeys = new Set(scheduleKeys(collection));
   const fieldsOf = (fields: FieldModel[]) => {
@@ -1244,7 +1312,11 @@ function EntryForm({
       if (!scheduledKeys.has(keyOf(field))) {
         // Drawn again when its value came from someone else's save.
         const key = `${keyOf(field)}:${String(redraws[keyOf(field)] ?? 0)}`;
-        return [<Field key={key} field={field} path={[keyOf(field)]} />];
+        return [
+          <Fragment key={keyOf(field)}>
+            {inField(keyOf(field), <Field key={key} field={field} path={[keyOf(field)]} />)}
+          </Fragment>,
+        ];
       }
       if (summarized) return [];
       summarized = true;
@@ -1308,6 +1380,8 @@ function EntryForm({
   // The notes' count takes a button's room; where the bar has none, it's the "…" menu's first item.
   // A width of 0 is a bar not laid out (jsdom), so nothing is known about its room.
   const notesInMenu = notes.length > 0 && (!pane || (barWidth > 0 && barWidth < NOTES_ROOM));
+  // Where the bar has no room, who's here is the form's first line.
+  const hereInBar = pane !== null && (barWidth === 0 || barWidth >= HERE_ROOM);
   const moreItems: MenuItem[] = notesInMenu
     ? [
         {
@@ -1338,6 +1412,7 @@ function EntryForm({
           </span>
         </InlineStatus>
       </div>
+      {cloud && !isNew && hereInBar && <HereToo path={filePath} className="shrink-0" />}
       {notes.length > 0 && !notesInMenu && (
         // Outside the live status, so typing doesn't announce every change in the count.
         <Button
@@ -1448,7 +1523,7 @@ function EntryForm({
       }
     >
       <BodyEditor
-        key={redraws[''] ?? 0}
+        drawn={redraws[''] ?? 0}
         value={body}
         onChange={setBody}
         format={format}
@@ -1501,6 +1576,16 @@ function EntryForm({
                 onTake={(item) => {
                   settle(item, true);
                 }}
+              />
+            )}
+            {cloud && !isNew && !hereInBar && (
+              <HereToo
+                path={filePath}
+                fieldLabel={(key) =>
+                  key === ''
+                    ? 'Body'
+                    : (collection.fields ?? []).find((field) => keyOf(field) === key)?.label
+                }
               />
             )}
             {/* Here before its words are, so a screen reader says them when they come. */}
@@ -1601,7 +1686,8 @@ function EntryForm({
                   className="font-mono"
                 />
               ) : (
-                arranged.title && <TitleField field={arranged.title} />
+                arranged.title &&
+                inField(keyOf(arranged.title), <TitleField field={arranged.title} />)
               )}
 
               {tabbed ? (
@@ -1617,7 +1703,7 @@ function EntryForm({
                       children: (
                         <>
                           {fieldsOf(panel.fields)}
-                          {panel.id === 'main' && bodyEditor}
+                          {panel.id === 'main' && bodyEditor && inField('', bodyEditor)}
                         </>
                       ),
                     }))}
@@ -1626,7 +1712,7 @@ function EntryForm({
               ) : (
                 <>
                   {!sourceOnly && fieldsOf(arranged.main)}
-                  {bodyEditor}
+                  {bodyEditor && inField('', bodyEditor)}
                 </>
               )}
             </Fragment>
@@ -1920,6 +2006,23 @@ function CloudNotices({
 const SAVE_ID = 'entry-save';
 /** The bar's least width, in pixels, with room for the notes' count as a button (36rem). */
 const NOTES_ROOM = 576;
+/** And with room for who else is here (40rem). */
+const HERE_ROOM = 640;
+
+/** Where an offset in `before` is in `after`: past whatever changed ahead of it. */
+function movedOffset(before: string, after: string, at: number): number {
+  if (before === after) return at;
+  let start = 0;
+  while (start < before.length && before[start] === after[start]) start++;
+  if (at <= start) return at;
+  let end = 0;
+  while (
+    end < Math.min(before.length, after.length) - start &&
+    before[before.length - 1 - end] === after[after.length - 1 - end]
+  )
+    end++;
+  return at >= before.length - end ? at + after.length - before.length : start;
+}
 
 /** Where a new page will go in the tree: under its parent, named by title. */
 function ParentNote({ collection, parent }: { collection: CollectionManifest; parent: string }) {
@@ -1973,15 +2076,18 @@ function TitleField({ field }: { field: FieldModel }) {
   }, [text]);
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-small font-semibold text-content-muted">
-        {field.label}
-        {!field.required && (
-          <>
-            {' '}
-            <span className="font-normal">(optional)</span>
-          </>
-        )}
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <label htmlFor={id} className="text-small font-semibold text-content-muted">
+          {field.label}
+          {!field.required && (
+            <>
+              {' '}
+              <span className="font-normal">(optional)</span>
+            </>
+          )}
+        </label>
+        <FieldPeople path={editor.entryPath} field={keyOf(field)} />
+      </div>
       <textarea
         ref={area}
         id={id}
