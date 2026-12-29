@@ -1,10 +1,12 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Button as RACButton,
   Collection,
+  ListLayout,
   Tree as RACTree,
   TreeItem as RACTreeItem,
   TreeItemContent,
+  Virtualizer,
   type DragAndDropHooks,
   type Key,
 } from 'react-aria-components';
@@ -49,7 +51,16 @@ export type TreeProps<T extends TreeNode> = {
    * rows run edge to edge and carry the pane's own padding, so it's 4 there.
    */
   inset?: number;
+  /**
+   * Draws only the rows in view, for lists of hundreds: the arrow keys, Home,
+   * End and type-ahead still reach every row, and each says its place in the
+   * whole list. Set it for the list's life, and not with drag and drop.
+   */
+  long?: boolean;
 };
+
+/** Rows measure themselves once drawn; this is a row of two lines, for those that aren't yet. */
+const LONG_LIST = { estimatedRowHeight: 54, gap: 2 };
 
 export function Tree<T extends TreeNode>({
   label,
@@ -64,6 +75,7 @@ export function Tree<T extends TreeNode>({
   emptyState,
   currentKey,
   inset = 1,
+  long = false,
 }: TreeProps<T>) {
   // React Aria's rows keep their own key handling, so row keys are read on the
   // way down, from whichever row has focus.
@@ -156,26 +168,51 @@ export function Tree<T extends TreeNode>({
     </RACTreeItem>
   );
 
+  // The virtualizer knows its height only after its first layout. Held open until then, so
+  // whoever scrolls the list back to where it was finds somewhere to scroll to.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setSettled(true);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  const held =
+    long && !settled
+      ? items.length * (LONG_LIST.estimatedRowHeight + LONG_LIST.gap) - LONG_LIST.gap
+      : undefined;
+
+  const tree = (
+    <RACTree
+      aria-label={label}
+      items={items}
+      {...(expandedKeys ? { expandedKeys } : {})}
+      {...(onExpandedChange ? { onExpandedChange } : {})}
+      {...(dragAndDropHooks ? { dragAndDropHooks } : {})}
+      renderEmptyState={() => (
+        <p
+          className="py-6 text-content-muted"
+          style={{ paddingInline: `calc(var(--spacing) * ${String(inset + 2)})` }}
+        >
+          {emptyState}
+        </p>
+      )}
+      className={long ? 'w-full' : 'flex w-full flex-col gap-0.5'}
+    >
+      {renderItem}
+    </RACTree>
+  );
   return (
-    <div onKeyDownCapture={onKeyDownCapture}>
-      <RACTree
-        aria-label={label}
-        items={items}
-        {...(expandedKeys ? { expandedKeys } : {})}
-        {...(onExpandedChange ? { onExpandedChange } : {})}
-        {...(dragAndDropHooks ? { dragAndDropHooks } : {})}
-        renderEmptyState={() => (
-          <p
-            className="py-6 text-content-muted"
-            style={{ paddingInline: `calc(var(--spacing) * ${String(inset + 2)})` }}
-          >
-            {emptyState}
-          </p>
-        )}
-        className="flex w-full flex-col gap-0.5"
-      >
-        {renderItem}
-      </RACTree>
+    <div onKeyDownCapture={onKeyDownCapture} style={{ minHeight: held }}>
+      {long ? (
+        <Virtualizer layout={ListLayout} layoutOptions={LONG_LIST}>
+          {tree}
+        </Virtualizer>
+      ) : (
+        tree
+      )}
     </div>
   );
 }

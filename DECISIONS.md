@@ -380,6 +380,16 @@ Why all three: Vite's default CORS policy allows every localhost origin, so anot
 
 Since 2026-10-26 the conversions live in core (`schedule/time.ts`), for Phase 4.5's status words, the build and the cloud. Moving them, the DST tests found that a time the clocks skip moved back by the gap, not forward: 2:30 AM on 14 March 2027 was saved as 1:30 AM EST. It moves forward now, to 3:30 AM EDT, as the clocks do, and a repeated time takes the first in zones east of Greenwich too, where it had taken the second. Each is read against the zone's offsets a day either side of the time.
 
+### 2026-12-29: A long list draws only the rows in view
+
+In the list beside the editor, a collection of more than 60 entries is drawn by React Aria's `Virtualizer`: only the rows in view are in the page. Drawing wcpl.net's 346 events took about a second on a processor slowed four times, on opening the list and again for a key in its search box.
+
+- **Everything still reaches every row:** arrows, Home, End, Page Down and type-ahead work on the whole list, and each row says its place in it ("294 of 346"). The browser's own Find sees only the rows drawn; the list's search box covers the rest.
+- **By the collection's size, not what a search leaves,** so the rows aren't remounted as a search narrows them.
+- **An ordered list (`orderBy`) still draws every row.** Dragging needs its neighbours, and lists put in order by hand are short.
+- **A list opens where it was left.** The virtualizer has no height until its first layout, so the list holds one open for it, and a pane's heading takes focus without scrolling (it's always in view), which had undone the scroll.
+- **Left:** the table shown when the window is too narrow for panes, and the page outline, still draw every row.
+
 ### 2026-12-27: Pictures in the text show in the writing view
 
 **A picture in the body is drawn from its file, through `resolveMediaPath` and `useFileUrl` as an image field's is; one that can't be shown is a chip with its alt text or file name.** The body stores a path relative to the entry, and the writing view had given that to the browser as an address, so no picture in any body loaded, and one with no alt text was invisible: an editor could type around it, or delete it, without knowing. wcpl.net has 23 bodies with one. What's saved is unchanged. A picture alone on its line is a paragraph too: Tiptap reads it as a bare picture, which the writing view had kept as source.
@@ -1238,7 +1248,7 @@ wcpl.net's 346 events took over a minute to list in the hosted studio. `ContentS
 - **The entries' files are fetched ahead** once the studio is signed in, one batch at a time, up to 64 KB a file and 8 MB a site. A list opened meanwhile waits for the same requests. Bytes are kept by SHA, so a later visit asks only for what changed.
 - **Measured** on wcpl.net's content, with 200 ms a request and the processor slowed four times: 78 seconds before, 2.8 after when Events is clicked at once, 1.9 once the files are fetched ahead.
 - **Rejected:** a list endpoint in the cloud that reads entries' titles for the studio. It would be a second way to read a list, and drafts, IDs and statuses would have to agree with core's in both.
-- **Left:** drawing. The list draws every row, about a second for 346 on a slow computer, and as long again for the first key in its search box. Deferring the rows (`useDeferredValue`) didn't help, so drawing only the rows in view is the next step, with keyboard, screen reader and drag checks of its own.
+- **Left then:** drawing. Deferring the rows (`useDeferredValue`) didn't help; see "A long list draws only the rows in view".
 
 ### 2026-10-20: The split: the studio's half here, the cloud's in a private repository
 

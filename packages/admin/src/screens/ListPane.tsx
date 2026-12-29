@@ -62,6 +62,9 @@ import {
 /** A row on the move, as its own type: a Markdown field would take plain text. */
 const ENTRY_TYPE = 'application/x-vesper-entry';
 
+/** From here on, only the rows in view are drawn: drawing 346 took a second on a slow computer. */
+const LONG = 60;
+
 type Filter = 'all' | 'drafts' | 'attention' | 'scheduled';
 type Memory = { query: string; filter: Filter; sort: string | null; scrollTop: number };
 
@@ -448,6 +451,9 @@ export function ListPane({
             emptyState={visible.length === 0 ? 'No entries yet.' : 'Nothing matches.'}
             onRowKeyDown={onRowKeyDown}
             {...(orderBy ? { dragAndDropHooks } : {})}
+            // By the whole list, not what a search leaves, so the rows aren't remounted as one narrows it.
+            // An ordered list draws every row: dragging needs its neighbours.
+            long={!orderBy && visible.length > LONG}
             renderRow={(row) => (
               <>
                 <span className="min-w-0 flex-1 px-2 py-1">

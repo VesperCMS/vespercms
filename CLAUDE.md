@@ -220,6 +220,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A formatting toolbar sticks at `--sticky-top` (the screen's or pane's header, measured), opaque, and its editor scrolls the cursor clear of it with `scrollClearOfToolbar`.** ProseMirror can't see a sticky toolbar, and the cursor went up beneath it out of sight (DECISIONS.md, "The formatting toolbar stays in view").
 
+**A list that can grow long sets `long` on the kit's `Tree`, fixed by the collection's size, and never with drag and drop.** Only the rows in view are drawn; 346 rows took a second to draw on a slow computer, and again for each search (DECISIONS.md, "A long list draws only the rows in view").
+
 **Measure an element's size with `useMeasure` (`app/Screen.tsx`) and its callback ref, never a ref object.** The top bar among panes leaves and comes back new as the window crosses 768px, and a ref object kept its last size, 0, so every pane's header sat beneath it (DECISIONS.md, "Sizes are measured through a callback ref").
 
 **Say an entry's state with `entryState` and `StateWords` (`screens/status.tsx`), never by colouring a word yourself.** The editor's bar, the lists and the page tree must agree, and Live is said only where an entry could be something else (DECISIONS.md, "Status words have colour").
