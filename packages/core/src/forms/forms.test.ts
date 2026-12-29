@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { buildManifest } from '../manifest/build.ts';
 import type { FormManifest } from '../manifest/types.ts';
-import { mergeConfirmation, safeToEcho, templateIssues } from './confirm.ts';
+import { droppedAnswers, mergeConfirmation, safeToEcho, templateIssues } from './confirm.ts';
 import { formLeaves } from './fields.ts';
 import { readSubmission } from './read.ts';
 import { routeSubmission } from './route.ts';
@@ -149,6 +149,10 @@ describe('readSubmission', () => {
 });
 
 describe('routeSubmission', () => {
+  /** With no fields to go by, every rule counts. */
+  const routed = (rules: FormSettings, values: Parameters<typeof routeSubmission>[1]) =>
+    routeSubmission(rules, values, { fields: null });
+
   const settings: FormSettings = {
     notify: ['desk@example.edu'],
     match: 'first',
@@ -168,19 +172,19 @@ describe('routeSubmission', () => {
   };
 
   it('fires the first rule that holds, or the otherwise route', () => {
-    expect(routeSubmission(settings, { department: 'admissions', topics: ['news'] })).toEqual({
+    expect(routed(settings, { department: 'admissions', topics: ['news'] })).toEqual({
       fired: ['a'],
       notify: ['admissions@example.edu'],
       confirmation: null,
       spam: false,
     });
-    expect(routeSubmission(settings, { department: 'other', topics: [] }).notify).toEqual([
+    expect(routed(settings, { department: 'other', topics: [] }).notify).toEqual([
       'desk@example.edu',
     ]);
   });
 
   it('fires every rule that holds, each address once', () => {
-    const every = routeSubmission(
+    const every = routed(
       { ...settings, match: 'every' },
       {
         department: 'admissions',
@@ -192,7 +196,7 @@ describe('routeSubmission', () => {
   });
 
   it('keeps spam from notifying anyone', () => {
-    const route = routeSubmission(
+    const route = routed(
       { ...settings, match: 'every' },
       {
         department: 'admissions',
@@ -204,10 +208,8 @@ describe('routeSubmission', () => {
 
   it('compares each kind of answer', () => {
     const holds = (op: FormSettings['rules'][number]['when'], values: Record<string, unknown>) =>
-      routeSubmission(
-        { notify: [], match: 'first', rules: [{ id: 'x', when: op }] },
-        values as never,
-      ).fired.length === 1;
+      routed({ notify: [], match: 'first', rules: [{ id: 'x', when: op }] }, values as never).fired
+        .length === 1;
     expect(holds({ field: 'a', op: 'is-empty' }, { a: '' })).toBe(true);
     expect(holds({ field: 'a', op: 'is-not-empty' }, { a: [] })).toBe(false);
     expect(holds({ field: 'a', op: 'is-one-of', value: ['x', 'Y'] }, { a: 'y' })).toBe(true);
@@ -221,19 +223,33 @@ describe('routeSubmission', () => {
     expect(holds({ field: 'a', op: 'contains', value: '' }, { a: 'anything' })).toBe(false);
   });
 
+  it('skips a rule about a question the form no longer asks', async () => {
+    const form = await contact();
+    const rules: FormSettings = {
+      notify: ['desk@example.edu'],
+      match: 'first',
+      rules: [
+        { id: 'gone', when: { field: 'gone', op: 'is-empty' }, spam: true },
+        { id: 'asked', when: { field: 'phone', op: 'is-empty' }, notify: ['calls@example.edu'] },
+      ],
+    };
+    expect(routed(rules, {}).spam).toBe(true);
+    expect(routeSubmission(rules, {}, form)).toMatchObject({ fired: ['asked'], spam: false });
+  });
+
   it('uses a rule’s own confirmation, or none', () => {
     const template = { subject: 'Thanks', body: 'Hi' };
     const own = { subject: 'Admissions', body: 'Hello' };
     const base: FormSettings = { notify: [], match: 'first', rules: [], confirmation: template };
-    expect(routeSubmission(base, {}).confirmation).toEqual(template);
+    expect(routed(base, {}).confirmation).toEqual(template);
     expect(
-      routeSubmission(
+      routed(
         { ...base, rules: [{ id: 'a', when: { field: 'x', op: 'is-empty' }, confirmation: own }] },
         {},
       ).confirmation,
     ).toEqual(own);
     expect(
-      routeSubmission(
+      routed(
         { ...base, rules: [{ id: 'a', when: { field: 'x', op: 'is-empty' }, confirmation: null }] },
         {},
       ).confirmation,
@@ -299,6 +315,25 @@ describe('confirmations (D20)', () => {
 });
 
 describe('answers', () => {
+  it('to questions the form no longer asks are still there, labelled from their names', async () => {
+    const form = await contact();
+    expect(
+      droppedAnswers(form, {
+        name: 'Ada',
+        'pick-up-day': 'Monday',
+        rooms: ['large', 'small'],
+        member: false,
+        blank: '',
+        address: { city: 'Hudson', county: 'Columbia' },
+      }),
+    ).toEqual([
+      { name: 'pick-up-day', label: 'Pick up day', answer: 'Monday' },
+      { name: 'rooms', label: 'Rooms', answer: 'large, small' },
+      { name: 'member', label: 'Member', answer: 'No' },
+      { name: 'address.county', label: 'County', answer: 'Columbia' },
+    ]);
+  });
+
   it('goes back only to the post’s own origin, at the sent message', async () => {
     const { sentAddress, backAddress, wantsJson } = await import('./answer.ts');
     const origin = 'https://site.example';

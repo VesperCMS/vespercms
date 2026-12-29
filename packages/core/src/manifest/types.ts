@@ -50,6 +50,13 @@ export type Manifest = {
      * Absent when the site sets neither.
      */
     a11y?: A11ySettings;
+    /**
+     * Where forms made in the studio are kept, one YAML file each
+     * (`src/forms`). Absent in manifests from a Vesper that doesn't read
+     * them, and where a collection already owns the folder: the studio then
+     * makes none.
+     */
+    formsFolder?: string;
   };
   collections: CollectionManifest[];
   forms: FormManifest[];
@@ -168,4 +175,6 @@ export type FormManifest = {
   fields: FieldModel[] | null;
   /** Plain-data options from the form definition, such as `confirmation` and `successMessage`. */
   options: Record<string, unknown>;
+  /** Made in the studio, and kept in its own file in `site.formsFolder`. Absent for a form in the site's code. */
+  fromFile?: true;
 };

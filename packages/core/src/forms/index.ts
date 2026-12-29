@@ -23,6 +23,7 @@ export { conditionHolds, routeSubmission, valueAt } from './route.ts';
 export {
   answerText,
   answersText,
+  droppedAnswers,
   submitterAddress,
   echoableFields,
   mergeConfirmation,
@@ -48,3 +49,20 @@ export {
   sentAddress,
   wantsJson,
 } from './answer.ts';
+export {
+  QUESTION_KINDS,
+  canBeRequired,
+  formFileData,
+  formFileIssues,
+  formOfFile,
+  formOfPath,
+  formPath,
+  formShapeIssues,
+  hasChoices,
+  kindLabel,
+  nameFrom,
+  readFormFile,
+  type FormFile,
+  type FormQuestion,
+  type QuestionKind,
+} from './file.ts';
