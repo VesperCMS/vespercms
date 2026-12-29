@@ -93,7 +93,8 @@ export class CloudStorage implements StorageAdapter {
   private async snapshot(): Promise<Snapshot> {
     if (this.current && this.now() - this.current.at < this.ttl) return this.current;
     if (this.snapshotting) return this.snapshotting;
-    const asked: Promise<Snapshot> = (async () => {
+    let asked: Promise<Snapshot> | null = null;
+    asked = (async () => {
       try {
         const [tree, drafts] = await Promise.all([this.client.tree(), this.client.drafts()]);
         const entries = overlayEntries(tree.entries, drafts.drafts);

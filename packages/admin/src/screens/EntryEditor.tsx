@@ -117,6 +117,7 @@ import { holdUntil } from '../schedule/cloud.ts';
 import { scheduleKeys, siteZone, timesOf, withTimes } from '../schedule/times.ts';
 import { StateWords, entryState, isNewInDraft } from './status.tsx';
 import { useEntryNotes } from '../a11y/useNotes.ts';
+import type { CloudConnection } from '../cloud/connection.ts';
 import {
   ConflictCompare,
   DeployLine,
@@ -225,7 +226,7 @@ type Notice =
 export type CloudNotice =
   | { kind: 'published'; commit: string }
   | { kind: 'conflict'; path: string; published: string | null }
-  | { kind: 'refused' | 'kept' | 'nothing' | 'review-requested' | 'held'; text: string }
+  | { kind: 'refused' | 'failed' | 'kept' | 'nothing' | 'review-requested' | 'held'; text: string }
   | null;
 
 function EntryForm({
@@ -283,8 +284,10 @@ function EntryForm({
 
   /** Where unsaved changes are kept: by entry, with a copy apart from its original and from new entries. */
   const keptId = copy && doc ? `${doc.id}\ncopy` : (entry?.id ?? null);
+  // What a new entry's form handed over as it was given its address, taken once.
+  const [handed] = useState(() => takeHanded(collection.name, keptId));
   // Changes kept across a sign-in that expired mid-edit, put back once.
-  const [kept] = useState(() => takeKept(collection.name, keptId));
+  const [kept] = useState(() => handed?.typed ?? takeKept(collection.name, keptId));
   // If someone else changed the entry meanwhile, the two are put together, never one over the other.
   const [opened] = useState(() => (kept && entry ? putBack(collection, entry, kept) : null));
   const start = opened?.form ?? kept ?? initial;
@@ -321,14 +324,28 @@ function EntryForm({
   } | null>(null);
   const [version, setVersion] = useState<string | null>(entry?.version ?? null);
   const [entryId, setEntryId] = useState<string | null>(entry?.id ?? null);
+  /**
+   * The entry as it was last saved, at once: a save that waited for another
+   * begins before the screen is drawn again, and must start from what that
+   * one saved.
+   */
+  const base = useRef({ saved: opened?.saved ?? initial, version, id: entryId });
+  const rebase = useCallback((to: Partial<typeof base.current>) => {
+    base.current = { ...base.current, ...to };
+    setSaved(base.current.saved);
+    setVersion(base.current.version);
+    setEntryId(base.current.id);
+  }, []);
   const [saving, setSaving] = useState(false);
   const [issues, setIssues] = useState<FieldIssue[]>([]);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<Notice>(handed?.notice ?? null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // The cloud (spec §7.4): drafts save themselves, and Publish or Request review sends them on.
   const { draft: entryDraft, review } = useEntryDraft(filePath);
-  const [cloudNotice, setCloudNotice] = useState<CloudNotice>(null);
+  const [cloudNotice, setCloudNotice] = useState<CloudNotice>(handed?.cloudNotice ?? null);
   const [publishing, setPublishing] = useState(false);
+  const sending = useRef(false);
+  const [discarding, setDiscarding] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmDiscardChanges, setConfirmDiscardChanges] = useState(false);
@@ -350,15 +367,54 @@ function EntryForm({
 
   const dirty =
     !deepEqual(values, saved.values) || body !== saved.body || (sourceOnly && raw !== saved.raw);
-  const dirtyRef = useRef(dirty);
-  useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
   /** The form as it is now, for a save that finds someone else's changes while the editor types on. */
   const formRef = useRef<FormState>({ values, body, raw });
   useLayoutEffect(() => {
     formRef.current = { values, body, raw };
   }, [values, body, raw]);
+  /** Leaving on purpose: what isn't saved is meant to go. */
+  const leaving = useRef(false);
+  /** Whether the form holds something unsaved at this moment, whatever was last drawn. */
+  const unsaved = useCallback(() => {
+    const { saved: from } = base.current;
+    const now = formRef.current;
+    return (
+      !leaving.current &&
+      (!deepEqual(now.values, from.values) ||
+        now.body !== from.body ||
+        (sourceOnly && now.raw !== from.raw))
+    );
+  }, [sourceOnly]);
+  /** The save under way, and how many are waiting for it to end. */
+  const running = useRef<Promise<unknown> | null>(null);
+  const waiting = useRef(0);
+  const clashing = useRef(clash !== null);
+  useLayoutEffect(() => {
+    clashing.current = clash !== null;
+  }, [clash]);
+  /**
+   * A new entry that's saved, and hasn't gone to its address yet. Its form is
+   * made anew there, so what was typed since the save, and what the save or a
+   * publish has to say, are handed to it as this one goes.
+   */
+  const arriving = useRef<string | null>(null);
+  const said = useRef<Handed>({});
+  /** Says what came of a publish or a review, here or in the form that takes over from this one. */
+  const tell = useCallback((cloudNotice: CloudNotice) => {
+    said.current = { ...said.current, cloudNotice };
+    setCloudNotice(cloudNotice);
+  }, []);
+  const arrive = useCallback(() => {
+    const id = arriving.current;
+    if (id === null) return;
+    if (depth > 0) {
+      linkedSaved(depth, id);
+      return;
+    }
+    const route = { screen: 'edit', collection: collection.name, id } as const;
+    keepLinkedFor(route);
+    navigate(route, { replace: true });
+  }, [depth, collection.name]);
   useLayoutEffect(() => {
     const at = cursor.current;
     cursor.current = null;
@@ -631,8 +687,7 @@ function EntryForm({
       setValues(found.form.values);
       setBody(found.form.body);
       setRaw(found.form.raw);
-      setSaved(found.saved);
-      setVersion(theirVersion);
+      rebase({ saved: found.saved, version: theirVersion });
       const keys = [...found.taken.fields, ...(found.taken.body ? [''] : [])];
       if (keys.length > 0) {
         setRedraws((now) => ({
@@ -663,34 +718,57 @@ function EntryForm({
           ? `${someone(short)} changed ${listed(names)}. That’s in the form now${own ? ', with your own changes' : ''}.`
           : null,
       );
+      clashing.current = found.clashes.length > 0;
       setClash(found.clashes.length > 0 ? { items: found.clashes, by, from } : null);
       return found.clashes.length === 0;
     },
-    [cloud, collection.fields, filePath],
+    [cloud, collection.fields, filePath, rebase],
   );
 
   /**
    * Saves the entry, and says whether it was. In the cloud a save is a
    * draft: `auto` is the save a moment after typing stops, which is quiet
    * about problems (the status names them) and tries again while the cloud
-   * can't be reached.
+   * can't be reached. A save asked for while another is under way waits for
+   * it, then saves what has changed since: a press of Publish must never be
+   * lost to the draft saving itself.
    */
   const save = useCallback(
     async ({
       pastGate = false,
       auto = false,
-      override,
+      stay = false,
     }: {
       pastGate?: boolean;
       auto?: boolean;
-      /** Values to save in place of the form's, set in the same step (a schedule's times). */
-      override?: DataObject;
-    } = {}) => {
-      if (!editable || saving) return false;
-      if (clash) {
+      /** A new entry stays here once it's saved: whoever asked has more to do, then calls `arrive`. */
+      stay?: boolean;
+    } = {}): Promise<boolean> => {
+      if (!editable) return false;
+      if (running.current && auto) return false;
+      while (running.current) {
+        waiting.current += 1;
+        await running.current;
+        waiting.current -= 1;
+        // It saved everything, so there's nothing left to do.
+        if (base.current.version !== null && !unsaved()) {
+          if (!stay && waiting.current === 0) arrive();
+          return true;
+        }
+      }
+      if (clashing.current) {
         if (!auto) clashHeading.current?.focus();
         return false;
       }
+      let done = () => {};
+      running.current = new Promise<void>((resolve) => {
+        done = resolve;
+      });
+      const ended = () => {
+        running.current = null;
+        done();
+        setSaving(false);
+      };
       setSaving(true);
       if (!auto) setNotice(null);
       // The publish gate, on the values as they are now (spec §6.18). Where Save
@@ -705,14 +783,15 @@ function EntryForm({
       ) {
         setGateRefused(true);
         setRefusals((n) => n + 1);
-        setSaving(false);
+        ended();
         return false;
       }
       setGateRefused(false);
       /** What's being saved, and the saved entry it changes: both move on if someone else got there first. */
-      let sent: FormState = { values: override ?? values, body, raw };
-      let from = saved;
-      let fromVersion = version;
+      let sent: FormState = formRef.current;
+      let { saved: from, version: fromVersion } = base.current;
+      const { id: entryId } = base.current;
+      const isNew = fromVersion === null;
       const send = async (): Promise<SaveResponse | 'body'> => {
         const bodyChanged = sent.body !== from.body;
         // A body the site couldn't be built with isn't saved (spec §6.5.1).
@@ -767,34 +846,28 @@ function EntryForm({
           return false;
         }
         if (result.ok) {
-          setSaved(sent);
-          dirtyRef.current = false;
-          setVersion(result.version);
-          setEntryId(result.id);
+          // What was typed while it was saving isn't saved yet, so it still counts as unsaved.
+          rebase({ saved: sent, version: result.version, id: result.id });
           setSavedPath(result.path);
           pathRef.current = result.path;
           setIssues([]);
           setRefusals(0);
           setDraftBlocked(false);
           setRetries(0);
-          setNotice({ kind: 'saved', at: new Date(), reformatted: result.reformatted });
+          const notice = {
+            kind: 'saved',
+            at: new Date(),
+            reformatted: result.reformatted,
+          } as const;
+          said.current = { ...said.current, notice };
+          setNotice(notice);
           // The list beside the editor shows the new title or status.
           entriesChanged(collection.name);
           if (!auto) setSavedPulse((n) => n + 1);
           // "Save anyway" goes with the summary, so focus moves to Save.
           if (pastGate) focusWhenShown(saveId);
-          if (isNew || result.id !== entryId) {
-            if (depth > 0) linkedSaved(depth, result.id);
-            else {
-              const route = {
-                screen: 'edit',
-                collection: collection.name,
-                id: result.id,
-              } as const;
-              keepLinkedFor(route);
-              navigate(route, { replace: true });
-            }
-          }
+          if (isNew || result.id !== entryId) arriving.current = result.id;
+          if (!stay && waiting.current === 0) arrive();
         } else if (result.reason === 'invalid' && auto) {
           // A draft is a file the site could build: until it is, it stays on this device.
           setDraftBlocked(true);
@@ -816,7 +889,7 @@ function EntryForm({
         } else if (error instanceof ApiError && error.status === 401 && account) {
           // Kept for after the sign-in redirect, which would otherwise lose them.
           keep(collection.name, entryId ?? keptId, {
-            ...sent,
+            ...formRef.current,
             ...(fromVersion ? { from: { version: fromVersion, saved: from } } : {}),
           });
           setNotice({ kind: 'expired', text: error.message });
@@ -828,24 +901,19 @@ function EntryForm({
         }
         return false;
       } finally {
-        setSaving(false);
+        ended();
       }
     },
     [
       cloud,
       editable,
-      saving,
-      body,
-      saved,
+      unsaved,
+      rebase,
+      arrive,
       collection.name,
       collection.fields,
-      entryId,
-      version,
       sourceOnly,
-      raw,
-      values,
       isContent,
-      isNew,
       bodyPrefix,
       bodyEol,
       api,
@@ -857,9 +925,7 @@ function EntryForm({
       copy,
       doc,
       keptId,
-      depth,
       saveId,
-      clash,
       meet,
       status,
     ],
@@ -896,7 +962,7 @@ function EntryForm({
       }
     };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (dirtyRef.current) event.preventDefault();
+      if (unsaved()) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
@@ -904,17 +970,26 @@ function EntryForm({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onUnload);
     };
-  }, [save, depth, front]);
+  }, [save, unsaved, depth, front]);
   useEffect(() => {
-    if (depth === 0) return setLeaveGuard(() => dirtyRef.current);
-    const unwatch = watchUnsaved(depth, () => dirtyRef.current);
+    if (depth === 0) {
+      return setLeaveGuard((next) => {
+        // A new entry going to its own address takes what's unsaved with it.
+        const own =
+          next?.screen === 'edit' &&
+          next.collection === collection.name &&
+          next.id === arriving.current;
+        return !own && unsaved();
+      });
+    }
+    const unwatch = watchUnsaved(depth, unsaved);
     // The entry's first save changes the address, and leaves this form open beside it.
-    const unguard = setLeaveGuard((next) => dirtyRef.current && !(next && staysOpenAt(next)));
+    const unguard = setLeaveGuard((next) => unsaved() && !(next && staysOpenAt(next)));
     return () => {
       unwatch();
       unguard();
     };
-  }, [depth]);
+  }, [depth, collection.name, unsaved]);
   // A linked item opens without a navigation, so it takes focus itself: in a new
   // item's title, where typing starts, or on an existing one's heading.
   const firstField = arranged.title ? fieldId([keyOf(arranged.title)], scope) : null;
@@ -939,13 +1014,13 @@ function EntryForm({
   // from the title, and a half-typed title would make a poor one. While the
   // cloud can't be reached, saving tries again, waiting longer each time.
   useEffect(() => {
-    if (!cloud || isNew || !editable || !dirty || saving || clash) return;
+    if (!cloud || isNew || !editable || !dirty || saving || discarding || clash) return;
     const wait = offline ? Math.min(60_000, 5_000 * 2 ** Math.max(0, retries - 1)) : 1_000;
     const timer = setTimeout(() => void save({ auto: true }), wait);
     return () => {
       clearTimeout(timer);
     };
-  }, [cloud, isNew, editable, dirty, saving, save, offline, retries, clash]);
+  }, [cloud, isNew, editable, dirty, saving, discarding, save, offline, retries, clash]);
 
   // Unsaved changes are kept on this device as they're typed (spec §6.9), and
   // put back if the page reloads before they reach the cloud.
@@ -963,8 +1038,8 @@ function EntryForm({
   // any draft, and this entry's own says whether it's this one.
   const draftsVersion = useDrafts().version;
   useEffect(() => {
-    if (!cloud || isNew || !entryId || !version || saving || publishing || clash || !keptChecked)
-      return;
+    if (!cloud || isNew || !entryId || !version || saving || publishing || discarding) return;
+    if (clash || !keptChecked) return;
     let current = true;
     void api
       .readEntry(collection.name, entryId)
@@ -984,7 +1059,7 @@ function EntryForm({
     };
     // Asked when the drafts change or a save ends, not as the form does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftsVersion, version, saving, publishing, clash, keptChecked]);
+  }, [draftsVersion, version, saving, publishing, discarding, clash, keptChecked]);
 
   useEffect(() => {
     if (!keptAt || !keptChecked) return;
@@ -1028,16 +1103,35 @@ function EntryForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keptAt]);
 
+  // As a new entry's form gives way to the one at its address.
+  useEffect(
+    () => () => {
+      const { version: savedVersion, saved: from } = base.current;
+      if (arriving.current === null || savedVersion === null) return;
+      handOver(collection.name, arriving.current, {
+        ...said.current,
+        ...(unsaved()
+          ? { typed: { ...formRef.current, from: { version: savedVersion, saved: from } } }
+          : {}),
+      });
+      // Its copy on this device was kept as a new entry's, and would fill the next one.
+      if (keptAt) void keptChanges().delete(keptAt);
+    },
+    [collection.name, keptAt, unsaved],
+  );
+
   /**
    * Puts the entry back as it was last saved, without leaving it. The fields
    * and body are drawn again: the body and Markdown editors read their text
    * only when they're made. A copy kept on this device goes too.
    */
   const discardChanges = () => {
+    const { saved: to } = base.current;
     setConfirmDiscardChanges(false);
-    setValues(saved.values);
-    setBody(saved.body);
-    setRaw(saved.raw);
+    formRef.current = to;
+    setValues(to.values);
+    setBody(to.body);
+    setRaw(to.raw);
     setIssues([]);
     setNotice(null);
     setClash(null);
@@ -1050,7 +1144,6 @@ function EntryForm({
   /** Items this entry uses that aren't published yet, while Publish asks about them. */
   const [together, setTogether] = useState<{
     uses: readonly UnpublishedUse[];
-    override?: DataObject;
   } | null>(null);
   const findUses = async (current: DataObject): Promise<readonly UnpublishedUse[]> => {
     if (!cloud) return [];
@@ -1066,9 +1159,23 @@ function EntryForm({
   };
 
   /** Publishes the entry's draft, saving it first (spec §7.4). The publish gate applies here. */
-  const publishDraft = async (override?: DataObject, along?: readonly string[]) => {
-    if (!cloud || publishing) return;
-    setCloudNotice(null);
+  const publishDraft = async (along?: readonly string[]) => {
+    // A second press, before the first has got as far as looking busy.
+    if (!cloud || sending.current) return;
+    sending.current = true;
+    setPublishing(true);
+    tell(null);
+    try {
+      await sendDraft(cloud, along);
+    } catch (error) {
+      tell({ kind: 'refused', text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      sending.current = false;
+      setPublishing(false);
+      arrive();
+    }
+  };
+  const sendDraft = async (cloud: CloudConnection, along?: readonly string[]) => {
     if (blockOn.size > 0 && (await recheck()).some((note) => blockOn.has(note.rule))) {
       setGateRefused(true);
       setRefusals((n) => n + 1);
@@ -1076,66 +1183,53 @@ function EntryForm({
     }
     // What it uses that isn't on the site yet is offered with it, before anything is saved or sent.
     if (along === undefined) {
-      const uses = await findUses(override ?? values);
+      const uses = await findUses(formRef.current.values);
       if (uses.length > 0) {
-        setTogether({ uses, ...(override ? { override } : {}) });
+        setTogether({ uses });
         return;
       }
     }
-    if ((dirtyRef.current || isNew || override) && !(await save(override ? { override } : {})))
+    if ((unsaved() || running.current || isNew) && !(await save({ stay: true }))) return;
+    const { values: sent } = base.current.saved;
+    await cloud.drafts.refresh();
+    const path = pathRef.current ?? filePath;
+    const draft = cloud.drafts.draftOf(path);
+    if (!draft) {
+      tell({ kind: 'nothing', text: 'There’s nothing new to publish.' });
       return;
-    setPublishing(true);
-    try {
-      await cloud.drafts.refresh();
-      const path = pathRef.current ?? filePath;
-      const draft = cloud.drafts.draftOf(path);
-      if (!draft) {
-        setCloudNotice({ kind: 'nothing', text: 'There’s nothing new to publish.' });
-        return;
-      }
-      const ids = [...new Set([draft.id, ...(along ?? [])])];
-      // A site that holds scheduled drafts keeps this one until its time (spec §6.17).
-      const until = holdUntil(
-        cloud.drafts.get().schedule,
-        timesOf(collection, override ?? values).publishAt,
-      );
-      if (until) {
-        const held = await cloud.drafts.hold(ids, until);
-        setCloudNotice(
-          held.ok
-            ? {
-                kind: 'held',
-                text: `Scheduled. Vesper keeps it as a draft until ${scheduleTime(until, siteZone(manifest).zone, new Date())}, then publishes it.`,
-              }
-            : { kind: 'refused', text: held.message },
-        );
-        return;
-      }
-      const result = await cloud.drafts.publish(ids);
-      if (result.ok) setCloudNotice({ kind: 'published', commit: result.commit });
-      else if (result.reason === 'conflict') {
-        const conflict = result.conflicts.find((c) => c.path === path) ?? result.conflicts[0];
-        setCloudNotice({
-          kind: 'conflict',
-          path: conflict?.path ?? path,
-          published: conflict?.actual ?? null,
-        });
-      } else setCloudNotice({ kind: 'refused', text: result.message });
-    } catch (error) {
-      setCloudNotice({
-        kind: 'refused',
-        text: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      setPublishing(false);
     }
+    const ids = [...new Set([draft.id, ...(along ?? [])])];
+    // A site that holds scheduled drafts keeps this one until its time (spec §6.17).
+    const until = holdUntil(cloud.drafts.get().schedule, timesOf(collection, sent).publishAt);
+    if (until) {
+      const held = await cloud.drafts.hold(ids, until);
+      tell(
+        held.ok
+          ? {
+              kind: 'held',
+              text: `Scheduled. Vesper keeps it as a draft until ${scheduleTime(until, siteZone(manifest).zone, new Date())}, then publishes it.`,
+            }
+          : { kind: 'refused', text: held.message },
+      );
+      return;
+    }
+    const result = await cloud.drafts.publish(ids);
+    if (result.ok) tell({ kind: 'published', commit: result.commit });
+    else if (result.reason === 'conflict') {
+      const conflict = result.conflicts.find((c) => c.path === path) ?? result.conflicts[0];
+      tell({
+        kind: 'conflict',
+        path: conflict?.path ?? path,
+        published: conflict?.actual ?? null,
+      });
+    } else tell({ kind: 'refused', text: result.message });
   };
 
   /** Saves the draft, then asks for review: for those who edit but don't publish (spec §7.4). */
   const startReview = async () => {
     if (!cloud) return;
-    setCloudNotice(null);
-    if ((dirtyRef.current || isNew) && !(await save())) return;
+    tell(null);
+    if ((unsaved() || running.current || isNew) && !(await save({ stay: true }))) return;
     setReviewOpen(true);
   };
   const sendForReview = async (note: string) => {
@@ -1144,15 +1238,15 @@ function EntryForm({
       await cloud.drafts.refresh();
       const draft = cloud.drafts.draftOf(pathRef.current ?? filePath);
       if (!draft) {
-        setCloudNotice({ kind: 'nothing', text: 'There’s nothing new to review.' });
+        tell({ kind: 'nothing', text: 'There’s nothing new to review.' });
         return;
       }
-      const uses = (await findUses(values)).filter((use) => use.sendable);
+      const uses = (await findUses(base.current.saved.values)).filter((use) => use.sendable);
       await cloud.drafts.requestReview(
         [...new Set([draft.id, ...uses.map((use) => use.draft)])],
         note,
       );
-      setCloudNotice({
+      tell({
         kind: 'review-requested',
         text:
           uses.length === 0
@@ -1160,27 +1254,44 @@ function EntryForm({
             : `Sent for review, with ${uses.map((use) => `“${use.title}”`).join(' and ')}. An approver will publish them or ask for changes.`,
       });
     } catch (error) {
-      setCloudNotice({
+      tell({
         kind: 'refused',
         text: error instanceof Error ? error.message : String(error),
       });
     } finally {
       setReviewOpen(false);
+      arrive();
     }
   };
   const discardDraft = async () => {
     setConfirmDiscard(false);
     if (!cloud || !entryDraft) return;
-    await cloud.drafts.discard(entryDraft.id);
-    dirtyRef.current = false;
-    if (keptAt) await keptChanges().delete(keptAt);
-    // A linked item that was never published is gone with its draft.
-    if (depth > 0 && isNewInDraft([entryDraft], filePath)) {
+    const neverPublished = isNewInDraft([entryDraft], filePath);
+    // Until the form is what's published, its going back mustn't read as someone else's change.
+    setDiscarding(true);
+    try {
+      await cloud.drafts.discard(entryDraft.id);
+      if (keptAt) await keptChanges().delete(keptAt);
+      if (neverPublished || !entryId) {
+        // Gone with its draft.
+        leaving.current = true;
+        entriesChanged(collection.name);
+        if (depth > 0) closeLinked(depth);
+        else navigate({ screen: 'list', collection: collection.name }, { replace: true });
+        return;
+      }
+      const published = await api.readEntry(collection.name, entryId);
+      rebase({ saved: formStateOf(published), version: published.version });
       entriesChanged(collection.name);
-      closeLinked(depth);
-      return;
+      tell(null);
+      discardChanges();
+      // What isn't in the form, such as whether it can be edited as fields, is read again too.
+      onReload();
+    } catch (error) {
+      tell({ kind: 'failed', text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setDiscarding(false);
     }
-    onReload();
   };
 
   const deleteEntry = async () => {
@@ -1188,7 +1299,7 @@ function EntryForm({
     const result = await api.deleteEntry(collection.name, entryId, version);
     setConfirmDelete(false);
     if (result.ok) {
-      dirtyRef.current = false;
+      leaving.current = true;
       if (depth > 0) {
         entriesChanged(collection.name);
         closeLinked(depth);
@@ -1387,9 +1498,10 @@ function EntryForm({
   const nowLabel = publishes ? 'Publish now' : 'Make it live now';
   /** Sets the values and saves them, or publishes them where saves are drafts. */
   const saveWith = async (next: DataObject) => {
+    formRef.current = { ...formRef.current, values: next };
     setValues(next);
-    if (cloud) await publishDraft(next);
-    else await save({ override: next });
+    if (cloud) await publishDraft();
+    else await save();
   };
   const withoutPublishTime = () => {
     const { publishAt: _gone, ...rest } = timesOf(collection, values);
@@ -1793,7 +1905,7 @@ function EntryForm({
                 <p className="mb-3">{notice.text} Your changes are kept.</p>
                 <Button
                   onPress={() => {
-                    dirtyRef.current = false;
+                    leaving.current = true;
                     account.signInAgain();
                   }}
                 >
@@ -1801,7 +1913,7 @@ function EntryForm({
                 </Button>
               </div>
             )}
-            {kept && dirty && !notice && (
+            {kept && !handed && dirty && !notice && (
               <p className="text-small text-content-muted">
                 Your unsaved changes were kept while you signed in again.
               </p>
@@ -2039,9 +2151,8 @@ function EntryForm({
               setTogether(null);
             }}
             onPublish={(ids) => {
-              const override = together?.override;
               setTogether(null);
-              void publishDraft(override, ids);
+              void publishDraft(ids);
             }}
           />
           <Dialog
@@ -2069,7 +2180,10 @@ function EntryForm({
           </Dialog>
           <RequestReviewDialog
             isOpen={reviewOpen}
-            onOpenChange={setReviewOpen}
+            onOpenChange={(open) => {
+              setReviewOpen(open);
+              if (!open) arrive();
+            }}
             onSend={sendForReview}
           />
         </>
@@ -2194,6 +2308,11 @@ export function CloudNotices({
       {notice?.kind === 'refused' && (
         <p role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
           Nothing was published. {notice.text}
+        </p>
+      )}
+      {notice?.kind === 'failed' && (
+        <p role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
+          {notice.text}
         </p>
       )}
       {(notice?.kind === 'kept' ||
@@ -2407,6 +2526,22 @@ function bodyFormat(doc: EntryDocument | null, collection: CollectionManifest): 
   const formats = collection.source.loader === 'glob' ? collection.source.formats : [];
   const first = formats.find((f) => f === 'md' || f === 'markdown' || f === 'mdx' || f === 'mdoc');
   return first === 'mdx' ? 'mdx' : first === 'mdoc' ? 'mdoc' : 'md';
+}
+
+/** What a new entry's form leaves for the one that takes over at its address. */
+type Handed = { typed?: Kept; notice?: Notice; cloudNotice?: CloudNotice };
+let handed: ({ key: string } & Handed) | null = null;
+const handedKey = (collection: string, id: string | null) => JSON.stringify([collection, id]);
+
+function handOver(collection: string, id: string, what: Handed): void {
+  handed = { key: handedKey(collection, id), ...what };
+}
+
+function takeHanded(collection: string, id: string | null): Handed | null {
+  if (handed?.key !== handedKey(collection, id)) return null;
+  const found = handed;
+  handed = null;
+  return found;
 }
 
 const KEPT_KEY = 'vesper.kept';

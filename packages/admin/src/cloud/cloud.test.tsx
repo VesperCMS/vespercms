@@ -9,7 +9,7 @@ import {
   createPkce,
   encodeChange,
 } from '@vespercms/core';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCloudFake, type CloudFake } from '../../../../scripts/cloud-fake.mjs';
@@ -303,6 +303,199 @@ describe('the studio and the cloud', () => {
     );
     expect(latest?.changed).toEqual(['M\tsrc/content/blog/harbor-at-dawn.md']);
     expect(cloud.state.drafts.drafts).toEqual([]);
+  });
+
+  describe('while a draft is still saving', () => {
+    const titled = (path = 'src/content/blog/harbor-at-dawn.md') =>
+      /^title: (.*)$/m.exec(new TextDecoder().decode(github.files()[path]))?.[1];
+
+    /** The studio, with the next draft save held on its way to the cloud until it's let go. */
+    async function slowly(person: string, route: string) {
+      let arrived = () => {};
+      let letGo = () => {};
+      const sent = new Promise<void>((resolve) => (arrived = resolve));
+      const free = new Promise<void>((resolve) => (letGo = resolve));
+      const fetcher: typeof fetch = async (input, init) => {
+        if (init?.method === 'PUT' && new Request(input).url.endsWith('/drafts')) {
+          arrived();
+          await free;
+        }
+        return cloud.fetch(input, init);
+      };
+      await returnFromSignIn(person, route);
+      render(<CloudGate settings={settings} options={options} fetcher={fetcher} store={store} />);
+      const title = await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 });
+      return { user: userEvent.setup({ delay: null }), title, sent, letGo };
+    }
+    const published = () =>
+      screen.findByText('Published. It will be live after the site is next built.', undefined, {
+        timeout: 10_000,
+      });
+
+    it('publishes once it has saved, with what was typed meanwhile', async () => {
+      const { user, title, sent, letGo } = await slowly('u_admin', '#/c/blog/e/harbor-at-dawn');
+      await user.type(title, ', one');
+      await sent;
+      await user.type(title, ', two');
+      await user.click(screen.getByRole('button', { name: 'Publish' }));
+      letGo();
+      await published();
+      expect(titled()).toBe('Harbor at dawn, one, two');
+    });
+
+    it('still counts what was typed meanwhile as unsaved', async () => {
+      const { user, title, sent, letGo } = await slowly('u_admin', '#/c/blog/e/harbor-at-dawn');
+      await user.type(title, ', one');
+      await sent;
+      await user.type(title, ', two');
+      letGo();
+      await waitFor(() => {
+        expect(cloud.state.drafts.drafts).toHaveLength(1);
+      });
+      await waitFor(() => {
+        expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+      });
+      act(() => {
+        window.location.hash = '#/c/pages';
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+      // Until it's saved it's kept on this device, where the next test would find it.
+      await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 });
+    });
+
+    it('keeps what was typed while a new entry was first saved', async () => {
+      const { user, title, sent, letGo } = await slowly('u_admin', '#/c/pages/new');
+      await user.type(title, 'Open day');
+      await user.click(screen.getByRole('button', { name: 'Save draft' }));
+      await sent;
+      await user.type(title, ' in May');
+      letGo();
+      await waitFor(
+        () => {
+          expect(window.location.hash).toBe('#/c/pages/e/open-day');
+        },
+        { timeout: 10_000 },
+      );
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      await waitFor(
+        () => {
+          expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Open day in May');
+        },
+        { timeout: 10_000 },
+      );
+      // It saves itself like any other, and says so.
+      expect(await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 })).toBeVisible();
+    });
+  });
+
+  it('says a new entry was published, once it’s at its own address', async () => {
+    await returnFromSignIn('u_admin', '#/c/pages/new');
+    render(gate());
+    const user = userEvent.setup({ delay: null });
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 }),
+      'Open day',
+    );
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(
+      () => {
+        expect(window.location.hash).toBe('#/c/pages/e/open-day');
+      },
+      { timeout: 10_000 },
+    );
+    expect(
+      await screen.findByText(
+        'Published. It will be live after the site is next built.',
+        undefined,
+        {
+          timeout: 10_000,
+        },
+      ),
+    ).toBeInTheDocument();
+    expect(github.files()['src/content/pages/open-day.md']).toBeDefined();
+  });
+
+  it('asks a contributor for the note once a new entry is saved, and goes to it after', async () => {
+    await returnFromSignIn('u_contributor', '#/c/pages/new');
+    render(gate());
+    const user = userEvent.setup({ delay: null });
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 }),
+      'Open day',
+    );
+    await user.click(screen.getByRole('button', { name: 'Request review' }));
+    await screen.findByRole('dialog', { name: 'Request review' }, { timeout: 10_000 });
+    await user.click(screen.getByRole('button', { name: 'Send for review' }));
+    await waitFor(
+      () => {
+        expect(window.location.hash).toBe('#/c/pages/e/open-day');
+      },
+      { timeout: 10_000 },
+    );
+    expect(
+      await screen.findByText(
+        'Sent for review. An approver will publish it or ask for changes.',
+        undefined,
+        { timeout: 10_000 },
+      ),
+    ).toBeInTheDocument();
+    expect(cloud.state.reviews).toHaveLength(1);
+  });
+
+  describe('discarding a draft', () => {
+    const discard = async (user: ReturnType<typeof userEvent.setup>, title: string) => {
+      await user.click(
+        await screen.findByRole(
+          'button',
+          { name: `More actions for ${title}` },
+          { timeout: 10_000 },
+        ),
+      );
+      await user.click(await screen.findByRole('menuitem', { name: 'Discard draft…' }));
+      await user.click(await screen.findByRole('button', { name: 'Discard draft' }));
+    };
+
+    it('puts the published version back, with what was typed since gone, and says nothing of anyone else', async () => {
+      await returnFromSignIn('u_admin', '#/c/blog/e/harbor-at-dawn');
+      render(gate());
+      const user = userEvent.setup({ delay: null });
+      const title = await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 });
+      await user.type(title, ', drafted');
+      await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 });
+      await user.type(title, ' again');
+      await discard(user, 'Harbor at dawn, drafted again');
+      await waitFor(
+        () => {
+          expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Harbor at dawn');
+        },
+        { timeout: 10_000 },
+      );
+      expect(await screen.findByText('No changes')).toBeInTheDocument();
+      expect(screen.queryByText(/changed Title/)).not.toBeInTheDocument();
+      expect(cloud.state.drafts.drafts).toEqual([]);
+    });
+
+    it('goes back to the list when the entry was never published', async () => {
+      await returnFromSignIn('u_admin', '#/c/pages/new');
+      render(gate());
+      const user = userEvent.setup({ delay: null });
+      await user.type(
+        await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 }),
+        'Open day',
+      );
+      await user.click(screen.getByRole('button', { name: 'Save draft' }));
+      await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 });
+      await discard(user, 'Open day');
+      await waitFor(
+        () => {
+          expect(window.location.hash).toBe('#/c/pages');
+        },
+        { timeout: 10_000 },
+      );
+      expect(screen.queryByText('Couldn’t open this entry')).not.toBeInTheDocument();
+    });
   });
 
   it('lets a contributor request review instead of publishing', async () => {
