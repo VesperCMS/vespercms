@@ -116,13 +116,14 @@ export function Table<T extends { id: string }>({
 
 export type InlineStatusProps = {
   children: ReactNode;
-  /** One small dot before the text. */
-  dot?: boolean;
-  /** Something is under way (a save): the dot takes the accent and pulses; under reduced motion it holds still. */
+  /**
+   * Something is under way (a save): a small accent dot pulses after the words,
+   * where its coming and going moves none of them; under reduced motion it holds still.
+   */
   busy?: boolean;
   /** Announce changes politely to screen readers (autosave status, spec §10.2 principle 6). */
   live?: boolean;
-  /** `error` turns the words and the dot `danger`; the words still say what happened. */
+  /** `error` turns the words `danger`; the words still say what happened. */
   tone?: 'neutral' | 'error';
   className?: string;
 };
@@ -130,7 +131,6 @@ export type InlineStatusProps = {
 /** Status as words: "Draft · saved just now". */
 export function InlineStatus({
   children,
-  dot = false,
   busy = false,
   live = true,
   tone = 'neutral',
@@ -145,21 +145,13 @@ export function InlineStatus({
         className,
       )}
     >
-      {dot && (
+      {children}
+      {busy && (
         <span
           aria-hidden="true"
-          data-busy={busy || undefined}
-          className={cx(
-            'size-2 shrink-0 rounded-full',
-            tone === 'error'
-              ? 'bg-danger'
-              : busy
-                ? 'animate-status-pulse bg-accent'
-                : 'bg-content-muted',
-          )}
+          className="size-2 shrink-0 animate-status-pulse rounded-full bg-accent"
         />
       )}
-      {children}
     </p>
   );
 }

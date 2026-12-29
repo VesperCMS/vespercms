@@ -532,19 +532,15 @@ describe('Table, InlineStatus and ErrorSummary', () => {
   });
 
   it('InlineStatus is a polite status in words', () => {
-    render(<InlineStatus dot>Draft · saved just now</InlineStatus>);
+    render(<InlineStatus>Draft · saved just now</InlineStatus>);
     expect(screen.getByRole('status').textContent).toBe('Draft · saved just now');
   });
 
-  it('InlineStatus’s dot pulses only while something is under way', () => {
-    const { rerender, container } = render(<InlineStatus dot>Saved</InlineStatus>);
+  it('InlineStatus has a dot, pulsing, only while something is under way', () => {
+    const { rerender, container } = render(<InlineStatus>Saved</InlineStatus>);
     const dot = () => container.querySelector('[aria-hidden="true"]');
-    expect(dot()?.className).not.toMatch(/animate-/);
-    rerender(
-      <InlineStatus dot busy>
-        Saving…
-      </InlineStatus>,
-    );
+    expect(dot()).toBeNull();
+    rerender(<InlineStatus busy>Saving…</InlineStatus>);
     expect(dot()?.className).toMatch(/\banimate-status-pulse\b/);
     expect(screen.getByRole('status').textContent).toBe('Saving…');
   });
