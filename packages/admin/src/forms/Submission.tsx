@@ -13,7 +13,7 @@ import { hrefFor, navigate } from '../app/router.ts';
 import { Screen } from '../app/Screen.tsx';
 import type { SubmissionsStore } from '../cloud/submissions.ts';
 import { DeleteDialog } from './Inbox.tsx';
-import { summaryOf, useSubmissions } from './inbox.ts';
+import { summaryOf, useSubmissions } from './inbox-list.ts';
 import { longDay, longTime } from './times.ts';
 
 /*

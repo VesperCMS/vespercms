@@ -11,7 +11,7 @@ import { ApiError } from '../app/api.ts';
 import { formatCount } from '../app/format.ts';
 import { hrefFor, navigate } from '../app/router.ts';
 import type { InboxView, SubmissionsStore } from '../cloud/submissions.ts';
-import { summaryOf, useInboxView, useSubmissions } from './inbox.ts';
+import { summaryOf, useInboxView, useSubmissions } from './inbox-list.ts';
 import { shortTime } from './times.ts';
 
 /*

@@ -67,7 +67,7 @@ import {
   type Form,
 } from './model.ts';
 import { Inbox } from './Inbox.tsx';
-import { inboxMenu, runInboxMenu, useSubmissions, waitingWords } from './inbox.ts';
+import { inboxMenu, runInboxMenu, useSubmissions, waitingWords } from './inbox-list.ts';
 import { Questions, questionId, type QuestionIssues } from './Questions.tsx';
 import { setFormPreview, setFormTab, useFormTab, type FormPreviewState } from './store.ts';
 
