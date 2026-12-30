@@ -122,6 +122,7 @@ const KNOWN_COLLECTION = new Set([
   'listSort',
   'listDate',
   'singular',
+  'group',
   'newEntryPath',
   'schedule',
   'search',
@@ -185,7 +186,7 @@ export function checkConfig(config: unknown): { level: 'warning' | 'error'; mess
             });
           }
         }
-        const { url, maxDepth, headingStart, icon, orderBy, listSort, singular } = value as {
+        const { url, maxDepth, headingStart, icon, orderBy, listSort, singular, group } = value as {
           url?: unknown;
           maxDepth?: unknown;
           headingStart?: unknown;
@@ -193,7 +194,9 @@ export function checkConfig(config: unknown): { level: 'warning' | 'error'; mess
           orderBy?: unknown;
           listSort?: unknown;
           singular?: unknown;
+          group?: unknown;
         };
+        problems.push(...checkGroup(group, `collections.${name}`, 'Event lists'));
         if (singular !== undefined && !(typeof singular === 'string' && singular.trim() !== '')) {
           problems.push({
             level: 'error',
@@ -317,6 +320,36 @@ function unknownKeys(
     .map((key) => ({ level: 'warning', message: `Unknown setting "${where}.${key}" is ignored.` }));
 }
 
+function checkGroup(group: unknown, where: string, example = 'Pictures and video'): Problem[] {
+  if (group === undefined || (typeof group === 'string' && group.trim() !== '')) return [];
+  return [{ level: 'error', message: `${where}.group must be a heading, such as "${example}".` }];
+}
+
+/** A part is offered only inside its whole, so a name with a typo in it would hide the part everywhere. */
+function checkInside(
+  inside: unknown,
+  own: string,
+  known: Record<string, unknown>,
+  where: string,
+): Problem[] {
+  if (inside === undefined) return [];
+  const names: unknown[] = Array.isArray(inside) ? inside : [inside];
+  if (names.length === 0 || names.some((name) => typeof name !== 'string' || name === '')) {
+    return [
+      { level: 'error', message: `${where}.inside must name what it goes in, such as "columns".` },
+    ];
+  }
+  return names
+    .filter((name) => name === own || !Object.hasOwn(known, name as string))
+    .map((name) => ({
+      level: 'warning',
+      message:
+        name === own
+          ? `${where}.inside names itself, so the Insert menu would never offer it.`
+          : `${where}.inside names "${String(name)}", which vesper.config.ts doesn't list beside it. If that's a typo, the Insert menu never offers it.`,
+    }));
+}
+
 function checkMarkdoc(markdoc: unknown): Problem[] {
   if (markdoc === undefined) return [];
   if (!isObject(markdoc)) return [{ level: 'error', message: '"markdoc" must be an object.' }];
@@ -335,7 +368,15 @@ function checkMarkdoc(markdoc: unknown): Problem[] {
       problems.push({ level: 'error', message: `${where} must be an object.` });
       continue;
     }
-    problems.push(...unknownKeys(hint, ['label', 'description', 'summary', 'attributes'], where));
+    problems.push(
+      ...unknownKeys(
+        hint,
+        ['label', 'description', 'summary', 'group', 'inside', 'attributes'],
+        where,
+      ),
+      ...checkGroup(hint.group, where),
+      ...checkInside(hint.inside, name, tags, where),
+    );
     const { attributes } = hint;
     if (attributes === undefined) continue;
     if (!isObject(attributes)) {
@@ -383,9 +424,11 @@ function checkMdx(mdx: unknown): Problem[] {
     problems.push(
       ...unknownKeys(
         component,
-        ['label', 'description', 'summary', 'children', 'inline', 'props'],
+        ['label', 'description', 'summary', 'group', 'inside', 'children', 'inline', 'props'],
         where,
       ),
+      ...checkGroup(component.group, where),
+      ...checkInside(component.inside, name, components, where),
     );
     const { props } = component;
     if (props !== undefined && !(isObject(props) && typeof props.safeParse === 'function')) {

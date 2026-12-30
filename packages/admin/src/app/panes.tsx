@@ -29,6 +29,7 @@ import { PageTree } from '../screens/PageTree.tsx';
 import { Redirects } from '../screens/Redirects.tsx';
 import { ScheduledLine, ScheduledView } from '../schedule/ScheduledView.tsx';
 import { Boundary } from './Boundary.tsx';
+import { collectionGroups } from './collection-groups.ts';
 import { collectionIcon } from './collection-icon.ts';
 import type { Studio } from './context.tsx';
 import { useLoad } from './load.ts';
@@ -787,9 +788,7 @@ function StructurePane({ route, studio }: { route: Route; studio: Studio }) {
   const counts = new Map(
     summary.state === 'ready' ? summary.value.map((s) => [s.collection, s.count]) : [],
   );
-  const shown = manifest.collections.filter((c) => shownTo(cloud, c.name));
-  const collections = shown.filter((c) => !c.presentation.singleton);
-  const singletons = shown.filter((c) => c.presentation.singleton);
+  const groups = collectionGroups(manifest.collections.filter((c) => shownTo(cloud, c.name)));
   const here = hereOf(route);
 
   const item = (
@@ -837,15 +836,16 @@ function StructurePane({ route, studio }: { route: Route; studio: Studio }) {
     <PaneFrame title="Content" headingRef={heading}>
       <div className="py-3">
         <ScheduledLine className="mb-3 px-4" />
-        <ul className="flex flex-col gap-0.5">{collections.map(collectionItem)}</ul>
-        {singletons.length > 0 && (
-          <>
-            <Subheading className="mt-6 mb-1 px-4 text-small text-content-muted">
-              Settings
-            </Subheading>
-            <ul className="flex flex-col gap-0.5">{singletons.map(collectionItem)}</ul>
-          </>
-        )}
+        {groups.map((group) => (
+          <Fragment key={group.title}>
+            {!group.main && (
+              <Subheading className="mt-6 mb-1 px-4 text-small text-content-muted">
+                {group.title}
+              </Subheading>
+            )}
+            <ul className="flex flex-col gap-0.5">{group.collections.map(collectionItem)}</ul>
+          </Fragment>
+        ))}
         <Subheading className="mt-6 mb-1 px-4 text-small text-content-muted">Site</Subheading>
         <ul className="flex flex-col gap-0.5">
           {item('media', hrefFor({ screen: 'media' }), 'Media', <Icon name="media" size={18} />)}

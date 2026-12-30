@@ -26,6 +26,7 @@ import { ChangesButton } from '../cloud/changes.tsx';
 import { seesForms } from '../forms/access.ts';
 import { useStudio, VESPER_NAME } from './context.tsx';
 import { NavigationContext } from './navigation.ts';
+import { collectionGroups } from './collection-groups.ts';
 import { collectionIcon } from './collection-icon.ts';
 import { hrefFor, navigate, parseRoute } from './router.ts';
 import { usePane } from './pane-context.ts';
@@ -382,17 +383,20 @@ function DefaultBar() {
   const { manifest, siteUrl, cloud } = studio;
   const route = parseRoute(window.location.hash);
   const here = 'collection' in route ? route.collection : null;
-  const items = manifest.collections
-    .filter((c) => shownTo(cloud, c.name))
-    .map((collection) => {
-      const icon = collectionIcon(collection);
-      return {
-        id: collection.name,
-        label: collection.label,
-        isCurrent: collection.name === here,
-        icon: 'node' in icon ? icon.node : icon.name,
-      };
-    });
+  const groups = collectionGroups(manifest.collections.filter((c) => shownTo(cloud, c.name))).map(
+    (group) => ({
+      title: group.title,
+      items: group.collections.map((collection) => {
+        const icon = collectionIcon(collection);
+        return {
+          id: collection.name,
+          label: collection.label,
+          isCurrent: collection.name === here,
+          icon: 'node' in icon ? icon.node : icon.name,
+        };
+      }),
+    }),
+  );
   // Someone who only handles forms has one place here: the forms.
   if (formsOnly(cloud)) {
     return (
@@ -413,7 +417,9 @@ function DefaultBar() {
         <Menu
           label="Content"
           triggerText="Content"
-          items={items}
+          {...(groups.length > 1
+            ? { items: [], groups }
+            : { items: groups.flatMap((group) => group.items) })}
           onAction={(name) => {
             navigate({ screen: 'list', collection: name });
           }}

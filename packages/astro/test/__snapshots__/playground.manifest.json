@@ -452,6 +452,7 @@
       ],
       "extraKeys": "strip",
       "presentation": {
+        "group": "Lists",
         "icon": {
           "name": "users",
           "node": [
@@ -1451,6 +1452,7 @@
       ],
       "extraKeys": "strip",
       "presentation": {
+        "group": "Lists",
         "icon": {
           "name": "map-pin",
           "node": [
@@ -2086,6 +2088,7 @@
       "extraKeys": "strip",
       "presentation": {
         "url": "/fixtures/:id",
+        "group": "Lists",
         "search": false,
         "icon": {
           "name": "flask-conical",
@@ -2477,6 +2480,7 @@
         "name": "callout",
         "label": "Callout",
         "summary": "type",
+        "description": "A box for a note, a warning or a tip.",
         "render": "./src/components/Callout.astro",
         "selfClosing": false,
         "children": [
@@ -2552,6 +2556,8 @@
         "name": "youtube",
         "label": "YouTube video",
         "summary": "title",
+        "description": "A video that plays on the page.",
+        "group": "Pictures and video",
         "render": "./src/components/YouTube.astro",
         "selfClosing": true,
         "attributes": [
@@ -2615,6 +2621,8 @@
       {
         "name": "pictures",
         "label": "Picture gallery",
+        "description": "Several pictures, each with a caption.",
+        "group": "Pictures and video",
         "render": "./src/components/Pictures.astro",
         "selfClosing": true,
         "attributes": [
@@ -2847,6 +2855,7 @@
         "name": "abbr",
         "label": "Abbreviation",
         "summary": "title",
+        "description": "Says what the letters stand for.",
         "render": "./src/components/Abbr.astro",
         "selfClosing": false,
         "inline": true,
@@ -3239,5 +3248,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "d533633dd2aba66c6b18c185dbdd0f8dc991ca721450519a0c2fbc975c1ce5ad"
+  "hash": "aa7ef947cc33afda1b5a23ba5858bc2a1ae48e937316d2892da2de9ea9f6aff2"
 }

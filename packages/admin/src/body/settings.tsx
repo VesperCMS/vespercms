@@ -144,7 +144,7 @@ function describe(target: Target, ui: ReturnType<typeof useBodyUi>): View {
     if (kind && !kind.builtin)
       return { mode: 'tag', title: `${kind.label} settings`, label: kind.label, kind };
     if (kind?.builtin === 'partial')
-      return { mode: 'tag', title: 'Partial settings', label: kind.label, kind };
+      return { mode: 'tag', title: 'Shared text settings', label: kind.label, kind };
     const label = kind?.label ?? fallbackLabel(syntax, name);
     return { mode: 'raw', title: `Edit ${label} as text`, label };
   }

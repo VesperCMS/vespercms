@@ -429,6 +429,54 @@ describe('Dialog, Menu and Disclosure', () => {
     await expectNoViolations();
   });
 
+  it('Menu puts items under headings and searches them from the keyboard', async () => {
+    const onAction = vi.fn();
+    const names = new Map([
+      ['notice', 'A box that stands out'],
+      ['table', 'Rows and columns'],
+      ['video', 'Plays on the page'],
+    ]);
+    render(
+      <Menu
+        label="Insert a block"
+        triggerText="Insert"
+        items={[]}
+        groups={[
+          {
+            title: 'Text',
+            items: [
+              { id: 'notice', label: 'Notice', description: 'A box that stands out' },
+              { id: 'table', label: 'Table' },
+            ],
+          },
+          { title: 'Pictures and video', items: [{ id: 'video', label: 'Video' }] },
+        ]}
+        search={{
+          label: 'Search blocks',
+          matches: (id, query) => (names.get(id) ?? '').toLowerCase().includes(query.toLowerCase()),
+        }}
+        onAction={onAction}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Insert/ }));
+    const search = await screen.findByRole('searchbox', { name: 'Search blocks' });
+    expect(search).toHaveFocus();
+    expect(screen.getByRole('group', { name: 'Pictures and video' })).toBeInTheDocument();
+    await expectNoViolations();
+    // Matched by what the caller says, not only by name.
+    await user.keyboard('stands out');
+    await waitFor(() => {
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'NoticeA box that stands out',
+      ]);
+    });
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => {
+      expect(onAction).toHaveBeenCalledWith('notice');
+    });
+  });
+
   it('Menu offers one choice as radio items, apart from its actions', async () => {
     const onAction = vi.fn();
     const onChange = vi.fn();

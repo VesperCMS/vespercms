@@ -1,9 +1,11 @@
 import type { CollectionManifest, CollectionSummary } from '@vespercms/core';
 import { Icon, InlineStatus, Link } from '@vespercms/ui';
+import { useId } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { formatCount, formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
 import { hrefFor } from '../app/router.ts';
+import { collectionGroups } from '../app/collection-groups.ts';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { Screen } from '../app/Screen.tsx';
 import { shownTo } from '../cloud/access.ts';
@@ -23,9 +25,7 @@ export function Home() {
   );
 
   // In the cloud, only what the member can edit (spec §7.5).
-  const shown = manifest.collections.filter((c) => shownTo(cloud, c.name));
-  const collections = shown.filter((c) => !c.presentation.singleton);
-  const singletons = shown.filter((c) => c.presentation.singleton);
+  const groups = collectionGroups(manifest.collections.filter((c) => shownTo(cloud, c.name)));
 
   return (
     <Screen title="Content" afterglow>
@@ -47,22 +47,15 @@ export function Home() {
         </p>
       ) : (
         <div className="grid max-w-2xl gap-12">
-          {collections.length > 0 && (
+          {groups.map((group) => (
             <CollectionList
-              heading="Collections"
-              collections={collections}
+              key={group.title}
+              heading={group.title}
+              collections={group.collections}
               summaries={byName}
               loading={summary.state === 'loading'}
             />
-          )}
-          {singletons.length > 0 && (
-            <CollectionList
-              heading="Settings"
-              collections={singletons}
-              summaries={byName}
-              loading={summary.state === 'loading'}
-            />
-          )}
+          ))}
         </div>
       )}
     </Screen>
@@ -80,9 +73,10 @@ function CollectionList({
   summaries: Map<string, CollectionSummary>;
   loading: boolean;
 }) {
+  const id = useId();
   return (
-    <section aria-labelledby={`home-${heading}`}>
-      <h2 id={`home-${heading}`} className="mb-3 text-heading-2 text-content">
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-3 text-heading-2 text-content">
         {heading}
       </h2>
       <ul className="divide-y divide-border border-y border-border">

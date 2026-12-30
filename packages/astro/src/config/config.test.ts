@@ -108,6 +108,40 @@ describe('markdoc and mdx', () => {
     ).toEqual([]);
   });
 
+  it('checks where a tag goes in the Insert menu', () => {
+    expect(
+      checkConfig({
+        markdoc: {
+          tags: {
+            columns: { group: 'Text and layout' },
+            column: { inside: 'columns' },
+            tab: { inside: ['tabs'], group: '' },
+            loop: { inside: 'loop' },
+            part: { inside: 3 },
+          },
+        },
+      }),
+    ).toEqual([
+      {
+        level: 'error',
+        message: 'markdoc.tags.tab.group must be a heading, such as "Pictures and video".',
+      },
+      {
+        level: 'warning',
+        message:
+          'markdoc.tags.tab.inside names "tabs", which vesper.config.ts doesn\'t list beside it. If that\'s a typo, the Insert menu never offers it.',
+      },
+      {
+        level: 'warning',
+        message: 'markdoc.tags.loop.inside names itself, so the Insert menu would never offer it.',
+      },
+      {
+        level: 'error',
+        message: 'markdoc.tags.part.inside must name what it goes in, such as "columns".',
+      },
+    ]);
+  });
+
   it('explains what is wrong with them', () => {
     expect(
       checkConfig({
@@ -128,6 +162,16 @@ describe('markdoc and mdx', () => {
 });
 
 describe('URLs, trees and redirects', () => {
+  it('takes a group for a collection, and refuses an empty one', () => {
+    expect(checkConfig({ collections: { venues: { group: 'Event lists' } } })).toEqual([]);
+    expect(checkConfig({ collections: { venues: { group: '' } } })).toEqual([
+      {
+        level: 'error',
+        message: 'collections.venues.group must be a heading, such as "Event lists".',
+      },
+    ]);
+  });
+
   it('accepts maxDepth and native redirect hosts', () => {
     expect(
       checkConfig({
