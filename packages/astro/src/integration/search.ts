@@ -104,6 +104,8 @@ export async function indexSearch(options: {
   search: SearchOptions;
   /** Whether `/search` is Vesper's own page, injected because the site has none. */
   injectedPage?: boolean;
+  /** Pages drawn on request, by route, and whether one has a <Search>. None is in the build, so none can be indexed. */
+  onDemand?: { pages: readonly string[]; useSearch: boolean };
   now?: Date;
   /** The first-search budget in bytes; tests set a small one. */
   budget?: number;
@@ -126,7 +128,10 @@ export async function indexSearch(options: {
   const injected = options.injectedPage
     ? pages.find((page) => urlKey(page.url, settings) === '/search')
     : undefined;
-  if (!pages.some((page) => page !== injected && USES_SEARCH.test(page.html))) {
+  const used =
+    options.onDemand?.useSearch === true ||
+    pages.some((page) => page !== injected && USES_SEARCH.test(page.html));
+  if (!used) {
     // Without an index the page could only say that search failed to load.
     if (injected) removePage(dist, injected.file);
     result.info.push(
@@ -215,6 +220,18 @@ export async function indexSearch(options: {
     result.info.push(
       `Search: ${listOf(withoutMain)} ${withoutMain.length === 1 ? 'has' : 'have'} no <main>, so all of <body> is indexed there.`,
     );
+  }
+
+  // Never indexed from its entries instead: a page drawn on request may be
+  // for signed-in people only, and the index is a public file.
+  const unbuilt = options.onDemand?.pages ?? [];
+  if (unbuilt.length > 0) {
+    const pagesAre = `${unbuilt.length === 1 ? 'is' : 'are'} drawn on request, so search can’t find ${unbuilt.length === 1 ? 'it' : 'them'}`;
+    if (indexed.length === 0)
+      result.warnings.push(
+        `Search: no page is built ahead, so search finds nothing. ${listOf(unbuilt)} ${pagesAre}: add "export const prerender = true" to the pages it should find.`,
+      );
+    else result.info.push(`Search: ${listOf(unbuilt)} ${pagesAre}.`);
   }
 
   const out = join(dist, SEARCH_DIR);

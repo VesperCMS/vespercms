@@ -17,6 +17,8 @@ export type ResolvedRoute = {
   params: string[];
   type: string;
   origin: string;
+  /** False for a page drawn on request, which the build makes no file for. */
+  isPrerendered?: boolean;
 };
 
 const toPosix = (path: string) => path.split(sep).join('/');
@@ -70,6 +72,16 @@ export function staticRoutesFromFiles(root: string, srcDir: string): Map<string,
   };
   visit(pages, []);
   return found;
+}
+
+/** The site's own pages drawn on request, by route: the build has no HTML of them. */
+export function onDemandPages(routes: readonly ResolvedRoute[]): string[] {
+  return routes
+    .filter(
+      (route) =>
+        route.origin === 'project' && route.type === 'page' && route.isPrerendered === false,
+    )
+    .map((route) => route.pattern);
 }
 
 export type CollectionRoute = { pattern: string; entrypoint: string };

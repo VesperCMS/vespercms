@@ -19,6 +19,7 @@ e2e/.images-site/
 e2e/.a11y-site/
 # The search integration test's copy of the playground, built twice.
 e2e/.search-site/
+e2e/.setups-site/
 # GitHub mode's e2e site and its repository (scripts/github-site.mjs).
 e2e/.github-site/
 e2e/.github-site-repo.git/

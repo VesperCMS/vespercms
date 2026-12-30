@@ -8,6 +8,7 @@ import { withCropStep } from '../images/register.ts';
 import { checkBuild, REPORT_PATH, summaryLine, type A11yBuildOptions } from './a11y.ts';
 import { cloudSettings, type CloudOptions } from '../node/cloud.ts';
 import { siteConfigFiles } from '../node/load-site.ts';
+import { configOf, type AstroSetup } from '../node/astro-setup.ts';
 import { buildSchemaBundle, type GitHubOptions } from '../node/github.ts';
 import { writeManifest } from '../node/manifest.ts';
 import { reactProblem, reactVersionFrom } from './react-check.ts';
@@ -16,7 +17,12 @@ import { formsPlugin } from './forms-plugin.ts';
 import { searchPlugin } from './search-plugin.ts';
 import { buildRedirects, urlSettings, writeHostRules, type BuildRedirects } from './redirects.ts';
 import { SCHEDULE_PATH, buildInstant, unfilteredPages, writeSchedule } from './schedule.ts';
-import { staticRoutesFromFiles, staticRoutesOf, type ResolvedRoute } from './routes.ts';
+import {
+  onDemandPages,
+  staticRoutesFromFiles,
+  staticRoutesOf,
+  type ResolvedRoute,
+} from './routes.ts';
 import { checkSite, withRoutes } from './site-check.ts';
 import { formatUrl } from '@vespercms/core';
 import { SiteModelCache } from './site-model.ts';
@@ -124,10 +130,14 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
   let siteName = 'Your site';
   /** Whether /search is Vesper's page, because the site has none of its own. */
   let searchInjected = false;
+  /** Whether a page drawn on request has a <Search>, which no built page would show. */
+  let searchOnDemand = false;
   /** The cloud's settings for built sites, or null: `<Form>` posts there. */
   let cloud: CloudStudioSettings | null = null;
   let contentConfig: string | undefined;
   let vesperConfig: string | undefined;
+  /** What astro.config gives the site's own configs: aliases and environment variables. */
+  let setup: AstroSetup = {};
   /** The studio's origin when this `astro dev` is the cloud's copy of the site for its preview. */
   let hostedStudio: string | null = null;
   /** The build's one instant (spec §6.17): every scheduled check in the build uses it. */
@@ -179,10 +189,12 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
           if ('problem' in found) logger.warn(found.problem);
           else cloud = found.settings;
         }
+        setup = configOf(config, command === 'dev' ? 'development' : 'production');
         cache = new SiteModelCache(
           {
             root,
             srcDir,
+            astro: setup,
             urls: {
               base: config.base,
               trailingSlash: config.trailingSlash,
@@ -244,6 +256,9 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             dist: fileURLToPath(config.outDir),
             sitemap: config.integrations.some((i) => i.name === '@astrojs/sitemap'),
             dev: command === 'dev' && options.search !== false,
+            onDemandUse: () => {
+              searchOnDemand = true;
+            },
           }),
           formsPlugin({
             cache,
@@ -266,6 +281,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             previewBodyEntry: fileURLToPath(runtimeFile('preview-body')),
             overlayEntry: fileURLToPath(runtimeFile('preview-overlay')),
             hostedStudio,
+            csp: Boolean(config.security.csp),
             instant,
             siteName,
             siteUrl: base,
@@ -290,7 +306,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
           // A visible config change (spec §6.6.5): say so where builds are read.
           if (command === 'build') {
             logger.info(
-              'Crops from fields.image() are cut by Vesper’s step inside Astro’s Sharp image service. vesper({ imageService: false }) turns it off.',
+              'Crops from fields.image() are cut by Vesper’s step around the site’s image service. vesper({ imageService: false }) turns it off.',
             );
           }
         }
@@ -401,6 +417,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             routes: staticRoutes,
             search: options.search ?? {},
             injectedPage: searchInjected,
+            onDemand: { pages: onDemandPages(resolved ?? []), useSearch: searchOnDemand },
             now: instant,
           });
           for (const line of result.info) logger.info(line);
@@ -443,6 +460,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
               root,
               contentConfig,
               outFile: fileURLToPath(new URL('_vesper/schemas.js', dir)),
+              astro: setup,
             })
           : null;
         const studioCode = vesperConfig
@@ -451,6 +469,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
               vesperConfig,
               widgetNames: model.widgetNames,
               outFile: fileURLToPath(new URL('_vesper/studio.js', dir)),
+              astro: setup,
             })
           : null;
         // The site's static routes, for the hosted studio's collision checks.
@@ -515,6 +534,8 @@ const VESPER_CONTENT_TYPES = `declare module 'vesper:content' {
 /** Internal: the site's aspect ratios, for <Img> in vespercms/components. */
 declare module 'virtual:vesper/images' {
   export const ratios: Record<string, number>;
+  /** Whether the site has Astro's security.csp, which refuses inline styles. */
+  export const csp: boolean;
 }
 /** Internal: the site's name for titles, for <Seo> in vespercms/components. */
 declare module 'virtual:vesper/seo' {
