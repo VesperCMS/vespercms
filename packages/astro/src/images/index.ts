@@ -8,6 +8,7 @@ export {
   mimeType,
   planArt,
   planImg,
+  planShare,
   type ArtPlan,
   type CroppedImageProps,
   type ImageContext,

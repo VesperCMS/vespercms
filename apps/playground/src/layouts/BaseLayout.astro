@@ -1,16 +1,21 @@
 ---
 import { Search, SearchHead } from 'vespercms/components';
+import { Seo, type SeoProps } from 'vespercms/components';
 import { getSingleton } from 'vesper:content';
 import '../styles/site.css';
 
 interface Props {
   title: string;
   description?: string;
-  /** A social image's URL (`getImg()` with the built-in og ratio). */
-  image?: string;
+  /** The page's own picture, for shared links; <Seo> cuts its og crop. */
+  image?: SeoProps['image'];
+  /** The entry's fields.seo() value: what an editor wrote on its SEO tab. */
+  seo?: SeoProps['seo'];
+  /** Keep the page out of search engines. */
+  noindex?: boolean;
 }
 
-const { title, description, image } = Astro.props;
+const { title, description, image, seo, noindex } = Astro.props;
 const settings = await getSingleton('settings');
 if (!settings) throw new Error('src/content/settings/site.yaml is missing');
 const { siteName, tagline } = settings.data;
@@ -34,14 +39,7 @@ const current = Astro.url.pathname;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>{title === siteName ? title : `${title} · ${siteName}`}</title>
-    {description && <meta name="description" content={description} />}
-    {
-      // Absolute when the site sets `site`, as social networks need; the playground doesn't.
-      image && (
-        <meta property="og:image" content={Astro.site ? new URL(image, Astro.site) : image} />
-      )
-    }
+    <Seo title={title} description={description} image={image} seo={seo} noindex={noindex} />
     <SearchHead />
   </head>
   <body>

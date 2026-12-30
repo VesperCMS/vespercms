@@ -13,6 +13,7 @@ import {
   markdown,
   reference,
   select,
+  seo,
   slug,
   time,
   url,
@@ -122,6 +123,43 @@ describe('fields helpers: each equals its documented raw Zod', () => {
     ],
   ] as [string, z.ZodType, z.ZodType][])('%s', (_name, helper, raw) => {
     expect(model(helper)).toEqual(model(raw));
+  });
+});
+
+describe('fields.seo', () => {
+  const astroImage = () => z.string().meta({ vesper: { kind: 'image' } });
+
+  it('is the SEO tab’s widget over plain, optional fields', () => {
+    const field = model(seo(astroImage, { description: 'lead' }));
+    expect(field).toMatchObject({
+      kind: 'object',
+      widget: 'seo',
+      widgetOptions: { description: 'lead' },
+      placement: 'seo',
+      required: false,
+    });
+    expect(field?.children?.map((c) => [c.path.at(-1), c.widget ?? c.kind, c.required])).toEqual([
+      ['title', 'string', false],
+      ['description', 'textarea', false],
+      ['image', 'image', false],
+      ['noindex', 'boolean', false],
+    ]);
+  });
+
+  it('needs nothing in the file, and offers no picture without Astro’s image helper', () => {
+    const schema = z.object({ seo: seo() });
+    expect(schema.parse({})).toEqual({ seo: { noindex: false } });
+    expect(model(seo())?.children?.map((c) => c.path.at(-1))).toEqual([
+      'title',
+      'description',
+      'noindex',
+    ]);
+  });
+
+  it('checks a share image as any image field is checked', () => {
+    const schema = seo(astroImage);
+    expect(schema.safeParse({ image: { src: 'a.jpg', alt: 'A barn' } }).success).toBe(true);
+    expect(schema.safeParse({ image: { src: 'a.jpg', alt: '' } }).success).toBe(false);
   });
 });
 

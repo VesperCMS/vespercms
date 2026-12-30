@@ -510,6 +510,10 @@ const VESPER_CONTENT_TYPES = `declare module 'vesper:content' {
 declare module 'virtual:vesper/images' {
   export const ratios: Record<string, number>;
 }
+/** Internal: the site's name for titles, for <Seo> in vespercms/components. */
+declare module 'virtual:vesper/seo' {
+  export const seo: { siteName?: string; separator?: string };
+}
 `;
 
 function siteNameOf(site: string | undefined, root: string): string {

@@ -314,6 +314,33 @@ export function planImg(
   return planOne(image, ratio, rest, ctx, where, decorative === true);
 }
 
+/** The width link previews are drawn at, twice over: larger only makes a slower preview. */
+const SHARE_WIDTH = 1200;
+
+/**
+ * The picture a shared link shows (`og:image`): the `og` crop, as a JPEG, the
+ * safest format for whatever reads the link, on white where the picture is
+ * see-through, and never enlarged. Null for an SVG, which link previews
+ * don't draw.
+ */
+export function planShare(
+  image: ImageFieldValue,
+  ctx: ImageContext,
+): Record<string, unknown> | null {
+  if (isMetadata(image.src) && image.src.format === 'svg') return null;
+  const props = {
+    image,
+    ratio: 'og',
+    format: 'jpeg',
+    background: '#ffffff',
+    layout: 'none',
+  } as const;
+  const plan = planImg(props, ctx, '<Seo>');
+  return typeof plan.width === 'number' && plan.width > SHARE_WIDTH
+    ? planImg({ ...props, width: SHARE_WIDTH }, ctx, '<Seo>')
+    : plan;
+}
+
 export type ArtPlan = {
   /** One per media query, in the order given: the options for `getImage()`, without a format. */
   sources: { media: string; options: Record<string, unknown> }[];

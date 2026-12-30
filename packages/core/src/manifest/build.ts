@@ -16,6 +16,7 @@ import type {
 import { RATIO_NAME, isRatio, siteRatios } from '../images/ratios.ts';
 import { humanize } from '../schema/humanize.ts';
 import { globMatcher } from '../collections/entries.ts';
+import type { SeoSettings } from '../seo/index.ts';
 import type { NativeTarget } from '../urls/hosts.ts';
 import { DEFAULT_URL_SETTINGS, type UrlEntry, type UrlSettings } from '../urls/pattern.ts';
 import { formDiagnostics } from '../forms/diagnostics.ts';
@@ -177,6 +178,8 @@ export type ManifestInput = {
     images?: { ratios?: Record<string, number>; maxUploadEdge?: number };
     /** Accessibility settings (spec §6.18): the publish gate and the declared backgrounds. */
     a11y?: { blockPublishOn?: string[]; backgrounds?: Record<string, string> };
+    /** The site's name in every page's title. */
+    seo?: SeoSettings;
   };
   /**
    * The site's Markdoc config, merged the way @astrojs/markdoc merges it, and
@@ -273,6 +276,7 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
   const images = imagesOf(input.config?.images);
   diagnostics.push(...ratioDiagnostics(collections, images.ratios));
   const a11y = a11yOf(input.config?.a11y);
+  const seo = seoOf(input.config?.seo);
   diagnostics.push(...contrastDiagnostics(collections, a11y));
 
   const markdoc = input.markdoc ? markdocOf(input, widgets, diagnostics, formChoices) : undefined;
@@ -303,6 +307,7 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
         : {}),
       images,
       ...(a11y ? { a11y } : {}),
+      ...(seo ? { seo } : {}),
       ...(formsFolder !== undefined ? { formsFolder, formFeatures: [...FORM_FEATURES] } : {}),
     },
     collections,
@@ -641,6 +646,12 @@ function buildCollection(
 
   diagnostics.push(...urlDiagnostics(input.name, source, config));
   const presentation = presentationOf(config, icons);
+  // A field on the SEO tab brings the tab with it; a site that declares its own names and places it.
+  if (
+    fields?.some((field) => field.placement === SEO_TAB.id) &&
+    !presentation.tabs?.some((tab) => tab.id === SEO_TAB.id)
+  )
+    presentation.tabs = [...(presentation.tabs ?? []), { ...SEO_TAB }];
   if (icons && typeof config.icon === 'string' && !presentation.icon) {
     diagnostics.push({
       level: 'warning',
@@ -723,9 +734,21 @@ function urlDiagnostics(
   return found;
 }
 
-/** The tab ids a collection's fields may name: Content, Details and the ones vesper.config.ts declares. */
+/** The site's title settings, without what's empty or isn't text. */
+function seoOf(seo: SeoSettings | undefined): SeoSettings | undefined {
+  if (typeof seo?.siteName !== 'string' || !seo.siteName.trim()) return undefined;
+  return {
+    siteName: seo.siteName.trim(),
+    ...(typeof seo.separator === 'string' && seo.separator ? { separator: seo.separator } : {}),
+  };
+}
+
+/** The tab `fields.seo()` goes on, which a collection gets without declaring it. */
+const SEO_TAB = { id: 'seo', label: 'SEO' };
+
+/** The tab ids a collection's fields may name: Content, Details, SEO and the ones vesper.config.ts declares. */
 function tabIds(config: CollectionConfig): Set<string> {
-  return new Set(['main', 'details', ...Object.keys(config.tabs ?? {})]);
+  return new Set(['main', 'details', SEO_TAB.id, ...Object.keys(config.tabs ?? {})]);
 }
 
 /**

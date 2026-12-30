@@ -18,7 +18,6 @@ import {
   type EntryDocument,
   type FieldIssue,
   type FieldModel,
-  type Manifest,
   type Draft,
   type PageTreeNode,
   type Review,
@@ -54,7 +53,7 @@ import {
 import { ApiError } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
 import { useMediaQuery } from '../app/media.ts';
-import { onSite, pageUrl, useFunctionUrl } from '../app/page-url.ts';
+import { onSite, pageAddress, pageUrl, useFunctionUrl } from '../app/page-url.ts';
 import { PREVIEW, setChosen, setPreviewEntry, setPreviewOn, usePreview } from '../preview/store.ts';
 import { findInSource, textsOf } from '../preview/text.ts';
 import { formatCount, formatRelative } from '../app/format.ts';
@@ -2621,18 +2620,6 @@ function titleOf(values: DataObject, title: FieldModel | undefined): string {
   if (!title) return '';
   const value = values[keyOf(title)];
   return typeof value === 'string' ? value.trim() : '';
-}
-
-/**
- * The page's full address, to paste anywhere. A hosted studio knows where
- * the site is, which Astro's `site` may not say yet: a site that hasn't
- * moved to its domain names the one it will have. In local mode it's on
- * Astro's `site` when the site sets one, so the link is the live one.
- */
-function pageAddress(url: string, siteUrl: string | undefined, manifest: Manifest): string {
-  const site = manifest.site.urls?.site;
-  const hosted = siteUrl !== undefined && URL.canParse(siteUrl);
-  return onSite(url, hosted ? siteUrl : (site ?? '/'));
 }
 
 /** The studio's address for an entry, which survives a reload on any host (hash routing). */

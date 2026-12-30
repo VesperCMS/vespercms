@@ -2253,3 +2253,17 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - Motion is CSS: the hero's words rise once, and sections rise as they scroll into view with scroll-driven animations where supported, under `prefers-reduced-motion: no-preference`. The e2e checks every page with axe at rest (reduced motion), since a word mid-fade isn't a contrast failure.
 - The header is sticky glass, as the studio's top bar, except at phone width, where it wraps to two rows.
 - Rejected: a hero video or Lottie file (a download, and neither follows the theme); a `<picture>` per theme (ignores the toggle); icons by free-text name (one typo away from a failed build, and any of 2,000 styles).
+
+### 2026-12-30: SEO fields are one line in the schema, with a tab and a component
+
+**`fields.seo(image)` is an object of `title`, `description`, `image` and `noindex`, all optional. It brings the SEO tab with it (`presentation.tabs` gains it, unless the site declares a `seo` tab of its own), and its widget draws the search result above the fields. `<Seo>` writes the tags. What's empty falls back to the page's own title, summary and picture.** Jeremy asked for an SEO tab, ready-made, on the collections and singletons a site chooses (2026-12-30).
+
+Why:
+- **A schema field, not a `vesper.config.ts` switch.** Astro drops keys a schema doesn't list, so the site would never see values Vesper added by itself (the same reason as "Hide from site search is a schema field").
+- **Fallbacks, not required fields.** On wcpl.net, 24 of 67 pages had a description in Yoast, one had a title of its own, and one was hidden. Most entries need nothing, and the preview shows that.
+- **The title's rule is core's `pageTitle`,** used by the preview and `<Seo>` alike, with the site's name from vesper.config.ts so the studio knows it. A title with the site's name already at one end stands alone: titles brought over from Yoast often have it. A name elsewhere in the title doesn't count, or "Install Vesper" would lose its ending.
+- **The share image is a JPEG,** at most 1200 wide, on white: the safest format for whatever reads the link.
+- **`noindex` also leaves site search,** which already skipped pages with that tag.
+
+Left out: a score, keyword checks and character counters (Google publishes no length limit, and spec §10.4 keeps the editor quiet; the preview cuts long text instead), a canonical address field (no page on wcpl.net had set one by hand), and structured data.
+

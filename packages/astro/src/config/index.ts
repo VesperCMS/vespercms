@@ -11,6 +11,7 @@ import {
   type MarkdocTagHint,
   type MdxComponentConfig,
   type NativeTarget,
+  type SeoSettings,
 } from '@vespercms/core';
 
 /** What a custom widget component receives (spec §6.3.3). */
@@ -92,6 +93,12 @@ export type VesperConfig = {
    * each: `{ 'Page': '#ffffff', 'Footer': '#1d2433' }`.
    */
   a11y?: { blockPublishOn?: A11yRuleId[]; backgrounds?: Record<string, string> };
+  /**
+   * What `<Seo>` adds after every page's title, and the studio's SEO tab
+   * previews: `{ siteName: 'City Library' }` gives "Hours | City Library".
+   * `separator` goes between the two (`" | "` by default).
+   */
+  seo?: SeoSettings;
 };
 
 /** Typed identity for `vesper.config.ts`. Validation happens when Vesper loads the file. */
@@ -109,6 +116,7 @@ const KNOWN_TOP_LEVEL = new Set([
   'rebuildEvery',
   'redirects',
   'a11y',
+  'seo',
 ]);
 /** A Lucide icon name: lower-case words and numbers joined by hyphens. */
 const ICON_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -289,6 +297,7 @@ export function checkConfig(config: unknown): { level: 'warning' | 'error'; mess
     ...checkRedirects(record.redirects),
     ...checkImages(record.images),
     ...checkA11y(record.a11y),
+    ...checkSeo(record.seo),
   );
   const widgets = record.widgets;
   if (widgets !== undefined && typeof widgets === 'object' && widgets !== null) {
@@ -462,6 +471,17 @@ function checkRedirects(redirects: unknown): Problem[] {
         message: `redirects.native: ${JSON.stringify(target)} isn't a host Vesper writes rules for. Use ${NATIVE_TARGETS.join(', ')}.`,
       });
     }
+  }
+  return problems;
+}
+
+function checkSeo(seo: unknown): Problem[] {
+  if (seo === undefined) return [];
+  if (!isObject(seo)) return [{ level: 'error', message: '"seo" must be an object.' }];
+  const problems = unknownKeys(seo, ['siteName', 'separator'], 'seo');
+  for (const key of ['siteName', 'separator'] as const) {
+    if (seo[key] !== undefined && typeof seo[key] !== 'string')
+      problems.push({ level: 'error', message: `seo.${key} must be text.` });
   }
   return problems;
 }

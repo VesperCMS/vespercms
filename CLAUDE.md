@@ -180,6 +180,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Notes are text beside their field: no badges, no panel, and the count stays outside the live status.** Spec §10.4; an announcement on every keystroke would drown the editor.
 
+### Search engines
+
+**Work out a page's title only with core's `pageTitle`, and write a page's search and sharing tags only with `<Seo>`.** The studio's preview on the SEO tab uses the same rule, and must say what the page will (DECISIONS.md, "SEO fields are one line in the schema, with a tab and a component").
+
 ### Scheduling
 
 **Every check in a build that depends on the time takes the build's one instant (`buildInstant`, set by `VESPER_BUILD_TIME`), never a `new Date()` of its own.** One build can't then show an entry on one page and leave it out of another, or search, redirects and `schedule.json` (DECISIONS.md, "Scheduled collections are filtered in `vesper:content`, by one instant per build").
