@@ -102,7 +102,8 @@ describe('a form’s history', () => {
     ]);
     await user.click(within(pane).getByRole('button', { name: /March 1,/ }));
     expect(await screen.findByText('Different from now: Form name and “Phone”.')).toBeVisible();
-    await expectNoViolations();
+    // Not the preview: axe can’t enter its frame in jsdom.
+    await expectNoViolations(pane);
     await user.click(screen.getByRole('button', { name: 'Restore this version' }));
     const note = await screen.findByText(
       'This is the version of March 1. Read it over, then save it.',
