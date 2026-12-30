@@ -93,6 +93,15 @@ describe('the user menu', () => {
     expect(api.person).not.toHaveBeenCalled();
   });
 
+  it('opens the person’s own page, where they change their picture', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderStudio('#/', { account: account({ accountUrl: 'https://app.example.test/account' }) });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '@ada' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Your account' }));
+    expect(open).toHaveBeenCalledWith('https://app.example.test/account', '_blank', 'noopener');
+  });
+
   it('shows initials when a picture fails to load', async () => {
     renderStudio('#/', { account: account({ picture: 'https://avatars.example.test/gone' }) });
     const img = screen.getByRole('button', { name: '@ada' }).querySelector('img');

@@ -187,8 +187,10 @@ describe('the live connection', () => {
 
   it('says for a while who changed a field', async () => {
     const { people } = rig();
-    people.changed('a.md', ['title'], 'Cal');
-    expect(people.changes()).toEqual([{ path: 'a.md', field: 'title', name: 'Cal' }]);
+    people.changed('a.md', ['title'], { id: 'u_cal', name: 'Cal' });
+    expect(people.changes()).toEqual([
+      { path: 'a.md', field: 'title', by: { id: 'u_cal', name: 'Cal' } },
+    ]);
     await later(CHANGED_FOR);
     expect(people.changes()).toEqual([]);
   });

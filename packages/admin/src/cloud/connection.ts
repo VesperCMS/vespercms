@@ -43,6 +43,8 @@ export type CloudConnection = {
   member: Member;
   siteName: string;
   dashboardUrl: string;
+  /** The person's own page in the dashboard. */
+  accountUrl: string;
   client: CloudClient;
   storage: CloudStorage;
   drafts: DraftsStore;
@@ -346,11 +348,13 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     mapError: (error) => cloudApiError(error, options.onExpired),
   });
   const member = options.member;
+  const app = options.settings.app.replace(/\/+$/, '');
   const connection: CloudConnection = {
     user: options.user,
     member,
     siteName: options.siteName,
-    dashboardUrl: `${options.settings.app.replace(/\/+$/, '')}/sites/${encodeURIComponent(options.settings.project)}`,
+    dashboardUrl: `${app}/sites/${encodeURIComponent(options.settings.project)}`,
+    accountUrl: `${app}/account`,
     client: options.client,
     storage,
     drafts,

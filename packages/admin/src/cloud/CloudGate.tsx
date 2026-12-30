@@ -185,6 +185,7 @@ export function CloudGate({
             dashboardUrl: formsOnly(connected.connection)
               ? `${connected.connection.dashboardUrl}/forms`
               : connected.connection.dashboardUrl,
+            accountUrl: connected.connection.accountUrl,
             signOut: leave,
             signInAgain: signIn,
             expired,
