@@ -173,10 +173,10 @@ export default defineConfig({
 
 ### The cloud, at the exact time (paid)
 
-A site [connected to the cloud](/docs/getting-started/publishing/) can be built at each scheduled time. In the dashboard, open the site's **Scheduled publishing** page and choose what happens at a scheduled time:
+A site [connected to the cloud](/docs/getting-started/publishing/) can be built at each scheduled time. A site admin chooses what happens at a scheduled time in the studio, under **Admin**, then **Scheduled publishing**:
 
 - **Wait for the site's next build**, as without the cloud.
-- **Ask the host to build the site, through its deploy hook**, for Netlify, Cloudflare Pages, Vercel and other hosts that build from your repository. Paste the hook's address from the host. Vesper keeps it sealed and never shows it again.
+- **Ask the host to build the site**, through its deploy hook, for Netlify, Cloudflare Pages, Vercel and other hosts that build from your repository. **Add the deploy hook** opens a small window at `app.vespercms.com`, where you paste the hook's address from the host. Vesper keeps it sealed and never shows it again.
 - **Start the site's GitHub workflow**, the one `vesper deploy init` added, which builds the site and uploads it. The cloud asks GitHub to run it through its GitHub App.
 
 The cloud reads every scheduled time from the site's files, so a time set in local mode or by a developer's commit gets its exact rebuild too. It reads the live site's `schedule.json` to tell when a change went live, and the site's page in the dashboard lists recent results: live, or failed when the host reports a failure or no new build shows up within 30 minutes. The studio's Scheduled view says where each change stands, such as "Rebuild at 8:00 AM".

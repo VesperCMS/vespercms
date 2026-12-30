@@ -166,7 +166,7 @@ vesper({ cloud: { project: 'site_…' } });
 
 Without one, each `<Form>` says "This form isn’t connected yet." in place of its fields, and the build warns, so you can build and review a site before it's set up.
 
-The cloud takes a post only from one of the site's registered addresses (its production and preview addresses in the dashboard), so register every address your site's pages run on.
+The cloud takes a post only from one of the site's registered addresses (in the studio, under **Admin**, then **Addresses**), so register every address your site's pages run on.
 
 In `astro dev`, a form posts to the dev server instead. It checks the submission as the cloud would, keeps it in `.vesper/forms/<name>.jsonl` on your machine and sends nothing, so you can try a form, with JavaScript or without, before the site is connected.
 
@@ -180,7 +180,7 @@ The dashboard has the same submissions, and everything below.
 
 ## The emails a form sends
 
-A form's **Emails** tab in the studio has both, each with a preview. They need your site's own email key, which a site admin sets [in the dashboard](#email-and-spam). What you save here is used at once, without publishing the form.
+A form's **Emails** tab in the studio has both, each with a preview. They need your site's own email key, which a site admin sets [under **Admin**](#email-and-spam). What you save here is used at once, without publishing the form.
 
 - **To your staff:** the addresses that hear about each submission, and rules that send some elsewhere, such as "When **Department** is **Admissions**, email this address instead". The email holds every answer and names any files, without attaching them. Replying to it replies to the person who sent the form.
 - **To the person who sent it:** a confirmation to the address they gave, with your subject and message. The message can repeat back only fields that are safe to echo: by default, a name.
@@ -189,18 +189,18 @@ A confirmation can include **a copy of their answers**: never, always, or when t
 
 A confirmation goes to one address at most 3 times a day, a site sends at most 50 a day, and none is sent for spam. A site sends at most 200 notifications a day, and the last one says so; submissions still reach the inbox. A site takes at most 600 submissions an hour.
 
-## In the dashboard
+## Email and spam
 
-Each site's **Forms** page lists its forms, how many submissions are new, and whether any is paused.
-
-### Email and spam
-
-Form emails go out through **your own Resend account**, from your own domain, and spam is checked with **your own Akismet key**. Set both on the site's **Email and spam** page:
+Form emails go out through **your own Resend account**, from your own domain, and spam is checked with **your own Akismet key**. A site admin sets both in the studio, under **Admin**, then **Email and spam**. Each key is typed in a small window at `app.vespercms.com`, never in the studio itself:
 
 - **Resend:** an API key (a sending-only key for one domain is enough), the address to send from, on a domain verified in that Resend account, and a sender name. Saving sends a test email to you.
 - **Akismet:** an API key, checked when you save it. Akismet sees each submission's text, name, email address and IP address, so say so in your site's privacy notice. For each submission Akismet checks, Vesper keeps what Akismet was sent, the IP address included, until the submission is deleted, so that **Spam** and **Not spam** can tell Akismet when it got one wrong. The IP address is never shown in the inbox or its exports. A form can turn Akismet off in its settings.
 
-Keys are stored encrypted and never shown again; the page shows who set each one and when. Without a Resend key, submissions still reach the inbox, but no email is sent. If a key stops working, each submission's page says its emails failed, and the site's admins hear about it from Vesper once a day.
+Keys are stored encrypted and never shown again; the studio shows who set each one and when. Without a Resend key, submissions still reach the inbox, but no email is sent. If a key stops working, each submission's page says its emails failed, and the site's admins hear about it from Vesper once a day.
+
+## In the dashboard
+
+Each site's **Forms** page lists its forms, how many submissions are new, and whether any is paused.
 
 ### Settings
 
