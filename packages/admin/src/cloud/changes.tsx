@@ -86,6 +86,17 @@ function useWaiting() {
 
 /** The top bar's button: "3 changes", and how many wait for this member's review. */
 export function ChangesButton() {
+  const waiting = useChangesWaiting();
+  if (!waiting) return null;
+  return (
+    <Button variant="quiet" onPress={waiting.open}>
+      {waiting.text}
+    </Button>
+  );
+}
+
+/** "3 changes, 1 to review" and what opens them, or null with none: the button's, or a menu item's. */
+export function useChangesWaiting(): { text: string; open: () => void } | null {
   const changes = useChanges();
   const { drafts, toReview } = useWaiting();
   if (!changes || drafts.length === 0) return null;
@@ -95,16 +106,12 @@ export function ChangesButton() {
   ]
     .filter(Boolean)
     .join(', ');
-  return (
-    <Button
-      variant="quiet"
-      onPress={() => {
-        changes.setOpen(true);
-      }}
-    >
-      {text}
-    </Button>
-  );
+  return {
+    text,
+    open: () => {
+      changes.setOpen(true);
+    },
+  };
 }
 
 /** How many drafts wait to be published: none when the studio isn't connected. */

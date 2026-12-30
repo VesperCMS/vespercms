@@ -5,11 +5,12 @@ import type {
   SubmissionStatus,
 } from '@vespercms/core';
 import { answerRows, fileSize, type AnswerRow, type UploadedFile } from '@vespercms/core/forms';
-import { Button, InlineStatus, Link, Menu } from '@vespercms/ui';
+import { Button, Link, Menu } from '@vespercms/ui';
 import { useEffect, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { usePane } from '../app/pane-context.ts';
 import { hrefFor, navigate } from '../app/router.ts';
+import { BackTo, BarLead, BarStatus } from '../app/EditorBar.tsx';
 import { Screen } from '../app/Screen.tsx';
 import type { SubmissionsStore } from '../cloud/submissions.ts';
 import { DeleteDialog } from './Inbox.tsx';
@@ -53,15 +54,7 @@ function Reader({ store, form, id }: { store: SubmissionsStore; form: string; id
     };
   }, [store, form, id, snapshot.changes]);
 
-  const back = !pane && (
-    <Link
-      icon="back"
-      href={hrefFor({ screen: 'form', name: form })}
-      className="self-start text-small"
-    >
-      Submissions
-    </Link>
-  );
+  const back = !pane && <BackTo href={hrefFor({ screen: 'form', name: form })}>Submissions</BackTo>;
   if (!read) {
     return (
       <Screen title="Submission" bar={back || undefined}>
@@ -106,12 +99,10 @@ function Reader({ store, form, id }: { store: SubmissionsStore; form: string; id
 
   const bar = (
     <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-      <div className="flex min-w-0 flex-1 flex-col">
-        {back || <span className="truncate font-semibold text-content">{name}</span>}
-        <InlineStatus busy={busy} className="h-5 min-w-0">
-          <span className="min-w-0 truncate">{stateWords(submission, cloud?.user.id)}</span>
-        </InlineStatus>
-      </div>
+      <BarLead
+        lead={back || <span className="truncate font-semibold text-content">{name}</span>}
+        status={<BarStatus busy={busy}>{stateWords(submission, cloud?.user.id)}</BarStatus>}
+      />
       <div className="flex shrink-0 items-center gap-2">
         <Button
           variant={isNew ? 'primary' : 'secondary'}

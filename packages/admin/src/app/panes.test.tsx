@@ -322,6 +322,10 @@ describe('on a narrow screen', () => {
     await screen.findByRole('textbox', { name: 'Title' });
     expect(screen.queryByRole('navigation', { name: 'Content' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Blog posts' })).toBeInTheDocument();
+    // The same menus as on every other screen, above the editor's own bar.
+    const menus = within(screen.getByRole('navigation', { name: 'Studio' }));
+    for (const name of ['Content', 'Site', 'Search'])
+      expect(menus.getByRole('button', { name })).toBeInTheDocument();
   });
 
   it('keeps Home, the one place there with the collections and their counts', async () => {

@@ -21,7 +21,6 @@ import {
   Button,
   Dialog,
   ErrorSummary,
-  InlineStatus,
   Link,
   Menu,
   OptionalMark,
@@ -41,6 +40,7 @@ import { useLoad } from '../app/load.ts';
 import { useMediaQuery } from '../app/media.ts';
 import { usePane } from '../app/pane-context.ts';
 import { hrefFor, navigate, parseRoute, setLeaveGuard, type Route } from '../app/router.ts';
+import { BackTo, BarLead, BarStatus } from '../app/EditorBar.tsx';
 import { Screen } from '../app/Screen.tsx';
 import { keptChanges, keptKey, useEntryDraft } from '../cloud/editor.tsx';
 import { HeadingField } from '../editor/HeadingField.tsx';
@@ -629,26 +629,28 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
 
   const bar = (
     <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-      <div className="flex min-w-0 flex-1 flex-col">
-        {pane ? (
-          <span className="truncate font-semibold text-content">{title}</span>
-        ) : (
-          <BackLink className="self-start text-small" />
-        )}
-        {emailing ? (
-          <EmailsStatus state={mail.state} />
-        ) : inbox && !dirty ? (
-          <Waiting name={name} />
-        ) : (
-          <InlineStatus busy={saving || publishing} className="h-5 min-w-0">
-            <span className="min-w-0 truncate">
+      <BarLead
+        lead={
+          pane ? (
+            <span className="truncate font-semibold text-content">{title}</span>
+          ) : (
+            <BackTo href={hrefFor({ screen: 'forms' })}>Forms</BackTo>
+          )
+        }
+        status={
+          emailing ? (
+            <EmailsStatus state={mail.state} />
+          ) : inbox && !dirty ? (
+            <Waiting name={name} />
+          ) : (
+            <BarStatus busy={saving || publishing}>
               <StateWords state={state} />
               {state ? ' · ' : ''}
               <span>{status || 'No changes'}</span>
-            </span>
-          </InlineStatus>
-        )}
-      </div>
+            </BarStatus>
+          )
+        }
+      />
       <div className="flex shrink-0 items-center gap-2">
         {emailing && <SaveEmails state={mail.state} />}
         {!cloud && (
@@ -1121,11 +1123,9 @@ function useTab(name: string | null, first: string): [string, (tab: string) => v
 function Waiting({ name }: { name: string | null }) {
   const { snapshot } = useSubmissions();
   return (
-    <InlineStatus className="h-5 min-w-0" live={false}>
-      <span className="min-w-0 truncate">
-        {waitingWords(snapshot.forms?.find((form) => form.name === name))}
-      </span>
-    </InlineStatus>
+    <BarStatus live={false}>
+      {waitingWords(snapshot.forms?.find((form) => form.name === name))}
+    </BarStatus>
   );
 }
 
@@ -1207,17 +1207,15 @@ function SaveEmails({ state }: { state: FormEmailsState }) {
 function EmailsStatus({ state }: { state: FormEmailsState }) {
   const { saving, dirty, savedAt } = state;
   return (
-    <InlineStatus busy={saving} className="h-5 min-w-0">
-      <span className="min-w-0 truncate">
-        {saving
-          ? 'Saving…'
-          : dirty
-            ? 'Unsaved changes'
-            : savedAt
-              ? `Saved ${formatRelative(savedAt.toISOString())}`
-              : 'No changes'}
-      </span>
-    </InlineStatus>
+    <BarStatus busy={saving}>
+      {saving
+        ? 'Saving…'
+        : dirty
+          ? 'Unsaved changes'
+          : savedAt
+            ? `Saved ${formatRelative(savedAt.toISOString())}`
+            : 'No changes'}
+    </BarStatus>
   );
 }
 
@@ -1242,14 +1240,16 @@ function InboxBar({
   const pane = usePane();
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-      <div className="flex min-w-0 flex-1 flex-col">
-        {pane ? (
-          <span className="truncate font-semibold text-content">{title}</span>
-        ) : (
-          <BackLink className="self-start text-small" />
-        )}
-        {emails ? <EmailsStatus state={emails} /> : <Waiting name={name} />}
-      </div>
+      <BarLead
+        lead={
+          pane ? (
+            <span className="truncate font-semibold text-content">{title}</span>
+          ) : (
+            <BackTo href={hrefFor({ screen: 'forms' })}>Forms</BackTo>
+          )
+        }
+        status={emails ? <EmailsStatus state={emails} /> : <Waiting name={name} />}
+      />
       {emails && <SaveEmails state={emails} />}
       <Menu
         label={`More actions for ${title}`}

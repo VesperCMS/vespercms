@@ -2053,6 +2053,8 @@ Rejected: initials only in GitHub mode, which would keep the rule's wording for 
 
 ### 2026-10-27: The editor's bar keeps one row, and the status has a line of its own
 
+(Since 2026-12-30, one screen at a time: "On a phone, the site's menus stay on one line, and the editor's bar is the line below".)
+
 **The entry editor's bar never wraps and keeps one height whatever its status says. On its left, two lines: the way back to the list (one screen at a time) or the entry's title (among panes), and under it the status, cut short rather than wrapped. The status is never empty: with nothing else to say it reads "No changes", or "Read only" for an entry that can't be edited. On its right, the buttons, which never shrink or move. Where the bar has no room for the notes' count as a button (one screen at a time, or a bar under 36rem in a pane), the count is the first item of the "…" menu, with the accessibility icon. One screen at a time, the site's name leaves the top bar on a phone, since the way back takes its place; from 640px it's back.**
 
 Why: Jeremy found the bar "all over the place" on a phone once "Saving draft…" and "Published" came and went. The status sat inline with the buttons in a row that wrapped, so a longer status pushed Save and "…" onto the next line, and the back link onto a line of its own, and the bar's height changed under the editor's thumb. The cloud's statuses are the longest ("Can't reach Vesper. Kept on this device"), and they change by themselves as drafts save.
@@ -2090,7 +2092,21 @@ The 4px is less than the text's own padding, so a toolbar in its place above the
 
 ### 2026-10-27: One screen at a time, the top bar is the site's line, then its menus
 
+(Since 2026-12-30, one screen at a time: "On a phone, the site's menus stay on one line, and the editor's bar is the line below".)
+
 **One screen at a time, on every screen but the editor, the top bar is two lines: the site's name with the user menu at the line's end, then Content, Site and the cloud's Changes, flush with the site's name ("Content" lines up under it). The site's name takes no room of its own in the wrap and grows into what's left, so a long one is cut short rather than pushing the user menu onto a line of its own.** Before, the row wrapped as it pleased: the site's name alone on the first line and every menu pushed right on the second. Jeremy asked for the user menu up beside the name and the site's menus flush left below it. Changes sits with Content and Site because "3 changes, 1 to review" doesn't fit beside a name on a phone. Among panes nothing changes: one line, with Changes and the user menu at its end.
+
+### 2026-12-30: On a phone, the site's menus stay on one line, and the editor's bar is the line below
+
+**One screen at a time, the top bar's first line is the same on every screen: the site's icon, Content, Site, Search and the person's menu. An entry, a form or a submission adds a second line, its own bar: the way back, the status and the buttons, side by side.** Jeremy asked for both, on his phone: Content, Site and Search sat a row below the logo and the user menu, and an entry's bar replaced all of them, so leaving one meant going back first.
+
+- **On a phone the site's name is its icon alone** (the brand's, or Vesper's mark), which is what makes room. The name is still the link's name, and shows from 640px. Someone who only handles forms has no menus, so they keep the name.
+- **Search keeps its word.** Under 375px it loses its icon, and under 360px everything sits closer, so the line holds at 320px. It wraps only when the text is made larger than that allows.
+- **The cloud's changes are the Site menu's first item on a phone** ("3 changes, 1 to review"), because they don't fit on the line. Home still says how many wait, and from 640px it's the button it was.
+- **On a phone the way back is an arrow with no words, an exception to spec §10.4's icon-only rule.** The arrow, the status and Publish fit one line only that way. Its name is still where it goes, and Content is right above it.
+- **The status may take two lines on a phone, inside the bar's one height.** Cut to one, "Live with unpublished edits · Saved just now" lost its end beside Publish. The bar still never changes height, which is what "The editor's bar keeps one row" is for.
+
+The cost is 48px more of a phone's height while editing. Rejected: a third line for the buttons (more height still), and the way back with its words above the status (what it was: two lines at the left of one row).
 
 ### 2026-10-27: The user menu's button is the person's picture (an exception to spec §10.4)
 

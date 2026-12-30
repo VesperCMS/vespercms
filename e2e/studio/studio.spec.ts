@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { jpegFacts } from '../../packages/admin/src/media/formats.ts';
 import { keys } from './keys.ts';
 
@@ -267,7 +267,7 @@ test('the top bar’s glass is clear above the lines between panes and strips, i
   }
 });
 
-test('on a phone, the editor’s bar keeps one row and one height as its status changes', async ({
+test('on a phone, the site’s menus stay on one line, and the editor’s bar keeps one below as its status changes', async ({
   page,
 }) => {
   touches('src/content/blog/welcome.md');
@@ -284,8 +284,27 @@ test('on a phone, the editor’s bar keeps one row and one height as its status 
     save: await save.boundingBox(),
   });
   const before = await shape();
-  // The way back and Save share the one row.
-  expect(before.back).toBeLessThan((before.save?.y ?? 0) + (before.save?.height ?? 0));
+  // The site's menus are on the logo's line, and the way back, the status and Save on the next.
+  const middle = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    return Math.round((box?.y ?? 0) + (box?.height ?? 0) / 2);
+  };
+  const menus = [
+    bar.getByRole('link', { name: 'Playground' }),
+    bar.getByRole('button', { name: 'Content', exact: true }),
+    bar.getByRole('button', { name: 'Site', exact: true }),
+    bar.getByRole('button', { name: 'Search' }),
+    bar.getByRole('button').nth(3),
+  ];
+  const first = await middle(save);
+  for (const item of [back, bar.getByRole('status')]) expect(await middle(item)).toBe(first);
+  for (const width of [320, 360, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    const line = await middle(menus[0] ?? bar);
+    expect(line).toBeLessThan(await middle(save));
+    for (const item of menus) expect(await middle(item)).toBe(line);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
 
   await title.focus();
   await page.keyboard.press(keys.lineEnd);
@@ -298,6 +317,19 @@ test('on a phone, the editor’s bar keeps one row and one height as its status 
   // Nothing runs past the window's edge.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await expectAccessible(page);
+
+  // By keyboard, from the site's icon through its menus to the way back, and back to the list.
+  await bar.getByRole('link', { name: 'Playground' }).focus();
+  for (const name of ['Content', 'Site', 'Search']) {
+    await page.keyboard.press('Tab');
+    await expect(bar.getByRole('button', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Blog posts' })).toBeFocused();
+  await expect(menus[1] ?? bar).toBeVisible();
 });
 
 test('by keyboard: panes, full width: the collections, the list and the entry, folding when they don’t fit', async ({
