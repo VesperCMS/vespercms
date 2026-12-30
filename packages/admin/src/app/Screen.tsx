@@ -21,6 +21,7 @@ import {
   type RefObject,
   type UIEvent,
 } from 'react';
+import { seesAdmin } from '../admin/access.ts';
 import { formsOnly, shownTo } from '../cloud/access.ts';
 import { ChangesButton, useChangesWaiting } from '../cloud/changes.tsx';
 import { seesForms } from '../forms/access.ts';
@@ -447,6 +448,7 @@ function SiteMenus() {
           ...(!cloud || cloud.wholeSite
             ? [{ id: 'redirects', label: 'Redirects', icon: 'redirects' as const }]
             : []),
+          ...(seesAdmin(studio) ? [{ id: 'admin', label: 'Admin', icon: 'admin' as const }] : []),
           ...(siteUrl ? [{ id: 'view', label: 'View site', icon: 'view-on-site' as const }] : []),
         ]}
         onAction={(id) => {
@@ -454,6 +456,7 @@ function SiteMenus() {
           if (id === 'media') navigate({ screen: 'media' });
           if (id === 'forms') navigate({ screen: 'forms' });
           if (id === 'redirects') navigate({ screen: 'redirects' });
+          if (id === 'admin') navigate({ screen: 'people' });
           if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
         }}
       />

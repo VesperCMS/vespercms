@@ -55,6 +55,7 @@ import {
   TriangleAlert,
   Undo2,
   Upload,
+  UserCog,
   X,
 } from 'lucide';
 import { cx } from './shared.tsx';
@@ -109,6 +110,7 @@ export const ICONS = {
   media: Images,
   redirects: ArrowRightLeft,
   forms: ClipboardList,
+  admin: UserCog,
   // Collections without an icon of their own, and file types.
   collection: FileText,
   tree: FolderTree,

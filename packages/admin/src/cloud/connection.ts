@@ -29,6 +29,7 @@ import { keyValueStore } from '../app/idb.ts';
 import { LivePeople, type OpenLiveSocket } from './live.ts';
 import type { CloudSettings } from './session.ts';
 import { CloudStorage } from './storage.ts';
+import { SitePeople } from './site-people.ts';
 import { SubmissionsStore } from './submissions.ts';
 
 /*
@@ -52,6 +53,8 @@ export type CloudConnection = {
   live: LivePeople;
   /** What people sent with the forms this person may handle; absent when they handle none. */
   submissions?: SubmissionsStore;
+  /** Who's on the site; absent for anyone but its admins. */
+  people?: SitePeople;
   /** What the member may do to a file. */
   access: (path: string) => { edit: boolean; publish: boolean };
   /** What the member may do with a whole draft: the API refuses the same (spec §7.5). */
@@ -362,6 +365,13 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     ...(options.forms
       ? {
           submissions: new SubmissionsStore(options.client, options.forms, (error) =>
+            cloudApiError(error, options.onExpired),
+          ),
+        }
+      : {}),
+    ...(member.role === 'admin'
+      ? {
+          people: new SitePeople(options.client, (error) =>
             cloudApiError(error, options.onExpired),
           ),
         }

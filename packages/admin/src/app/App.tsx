@@ -35,7 +35,7 @@ export function App({
   connection,
   preview = false,
 }: StudioOptions) {
-  const { route, pending, leave, stay } = useRouter();
+  const { route, pending, leave, stay } = useRouter(Boolean(api));
   const panes = useMediaQuery(PANES);
   const navigation = useNavigationCount(route);
   useFreshForms(route);

@@ -332,6 +332,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A cloud draft passes the same checks as a save; the publish gate applies to Publish, never to a draft.** The one thing a draft may lack is what the schemas ask for: it's then marked `unfinished`, and is never published, scheduled or sent for review (DECISIONS.md, "A draft can be unfinished").
 
+**Whether a change gives someone more access is core's `givesMore`, and what does is only asked for from the studio, never made there: it waits for Vesper's window (`useConfirming`).** A studio runs its site's own code, which could otherwise make anyone an admin (DECISIONS.md, "What gives access is confirmed in Vesper's window").
+
+**Say and read someone's access with core's `describeAccess` and `readAccess`.** The studio's list, the cloud's window and the API must mean the same by it.
+
 ### Forms
 
 **Draw a form only with core's `formHtml`, and read a post only with `readSubmission` and `routeSubmission`.** `<Form>`, the cloud's page after a failed post, the fake cloud, the dev API and the script must agree on markup and on what they refuse (DECISIONS.md, "A form is drawn by core's `formHtml`…").

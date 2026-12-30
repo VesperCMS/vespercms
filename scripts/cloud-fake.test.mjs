@@ -88,6 +88,19 @@ function setup() {
   return { github, cloud };
 }
 
+/** A button of Vesper's confirm window, as someone signed in there. */
+async function press(cloud, link, person, action) {
+  const before = cloud.state.signedIn;
+  cloud.state.signedIn = `u_${person}`;
+  const answer = await cloud.fetch(link.url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: `action=${action}`,
+  });
+  cloud.state.signedIn = before;
+  return answer.status;
+}
+
 runCloudContract(
   'fake cloud',
   async () => {
@@ -114,6 +127,13 @@ runCloudContract(
       advance: (ms) => cloud.advance(ms),
       rebuilds: async () => cloud.state.schedule.rebuilds.map(({ at }) => ({ at })),
       forms: cloud.forms,
+      people: {
+        confirm: async (link, person) => (await press(cloud, link, person, 'confirm')) === 200,
+        cancel: async (link, person) => {
+          await press(cloud, link, person, 'cancel');
+        },
+        invited: async () => cloud.state.emails.map((email) => email.to),
+      },
       live: {
         connect: cloud.connect,
         remove: async (person) => cloud.remove(`u_${person}`),

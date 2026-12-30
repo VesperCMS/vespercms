@@ -21,6 +21,10 @@ export type Route =
   | { screen: 'form-new' }
   /** One of the things people sent with a form, beside the form's list of them. */
   | { screen: 'submission'; form: string; id: string }
+  /** Admin: the site's people, for its admins (admin/access.ts). */
+  | { screen: 'people' }
+  | { screen: 'person'; id: string }
+  | { screen: 'person-new' }
   /** Every change still to come across the site (spec §6.17). */
   | { screen: 'scheduled' }
   /** Home with the cloud's Changes open: review emails link here. Home alone elsewhere. */
@@ -48,6 +52,15 @@ export function parseRoute(hash: string): Route {
       return { screen: 'form', name: parts[2] };
     if (parts[1] === 'f' && parts[2] !== undefined && parts[3] === 's' && parts.length === 5)
       return { screen: 'submission', form: parts[2], id: parts[4] ?? '' };
+  }
+  if (parts[0] === 'admin') {
+    // Its only part so far, so Admin opens on it.
+    if (parts.length === 1 || (parts[1] === 'people' && parts.length === 2))
+      return { screen: 'people' };
+    if (parts[1] === 'people' && parts[2] === 'invite' && parts.length === 3)
+      return { screen: 'person-new' };
+    if (parts[1] === 'people' && parts[2] === 'p' && parts[3] !== undefined && parts.length === 4)
+      return { screen: 'person', id: parts[3] };
   }
   if (parts[0] === 'scheduled' && parts.length === 1) return { screen: 'scheduled' };
   if (parts[0] === 'changes' && parts.length === 1) return { screen: 'changes' };
@@ -85,6 +98,12 @@ export function hrefFor(route: KnownRoute): string {
       return '#/forms/new';
     case 'submission':
       return `#/forms/f/${enc(route.form)}/s/${enc(route.id)}`;
+    case 'people':
+      return '#/admin/people';
+    case 'person':
+      return `#/admin/people/p/${enc(route.id)}`;
+    case 'person-new':
+      return '#/admin/people/invite';
     case 'scheduled':
       return '#/scheduled';
     case 'changes':
@@ -146,14 +165,19 @@ export type RouterState = {
  * The current route. Every in-app navigation is a hash change, so this is
  * also where unsaved changes are protected: when the guard says so, the
  * hash is put back and the navigation waits for `leave()` or `stay()`.
+ *
+ * `active`: false for the App around a sign-in, whose own screens are only
+ * the gate. It would otherwise hold a navigation back first, with nowhere to
+ * ask, and the App inside would see nothing to ask about.
  */
-export function useRouter(): RouterState {
+export function useRouter(active = true): RouterState {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [pending, setPending] = useState<string | null>(null);
   const current = useRef(window.location.hash);
   const allowNext = useRef(false);
 
   useEffect(() => {
+    if (!active) return;
     const update = () => {
       const next = window.location.hash;
       // Browsers can report one change twice (and tests dispatch their own); nothing moved.
@@ -172,7 +196,7 @@ export function useRouter(): RouterState {
     return () => {
       window.removeEventListener('hashchange', update);
     };
-  }, []);
+  }, [active]);
 
   const leave = useCallback(() => {
     if (pending === null) return;

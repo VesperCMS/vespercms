@@ -1574,6 +1574,30 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 `runCloudContract` checks it: each draft lists its authors, and a publish of several people's drafts names each once, in that order, at an address made from their ID, never their email. The cloud's half (its submodule, storing `authors`, passing the publisher) is in PLAN.md, "Phase 4: progress".
 
+### 2026-12-30: Admin is in the studio
+
+**A site's settings move from the cloud's dashboard into its studio, as Admin, under Site in the sidebar, for site admins in the cloud. People is its first part: who's on the site, what they may change and which forms they handle, on one page.** Jeremy asked for it on 2026-12-30 ("so members, form access and the domain sit beside the content") and approved a clickable design the same day. Branding, scheduling, addresses, form keys and the repository follow; then the dashboard keeps signing in, the list of sites, adding one, and a plain setup page per site for when a studio can't open.
+- It isn't called Settings: many sites, wcpl.net among them, have a Settings or Site settings page of their own content.
+- Admin opens straight on People while that's its only part. Its list of parts comes with the second one.
+- Absent in `astro dev` and GitHub mode, where there's nobody to manage (spec §6.9).
+- People who only handle forms are on the same list as everyone else. The dashboard had two pages for one question, "what can Sam do here?"
+- Nobody changes or removes themselves, so a site can't lose its last admin by accident. The account's admins are named below the list: their access is the account's.
+- Rejected: a second pane beside the list of people. Choosing someone is a short visit, and three levels of navigation would be open at once.
+
+### 2026-12-30: What gives access is confirmed in Vesper's window
+
+**A change that gives someone more access, an invitation included, is only asked for from the studio. It's made once the same person confirms it in a small window at the cloud's own address. What takes access away is made at once.** A studio's origin runs its site's own code: custom widgets, `url` functions and schemas. A request from that code carries the sign-in of whoever is there, and the cloud can't tell it from one a person asked for. Without the window, anyone who can change a site's code could wait for an admin to open the studio, and make themselves one.
+- The window is safe because its address isn't the studio's: the site's code can open it, and can neither read it nor press its button. It says who, what and which site, from the cloud's own record, never from anything in its address.
+- `givesMore` in `@vespercms/core` decides, on both sides: the studio to open the window as the button is pressed (a browser blocks one that opens later), the cloud to hold the change. It answers yes whenever it can't be sure, such as for two patterns it can't compare. Every role on a site reads the same content, so going from a narrow editor to a viewer gives nothing.
+- One change waits per person and site, for 15 minutes. A new one takes its place, so an old window can't make a change nobody remembers asking for.
+- The studio only learns how it went by asking (`GET /people/changes/{id}`), every few seconds and when it gets focus back. The window can't answer it directly: it cuts its tie to the studio that opened it.
+- If the browser blocks the window, the page has a link to it.
+- Rejected: asking for the password or a code in the studio itself (the site's code could read it there); confirming every change (removing someone should be quick, and a window people see for everything is one they stop reading); keeping People in the dashboard for this reason alone.
+
+### 2026-12-30: Only the App with a back end guards navigation
+
+**`useRouter` listens only in an App that has its API. The App around a sign-in doesn't.** In a hosted studio, and in GitHub mode, the signed-in App is inside the one that shows the sign-in, and both listened: the outer one put the address back first and had nowhere to ask, so the inner one saw nothing change, and a link pressed with unsaved changes did nothing. The browser test for it is in `e2e/cloud/people.spec.ts`, since local mode has only one App.
+
 ## Scheduling
 
 Phase 4.5's design is in PLAN.md. Jeremy took every recommendation on 2026-10-21: calls 1 to 11, and the smaller defaults. Building started on 2026-10-26, once Phase 4 was done; PLAN.md's "Phase 4.5: progress" says what's built. The platform facts the design marks "to check" are checked when the deploy templates are built, where they're used, and added here with their sources.
