@@ -111,7 +111,7 @@ export function MediaBrowser() {
         <Button
           variant="primary"
           icon="upload"
-          className="ml-auto"
+          className="sm:ml-auto"
           onPress={() => {
             input.current?.click();
           }}

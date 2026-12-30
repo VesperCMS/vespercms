@@ -1,5 +1,5 @@
 import { entryName, type CollectionManifest } from '@vespercms/core';
-import { ButtonLink, Link, TextField } from '@vespercms/ui';
+import { ButtonLink, Link, TextField, cx } from '@vespercms/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { useLoad } from '../app/load.ts';
@@ -8,6 +8,7 @@ import { useKeepsHistory } from '../history/available.ts';
 import { DeletedEntries } from '../history/DeletedList.tsx';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { Screen } from '../app/Screen.tsx';
+import { searchRowClass, searchRowFieldClass } from '../app/search-row.ts';
 import { entryShownTo, mayCreateIn } from '../cloud/access.ts';
 import { RowPeopleLine } from '../cloud/people.tsx';
 import {
@@ -73,14 +74,14 @@ export function EntryList({
           Couldn’t load {collection.label.toLowerCase()}: {load.message}
         </p>
       )}
-      <div className="mb-2 flex flex-wrap items-end gap-4">
+      <div className={cx('mb-2', searchRowClass)}>
         <TextField
           label="Search"
           type="search"
           icon="search"
           value={query}
           onChange={setQuery}
-          className="w-full max-w-xs"
+          className={searchRowFieldClass}
         />
         {collection.editable && !singleton && mayCreateIn(cloud, collection) && (
           // The screen's one primary action.
@@ -88,7 +89,7 @@ export function EntryList({
             variant="primary"
             icon="add"
             href={hrefFor({ screen: 'new', collection: collection.name })}
-            className="ml-auto"
+            className="sm:ml-auto"
           >
             New {entryName(collection)}
           </ButtonLink>
