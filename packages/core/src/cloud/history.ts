@@ -69,7 +69,9 @@ async function blobsOf(
   storage: StorageAdapter,
   files: readonly (FileVersion | RemovedFile)[],
 ): Promise<Record<string, string>> {
-  const read = await Promise.all(files.map((file) => storage.readAt?.(file.path, file.commit)));
+  const read = await Promise.all(
+    files.map(async (file) => (await storage.readAt?.(file.path, file.commit)) ?? null),
+  );
   const blobs: Record<string, string> = {};
   let total = 0;
   for (const file of read) {

@@ -6,6 +6,7 @@ import {
   entryKey,
   entryName,
   entryPath as treePathOf,
+  formatYamlSnippet,
   hasDraftField,
   lineEndings,
   scheduleTime,
@@ -59,7 +60,7 @@ import { PREVIEW, setChosen, setPreviewEntry, setPreviewOn, usePreview } from '.
 import { findInSource, textsOf } from '../preview/text.ts';
 import { formatCount, formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
-import { usePane } from '../app/pane-context.ts';
+import { PaneContext, usePane } from '../app/pane-context.ts';
 import { entriesChanged, onEntriesRewritten } from '../app/entries-changed.ts';
 import { hasUnsavedChanges, hrefFor, navigate, setLeaveGuard } from '../app/router.ts';
 import { Screen, useMeasure } from '../app/Screen.tsx';
@@ -96,7 +97,19 @@ import {
   setIn,
   type ValuePath,
 } from '../editor/values.ts';
-import { formScope, useFormPlace } from '../linked/place.ts';
+import { FormPlaceContext, formScope, useFormPlace, type FormPlace } from '../linked/place.ts';
+import { PastFilesContext } from '../app/file-url.tsx';
+import { restored as withVersion } from '../history/compare.ts';
+import {
+  BESIDE,
+  closeHistory,
+  openHistory,
+  setNow,
+  showVersion,
+  useHistory,
+} from '../history/store.ts';
+import { VersionView } from '../history/VersionView.tsx';
+import { versionDay } from '../history/words.ts';
 import {
   closeLinked,
   formTitle as formTitleAt,
@@ -255,7 +268,8 @@ function EntryForm({
 }) {
   const { api, siteUrl, manifest, loadMdxProps, account, cloud, preview: hasPreview } = useStudio();
   // One of several forms side by side, or the only one (linked/store.ts).
-  const { depth, item: linkedItem, shared, front } = useFormPlace();
+  const place = useFormPlace();
+  const { depth, item: linkedItem, shared, front } = place;
   const { items: linkedItems } = useLinked();
   const scope = formScope(depth);
   const saveId = scope ? `${scope}-save` : SAVE_ID;
@@ -372,6 +386,23 @@ function EntryForm({
   const [tab, setTab] = useState('main');
   // Among panes, the list is beside the entry already, so the bar needs no way back to it.
   const pane = usePane();
+  // Earlier versions (DECISIONS.md, "History comes from git in every mode").
+  const keepsHistory = useKeepsHistory();
+  const subject = useHistory((state) => state.open);
+  const past = depth === 0 && subject?.collection === collection.name && subject.id === entryId;
+  const pastVersion = useHistory((state) => (past ? state.shown : null));
+  const besideHistory = useMediaQuery(BESIDE) && pane !== null;
+  /** The version put into this form, and what it took the place of, until it's published or undone. */
+  const [comeBack, setComeBack] = useState<{
+    commit: string;
+    day: string;
+    before: FormState;
+    replaced: boolean;
+  } | null>(null);
+  /** The version whose missing pictures the next save brings back, and those that came. */
+  const bringing = useRef<string | null>(null);
+  const brought = useRef<string[]>([]);
+  const restoredNote = useRef<HTMLParagraphElement>(null);
   /** Each successful save glows Save once (glow-accent). */
   const [savedPulse, setSavedPulse] = useState(0);
 
@@ -899,6 +930,7 @@ function EntryForm({
           ...(isNew && parent !== undefined ? { parent } : {}),
           ...(copy && doc && fromVersion === null ? { copyOf: { id: doc.id } } : {}),
           ...(cloud ? { unfinished: !finish } : {}),
+          ...(bringing.current !== null ? { restoredFrom: bringing.current } : {}),
         };
         return api.saveEntry(request);
       };
@@ -932,6 +964,8 @@ function EntryForm({
         if (result.ok) {
           // What was typed while it was saving isn't saved yet, so it still counts as unsaved.
           rebase({ saved: sent, version: result.version, id: result.id });
+          bringing.current = null;
+          brought.current = [...brought.current, ...(result.brought ?? [])];
           setSavedPath(result.path);
           pathRef.current = result.path;
           const left = result.unfinished ?? [];
@@ -950,6 +984,8 @@ function EntryForm({
           setNotice(notice);
           // The list beside the editor shows the new title or status.
           entriesChanged(collection.name);
+          // Published or on disk, there's nothing left to read over. A draft is still to go out.
+          if (!cloud) setComeBack(null);
           if (!auto) setSavedPulse((n) => n + 1);
           // "Save anyway" goes with the summary, so focus moves to Save.
           if (pastGate) focusWhenShown(saveId);
@@ -1219,6 +1255,9 @@ function EntryForm({
   const discardChanges = () => {
     const { saved: to } = base.current;
     setConfirmDiscardChanges(false);
+    // What was restored but never saved goes with them.
+    if (bringing.current !== null) setComeBack(null);
+    bringing.current = null;
     formRef.current = to;
     setValues(to.values);
     setBody(to.body);
@@ -1230,6 +1269,62 @@ function EntryForm({
     setGateRefused(false);
     setDrawn((n) => n + 1);
     if (keptAt) void keptChanges().delete(keptAt);
+  };
+
+  /** Puts another text and values in the form, and draws its fields and body again. */
+  const fill = (to: FormState) => {
+    formRef.current = to;
+    unreadRef.current = new Map();
+    setUnread(unreadRef.current);
+    setValues(to.values);
+    setBody(to.body);
+    setRaw(to.raw);
+    setIssues([]);
+    setNotice(null);
+    setCloudNotice(null);
+    setMerged(null);
+    setGateRefused(false);
+    setDrawn((n) => n + 1);
+  };
+  /**
+   * An earlier version goes into the form, as changes to be read over and
+   * published like any others: a draft in the cloud, unsaved elsewhere.
+   */
+  const restoreVersion = (then: FormState) => {
+    if (!pastVersion) return;
+    const before = formRef.current;
+    const replaced = cloud ? entryDraft !== undefined || dirty : dirty;
+    const { commit, at } = pastVersion;
+    // Its YAML is kept only where that's how it was edited; the values say the same.
+    const whole =
+      sourceOnly && then.raw === ''
+        ? { ...then, raw: `${formatYamlSnippet(then.values).trimEnd()}\n` }
+        : then;
+    fill(withVersion(collection, whole, before));
+    bringing.current = commit;
+    setComeBack({ commit, day: versionDay(at), before, replaced });
+    showVersion(null);
+    setTimeout(() => restoredNote.current?.focus({ preventScroll: true }), 0);
+  };
+  const undoRestore = async () => {
+    if (!comeBack) return;
+    fill(comeBack.before);
+    bringing.current = null;
+    setComeBack(null);
+    setMerged('The restore was undone.');
+    setTimeout(() => {
+      document
+        .querySelector<HTMLElement>(`[data-form="${String(depth)}"] h1`)
+        ?.focus({ preventScroll: true });
+    }, 0);
+    // Saved already, it's saved again as it was, and what came back with it goes.
+    while (running.current) await running.current;
+    const files = brought.current;
+    if (files.length === 0) return;
+    brought.current = [];
+    if (unsaved() && !(await save())) return;
+    // One that stays is only a picture nothing uses, which the Media screen can delete.
+    for (const path of files) await api.deleteMedia(path).catch(() => undefined);
   };
 
   /** Items this entry uses that aren't published yet, while Publish asks about them. */
@@ -1323,6 +1418,8 @@ function EntryForm({
     const result = await cloud.drafts.publish(ids);
     if (result.ok) {
       if (linkedItem && isNew) added.current = true;
+      setComeBack(null);
+      brought.current = [];
       tell({ kind: 'published', commit: result.commit });
     } else if (result.reason === 'conflict') {
       const conflict = result.conflicts.find((c) => c.path === path) ?? result.conflicts[0];
@@ -1412,6 +1509,8 @@ function EntryForm({
       }
       const published = await api.readEntry(collection.name, entryId);
       rebase({ saved: formStateOf(published), version: published.version });
+      setComeBack(null);
+      brought.current = [];
       entriesChanged(collection.name);
       tell(null);
       discardChanges();
@@ -1570,6 +1669,9 @@ function EntryForm({
     depth === 0 &&
     !collection.presentation.singleton
       ? [{ id: 'duplicate', label: 'Duplicate', icon: 'duplicate' as const }]
+      : []),
+    ...(keepsHistory && !isNew && entryId && depth === 0 && !past
+      ? [{ id: 'history', label: 'History', icon: 'history' as const }]
       : []),
     ...(unpublishable
       ? [
@@ -1787,6 +1889,23 @@ function EntryForm({
     known?.word === 'Live' && waitingEdits
       ? { ...known, rest: `${known.rest} with unpublished edits` }
       : known;
+  // The history beside it says what's newer than its versions, and which the site shows.
+  const newer = !past ? null : entryDraft ? 'Draft' : dirty ? 'Unsaved changes' : null;
+  // Saving on this computer puts nothing on the site.
+  const visible = (Boolean(cloud) || publishes) && (known === null || known.word === 'Live');
+  useEffect(() => {
+    if (!past) return;
+    setNow({
+      collection: collection.name,
+      id: entryId,
+      title: titleText,
+      unpublished: newer ? { word: newer, rest: 'Not published yet' } : null,
+      live: visible,
+      version,
+      saved,
+    });
+  }, [past, collection.name, entryId, titleText, newer, visible, version, saved]);
+  const present = useMemo<FormState>(() => ({ values, body, raw }), [values, body, raw]);
   const statusLine =
     linkCopied > 0
       ? 'Link copied'
@@ -1898,7 +2017,14 @@ function EntryForm({
       )}
       <div className="flex shrink-0 items-center gap-2">
         {previewable && (
-          <ToggleButton isSelected={previewOn} onChange={setPreviewOn}>
+          <ToggleButton
+            isSelected={previewOn && !past}
+            onChange={(on) => {
+              // They'd share one place: the one asked for last has it.
+              closeHistory();
+              setPreviewOn(on);
+            }}
+          >
             Preview
           </ToggleButton>
         )}
@@ -1943,31 +2069,36 @@ function EntryForm({
         )}
         {sendable && scheduleMenu}
         {moreItems.length > 0 && (
-          <Menu
-            label={`More actions for ${formTitle}`}
-            items={moreItems}
-            onAction={(action) => {
-              if (action === 'notes') setNotesOpen(true);
-              if (action === 'view' && viewUrl) {
-                window.open(onSite(viewUrl, siteUrl), '_blank', 'noopener');
-              }
-              if (action === 'copy-page' && viewUrl) {
-                void copyLink('Page address', pageAddress(viewUrl, siteUrl, manifest));
-              }
-              if (action === 'copy-link' && editingLink) {
-                void copyLink('Editing link', editingLink);
-              }
-              if (action === 'duplicate' && entryId) {
-                navigate({ screen: 'copy', collection: collection.name, id: entryId });
-              }
-              if (action === 'delete') setConfirmDelete(true);
-              if (action === 'discard') setConfirmDiscard(true);
-              if (action === 'discard-changes') setConfirmDiscardChanges(true);
-              if (action === 'unpublish') setConfirmUnpublish(true);
-              if (action === 'make-live') void saveWith(setIn(values, ['draft'], false));
-              if (action === 'cancel-publish') void cancelPublish();
-            }}
-          />
+          <span data-more-actions="" className="contents">
+            <Menu
+              label={`More actions for ${formTitle}`}
+              items={moreItems}
+              onAction={(action) => {
+                if (action === 'notes') setNotesOpen(true);
+                if (action === 'view' && viewUrl) {
+                  window.open(onSite(viewUrl, siteUrl), '_blank', 'noopener');
+                }
+                if (action === 'copy-page' && viewUrl) {
+                  void copyLink('Page address', pageAddress(viewUrl, siteUrl, manifest));
+                }
+                if (action === 'copy-link' && editingLink) {
+                  void copyLink('Editing link', editingLink);
+                }
+                if (action === 'duplicate' && entryId) {
+                  navigate({ screen: 'copy', collection: collection.name, id: entryId });
+                }
+                if (action === 'history' && entryId) {
+                  openHistory({ collection: collection.name, id: entryId });
+                }
+                if (action === 'delete') setConfirmDelete(true);
+                if (action === 'discard') setConfirmDiscard(true);
+                if (action === 'discard-changes') setConfirmDiscardChanges(true);
+                if (action === 'unpublish') setConfirmUnpublish(true);
+                if (action === 'make-live') void saveWith(setIn(values, ['draft'], false));
+                if (action === 'cancel-publish') void cancelPublish();
+              }}
+            />
+          </span>
         )}
       </div>
     </div>
@@ -2028,7 +2159,7 @@ function EntryForm({
     copy && doc
       ? `New ${entryName(collection)}, a copy of ${titleOf(decodeData(doc.data), arranged.title) || doc.id}`
       : formTitle;
-  return (
+  const form = (
     <Screen title={heading} hideTitle={Boolean(arranged.title) && !sourceOnly} bar={bar} column>
       <EditorContext.Provider value={editor}>
         <ValuesContext.Provider value={values}>
@@ -2100,6 +2231,20 @@ function EntryForm({
                   }}
                 >
                   Sign in again
+                </Button>
+              </div>
+            )}
+            {comeBack && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-accent-subtle px-4 py-2">
+                <p
+                  ref={restoredNote}
+                  tabIndex={-1}
+                  className="m-0 min-w-0 flex-1 basis-64 outline-none"
+                >
+                  {restoredWords(comeBack, { cloud: Boolean(cloud), publishes })}
+                </p>
+                <Button variant="quiet" className="-mx-3" onPress={() => void undoRestore()}>
+                  Undo
                 </Button>
               </div>
             )}
@@ -2384,6 +2529,76 @@ function EntryForm({
       )}
     </Screen>
   );
+  if (depth > 0) return form;
+  return (
+    <>
+      {/* Behind an earlier version the form stays in the page, with what's typed in it. */}
+      <div hidden={pastVersion !== null} className={pastVersion ? undefined : 'contents'}>
+        <FormPlaceContext.Provider value={behind(place, pastVersion !== null && pane === null)}>
+          <PaneContext.Provider
+            value={pane && pastVersion ? { ...pane, landmark: 'region', level: 2 } : pane}
+          >
+            <PastFilesContext.Provider value={comeBack?.commit ?? null}>
+              {form}
+            </PastFilesContext.Provider>
+          </PaneContext.Provider>
+        </FormPlaceContext.Provider>
+      </div>
+      {pastVersion && (
+        // The entry still names the tab, and focus stays in the list of versions.
+        <PaneContext.Provider value={pane ? { ...pane, focusTarget: false } : null}>
+          <VersionView
+            collection={collection}
+            version={pastVersion}
+            title={titleText}
+            now={present}
+            sourceOnly={sourceOnly}
+            beside={besideHistory}
+            onRestore={editable && clash === null ? restoreVersion : undefined}
+          />
+        </PaneContext.Provider>
+      )}
+    </>
+  );
+}
+
+/** A form's place while something stands in front of it. One object each, so nothing is drawn for it. */
+const covering = new WeakMap<FormPlace, FormPlace>();
+function behind(place: FormPlace, covered: boolean): FormPlace {
+  if (!covered || place.covered) return place;
+  const found = covering.get(place) ?? { ...place, covered: true };
+  covering.set(place, found);
+  return found;
+}
+
+/** Whether earlier versions can be read here: not on a computer where the site isn't in git. */
+function useKeepsHistory(): boolean {
+  const { api } = useStudio();
+  const [found, setFound] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.history?.available().then(
+      (available) => {
+        if (live) setFound(available);
+      },
+      // It's only a menu item: without an answer, it isn't offered.
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  return found;
+}
+
+/** What just happened, and what's next, after a version is restored. */
+function restoredWords(
+  { day, replaced }: { day: string; replaced: boolean },
+  where: { cloud: boolean; publishes: boolean },
+): string {
+  if (where.cloud)
+    return `This is the version of ${day}, as a draft. ${replaced ? 'It replaced the draft you had. ' : ''}Read it over, then publish it.`;
+  return `This is the version of ${day}. ${replaced ? 'It replaced your unsaved changes. ' : ''}Read it over, then ${where.publishes ? 'publish' : 'save'} it.`;
 }
 
 /** A link the clipboard refused, focused and selected so the shortcut copies it at once. */

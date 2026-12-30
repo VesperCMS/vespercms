@@ -139,7 +139,6 @@ function recordsOf(out: string): Record[] {
         record.split('\x1f');
       const changes = [
         ...raw.matchAll(
-          // eslint-disable-next-line no-control-regex
           /:\d+ \d+ ([0-9a-f]+) ([0-9a-f]+) ([A-Z])\d*\0([^\0]+)\0(?:([^:\0][^\0]*)\0)?/g,
         ),
       ].map(([, before = '', version = '', status = '', from = '', to]): Change => ({

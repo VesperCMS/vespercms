@@ -220,6 +220,8 @@ export type SaveResponse =
       reformatted: boolean;
       /** Kept as an unfinished draft (`SaveRequest.unfinished`): what's still to do. */
       unfinished?: FieldIssue[];
+      /** Files brought back with a restored version (`SaveRequest.restoredFrom`), for an undo to take out again. */
+      brought?: string[];
     }
   | {
       ok: false;

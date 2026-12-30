@@ -680,8 +680,8 @@ export class ContentService {
     data: DataValue | undefined,
     body: string | undefined,
   ): Promise<FileChange[]> {
-    const { readAt } = this.storage;
-    if (!readAt) return [];
+    const { storage } = this;
+    if (!storage.readAt) return [];
     const roots = [`${this.srcDir}/assets/`, 'public/'];
     const named = mediaNamed([...stringsIn(data), ...(body ? [body] : [])], entryPath).filter(
       (path) =>
@@ -689,7 +689,9 @@ export class ContentService {
     );
     const there = await Promise.all(named.map((path) => this.storage.read(path)));
     const files = await Promise.all(
-      named.filter((_, i) => !there[i]).map((path) => readAt.call(this.storage, path, commit)),
+      named
+        .filter((_, i) => !there[i])
+        .map(async (path) => (await storage.readAt?.(path, commit)) ?? null),
     );
     return files.flatMap((file): FileChange[] =>
       file ? [{ op: 'put', path: file.path, bytes: file.bytes, expectedVersion: null }] : [],
@@ -766,7 +768,11 @@ export class ContentService {
     // The version the editor continues from: re-locate, since a slug edit can change the id.
     const after =
       (await this.locate(collection, id)) ?? (await this.locateByPath(collection, entry.path));
-    return after ? { ...response, id: after.id, version: after.version } : response;
+    const brought =
+      media.length > 0 ? { brought: media.flatMap((c) => (c.op === 'put' ? [c.path] : [])) } : {};
+    return after
+      ? { ...response, ...brought, id: after.id, version: after.version }
+      : { ...response, ...brought };
   }
 
   private async create(

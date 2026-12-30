@@ -21,6 +21,12 @@ export type EditorState = {
    */
   unreadable?: (control: string, path: ValuePath | null) => void;
   disabled: boolean;
+  /**
+   * An earlier version, shown to be read: what the fields that differ hold
+   * now, by `pathKey`. Nothing opens or is added from it, and nobody else is
+   * said to be in its fields.
+   */
+  version?: { now: ReadonlyMap<string, DataValue> };
   /** The entry hasn't been saved yet. */
   isNew: boolean;
   /** The entry's file, site-relative; for a new entry, where it will most likely be saved. */
