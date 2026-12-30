@@ -1,6 +1,7 @@
 import { base64url, createDpopProof } from './dpop.ts';
 import type { SubmissionStatus } from '../forms/types.ts';
 import { LIVE_PROTOCOL, type LiveTicket } from './live.ts';
+import type { ConfirmStatus, PeopleChanged, PeopleResponse, PersonAccess } from './people.ts';
 import type {
   BlobsResponse,
   CloudErrorBody,
@@ -381,6 +382,32 @@ export class CloudClient {
   }
   exportSubmissions(form: string, query: SubmissionsQuery = {}): Promise<SubmissionsExport> {
     return this.site('GET', `/forms/${encodeURIComponent(form)}/export${queryOf(query)}`);
+  }
+
+  /** Who's on the site, for its admins. */
+  people(): Promise<PeopleResponse> {
+    return this.site('GET', '/people');
+  }
+  /** Made at once unless it gives them more: then it waits at `confirm.url`. */
+  changePerson(id: string, access: PersonAccess): Promise<PeopleChanged> {
+    return this.site('PUT', `/people/${encodeURIComponent(id)}`, { access });
+  }
+  removePerson(id: string): Promise<PeopleChanged> {
+    return this.site('DELETE', `/people/${encodeURIComponent(id)}`);
+  }
+  /** Asks to invite someone. The invitation is sent once it's confirmed. */
+  invite(email: string, access: PersonAccess): Promise<PeopleChanged> {
+    return this.site('POST', '/people', { email, access });
+  }
+  withdrawInvite(id: string): Promise<PeopleChanged> {
+    return this.site('DELETE', `/people/invites/${encodeURIComponent(id)}`);
+  }
+  /** Where a change this person asked for stands. */
+  confirmStatus(id: string): Promise<ConfirmStatus> {
+    return this.site('GET', `/people/changes/${encodeURIComponent(id)}`);
+  }
+  cancelChange(id: string): Promise<ConfirmStatus> {
+    return this.site('DELETE', `/people/changes/${encodeURIComponent(id)}`);
   }
 
   /** Starts the site's preview when it isn't running, and says how far it is. */

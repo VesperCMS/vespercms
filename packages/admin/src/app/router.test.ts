@@ -6,6 +6,9 @@ describe('parseRoute and hrefFor', () => {
     { screen: 'home' },
     { screen: 'media' },
     { screen: 'scheduled' },
+    { screen: 'people' },
+    { screen: 'person', id: 'usr_1' },
+    { screen: 'person-new' },
     { screen: 'list', collection: 'blog' },
     { screen: 'new', collection: 'blog' },
     { screen: 'edit', collection: 'blog', id: 'harbor-at-dawn' },
@@ -26,6 +29,7 @@ describe('parseRoute and hrefFor', () => {
     expect(parseRoute('')).toEqual({ screen: 'home' });
     expect(parseRoute('#')).toEqual({ screen: 'home' });
     expect(parseRoute('#/c/blog/e/100%')).toEqual({ screen: 'not-found', path: '/c/blog/e/100%' });
+    expect(parseRoute('#/admin')).toEqual({ screen: 'people' });
     expect(parseRoute('#/nope')).toEqual({ screen: 'not-found', path: '/nope' });
     expect(parseRoute('#/c/blog/e')).toEqual({ screen: 'not-found', path: '/c/blog/e' });
   });

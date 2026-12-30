@@ -1598,6 +1598,30 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 `runCloudContract` checks it: each draft lists its authors, and a publish of several people's drafts names each once, in that order, at an address made from their ID, never their email. The cloud's half (its submodule, storing `authors`, passing the publisher) is in PLAN.md, "Phase 4: progress".
 
+### 2026-12-30: Admin is in the studio
+
+**A site's settings move from the cloud's dashboard into its studio, as Admin, under Site in the sidebar, for site admins in the cloud. People is its first part: who's on the site, what they may change and which forms they handle, on one page.** Jeremy asked for it on 2026-12-30 ("so members, form access and the domain sit beside the content") and approved a clickable design the same day. Branding, scheduling, addresses, form keys and the repository follow; then the dashboard keeps signing in, the list of sites, adding one, and a plain setup page per site for when a studio can't open.
+- It isn't called Settings: many sites, wcpl.net among them, have a Settings or Site settings page of their own content.
+- Admin opens straight on People while that's its only part. Its list of parts comes with the second one.
+- Absent in `astro dev` and GitHub mode, where there's nobody to manage (spec §6.9).
+- People who only handle forms are on the same list as everyone else. The dashboard had two pages for one question, "what can Sam do here?"
+- Nobody changes or removes themselves, so a site can't lose its last admin by accident. The account's admins are named below the list: their access is the account's.
+- Rejected: a second pane beside the list of people. Choosing someone is a short visit, and three levels of navigation would be open at once.
+
+### 2026-12-30: What gives access is confirmed in Vesper's window
+
+**A change that gives someone more access, an invitation included, is only asked for from the studio. It's made once the same person confirms it in a small window at the cloud's own address. What takes access away is made at once.** A studio's origin runs its site's own code: custom widgets, `url` functions and schemas. A request from that code carries the sign-in of whoever is there, and the cloud can't tell it from one a person asked for. Without the window, anyone who can change a site's code could wait for an admin to open the studio, and make themselves one.
+- The window is safe because its address isn't the studio's: the site's code can open it, and can neither read it nor press its button. It says who, what and which site, from the cloud's own record, never from anything in its address.
+- `givesMore` in `@vespercms/core` decides, on both sides: the studio to open the window as the button is pressed (a browser blocks one that opens later), the cloud to hold the change. It answers yes whenever it can't be sure, such as for two patterns it can't compare. Every role on a site reads the same content, so going from a narrow editor to a viewer gives nothing.
+- One change waits per person and site, for 15 minutes. A new one takes its place, so an old window can't make a change nobody remembers asking for.
+- The studio only learns how it went by asking (`GET /people/changes/{id}`), every few seconds and when it gets focus back. The window can't answer it directly: it cuts its tie to the studio that opened it.
+- If the browser blocks the window, the page has a link to it.
+- Rejected: asking for the password or a code in the studio itself (the site's code could read it there); confirming every change (removing someone should be quick, and a window people see for everything is one they stop reading); keeping People in the dashboard for this reason alone.
+
+### 2026-12-30: Only the App with a back end guards navigation
+
+**`useRouter` listens only in an App that has its API. The App around a sign-in doesn't.** In a hosted studio, and in GitHub mode, the signed-in App is inside the one that shows the sign-in, and both listened: the outer one put the address back first and had nowhere to ask, so the inner one saw nothing change, and a link pressed with unsaved changes did nothing. The browser test for it is in `e2e/cloud/people.spec.ts`, since local mode has only one App.
+
 ## Scheduling
 
 Phase 4.5's design is in PLAN.md. Jeremy took every recommendation on 2026-10-21: calls 1 to 11, and the smaller defaults. Building started on 2026-10-26, once Phase 4 was done; PLAN.md's "Phase 4.5: progress" says what's built. The platform facts the design marks "to check" are checked when the deploy templates are built, where they're used, and added here with their sources.
@@ -2077,6 +2101,8 @@ Rejected: initials only in GitHub mode, which would keep the rule's wording for 
 
 ### 2026-10-27: The editor's bar keeps one row, and the status has a line of its own
 
+(Since 2026-12-30, one screen at a time: "On a phone, the site's menus stay on one line, and the editor's bar is the line below".)
+
 **The entry editor's bar never wraps and keeps one height whatever its status says. On its left, two lines: the way back to the list (one screen at a time) or the entry's title (among panes), and under it the status, cut short rather than wrapped. The status is never empty: with nothing else to say it reads "No changes", or "Read only" for an entry that can't be edited. On its right, the buttons, which never shrink or move. Where the bar has no room for the notes' count as a button (one screen at a time, or a bar under 36rem in a pane), the count is the first item of the "…" menu, with the accessibility icon. One screen at a time, the site's name leaves the top bar on a phone, since the way back takes its place; from 640px it's back.**
 
 Why: Jeremy found the bar "all over the place" on a phone once "Saving draft…" and "Published" came and went. The status sat inline with the buttons in a row that wrapped, so a longer status pushed Save and "…" onto the next line, and the back link onto a line of its own, and the bar's height changed under the editor's thumb. The cloud's statuses are the longest ("Can't reach Vesper. Kept on this device"), and they change by themselves as drafts save.
@@ -2114,7 +2140,21 @@ The 4px is less than the text's own padding, so a toolbar in its place above the
 
 ### 2026-10-27: One screen at a time, the top bar is the site's line, then its menus
 
+(Since 2026-12-30, one screen at a time: "On a phone, the site's menus stay on one line, and the editor's bar is the line below".)
+
 **One screen at a time, on every screen but the editor, the top bar is two lines: the site's name with the user menu at the line's end, then Content, Site and the cloud's Changes, flush with the site's name ("Content" lines up under it). The site's name takes no room of its own in the wrap and grows into what's left, so a long one is cut short rather than pushing the user menu onto a line of its own.** Before, the row wrapped as it pleased: the site's name alone on the first line and every menu pushed right on the second. Jeremy asked for the user menu up beside the name and the site's menus flush left below it. Changes sits with Content and Site because "3 changes, 1 to review" doesn't fit beside a name on a phone. Among panes nothing changes: one line, with Changes and the user menu at its end.
+
+### 2026-12-30: On a phone, the site's menus stay on one line, and the editor's bar is the line below
+
+**One screen at a time, the top bar's first line is the same on every screen: the site's icon, Content, Site, Search and the person's menu. An entry, a form or a submission adds a second line, its own bar: the way back, the status and the buttons, side by side.** Jeremy asked for both, on his phone: Content, Site and Search sat a row below the logo and the user menu, and an entry's bar replaced all of them, so leaving one meant going back first.
+
+- **On a phone the site's name is its icon alone** (the brand's, or Vesper's mark), which is what makes room. The name is still the link's name, and shows from 640px. Someone who only handles forms has no menus, so they keep the name.
+- **Search keeps its word.** Under 375px it loses its icon, and under 360px everything sits closer, so the line holds at 320px. It wraps only when the text is made larger than that allows.
+- **The cloud's changes are the Site menu's first item on a phone** ("3 changes, 1 to review"), because they don't fit on the line. Home still says how many wait, and from 640px it's the button it was.
+- **On a phone the way back is an arrow with no words, an exception to spec §10.4's icon-only rule.** The arrow, the status and Publish fit one line only that way. Its name is still where it goes, and Content is right above it.
+- **The status may take two lines on a phone, inside the bar's one height.** Cut to one, "Live with unpublished edits · Saved just now" lost its end beside Publish. The bar still never changes height, which is what "The editor's bar keeps one row" is for.
+
+The cost is 48px more of a phone's height while editing. Rejected: a third line for the buttons (more height still), and the way back with its words above the status (what it was: two lines at the left of one row).
 
 ### 2026-10-27: The user menu's button is the person's picture (an exception to spec §10.4)
 

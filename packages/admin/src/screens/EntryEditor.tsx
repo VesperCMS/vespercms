@@ -30,7 +30,6 @@ import {
   Dialog,
   ErrorSummary,
   IconButton,
-  InlineStatus,
   Link,
   Menu,
   Tabs,
@@ -62,6 +61,7 @@ import { useLoad } from '../app/load.ts';
 import { PaneContext, usePane } from '../app/pane-context.ts';
 import { entriesChanged, onEntriesRewritten } from '../app/entries-changed.ts';
 import { hasUnsavedChanges, hrefFor, navigate, setLeaveGuard } from '../app/router.ts';
+import { BackTo, BarLead, BarStatus } from '../app/EditorBar.tsx';
 import { Screen, useMeasure } from '../app/Screen.tsx';
 import { arrangeFields } from '../editor/arrange.ts';
 import { ClashNotice, listed, someone } from '../editor/ClashNotice.tsx';
@@ -205,7 +205,16 @@ export function EntryEditor({
       <Screen title="Couldn’t open this entry">
         <p className="mb-4">{load.message}</p>
         {depth > 0 ? (
-          <BackToEntry depth={depth} />
+          <Button
+            variant="quiet"
+            icon="back"
+            className="-ml-3 px-3"
+            onPress={() => {
+              closeLinked(depth);
+            }}
+          >
+            Back to the entry
+          </Button>
         ) : (
           <Link icon="back" href={hrefFor({ screen: 'list', collection: collection.name })}>
             Back to {collection.label}
@@ -1960,9 +1969,9 @@ function EntryForm({
   };
   /*
    * The bar keeps one height and one row whatever the status says (spec
-   * §10.3). The status has a line of its own, under the way back (one screen
-   * at a time) or the title (among panes), never empty, and cut short rather
-   * than wrapped. The buttons never wrap or shift.
+   * §10.3). The status is beside the way back (one screen at a time) or on a
+   * line of its own under the title (among panes), never empty, and cut short
+   * before it could make the bar taller. The buttons never wrap or shift.
    */
   const [barRef, barWidth] = useMeasure('width', Number.POSITIVE_INFINITY);
   // The notes' count takes a button's room; where the bar has none, it's the "…" menu's first item.
@@ -1997,30 +2006,37 @@ function EntryForm({
     !addingBeside;
   const bar = (
     <div ref={barRef} className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-      <div className="flex min-w-0 flex-1 flex-col">
-        {!pane && depth > 0 && <BackToEntry depth={depth} />}
-        {!pane && depth === 0 && (
-          <Link icon="back" href={back.href} className="min-w-0 self-start text-small">
-            <span className="min-w-0 truncate">{back.label}</span>
-          </Link>
-        )}
-        {/* Among panes, the title field is the pane's heading; with no field, the heading shows. */}
-        {pane && Boolean(arranged.title) && !sourceOnly && (
-          <span className="truncate font-semibold text-content">
-            {kind && !newKind && <span className="font-normal text-content-muted">{kind} · </span>}
-            {formTitle}
-          </span>
-        )}
-        <InlineStatus busy={saving || publishing} className="h-5 min-w-0">
-          <span className="min-w-0 truncate">
-            {/* One screen at a time, the way back takes the title's line. */}
+      <BarLead
+        lead={
+          !pane ? (
+            depth > 0 ? (
+              <BackToEntry depth={depth} />
+            ) : (
+              <BackTo href={back.href}>{back.label}</BackTo>
+            )
+          ) : (
+            // Among panes, the title field is the pane's heading; with no field, the heading shows.
+            Boolean(arranged.title) &&
+            !sourceOnly && (
+              <span className="truncate font-semibold text-content">
+                {kind && !newKind && (
+                  <span className="font-normal text-content-muted">{kind} · </span>
+                )}
+                {formTitle}
+              </span>
+            )
+          )
+        }
+        status={
+          <BarStatus busy={saving || publishing}>
+            {/* One screen at a time, the way back takes the title's place. */}
             {!pane && kind && `${newKind ?? kind} · `}
             <StateWords state={state} />
             {state ? ' · ' : ''}
             <span>{statusLine}</span>
-          </span>
-        </InlineStatus>
-      </div>
+          </BarStatus>
+        }
+      />
       {cloud && !isNew && hereInBar && <HereToo path={filePath} className="shrink-0" />}
       {notes.length > 0 && !notesInMenu && (
         // Outside the live status, so typing doesn't announce every change in the count.
@@ -2767,16 +2783,13 @@ function movedOffset(before: string, after: string, at: number): number {
 /** One screen at a time: closes a linked item, back to the entry it was opened from. */
 function BackToEntry({ depth }: { depth: number }) {
   return (
-    <Button
-      variant="quiet"
-      icon="back"
-      className="-ml-3 min-h-8 self-start px-3"
+    <BackTo
       onPress={() => {
         closeLinked(depth);
       }}
     >
       Back to the entry
-    </Button>
+    </BackTo>
   );
 }
 

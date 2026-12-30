@@ -5,6 +5,7 @@ import type { Member } from './grants.ts';
 import { CloudClient, CloudError, authorizeUrl, createPkce } from './client.ts';
 import { createDpopKey } from './dpop.ts';
 import { formsContract, type FormsFixture } from './forms-contract.ts';
+import { peopleContract, type PeopleFixture } from './people-contract.ts';
 import { submissionsContract } from './submissions-contract.ts';
 import { liveContract, type LiveFixture } from './live-contract.ts';
 import {
@@ -82,6 +83,8 @@ export type CloudFixture = {
   rebuilds: () => Promise<{ at: string }[]>;
   /** The site's forms (`forms-contract.ts`): its deployed manifest has `CONTACT_FORM` and `FEEDBACK_FORM`. */
   forms: FormsFixture;
+  /** Vesper's own window, where what gives access is confirmed (`people-contract.ts`). */
+  people: PeopleFixture;
   /** WebSockets, for who's here (`live-contract.ts`). */
   live: LiveFixture;
 };
@@ -93,6 +96,7 @@ export {
   type SentFormEmail,
 } from './forms-contract.ts';
 export type { LiveFixture } from './live-contract.ts';
+export type { PeopleFixture } from './people-contract.ts';
 
 const encoder = new TextEncoder();
 const text = (value: string) => encoder.encode(value);
@@ -1090,5 +1094,6 @@ export function runCloudContract(
     formsContract(create, t);
     submissionsContract(create, signIn, t);
     liveContract(create, signIn, t);
+    peopleContract(create, signIn, t);
   });
 }

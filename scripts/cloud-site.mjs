@@ -46,6 +46,8 @@ export const PEOPLE = [
     role: 'editor',
     grants: [{ collection: 'pages', match: 'academics/nursing/**' }],
   },
+  // e2e/cloud/people.spec.ts changes and removes them, so no other test signs in as them.
+  { id: 'u_sam', name: 'Sam Ortiz', email: 'sam@example.edu', role: 'contributor' },
   { id: 'u_viewer', name: 'Vi Viewer', email: 'vi@example.edu', role: 'viewer' },
   // Not on the site: they only read what people send with the contact form.
   { id: 'u_desk', name: 'Dee Desk', email: 'dee@example.edu', forms: ['contact'] },

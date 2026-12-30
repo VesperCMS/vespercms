@@ -521,6 +521,13 @@ test('says who else is here, where they are, and brings their changes in as they
   await ada.setViewportSize({ width: 390, height: 800 });
   await expect(ada.getByText(/^Cal is here too, in Body$/)).toBeVisible();
   await axe(ada);
+  // What waits to be published has no room beside the site's menus, so it's in the Site menu.
+  await expect(ada.getByRole('button', { name: /^\d+ changes?/ })).toHaveCount(0);
+  await ada.getByRole('button', { name: 'Site', exact: true }).click();
+  await ada.getByRole('menuitem', { name: /^\d+ changes?/ }).click();
+  await expect(ada.getByRole('dialog', { name: 'Changes' })).toBeVisible();
+  await ada.keyboard.press('Escape');
+  await expect(ada.getByRole('button', { name: 'Site', exact: true })).toBeFocused();
 
   await cal.context().close();
   await expect(ada.getByText(/here too/)).toHaveCount(0);
