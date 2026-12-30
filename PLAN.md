@@ -16,6 +16,10 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Move thosegeeks.com and washcofair.com to `0.1.0-next.2`, using its features (2026-11-10, both pushed to their `main`). What each took, and Jeremy's calls on setting them up, are under "Dogfooding thosegeeks.com" and "Dogfooding washcofair.com", below.
 - [ ] Ship `CHANGELOG.md` in the packages (thosegeeks gap 19): in #13, out with the next prerelease.
 
+**Starlight (Jeremy, 2026-12-30)**
+- [x] A stock Starlight site works without configuration: its pages list, open, save and preview (`DECISIONS.md`, "Starlight's docs are edited like any `glob()` collection").
+- [ ] Jeremy's calls, before a page on vespercms.com shows it: controls for the settings that show as YAML (`editUrl`, `prev`, `next`, `tableOfContents`, `lastUpdated`, the hero's image, a sidebar badge), with the rarely used ones on Details; where a new page goes, since one saved outside the sidebar's folders isn't in the menu; asides (`:::tip`) and Starlight's components as blocks; and click-to-edit, which marks nothing because Starlight reads `astro:content`.
+
 **Linked items in panes (prototype, 2026-12-29)**
 - [ ] Jeremy tries it, then decides: keep it, change it or drop it. On `claude/project-thread-jh3m51`; how it works is in `DECISIONS.md` ("A linked item opens beside its entry").
 - [ ] If kept: whether the browser's Back button should close the pane first, a per-field switch to turn adding off, and a docs page.

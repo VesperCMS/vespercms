@@ -45,6 +45,8 @@ describe('globMatcher', () => {
 describe('patternExtensions and entryKindOf', () => {
   it('reads the extensions a pattern spells out', () => {
     expect(patternExtensions('**/[^_]*.{md,mdx}')).toEqual(['md', 'mdx']);
+    // A new entry takes the first.
+    expect(patternExtensions('*.{markdown,mdx,md}')).toEqual(['md', 'mdx', 'markdown']);
     expect(patternExtensions(['site.yaml', '!x.json'])).toEqual(['yaml']);
   });
 

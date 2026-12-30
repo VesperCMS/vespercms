@@ -87,6 +87,24 @@ describe('routeFor', () => {
     expect(routeFor(routes, ['/academics/', '/'], '/site').route?.pattern).toBe('/[...path]');
   });
 
+  it('finds a route an integration brought, but never one of Astro’s own', () => {
+    const brought = (origin: string) =>
+      route(
+        '/[...slug]',
+        'node_modules/@astrojs/starlight/page.astro',
+        /^(?:\/(.*?))?\/?$/,
+        ['...slug'],
+        {
+          origin,
+        },
+      );
+    expect(routeFor([brought('external')], ['/guides/example/', '/'], '/site')).toEqual({
+      route: { pattern: '/[...slug]', entrypoint: 'node_modules/@astrojs/starlight/page.astro' },
+      unmatched: [],
+    });
+    expect(routeFor([brought('internal')], ['/guides/'], '/site').unmatched).toEqual(['/guides/']);
+  });
+
   it('lists URLs no route can produce', () => {
     expect(routeFor(routes.slice(0, 4), ['/academics/nursing/'], '/site')).toEqual({
       unmatched: ['/academics/nursing/'],

@@ -62,7 +62,10 @@ export function folderKey(relativeFolder: string): string {
 const CONTENT_EXTENSIONS = new Set(['md', 'mdx', 'mdoc', 'markdown']);
 const DATA_EXTENSIONS = new Set(['json', 'yaml', 'yml', 'toml']);
 
-/** File extensions a glob pattern can match, as far as the pattern spells them out. */
+/**
+ * File extensions a glob pattern can match, as far as the pattern spells them
+ * out. A new entry's file takes the first, so `md` comes before `markdown`.
+ */
 export function patternExtensions(pattern: string | readonly string[]): string[] {
   const patterns = typeof pattern === 'string' ? [pattern] : [...pattern];
   const found = new Set<string>();
@@ -72,7 +75,8 @@ export function patternExtensions(pattern: string | readonly string[]): string[]
     const single = /\.([A-Za-z0-9]+)$/.exec(p);
     if (single?.[1]) found.add(single[1].toLowerCase());
   }
-  return [...found].sort();
+  const last = (extension: string) => Number(extension === 'markdown');
+  return [...found].sort((a, b) => last(a) - last(b) || (a < b ? -1 : 1));
 }
 
 /** `content` for Markdown-family entries (with a body), `data` for JSON/YAML/TOML. */

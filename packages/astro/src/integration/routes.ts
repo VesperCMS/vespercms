@@ -76,7 +76,8 @@ export type CollectionRoute = { pattern: string; entrypoint: string };
 
 /**
  * Which route renders a collection's URLs: the route (in Astro's priority
- * order) that matches most of them. `unmatched` lists URLs no route can
+ * order) that matches most of them, the site's own or one an integration
+ * brought, as Starlight does. `unmatched` lists URLs no route can
  * produce, for a warning.
  */
 export function routeFor(
@@ -89,7 +90,7 @@ export function routeFor(
   for (const url of urls) {
     const route = routes.find(
       (r) =>
-        r.origin === 'project' &&
+        r.origin !== 'internal' &&
         (r.type === 'page' || r.type === 'endpoint') &&
         (r.patternRegex.test(url) || r.patternRegex.test(url.replace(/\/$/, '') || '/')),
     );

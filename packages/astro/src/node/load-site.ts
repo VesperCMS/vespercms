@@ -30,6 +30,11 @@ import { checkConfig, type VesperConfig } from '../config/index.ts';
  * - `astro/loaders` wraps the real glob() and file(), so Astro's own option
  *   checks still run, and records their options for the manifest.
  *
+ * `@astrojs/starlight/loaders` is stood in for too: its loaders are glob()
+ * over a fixed folder, made only when Astro runs them, so what they'd load is
+ * recorded here instead (DECISIONS.md, "Starlight's docs are edited like any
+ * glob() collection").
+ *
  * Schema functions are called with an image() that marks the field, because
  * Astro's own image() is an unmarked string transform. Any other astro:*
  * module makes the config fail to load, and every collection is then listed
@@ -42,7 +47,8 @@ type MarkedLoader = {
   name?: string;
   [LOADER_MARK]?:
     | { kind: 'glob'; options: GlobOptions }
-    | { kind: 'file'; fileName: string; options?: { parser?: unknown } };
+    | { kind: 'file'; fileName: string; options?: { parser?: unknown } }
+    | { kind: 'starlight'; folder: 'docs' | 'i18n'; options?: { generateId?: unknown } };
 };
 type GlobOptions = { pattern: string | string[]; base?: string | URL; generateId?: unknown };
 type CollectionConfigObject = { loader?: unknown; schema?: unknown; type?: string };
@@ -145,6 +151,7 @@ export async function loadSite(options: LoadSiteOptions): Promise<LoadedSite> {
         server,
         root,
         contentConfigPath,
+        srcDir,
         markedImage,
         diagnostics,
       );
@@ -484,6 +491,7 @@ async function loadCollections(
   server: ViteDevServer,
   root: string,
   configPath: string,
+  srcDir: string,
   markedImage: () => unknown,
   diagnostics: Diagnostic[],
 ): Promise<CollectionInput[]> {
@@ -499,8 +507,19 @@ async function loadCollections(
     return [];
   }
 
-  return Object.entries(module.collections ?? {}).map(([name, collection]): CollectionInput => {
-    const loader = loaderInfo(collection.loader, root);
+  const configured = Object.entries(module.collections ?? {});
+  // Starlight takes .mdoc files too, but only where the site has Markdoc.
+  const starlight = configured.some(([, { loader }]) => {
+    const mark = loader ? (loader as MarkedLoader)[LOADER_MARK] : undefined;
+    return mark?.kind === 'starlight';
+  });
+  const markdoc =
+    starlight &&
+    resolveFrom(createRequire(join(root, 'package.json')), '@astrojs/markdoc') !== undefined &&
+    (await markdocOptions(server, root, [])) !== null;
+
+  return configured.map(([name, collection]): CollectionInput => {
+    const loader = loaderInfo(collection.loader, { root, srcDir, markdoc });
     let schema: unknown = collection.schema;
     if (typeof schema === 'function') {
       try {
@@ -518,7 +537,13 @@ async function loadCollections(
   });
 }
 
-function loaderInfo(loader: unknown, root: string): LoaderInfo {
+/** Of the file types Starlight's docsLoader() takes, those Vesper edits: not `.mdown`, `.mkdn`, `.mkd` or `.mdwn`. */
+const STARLIGHT_DOCS = ['md', 'mdx', 'markdown'];
+
+type LoaderSite = { root: string; srcDir: string; markdoc: boolean };
+
+function loaderInfo(loader: unknown, site: LoaderSite): LoaderInfo {
+  const { root } = site;
   if (typeof loader !== 'object' || loader === null) return { kind: 'other' };
   const marked = loader as MarkedLoader;
   const mark = marked[LOADER_MARK];
@@ -538,6 +563,20 @@ function loaderInfo(loader: unknown, root: string): LoaderInfo {
       kind: 'file',
       path: toPosix(mark.fileName).replace(/^\.\//, ''),
       customParser: typeof mark.options?.parser === 'function',
+    };
+  }
+  if (mark?.kind === 'starlight') {
+    const docs = mark.folder === 'docs';
+    const extensions = docs
+      ? [...STARLIGHT_DOCS, ...(site.markdoc ? ['mdoc'] : [])]
+      : ['json', 'yml', 'yaml'];
+    return {
+      kind: 'glob',
+      base: `${toPosix(site.srcDir)}/content/${mark.folder}`,
+      pattern: `**/[^_]*.{${extensions.join(',')}}`,
+      customId: typeof mark.options?.generateId === 'function',
+      // Starlight's own route serves every page at its id.
+      ...(docs ? { url: '/:path' } : {}),
     };
   }
   return typeof marked.name === 'string' ? { kind: 'other', name: marked.name } : { kind: 'other' };
@@ -582,6 +621,7 @@ async function createIsolatedServer(root: string): Promise<ViteDevServer> {
       tsconfigPaths: true,
       alias: [
         { find: /^astro\/loaders$/, replacement: LOADERS_SPECIFIER },
+        { find: /^@astrojs\/starlight\/loaders$/, replacement: STARLIGHT_SPECIFIER },
         ...(realMarkdoc ? [{ find: /^@astrojs\/markdoc$/, replacement: MARKDOC_SPECIFIER }] : []),
       ],
     },
@@ -648,6 +688,8 @@ export function processConditions(vite: typeof import('vite')): Plugin {
 const CONTENT_ID = '\0vesper:astro-content';
 const LOADERS_SPECIFIER = 'virtual:vesper/astro-loaders';
 const LOADERS_ID = '\0vesper:astro-loaders';
+const STARLIGHT_SPECIFIER = 'virtual:vesper/starlight-loaders';
+const STARLIGHT_ID = '\0vesper:starlight-loaders';
 const MARKDOC_SPECIFIER = 'virtual:vesper/astro-markdoc';
 const MARKDOC_ID = '\0vesper:astro-markdoc';
 const UNAVAILABLE_PREFIX = '\0vesper:unavailable:';
@@ -666,6 +708,7 @@ export function vesperShims(realLoaders: string, realMarkdoc?: string): Plugin {
     resolveId(source) {
       if (source === 'astro:content') return CONTENT_ID;
       if (source === LOADERS_SPECIFIER) return LOADERS_ID;
+      if (source === STARLIGHT_SPECIFIER) return STARLIGHT_ID;
       if (source === MARKDOC_SPECIFIER && realMarkdoc) return MARKDOC_ID;
       if (source.startsWith('astro:')) return `${UNAVAILABLE_PREFIX}${source}`;
       return null;
@@ -700,6 +743,13 @@ export function vesperShims(realLoaders: string, realMarkdoc?: string): Plugin {
           "const MARK = Symbol.for('vesper.loader');",
           "export function glob(options) { const loader = real.glob(options); loader[MARK] = { kind: 'glob', options }; return loader; }",
           "export function file(fileName, options) { const loader = real.file(fileName, options); loader[MARK] = { kind: 'file', fileName, options }; return loader; }",
+        ].join('\n');
+      }
+      if (id === STARLIGHT_ID) {
+        return [
+          "const MARK = Symbol.for('vesper.loader');",
+          "export const docsLoader = (options) => ({ name: 'starlight-docs-loader', [MARK]: { kind: 'starlight', folder: 'docs', options } });",
+          "export const i18nLoader = () => ({ name: 'starlight-i18n-loader', [MARK]: { kind: 'starlight', folder: 'i18n' } });",
         ].join('\n');
       }
       if (id === MARKDOC_ID && realMarkdoc) {
