@@ -125,6 +125,33 @@ describe('Admin', () => {
     await expectNoViolations();
   });
 
+  it('lists what became of the last scheduled changes', async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    cloud.state.schedule.results.set('a', {
+      at,
+      change: 'publish',
+      path: 'src/content/events/gone.md',
+      state: 'started',
+    });
+    cloud.state.schedule.holds.push({
+      id: 'b',
+      drafts: [],
+      at: new Date(Date.now() - 60_000).toISOString(),
+      by: { id: 'u_admin', name: 'Ada Admin' },
+      path: 'src/content/events/held.md',
+      state: 'failed',
+      message: 'GitHub refused it.',
+    });
+    await open('u_admin', '#/admin/schedule');
+    const heading = await screen.findByRole('heading', { name: 'Recent scheduled changes' });
+    const rows = within(heading.closest('section') as HTMLElement).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^held\.mdFailed · to go live .*GitHub refused it\.$/),
+      expect.stringMatching(/^gone\.mdRebuilding · to go live /),
+    ]);
+    await expectNoViolations();
+  });
+
   it('says where the site is published to', async () => {
     await open('u_admin', '#/admin/repository');
     expect(await screen.findByRole('link', { name: /on Vesper’s page/ })).toHaveAttribute(

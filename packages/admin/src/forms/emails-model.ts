@@ -68,6 +68,23 @@ export const tickBoxes = (form: FormManifest) => asked(form, 'checkbox');
 export const ruleQuestions = (form: FormManifest): Choice[] =>
   formLeaves(form.fields).map((field) => ({ value: fieldName(field), label: field.label }));
 
+/** The questions the rules look at, and those that decide whether one of them is asked, in the form's order. */
+export function rulesAsk(form: FormManifest, draft: EmailsDraft): FieldModel[] {
+  const wanted = new Set<string>();
+  const want = (name: string) => {
+    if (wanted.has(name) || !formField(form, name)) return;
+    wanted.add(name);
+    // The question's own condition, and those of the groups it's in.
+    const path = name.split('.');
+    for (let depth = path.length; depth > 0; depth--) {
+      const condition = formField(form, path.slice(0, depth).join('.'))?.showWhen;
+      if (condition) want([...path.slice(0, depth - 1), condition.field].join('.'));
+    }
+  };
+  for (const rule of draft.rules) want(rule.field);
+  return formLeaves(form.fields).filter((field) => wanted.has(fieldName(field)));
+}
+
 /** How a rule can compare a question's answer, the likeliest first. */
 export function operatorsFor(form: FormManifest, name: string): FormRuleOperator[] {
   const field = formField(form, name);

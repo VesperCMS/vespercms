@@ -314,6 +314,17 @@ test('a form is paused, its storage set and a longer rule written, by keyboard, 
   await page.keyboard.press('Enter');
   await expect(rule.getByRole('checkbox', { name: 'Admissions' })).toBeChecked();
   await axe(page);
+  const test = page.getByRole('button', { name: 'Test the rules…' });
+  await test.press('Enter');
+  const trying = page.getByRole('dialog', { name: 'Test the rules' });
+  await trying.getByRole('button', { name: /Department/ }).press('Enter');
+  await page.keyboard.type('Admissions');
+  await page.keyboard.press('Enter');
+  await trying.getByRole('button', { name: 'See what would happen' }).press('Enter');
+  await expect(trying.getByRole('status')).toContainText('Rule 1 applies.');
+  await axe(page);
+  await page.keyboard.press('Escape');
+  await expect(test).toBeFocused();
   await page.setViewportSize({ width: 320, height: 720 });
   await axe(page);
   expect(

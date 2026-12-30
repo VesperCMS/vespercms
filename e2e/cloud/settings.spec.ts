@@ -162,3 +162,45 @@ test('new addresses wait for Vesper’s window', async ({ page }) => {
   await expect(page.getByText(/^Cancelled in Vesper’s window/)).toBeVisible();
   await expect(others).toHaveValue('https://preview.example.edu');
 });
+
+test('recent scheduled changes are under the settings, passing axe and fitting a phone', async ({
+  page,
+}) => {
+  await page.route(/\/settings$/, async (route) => {
+    const response = await route.fetch();
+    if (!response.ok() || route.request().method() !== 'GET') {
+      await route.fulfill({ response });
+      return;
+    }
+    const settings = (await response.json()) as { schedule: Record<string, unknown> };
+    const event = (id: string, path: string, rest: object) => ({
+      id,
+      path: `src/content/${path}`,
+      at: '2026-10-26T13:00:00.000Z',
+      change: 'publish',
+      ...rest,
+    });
+    settings.schedule.recent = [
+      event('one', 'events/career-fair.md', {
+        state: 'failed',
+        message: 'The host refused the deploy hook. A site admin can set it again under Admin.',
+      }),
+      event('two', 'blog/a-long-file-name-about-the-fall-term-timetable.md', { state: 'live' }),
+      event('three', 'events/open-day.md', { state: 'started', change: 'unpublish' }),
+    ];
+    await route.fulfill({ response, json: settings });
+  });
+  await signIn(page, 'u_admin', '#/admin/schedule');
+  const heading = page.getByRole('heading', { name: 'Recent scheduled changes' });
+  await expect(heading).toBeVisible();
+  await expect(page.getByText('The host refused the deploy hook.')).toBeVisible();
+  await axe(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(heading).toBeVisible();
+  await axe(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+});

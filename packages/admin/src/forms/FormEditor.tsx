@@ -774,7 +774,6 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
                   name !== null &&
                   runInboxMenu(action, {
                     store,
-                    dashboardUrl: cloud.dashboardUrl,
                     form: name,
                     title,
                     onProblem: setExportProblem,
@@ -1263,7 +1262,7 @@ function Waiting({ name }: { name: string | null }) {
 
 /** What people sent with a form, for someone who handles it and doesn't build it, or once it's gone. */
 function InboxOnly({ name, note = null }: { name: string; note?: string | null }) {
-  const { manifest, cloud } = useStudio();
+  const { manifest } = useStudio();
   const { store, snapshot } = useSubmissions();
   const pane = usePane();
   const [problem, setProblem] = useState<string | null>(null);
@@ -1273,15 +1272,7 @@ function InboxOnly({ name, note = null }: { name: string; note?: string | null }
   const gone = counted?.removed
     ? 'The site no longer has this form. What people sent stays here until it’s deleted.'
     : note;
-  const bar = (
-    <InboxBar
-      name={name}
-      title={title}
-      tools={null}
-      onProblem={setProblem}
-      dashboardUrl={cloud?.dashboardUrl ?? ''}
-    />
-  );
+  const bar = <InboxBar name={name} title={title} tools={null} onProblem={setProblem} />;
   return (
     <Screen title={title} hideTitle={pane !== null} bar={bar} column>
       <div className="mx-auto flex max-w-editor flex-col gap-6">
@@ -1345,7 +1336,6 @@ function InboxBar({
   name,
   title,
   tools,
-  dashboardUrl,
   emails,
   onProblem,
 }: {
@@ -1353,7 +1343,6 @@ function InboxBar({
   title: string;
   /** What a site's admins can do with the form, or null for anyone else. */
   tools: FormTools | null;
-  dashboardUrl: string;
   /** While its Emails tab shows. */
   emails?: FormEmailsState | undefined;
   onProblem: (message: string) => void;
@@ -1378,7 +1367,7 @@ function InboxBar({
         items={inboxMenu(tools !== null, tools?.paused)}
         onAction={(action) => {
           if (tools?.run(action)) return;
-          if (store) runInboxMenu(action, { store, dashboardUrl, form: name, title, onProblem });
+          if (store) runInboxMenu(action, { store, form: name, title, onProblem });
         }}
       />
     </div>
@@ -1476,7 +1465,6 @@ function CodeForm({ form }: { form: FormManifest }) {
           name={form.name}
           title={title}
           tools={tools}
-          dashboardUrl={cloud.dashboardUrl}
           emails={emailing ? mail.state : undefined}
           onProblem={setProblem}
         />

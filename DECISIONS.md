@@ -251,9 +251,18 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 - **A rule can be about any question, with every comparison, and can mark what it catches as spam** (2026-12-30; those only linked to the dashboard at first). What a question can't answer isn't offered: a tick box is only ticked or not, a file only sent or not. "When more than one rule applies" shows once there are two. A rule about a question that's gone is only shown, to be removed.
 - **A save names the version it began from,** so two admins, or the studio and the dashboard, can't undo each other's change unseen. The version is the emails' own, so pausing the form or changing its storage meanwhile is no conflict.
 
+### 2026-12-30: What was left in the dashboard has a place in the studio
+
+**"Test the rules…" is under the rules on a form's Emails tab, and "Recent scheduled changes" under the settings in Admin → Scheduled publishing. The dashboard's own pages for a site's settings then go, and their old addresses lead to the studio** (the site settings design Jeremy approved, 2026-12-30).
+- **The test tries the rules as they're written now, saved or not,** in the browser, with core's `readSubmission` and `routeSubmission`, which the cloud runs. Finding a mistake before it's saved is the point of a test.
+- **It asks only what the rules look at,** and the questions that decide whether one of those is asked. The dashboard asked for every answer, and said that most didn't matter.
+- **It's there once there's a rule.** With none, everything goes to the one list of addresses beside it.
+- **Recent results are for admins, beside the setting they judge:** whether the way chosen to rebuild the site works. The Scheduled view stays about what's still to come.
+- **"Your sites" replaces "Open dashboard" in the user menu.** What's left there is the list of sites, adding one, and a plain setup page for each.
+
 ### 2026-12-30: A form is paused, and its storage set, from its menu
 
-**"Pause this form…" and "Storage and spam…" are in the "…" menu of a form's Submissions tab, for site admins, and each is used at once. They're the last of the form tools only the dashboard had, but for testing a submission** (the site settings design Jeremy approved, 2026-12-30).
+**"Pause this form…" and "Storage and spam…" are in the "…" menu of a form's Submissions tab, for site admins, and each is used at once. They were the last of the form tools only the dashboard had, but for testing a submission** (since then the next section; the site settings design Jeremy approved, 2026-12-30).
 - **A menu and a small dialog, not a tab or a panel.** They're changed once in a form's life, and a form already has four tabs. Details names them too, since that's where someone looks for a form's settings.
 - **Pausing asks first, and starting again doesn't.** Pausing stops people sending something; starting again costs nothing. While a form is paused, a note over the list says so to everyone who handles it, with the way back for an admin.
 - **A form Vesper itself has stopped says so** when an admin tries to start it again, since their own switch can't.

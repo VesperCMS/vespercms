@@ -79,7 +79,6 @@ export function inboxMenu(admin: boolean, paused = false): MenuItem[] {
             : { id: 'pause', label: 'Pause this form…' },
           { id: 'storage', label: 'Storage and spam…' },
           { id: 'people', label: 'Who sees submissions' },
-          { id: 'test', label: 'Test a submission', icon: 'view-on-site' as const },
         ]
       : []),
   ];
@@ -90,7 +89,6 @@ export function runInboxMenu(
   action: string,
   options: {
     store: SubmissionsStore;
-    dashboardUrl: string;
     form: string;
     title: string;
     onProblem: (message: string) => void;
@@ -110,14 +108,6 @@ export function runInboxMenu(
   }
   if (action === 'people') {
     navigate({ screen: 'people' });
-    return true;
-  }
-  if (action === 'test') {
-    window.open(
-      `${options.dashboardUrl}/forms/${encodeURIComponent(form)}/${action}`,
-      '_blank',
-      'noopener',
-    );
     return true;
   }
   return false;

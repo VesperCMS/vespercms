@@ -1,5 +1,5 @@
 import type { StudioBackgrounds, StudioBranding } from '../studio/branding.ts';
-import type { ScheduleTrigger } from './protocol.ts';
+import type { CloudScheduledEvent, ScheduleTrigger, ScheduledEventState } from './protocol.ts';
 
 /*
  * A site's own settings, as its admins see and change them in the studio's
@@ -39,6 +39,8 @@ export type SiteSettings = {
     hookHost: string | null;
     /** Changes whenever a hook is saved, so the studio can tell a new one for the same host. */
     hookMark: string | null;
+    /** What became of the last changes whose time came, latest first. */
+    recent: ScheduledResult[];
   };
   repository: {
     owner: string;
@@ -52,6 +54,15 @@ export type SiteSettings = {
   /** Vesper's own pages for what isn't set in the studio. */
   windows: { email: string; spam: string; hook: string; repository: string };
 };
+
+/** A scheduled change whose time has come. */
+export type ScheduledResult = Pick<
+  CloudScheduledEvent,
+  'id' | 'at' | 'change' | 'path' | 'message'
+> & { state: Extract<ScheduledEventState, 'started' | 'live' | 'failed'> };
+
+/** The most of them the settings list. */
+export const RECENT_RESULTS = 10;
 
 export type ScheduleSettings = {
   trigger: ScheduleTrigger;
