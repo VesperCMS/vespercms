@@ -258,6 +258,17 @@ export {
   type HostedGitHubSettings,
   type HostedStudioSettings,
 } from './studio/hosted.ts';
+export {
+  brandLetter,
+  brandLetterIcon,
+  brandTokens,
+  brandingCss,
+  brandingNotes,
+  readColor,
+  type BrandTokens,
+  type StudioBackgrounds,
+  type StudioBranding,
+} from './studio/branding.ts';
 export { compareOrder, orderValue, placeAfter, type OrderedEntry } from './studio/order.ts';
 export { formatYamlSnippet, parseYamlSnippet, type YamlSnippetParse } from './files/yaml/text.ts';
 export {

@@ -1,4 +1,5 @@
 import type { CloudStudioSettings } from '../cloud/protocol.ts';
+import { brandLetterIcon, brandingCss, type StudioBranding } from './branding.ts';
 
 /*
  * The hosted studio's page (Phase 4.6), which the cloud serves at each
@@ -52,6 +53,8 @@ export type HostedStudioSettings = {
   github?: HostedGitHubSettings | null;
   /** The cloud's drafts and publishing. */
   cloud?: CloudStudioSettings | null;
+  /** The organization's colours and icon; without it, the studio is Vesper's. */
+  branding?: StudioBranding | null;
 };
 
 export function hostedImportMap(): { imports: Record<string, string> } {
@@ -79,6 +82,7 @@ function escapeHtml(value: string): string {
 
 /** The studio host's page for one site. */
 export function hostedStudioPage(settings: HostedStudioSettings): string {
+  const { branding } = settings;
   return [
     '<!doctype html>',
     '<html lang="en">',
@@ -88,6 +92,13 @@ export function hostedStudioPage(settings: HostedStudioSettings): string {
     '<meta name="robots" content="noindex">',
     `<title>${escapeHtml(settings.siteName)} · Studio</title>`,
     `<link rel="stylesheet" href="${HOSTED_ASSETS}studio.css">`,
+    // In the page itself, after the tokens, so the studio is never first drawn in Vesper's colours.
+    ...(branding
+      ? [
+          `<style>${brandingCss(branding)}</style>`,
+          `<link rel="icon" href="${escapeHtml(branding.icon?.src ?? brandLetterIcon(settings.siteName, branding))}">`,
+        ]
+      : []),
     `<script type="importmap">${scriptJson(hostedImportMap())}</script>`,
     `<script type="application/json" id="vesper-settings">${scriptJson(settings)}</script>`,
     '</head>',
