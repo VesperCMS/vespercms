@@ -18,7 +18,15 @@ export class SitePeople {
   /** What was just done, for the list to say once it's back on screen. */
   private notice: string | null = null;
 
-  constructor(client: CloudClient, mapError: (error: unknown) => unknown) {
+  private readonly onChanged: () => void;
+
+  /** `onChanged`: Admin's list says how many people there are. */
+  constructor(
+    client: CloudClient,
+    mapError: (error: unknown) => unknown,
+    onChanged: () => void = () => undefined,
+  ) {
+    this.onChanged = onChanged;
     this.client = client;
     this.mapError = mapError;
   }
@@ -44,7 +52,7 @@ export class SitePeople {
     return this.ask(this.client.invite(email, access));
   }
   withdraw(id: string): Promise<PeopleChanged> {
-    return this.ask(this.client.withdrawInvite(id));
+    return this.ask(this.client.withdrawInvite(id)).finally(this.onChanged);
   }
   confirmStatus(id: string): Promise<ConfirmStatus> {
     return this.ask(this.client.confirmStatus(id));
@@ -54,6 +62,7 @@ export class SitePeople {
   }
 
   say(notice: string): void {
+    this.onChanged();
     this.notice = notice;
   }
   takeNotice(): string | null {

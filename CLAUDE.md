@@ -339,6 +339,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Whether a change gives someone more access is core's `givesMore`, and what does is only asked for from the studio, never made there: it waits for Vesper's window (`useConfirming`).** A studio runs its site's own code, which could otherwise make anyone an admin (DECISIONS.md, "What gives access is confirmed in Vesper's window").
 
+**Never put a field for a key, a deploy hook or any other secret in the studio: open Vesper's page for it with `WindowButton` (`admin/parts.tsx`), and send new addresses through `useConfirming`.** A site's own code could read what's typed in the studio (DECISIONS.md, "Keys and addresses are set in Vesper's window").
+
 **Say and read someone's access with core's `describeAccess` and `readAccess`.** The studio's list, the cloud's window and the API must mean the same by it.
 
 ### Forms

@@ -1600,9 +1600,10 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 ### 2026-12-30: Admin is in the studio
 
-**A site's settings move from the cloud's dashboard into its studio, as Admin, under Site in the sidebar, for site admins in the cloud. People is its first part: who's on the site, what they may change and which forms they handle, on one page.** Jeremy asked for it on 2026-12-30 ("so members, form access and the domain sit beside the content") and approved a clickable design the same day. Branding, scheduling, addresses, form keys and the repository follow; then the dashboard keeps signing in, the list of sites, adding one, and a plain setup page per site for when a studio can't open.
+**A site's settings move from the cloud's dashboard into its studio, as Admin, under Site in the sidebar, for site admins in the cloud. People is its first part: who's on the site, what they may change and which forms they handle, on one page.** Jeremy asked for it on 2026-12-30 ("so members, form access and the domain sit beside the content") and approved a clickable design the same day. Branding, scheduling, addresses, form keys and the repository followed the same day; next, the dashboard keeps only signing in, the list of sites, adding one, and a plain setup page per site for when a studio can't open.
 - It isn't called Settings: many sites, wcpl.net among them, have a Settings or Site settings page of their own content.
-- Admin opens straight on People while that's its only part. Its list of parts comes with the second one.
+- Its parts are a list pane, each with a line on how it stands ("No emails are sent yet"), beside the open one, and Admin opens on People. On a phone the list is a screen of its own, and each part links back to it. The lines make the list worth reading: a key that stopped working shows without opening anything.
+- Branding shows on the studio itself as it's chosen, so there's no preview to compare with it. Leaving without saving puts the saved look back.
 - Absent in `astro dev` and GitHub mode, where there's nobody to manage (spec §6.9).
 - People who only handle forms are on the same list as everyone else. The dashboard had two pages for one question, "what can Sam do here?"
 - Nobody changes or removes themselves, so a site can't lose its last admin by accident. The account's admins are named below the list: their access is the account's.
@@ -1617,6 +1618,17 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 - The studio only learns how it went by asking (`GET /people/changes/{id}`), every few seconds and when it gets focus back. The window can't answer it directly: it cuts its tie to the studio that opened it.
 - If the browser blocks the window, the page has a link to it.
 - Rejected: asking for the password or a code in the studio itself (the site's code could read it there); confirming every change (removing someone should be quick, and a window people see for everything is one they stop reading); keeping People in the dashboard for this reason alone.
+
+### 2026-12-30: Keys and addresses are set in Vesper's window
+
+**A key or a deploy hook is never typed in the studio: a button opens Vesper's own page for it, in the same small window. A change to the site's addresses is asked for in the studio and confirmed there. Branding, when a scheduled change goes live and whether drafts are held are saved at once.** The reason is the one above: a studio runs its site's own code, which could read a key as it's typed. The addresses matter as much, since the cloud reads who may change what from the site at its live address, and takes forms from the others: whoever could move them could name their own collections.
+- The studio is told whose keys they are, when they were set and which address the email comes from, never the key or the hook's address. `hookMark` changes with each hook saved, and only says that it did: that's how the studio knows its window is finished.
+- The deploy hook is kept while another way is chosen, so coming back to it needs no new one, and its button stays so it can be removed.
+- Saving a hook chooses it, and removing the one in use goes back to waiting for the next build.
+- The repository opens on Vesper's page in a tab: GitHub signs its owner in there.
+- What the window shows for addresses is both the new and the present ones, and a warning when no Vesper site answers at the new live address.
+- `SiteSettings`, `readAddresses` and the rest are core's (`cloud/settings.ts`), and `runCloudContract` checks them on the fake and the real cloud.
+- Rejected: confirming branding too. The worst a site's code can do with it is change the studio's colors, which it can do already.
 
 ### 2026-12-30: Only the App with a back end guards navigation
 

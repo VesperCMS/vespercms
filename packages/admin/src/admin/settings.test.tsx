@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { brandingCss } from '@vespercms/core';
+import { screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { cloud, open, opened, press } from '../test/admin.tsx';
+import { expectNoViolations } from '../test/helpers.tsx';
+
+/*
+ * Admin's other parts, one screen at a time, against the fake cloud. The
+ * windows themselves, the panes and the keyboard are e2e/cloud/settings.spec.ts's.
+ */
+
+/** Types a secret on Vesper's page, as the admin would in its window. */
+async function keep(value: string): Promise<void> {
+  await cloud.fetch(opened.at(-1)?.location.href ?? '', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ value }).toString(),
+  });
+  window.dispatchEvent(new Event('focus'));
+}
+
+describe('Admin', () => {
+  it('lists its parts, with how each stands', async () => {
+    await open('u_admin', '#/admin');
+    const row = await screen.findByRole('link', { name: /^People/ });
+    await waitFor(() => {
+      expect(row).toHaveTextContent('3 people');
+    });
+    expect(screen.getByRole('link', { name: /^Email and spam/ })).toHaveTextContent(
+      'No emails are sent yet',
+    );
+    expect(screen.getByRole('link', { name: /^Branding/ })).toHaveTextContent('Vesper’s own look');
+    await expectNoViolations();
+  });
+
+  it('is a site admin’s alone', async () => {
+    await open('u_eve', '#/admin/email');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Not found' })).toBeInTheDocument();
+  });
+
+  it('hears of a key kept in Vesper’s window, and never takes one itself', async () => {
+    const user = userEvent.setup();
+    await open('u_admin', '#/admin/email');
+    await user.click(await screen.findByRole('button', { name: 'Add an email key…' }));
+    expect(screen.getByText(/Vesper’s window is open/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await expectNoViolations();
+    await keep('re_test');
+    expect(await screen.findByText('The email key is saved.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Replace the email key…' })).toBeInTheDocument();
+  });
+
+  it('wears the branding as it’s chosen, saves it, and puts it back', async () => {
+    const user = userEvent.setup();
+    const purple = { brand: '#7a1fa2', backgrounds: 'plain', bar: 'plain' } as const;
+    const css = () => document.getElementById('vesper-brand')?.textContent ?? '';
+    await open('u_admin', '#/admin/branding');
+    await user.type(await screen.findByRole('textbox', { name: 'Brand color' }), '#7a1fa2');
+    await waitFor(() => {
+      expect(css()).toBe(brandingCss({ ...purple, dark: null, icon: null }));
+    });
+    expect(cloud.state.branding).toBeNull();
+    await expectNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/^The branding is saved/)).toBeInTheDocument();
+    expect(cloud.state.branding).toMatchObject({ brand: '#7a1fa2' });
+    await user.click(screen.getByRole('button', { name: 'Use Vesper’s own look…' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Use Vesper’s own look',
+      }),
+    );
+    expect(await screen.findByText('The studio has Vesper’s own look again.')).toBeInTheDocument();
+    expect(cloud.state.branding).toBeNull();
+    expect(css()).toBe('');
+  });
+
+  it('names a color it can’t read, and goes to it', async () => {
+    const user = userEvent.setup();
+    await open('u_admin', '#/admin/branding');
+    const color = await screen.findByRole('textbox', { name: 'Brand color' });
+    await user.type(color, 'navy-ish');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(color).toHaveFocus();
+    expect(color).toHaveAccessibleDescription(/Enter a color code/);
+  });
+
+  it('waits for Vesper’s window before changing the addresses', async () => {
+    const user = userEvent.setup();
+    await open('u_admin', '#/admin/addresses');
+    const live = await screen.findByRole('textbox', { name: 'The live site' });
+    await user.clear(live);
+    await user.type(live, 'nowhere');
+    await user.click(screen.getByRole('button', { name: 'Save changes…' }));
+    expect(live).toHaveFocus();
+    expect(live).toBeInvalid();
+    await user.clear(live);
+    await user.type(live, 'https://new.example.edu');
+    await user.click(screen.getByRole('button', { name: 'Save changes…' }));
+    await screen.findByText(/Waiting for you to confirm/);
+    await waitFor(() => {
+      expect(opened[0]?.location.href).toContain('/confirm/');
+    });
+    await expectNoViolations();
+    await press('confirm');
+    expect(await screen.findByText('The addresses are saved.')).toBeInTheDocument();
+    expect(cloud.state.addresses.production).toBe('https://new.example.edu/');
+  });
+
+  it('asks for a deploy hook before it asks the host, and keeps it under another choice', async () => {
+    const user = userEvent.setup();
+    await open('u_admin', '#/admin/schedule');
+    await user.click(await screen.findByRole('radio', { name: /^Ask the host/ }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Add the host’s deploy hook first');
+    await user.click(screen.getByRole('button', { name: 'Add the deploy hook…' }));
+    await keep('https://hooks.example/build/1');
+    expect(await screen.findByText('The deploy hook is saved.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /^Wait for the site/ }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Scheduled publishing is saved.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Replace the deploy hook…' })).toBeInTheDocument();
+    await expectNoViolations();
+  });
+
+  it('says where the site is published to', async () => {
+    await open('u_admin', '#/admin/repository');
+    expect(await screen.findByRole('link', { name: /on Vesper’s page/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('#repository'),
+    );
+    await expectNoViolations();
+  });
+});

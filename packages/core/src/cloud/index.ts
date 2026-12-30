@@ -143,6 +143,16 @@ export {
   type SitePerson,
 } from './people.ts';
 export {
+  readAddresses,
+  type AddressesRequest,
+  type BrandingRequest,
+  type KeySet,
+  type ScheduleSettings,
+  type SettingSaved,
+  type SiteAddresses,
+  type SiteSettings,
+} from './settings.ts';
+export {
   CloudClient,
   CloudError,
   authorizeUrl,

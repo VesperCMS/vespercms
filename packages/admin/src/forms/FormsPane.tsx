@@ -1,11 +1,12 @@
 import type { CloudForm, FormSummary } from '@vespercms/core';
 import { formPath } from '@vespercms/core/forms';
-import { ButtonLink, Menu, cx } from '@vespercms/ui';
+import { ButtonLink, Menu } from '@vespercms/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { onEntriesChanged } from '../app/entries-changed.ts';
 import { formatCount } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
+import { PaneRow } from '../app/PaneRow.tsx';
 import { useKeepsHistory } from '../history/available.ts';
 import { DeletedList } from '../history/DeletedList.tsx';
 import { useRemoved } from '../history/removed.ts';
@@ -243,32 +244,12 @@ function CountWords({ form, more = '' }: { form: CloudForm; more?: string }) {
 
 function Row({
   name,
-  title,
-  isCurrent,
-  children,
+  ...row
 }: {
   name: string;
   title: string;
   isCurrent: boolean;
   children: ReactNode;
 }) {
-  return (
-    <li>
-      <a
-        href={hrefFor({ screen: 'form', name })}
-        aria-current={isCurrent ? 'page' : undefined}
-        className={cx(
-          'flex min-h-14 flex-col justify-center px-4 py-2 text-content no-underline',
-          'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-focus',
-          isCurrent ? 'bg-accent-subtle hover:bg-accent-subtle-hover' : 'hover:bg-surface-sunken',
-        )}
-      >
-        <span className="truncate font-semibold">{title}</span>
-        <span className="truncate text-small text-content-muted">
-          <span className="sr-only">, </span>
-          {children}
-        </span>
-      </a>
-    </li>
-  );
+  return <PaneRow {...row} href={hrefFor({ screen: 'form', name })} />;
 }

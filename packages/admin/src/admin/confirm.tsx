@@ -13,7 +13,7 @@ import type { SitePeople } from '../cloud/site-people.ts';
 const EVERY = 2500;
 
 /** Opened as the button is pressed: a browser blocks one that opens after the cloud has answered. */
-function openWindow(): Window | null {
+export function openWindow(): Window | null {
   const opened = window.open('', '_blank', 'popup,width=520,height=680');
   try {
     if (opened) opened.document.body.textContent = 'Opening Vesper…';

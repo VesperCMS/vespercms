@@ -114,6 +114,7 @@ test('on a phone, in dark mode: an invitation, and withdrawing it', async ({ pag
   await signIn(page, 'u_admin', '#/');
   await page.getByRole('button', { name: 'Site', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Admin' }).click();
+  await page.getByRole('link', { name: /^People/ }).click();
   await page.getByRole('link', { name: 'Invite someone' }).click();
   await page.getByRole('textbox', { name: 'Email address' }).fill('jo@example.edu');
   await axe(page);

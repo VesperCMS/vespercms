@@ -6,6 +6,7 @@ import { CloudClient, CloudError, authorizeUrl, createPkce } from './client.ts';
 import { createDpopKey } from './dpop.ts';
 import { formsContract, type FormsFixture } from './forms-contract.ts';
 import { peopleContract, type PeopleFixture } from './people-contract.ts';
+import { settingsContract } from './settings-contract.ts';
 import { submissionsContract } from './submissions-contract.ts';
 import { liveContract, type LiveFixture } from './live-contract.ts';
 import {
@@ -1095,5 +1096,6 @@ export function runCloudContract(
     submissionsContract(create, signIn, t);
     liveContract(create, signIn, t);
     peopleContract(create, signIn, t);
+    settingsContract(create, signIn, t);
   });
 }

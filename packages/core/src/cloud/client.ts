@@ -3,6 +3,13 @@ import type { SubmissionStatus } from '../forms/types.ts';
 import { LIVE_PROTOCOL, type LiveTicket } from './live.ts';
 import type { ConfirmStatus, PeopleChanged, PeopleResponse, PersonAccess } from './people.ts';
 import type {
+  AddressesRequest,
+  BrandingRequest,
+  ScheduleSettings,
+  SettingSaved,
+  SiteSettings,
+} from './settings.ts';
+import type {
   BlobsResponse,
   CloudErrorBody,
   CloudFormsResponse,
@@ -408,6 +415,25 @@ export class CloudClient {
   }
   cancelChange(id: string): Promise<ConfirmStatus> {
     return this.site('DELETE', `/people/changes/${encodeURIComponent(id)}`);
+  }
+
+  /** The site's settings, for its admins. */
+  siteSettings(): Promise<SiteSettings> {
+    return this.site('GET', '/settings');
+  }
+  saveBranding(branding: BrandingRequest): Promise<SettingSaved> {
+    return this.site('PUT', '/settings/branding', branding);
+  }
+  /** Back to Vesper's own look. */
+  removeBranding(): Promise<SettingSaved> {
+    return this.site('DELETE', '/settings/branding');
+  }
+  saveSchedule(schedule: ScheduleSettings): Promise<SettingSaved> {
+    return this.site('PUT', '/settings/schedule', schedule);
+  }
+  /** Waits at `confirm.url` like a change that gives access, unless nothing changes. */
+  changeAddresses(addresses: AddressesRequest): Promise<PeopleChanged> {
+    return this.site('PUT', '/settings/addresses', addresses);
   }
 
   /** Starts the site's preview when it isn't running, and says how far it is. */

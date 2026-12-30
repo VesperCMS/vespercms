@@ -35,8 +35,8 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Which part of it is paid: with pricing, Jeremy's call.
 
 **Site settings in the studio (Jeremy, 2026-12-30)**
-- [x] Admin, with People, and Vesper's window for what gives access: the studio's half here, the cloud's in vespercms-cloud (`DECISIONS.md`, "Admin is in the studio" and "What gives access is confirmed in Vesper's window"). Not deployed yet.
-- [ ] Branding, scheduled publishing, addresses, email and spam keys, and the repository. With the second part, Admin gets a list of its parts.
+- [x] Admin, with People, and Vesper's window for what gives access: the studio's half here, the cloud's in vespercms-cloud (`DECISIONS.md`, "Admin is in the studio" and "What gives access is confirmed in Vesper's window"). On production since 2026-12-30.
+- [x] Branding, scheduled publishing, addresses, email and spam keys, and the repository, with Admin's list of its parts (`DECISIONS.md`, "Keys and addresses are set in Vesper's window"). Not deployed yet.
 - [ ] What only the dashboard does for forms: pausing one, how long submissions are kept, and the longer email rules.
 - [ ] Then the dashboard's pages go, and their links lead to the studio. It keeps signing in, the list of sites, adding one, and a plain setup page per site.
 - [ ] The docs, once it's live.

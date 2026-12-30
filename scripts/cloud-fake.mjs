@@ -42,6 +42,8 @@ import {
   collectionOf,
   decodeChange,
   describeAccess,
+  readAddresses,
+  readColor,
   discardDraft,
   draftForWire,
   emptyDraftState,
@@ -150,6 +152,9 @@ export function createCloudFake(options) {
     /** Scheduled publishing, as a site admin sets it in the dashboard, and what it has done. */
     schedule: {
       trigger: null,
+      /** The host of the deploy hook that's kept, whether or not it's used. */
+      hookHost: null,
+      hooksSaved: 0,
       holdScheduledDrafts: false,
       publicRepository: false,
       /** Milliseconds scheduling's clock is ahead of the real one. */
@@ -166,6 +171,12 @@ export function createCloudFake(options) {
     /** Invitations waiting, and changes to people that wait to be confirmed in Vesper's window. */
     invites: [],
     changes: new Map(),
+    /** The studio's look, as its admins saved it in Admin. */
+    branding: null,
+    addresses: {
+      production: site.origins[0] === undefined ? null : `${site.origins[0]}/`,
+      others: site.origins.slice(1).sort(),
+    },
     /** Forms (spec §6.13, §7.6): settings by form, the site's own keys, and what was kept and sent. */
     forms: {
       settings: {},
@@ -175,6 +186,8 @@ export function createCloudFake(options) {
       /** Which save each form's emails are, once the studio has saved them. */
       versions: new Map(),
       keys: { resend: false, akismet: false },
+      /** When each key was last set, which is how the studio tells a new one. */
+      keysSetAt: { resend: '', akismet: '' },
       killed: false,
       /** Newest first. */
       submissions: [],
@@ -983,14 +996,134 @@ export function createCloudFake(options) {
     return json(request, 200, { ok: true });
   }
 
+  const appPage = (status, title, body) =>
+    new Response(
+      `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
+      { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    );
+
+  /** `/sites/{site}/settings…`: for its admins alone. */
+  async function settingsRequest(request, rest, p) {
+    const method = request.method;
+    const invalid = (message) => error(request, 400, 'invalid_request', message);
+    if (p.role !== 'admin')
+      return error(request, 403, 'forbidden', 'Only a site admin can see and change its settings.');
+    const { schedule, forms } = state;
+    const saved = () => json(request, 200, { ok: true });
+    const input = () => request.json().catch(() => null);
+    if (rest === '/settings' && method === 'GET') {
+      const app = `${base}/app/sites/${site.id}`;
+      const key = (at) => ({ setBy: 'Ada Admin', setAt: at || new Date(0).toISOString() });
+      return json(request, 200, {
+        people: {
+          count: people.filter((one) => one.role || one.forms?.length).length,
+          invited: state.invites.length,
+        },
+        keys: {
+          email: forms.keys.resend
+            ? { from: 'forms@example.edu', name: site.name, ...key(forms.keysSetAt.resend) }
+            : null,
+          spam: forms.keys.akismet ? key(forms.keysSetAt.akismet) : null,
+          failed: null,
+        },
+        branding: state.branding,
+        addresses: { ...state.addresses, studio: site.studio ?? null },
+        schedule: {
+          trigger: schedule.trigger,
+          holdScheduledDrafts: schedule.holdScheduledDrafts,
+          hookHost: schedule.hookHost,
+          hookMark: schedule.hookHost === null ? null : `mark-${String(schedule.hooksSaved)}`,
+        },
+        repository: {
+          owner: github.owner,
+          repo: github.repo,
+          branch: github.branch,
+          root: site.root ?? '',
+          warning: null,
+        },
+        windows: {
+          email: `${app}/keys/email`,
+          spam: `${app}/keys/spam`,
+          hook: `${app}/deploy-hook`,
+          repository: `${app}#repository`,
+        },
+      });
+    }
+    if (rest === '/settings/branding' && method === 'DELETE') {
+      state.branding = null;
+      return saved();
+    }
+    if (method !== 'PUT') return error(request, 404, 'not_found', 'Not found.');
+    const body = await input();
+    if (rest === '/settings/branding') {
+      const brand = readColor(String(body?.brand ?? ''));
+      const dark = body?.dark ? readColor(String(body.dark)) : null;
+      if (!brand || (body?.dark && !dark))
+        return invalid('That isn’t a color code. One looks like #1a5fb4.');
+      let icon = body.icon === null ? null : (state.branding?.icon ?? null);
+      if (body.icon) {
+        const data = String(body.icon.data);
+        // A PNG's first bytes: the real cloud takes JPEG and WebP too.
+        if (!data.startsWith('iVBORw0KGgo')) return invalid('Use a PNG, JPEG or WebP picture.');
+        icon = { src: `data:image/png;base64,${data}`, light: body.icon.light ?? null };
+      }
+      state.branding = {
+        brand,
+        dark,
+        backgrounds: ['tint', 'sand'].includes(body.backgrounds) ? body.backgrounds : 'plain',
+        bar: body.bar === 'brand' ? 'brand' : 'plain',
+        icon,
+      };
+      return saved();
+    }
+    if (rest === '/settings/schedule') {
+      const trigger = body?.trigger ?? null;
+      if (![null, 'hook', 'dispatch'].includes(trigger))
+        return invalid('Choose what happens at a scheduled time.');
+      if (trigger === 'hook' && schedule.hookHost === null)
+        return invalid('Add the host’s deploy hook first.');
+      schedule.trigger = trigger;
+      schedule.holdScheduledDrafts = body?.holdScheduledDrafts === true;
+      return saved();
+    }
+    if (rest === '/settings/addresses') {
+      const read = readAddresses(body?.production, body?.others);
+      if (!read.ok) return invalid(read.message);
+      if (JSON.stringify(read.addresses) === JSON.stringify(state.addresses)) return saved();
+      return json(request, 200, askToConfirm(p, { kind: 'addresses', addresses: read.addresses }));
+    }
+    return error(request, 404, 'not_found', 'Not found.');
+  }
+
+  /** Vesper's windows for what's never typed in a studio: the keys and the deploy hook. */
+  async function secretPage(request, which) {
+    const titles = { email: 'Email key', spam: 'Spam key', hook: 'Deploy hook' };
+    const title = titles[which];
+    if (person(state.signedIn)?.role !== 'admin') return appPage(404, 'Not found', '');
+    if (request.method === 'POST') {
+      const value = new URLSearchParams(await request.text()).get('value') ?? '';
+      if (which === 'hook') {
+        state.schedule.hookHost = new URL(value).host;
+        state.schedule.trigger = 'hook';
+        state.schedule.hooksSaved++;
+      } else {
+        const key = which === 'email' ? 'resend' : 'akismet';
+        state.forms.keys[key] = true;
+        state.forms.keysSetAt[key] = new Date().toISOString();
+      }
+      return appPage(200, 'Done', '');
+    }
+    return appPage(
+      200,
+      title,
+      `<form method="post"><label for="value">${title}</label><input id="value" name="value"><button>Save</button></form>`,
+    );
+  }
+
   /** Vesper's window for a change that gives access: the app's page, plainly drawn. */
   async function confirmPage(request, id) {
     const change = state.changes.get(id);
-    const page = (status, title, body) =>
-      new Response(
-        `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
-        { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-      );
+    const page = appPage;
     if (!change || change.by !== state.signedIn) return page(404, 'There’s nothing to confirm', '');
     if (request.method === 'POST' && stateOf(change) === 'waiting') {
       const form = new URLSearchParams(await request.text());
@@ -998,7 +1131,16 @@ export function createCloudFake(options) {
       else {
         change.state = 'done';
         if (change.kind === 'access') setAccess(change.person, change.access);
-        else {
+        else if (change.kind === 'addresses') {
+          const { production, others } = change.addresses;
+          state.addresses = change.addresses;
+          site.origins.splice(
+            0,
+            site.origins.length,
+            ...(production === null ? [] : [new URL(production).origin]),
+            ...others,
+          );
+        } else {
           state.invites.push({
             id: `inv_${token()}`,
             email: change.email,
@@ -1011,6 +1153,16 @@ export function createCloudFake(options) {
       return page(200, change.state === 'done' ? 'Done' : 'Cancelled', '');
     }
     if (stateOf(change) !== 'waiting') return page(410, 'There’s nothing to confirm', '');
+    if (change.kind === 'addresses') {
+      const { production, others } = change.addresses;
+      return page(
+        200,
+        `Change the addresses of ${site.name}?`,
+        `<p>Live site: ${production ?? 'None'}</p><p>Others: ${others.join(', ') || 'None'}</p>` +
+          '<form method="post"><button name="action" value="confirm">Change addresses</button>' +
+          '<button name="action" value="cancel">Cancel</button></form>',
+      );
+    }
     const words = describeAccess(change.access, manifest);
     const them = change.kind === 'invite' ? change.email : person(change.person)?.name;
     return page(
@@ -1041,6 +1193,8 @@ export function createCloudFake(options) {
       );
 
     if (rest === '/people' || rest.startsWith('/people/')) return peopleRequest(request, rest, p);
+    if (rest === '/settings' || rest.startsWith('/settings/'))
+      return settingsRequest(request, rest, p);
     if (rest === '/live' && method === 'POST') {
       const ticket = token();
       state.tickets.set(ticket, {
@@ -1566,6 +1720,10 @@ export function createCloudFake(options) {
     if (path === '/app/authorize' && request.method === 'GET') return authorize(request, url);
     const confirm = /^\/app\/sites\/([\w-]+)\/confirm\/([\w-]+)$/.exec(path);
     if (confirm && confirm[1] === site.id) return confirmPage(request, confirm[2]);
+    const secret = { 'keys/email': 'email', 'keys/spam': 'spam', 'deploy-hook': 'hook' }[
+      path.startsWith(`/app/sites/${site.id}/`) ? path.slice(`/app/sites/${site.id}/`.length) : ''
+    ];
+    if (secret) return secretPage(request, secret);
     if (!path.startsWith('/api/')) return new Response('Not found.', { status: 404 });
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors(request) });
@@ -1615,6 +1773,7 @@ export function createCloudFake(options) {
       for (const key of ['trigger', 'holdScheduledDrafts', 'publicRepository']) {
         if (key in settings) state.schedule[key] = settings[key];
       }
+      if (settings.trigger === 'hook') state.schedule.hookHost ??= 'hooks.example';
     },
     /** The `repository_dispatch` events the fake GitHub received. */
     dispatches: () => github.state.dispatches,

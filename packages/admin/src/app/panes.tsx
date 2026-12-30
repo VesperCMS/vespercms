@@ -12,7 +12,10 @@ import {
   type ReactNode,
 } from 'react';
 import { seesAdmin } from '../admin/access.ts';
+import { AdminPane } from '../admin/AdminPane.tsx';
 import { People } from '../admin/People.tsx';
+import { SettingScreen } from '../admin/settings.tsx';
+import { SETTING_LABELS } from '../admin/use-settings.ts';
 import { formsOnly, shownTo } from '../cloud/access.ts';
 import { FORMS, buildsForms, seesForms } from '../forms/access.ts';
 import { FormEditor } from '../forms/FormEditor.tsx';
@@ -677,13 +680,8 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
   if (route.screen === 'redirects') {
     return [structure, flex('redirects', 'Redirects', <Redirects />)];
   }
-  if (
-    seesAdmin(studio) &&
-    (route.screen === 'people' || route.screen === 'person' || route.screen === 'person-new')
-  ) {
-    const at = route.screen === 'people' ? 'list' : route.screen === 'person' ? route.id : null;
-    return [structure, flex('admin', 'People', <People key={JSON.stringify(route)} at={at} />)];
-  }
+  const admin = adminPanes(route, studio, wide);
+  if (admin) return [structure, ...admin];
   const forms = formPanes(route, studio);
   if (forms) return [structure, ...forms];
   if (route.screen === 'scheduled') {
@@ -753,6 +751,33 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
   return [structure, flex('missing', 'Not found', <NotFound />)];
 }
 
+/** Admin's panes: what's in it, and the one that's open. Null for any other route, or person. */
+function adminPanes(route: Route, studio: Studio, wide: boolean): PaneSpec[] | null {
+  if (!seesAdmin(studio) || !inAdmin(route)) return null;
+  // Wide, Admin opens on its first part; one screen at a time, on what's in it.
+  const shown: Route = route.screen === 'admin' && wide ? { screen: 'people' } : route;
+  const list: PaneSpec = {
+    id: 'list:admin',
+    kind: 'list',
+    title: 'Admin',
+    width: 'list',
+    content: <AdminPane current={shown.screen === 'setting' ? shown.name : 'people'} />,
+  };
+  if (shown.screen === 'admin') return [list];
+  const part = (title: string, content: ReactNode): PaneSpec => ({
+    id: 'admin',
+    title,
+    width: 'flex',
+    content,
+  });
+  if (shown.screen === 'setting') {
+    const { name } = shown;
+    return [list, part(SETTING_LABELS[name], <SettingScreen key={name} name={name} />)];
+  }
+  const at = shown.screen === 'people' ? 'list' : shown.screen === 'person' ? shown.id : null;
+  return [list, part('People', <People key={JSON.stringify(shown)} at={at} />)];
+}
+
 /** The Forms screens' panes, or null for a route that isn't theirs or this person's. */
 function formPanes(route: Route, studio: Studio): PaneSpec[] | null {
   if (!seesForms(studio)) return null;
@@ -811,13 +836,19 @@ function formPanes(route: Route, studio: Studio): PaneSpec[] | null {
     : [list, form];
 }
 
+const inAdmin = ({ screen }: Route): boolean =>
+  screen === 'admin' ||
+  screen === 'setting' ||
+  screen === 'people' ||
+  screen === 'person' ||
+  screen === 'person-new';
+
 /** Where a route is, for the structure pane's current item. */
 function hereOf(route: Route): string | null {
   if ('collection' in route) return `c:${route.collection}`;
   if (route.screen === 'media') return 'media';
   if (route.screen === 'redirects') return 'redirects';
-  if (route.screen === 'people' || route.screen === 'person' || route.screen === 'person-new')
-    return 'admin';
+  if (inAdmin(route)) return 'admin';
   if (
     route.screen === 'forms' ||
     route.screen === 'form' ||
@@ -926,7 +957,7 @@ function StructurePane({ route, studio }: { route: Route; studio: Studio }) {
               <Icon name="redirects" size={18} />,
             )}
           {seesAdmin(studio) &&
-            item('admin', hrefFor({ screen: 'people' }), 'Admin', <Icon name="admin" size={18} />)}
+            item('admin', hrefFor({ screen: 'admin' }), 'Admin', <Icon name="admin" size={18} />)}
           {siteUrl && (
             <li>
               <a

@@ -12,6 +12,8 @@ import type {
   LiveSocket,
   Manifest,
   Review,
+  SiteAddresses,
+  StudioBranding,
   ScheduledEventState,
   ScheduleTrigger,
   SiteInvite,
@@ -45,8 +47,11 @@ export type CloudFakeState = {
   invites: SiteInvite[];
   emails: { to: string; subject: string; url: string }[];
   log: string[];
+  branding: StudioBranding | null;
+  addresses: SiteAddresses;
   schedule: {
     trigger: ScheduleTrigger;
+    hookHost: string | null;
     holdScheduledDrafts: boolean;
     publicRepository: boolean;
     ahead: number;
