@@ -1,9 +1,9 @@
 ---
 title: Accessibility checks
-summary: Vesper checks content in the studio as it's edited, and every page at build, and reports what it finds in plain words.
+summary: Vesper checks content in the studio as it's edited, and every built page if you ask it to, and reports what it finds in plain words.
 ---
 
-Vesper checks accessibility in two places: in the studio, while someone edits an entry, and at build, on every page the site produces. Both use one set of rules and the same plain words, with one sentence on why each problem matters.
+Vesper checks accessibility in two places: in the studio, while someone edits an entry, and, if you turn it on, at build, on every page the site produces. Both use one set of rules and the same plain words, with one sentence on why each problem matters.
 
 {% callout type="note" title="What the checks can't do" %}
 Automated checks find many problems, not all. Vesper reports what it finds. It never says a page or a site is compliant, and it never adds an accessibility overlay or widget to your site. Test your pages with a keyboard and a screen reader too.
@@ -75,7 +75,14 @@ A name that isn't one of the rules above gets a warning and blocks nothing.
 
 ## At build
 
-After every `astro build`, Vesper loads each page into jsdom, a browser-like document with no screen, and runs axe-core's structure rules:
+The studio sees what editors write. The build check looks at finished pages, so it also finds mistakes in your own templates, such as a page with no language or a button with no name. It's off unless you turn it on:
+
+```js
+// astro.config.mjs
+vesper({ a11y: true });
+```
+
+Turn it on while you build a site, before a launch or after changing templates, or leave it on. After each `astro build`, Vesper then loads every page into jsdom, a browser-like document with no screen, and runs axe-core's structure rules:
 
 - the page's language and title
 - landmarks: one main area, no duplicate header or footer, content inside landmarks, a way to skip to the main content
@@ -144,10 +151,4 @@ The build never fails on an issue unless you ask it to:
 vesper({ a11y: { failBuildOn: 'error' } });
 ```
 
-`'error'` fails it on errors only, and `'warning'` on any issue. The build fails after the report is written, so the reasons are there to read.
-
-### Turn it off
-
-```js
-vesper({ a11y: false });
-```
+This turns the check on too. `'error'` fails it on errors only, and `'warning'` on any issue. The build fails after the report is written, so the reasons are there to read.

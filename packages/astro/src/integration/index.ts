@@ -1,11 +1,11 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { humanize, type CloudStudioSettings } from '@vespercms/core';
 import type { AstroIntegration } from 'astro';
 import type { PluginOption } from 'vite';
 import { withCropStep } from '../images/register.ts';
-import { checkBuild, summaryLine, type A11yBuildOptions } from './a11y.ts';
+import { checkBuild, REPORT_PATH, summaryLine, type A11yBuildOptions } from './a11y.ts';
 import { cloudSettings, type CloudOptions } from '../node/cloud.ts';
 import { siteConfigFiles } from '../node/load-site.ts';
 import { buildSchemaBundle, type GitHubOptions } from '../node/github.ts';
@@ -44,14 +44,14 @@ export type VesperOptions = {
    */
   imageService?: boolean;
   /**
-   * Accessibility checks at build (spec §6.18, layer 2). After every build,
-   * each page is checked with axe-core's structure rules (no colour or
+   * Accessibility checks at build (spec §6.18, layer 2), off unless
+   * they're turned on with `true` or an object. After each build, every page is checked with axe-core's structure rules (no colour or
    * layout) and the issues, traced to the entries that produced them, go to
    * `.vesper/a11y-report.json`, never into `dist/`. `failBuildOn: 'error'`
    * (or `'warning'`) fails the build when there's an issue at that level;
-   * by default the build never fails. `false` turns the check off.
+   * by default the build never fails.
    */
-  a11y?: false | A11yBuildOptions;
+  a11y?: boolean | A11yBuildOptions;
   /**
    * Site search (spec §6.19, D23). When a page of the site's own uses
    * `<Search>`, every build indexes the site with Pagefind into
@@ -417,14 +417,17 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             logger.info('Wrote opensearch.xml');
           }
         }
-        if (options.a11y !== false) {
+        if (!options.a11y) {
+          // One from a build that did check would pass for this build's.
+          rmSync(join(root, REPORT_PATH), { force: true });
+        } else {
           const result = await checkBuild({
             root,
             dist: fileURLToPath(dir),
             model,
             settings: urlSettings(model),
             routes: staticRoutes,
-            a11y: options.a11y ?? {},
+            a11y: options.a11y === true ? {} : options.a11y,
             cacheDir,
           });
           if (result.written) logger.info(summaryLine(result));

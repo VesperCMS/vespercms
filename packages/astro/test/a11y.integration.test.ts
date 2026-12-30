@@ -50,6 +50,7 @@ let report: A11yReport;
 let distFiles: string[];
 let failing: SpawnSyncReturns<string>;
 let failingReport: A11yReport;
+let off: SpawnSyncReturns<string>;
 
 beforeAll(() => {
   rmSync(site, { recursive: true, force: true });
@@ -69,15 +70,22 @@ beforeAll(() => {
 
   const config = join(site, 'astro.config.mjs');
   const text = readFileSync(config, 'utf8');
-  if (!text.includes('vesper({ search })'))
-    throw new Error('astro.config.mjs no longer calls vesper({ search })');
+  if (!text.includes('vesper({ search, a11y: true })'))
+    throw new Error('astro.config.mjs no longer calls vesper({ search, a11y: true })');
   writeFileSync(
     config,
-    text.replace('vesper({ search })', "vesper({ search, a11y: { failBuildOn: 'error' } })"),
+    text.replace(
+      'vesper({ search, a11y: true })',
+      "vesper({ search, a11y: { failBuildOn: 'error' } })",
+    ),
   );
   rmSync(join(site, '.vesper'), { recursive: true, force: true });
   failing = astroBuild();
   failingReport = readReport();
+
+  // Off unless it's asked for. The report above is still there, from the last build.
+  writeFileSync(config, text.replace('vesper({ search, a11y: true })', 'vesper({ search })'));
+  off = astroBuild();
 }, 400_000);
 
 afterAll(() => {
@@ -141,5 +149,11 @@ describe('accessibility checks at build', () => {
   it('keeps the results of pages that didn’t change, and reports and counts them the same', () => {
     expect(failing.stdout).toMatch(/pages \(\d+ unchanged since the last build\), 4 issues/);
     expect(failingReport).toEqual(report);
+  });
+
+  it('is off unless the site turns it on, and leaves no old report behind', () => {
+    expect(off.status, off.stderr).toBe(0);
+    expect(off.stdout).not.toContain('Accessibility:');
+    expect(existsSync(join(site, '.vesper/a11y-report.json'))).toBe(false);
   });
 });

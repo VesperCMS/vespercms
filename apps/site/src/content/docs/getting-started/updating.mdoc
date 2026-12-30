@@ -27,7 +27,7 @@ Updating never touches your content. Vesper changes a file only when someone sav
 npx astro build
 ```
 
-The build checks every entry against your schema, as before. It also checks every built page's accessibility structure and writes the report to `.vesper/a11y-report.json`. A newer Vesper can find something an older one missed, so look at the report even when the build passes.
+The build checks every entry against your schema, as before. If your site turns on the [accessibility check](/docs/site/accessibility/), the build also checks every page and writes a report to `.vesper/a11y-report.json`. A newer Vesper can find something an older one missed, so look at the report even when the build passes.
 
 ## Refresh your agent instructions
 

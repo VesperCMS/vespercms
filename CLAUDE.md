@@ -176,6 +176,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A rule joins `BUILD_RULES` only once its result in jsdom has been checked against Chromium.** jsdom has no layout, so visual rules give wrong answers there; a snapshot pins the list (DECISIONS.md, "The build checks with axe-core in jsdom").
 
+**The build's accessibility check is off unless a site sets `vesper({ a11y })`; the playground and vespercms.com keep it on, for the tests.** On a big site it was most of the build, and nobody reads the report on a host (DECISIONS.md, "The build's accessibility check is off unless a site turns it on").
+
 **What decides a page's result at build goes into `madeWith` or `keyOf` (`a11y-pages.ts`), and the report never says which results were kept.** A page whose HTML hasn't changed isn't checked again, so anything left out would keep an old answer (DECISIONS.md, "The build checks again only pages that changed").
 
 **A built page is traced to its entry only through the collection's `url`, never by recording reads at build.** Production `vesper:content` re-exports `astro:content`, filters only scheduled collections and drafts, and never records reads (spec §6.10, §6.11, §6.17).

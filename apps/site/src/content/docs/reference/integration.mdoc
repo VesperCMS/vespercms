@@ -29,11 +29,13 @@ export default defineConfig({
 |---|---|---|
 | `siteName` | The host of Astro's `site`, else your package's name | The site's name in the studio's top bar and page titles, and on the search page. |
 | `imageService` | `true` | Wraps Astro's Sharp image service, when your site uses it, so the crops editors set are cut before Astro resizes each image. `false` leaves Astro's service alone; `<Img>` then uses Astro's own crop for each ratio, and manual crops aren't applied. |
-| `a11y` | `{}` | The [accessibility check](/docs/site/accessibility/) at build. `false` turns it off. |
+| `a11y` | `false` | The [accessibility check](/docs/site/accessibility/) at build. `true` turns it on, and so does an object with its options. |
 | `search` | `{}` | [Site search](/docs/site/search/). `false` turns it off: no index and no `/search` page. |
 | `cloud` | Off | The site's project in Vesper, for its [forms](/docs/site/forms/). |
 
 ### a11y
+
+`true` turns the check on. An object does too:
 
 | Key | Default | What it does |
 |---|---|---|

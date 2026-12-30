@@ -1259,7 +1259,18 @@ Without the shim, jsdom's page-level rules (`landmark-one-main`, `page-has-headi
 - axe's impact maps to `error` (critical, serious) or `warning` (moderate, minor), which is what `failBuildOn` compares against.
 - Astro's redirect pages fail four landmark and language rules by their template, and `/admin` fails landmark rules before its script runs; both are skipped and counted, as the e2e gate skips them.
 - The check runs at every build, as the spec has it; only failing is off by default. It adds about a tenth of a second a page plus loading jsdom (since 2026-12-30 only for pages that changed, below), and `vesper({ a11y: false })` turns it off.
-- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default.
+- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default. Off by default since 2026-12-30 (below).
+
+### 2026-12-30: The build's accessibility check is off unless a site turns it on
+
+**`vesper({ a11y: true })`, or an object with its options, turns on the check at build. Without it no page is checked and no report is written, and one from an earlier build is removed. The studio's notes don't depend on it.** Jeremy asked on December 30, 2026 what the reports at build were for, and chose the setting. It amends the call of 2026-10-19.
+
+- **Little read it.** On a host, the report is lost with the build machine and one line of the log remains. It was to feed the cloud's accessibility history, dropped on 2026-10-26.
+- **It cost most of the build:** 70 of 91 seconds on wcpl.net's 503 pages, for every edit. Off, that site builds in about 23 with nothing kept between builds.
+- **What's given up:** the studio sees only what editors write, so a mistake in a site's templates goes unnoticed where nobody turns the check on.
+- **The playground and vespercms.com keep it on,** since the tests read their reports.
+
+Rejected: removing the check, which finds template mistakes nothing else in Vesper does.
 
 ### 2026-12-30: The build checks again only pages that changed
 
