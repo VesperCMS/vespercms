@@ -1,9 +1,16 @@
-import { echoableFields, ruleSentence } from '@vespercms/core/forms';
+import {
+  RULE_OPERATOR_WORDS,
+  echoableFields,
+  ruleSentence,
+  type FormRuleOperator,
+} from '@vespercms/core/forms';
 import {
   Button,
+  Checkbox,
   ErrorSummary,
   Link,
   OptionalMark,
+  RadioGroup,
   Select,
   TextArea,
   TextField,
@@ -12,12 +19,15 @@ import { useRef } from 'react';
 import { focusWhenShown } from '../editor/reveal.ts';
 import {
   answersOf,
-  choiceQuestions,
+  comparesWith,
   emailQuestions,
   firstWords,
   newRule,
+  operatorsFor,
   problemField,
+  ruleAbout,
   ruleId,
+  ruleQuestions,
   tickBoxes,
   type EmailsDraft,
   type RuleDraft,
@@ -32,14 +42,11 @@ import type { FormEmailsState } from './use-emails.ts';
 
 export function Emails({
   state,
-  keysUrl,
-  settingsUrl,
+  keysHref,
 }: {
   state: FormEmailsState;
-  /** The dashboard's page for the site's own email key. */
-  keysUrl: string;
-  /** The dashboard's page for this form, for a rule with more to it than fits here. */
-  settingsUrl: string;
+  /** Where the site's own email key is, in Admin. */
+  keysHref: string;
 }) {
   const { read, draft, missing, change, problems } = state;
   const status = useRef<HTMLParagraphElement>(null);
@@ -85,18 +92,14 @@ export function Emails({
             Submissions still arrive under Submissions. To send these emails, connect the site’s own
             Resend account.
           </p>
-          <Link href={keysUrl} target="_blank" rel="noopener" icon="view-on-site">
-            Set up email
-          </Link>
+          <Link href={keysHref}>Set up email</Link>
         </section>
       )}
       {read.failing !== undefined && (
         <section className="flex flex-col items-start gap-2 rounded-md border border-danger bg-surface-raised p-4">
           <h2 className="m-0 text-heading-3 text-content">Emails aren’t being sent</h2>
           <p>{read.failing}</p>
-          <Link href={keysUrl} target="_blank" rel="noopener" icon="view-on-site">
-            Check the email key
-          </Link>
+          <Link href={keysHref}>Check the email key</Link>
         </section>
       )}
       {state.conflict ? (
@@ -138,8 +141,8 @@ export function Emails({
             rule={rule}
             number={index + 1}
             form={form}
-            settingsUrl={settingsUrl}
             error={errorOf(ruleId(rule.id, 'to'))}
+            valueError={errorOf(ruleId(rule.id, 'value'))}
             onChange={(patch) => {
               setRule(rule.id, patch);
             }}
@@ -152,12 +155,25 @@ export function Emails({
             }}
           />
         ))}
-        {(choiceQuestions(form).length > 0 || draft.rules.length > 0) && (
+        {draft.rules.length > 1 && (
+          <RadioGroup
+            label="When more than one rule applies"
+            options={[
+              { value: 'first', label: 'Use only the first of them' },
+              { value: 'every', label: 'Use them all' },
+            ]}
+            value={draft.match}
+            onChange={(match) => {
+              change({ match: match === 'every' ? 'every' : 'first' });
+            }}
+          />
+        )}
+        {(ruleQuestions(form).length > 0 || draft.rules.length > 0) && (
           <div className="flex flex-col items-start gap-2">
             <Button
               id="emails-add-rule"
               icon="add"
-              isDisabled={choiceQuestions(form).length === 0}
+              isDisabled={ruleQuestions(form).length === 0}
               onPress={() => {
                 const rule = newRule(form);
                 if (!rule) return;
@@ -278,41 +294,38 @@ export function Emails({
 const copyValue = (copy: EmailsDraft['copy']): string =>
   copy.when === 'ticked' ? `ticked:${copy.field}` : copy.when;
 
+type FieldError = { isInvalid?: boolean; errorMessage?: string };
+
 function Rule({
   rule,
   number,
   form,
-  settingsUrl,
   error,
+  valueError,
   onChange,
   onRemove,
 }: {
   rule: RuleDraft;
   number: number;
   form: Parameters<typeof answersOf>[0];
-  settingsUrl: string;
-  error: { isInvalid?: boolean; errorMessage?: string };
+  error: FieldError;
+  valueError: FieldError;
   onChange: (patch: Partial<RuleDraft>) => void;
   onRemove: () => void;
 }) {
-  const answers = answersOf(form, rule.field);
-  const known = answers.some((one) => one.value.toLowerCase() === rule.value.toLowerCase());
+  const offered = operatorsFor(form, rule.field);
+  // One set elsewhere stays as it is until someone changes it.
+  const operators = offered.includes(rule.op) ? offered : [...offered, rule.op];
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-4 rounded-md border border-border p-4">
       <legend className="px-1 text-label text-content">Rule {number}</legend>
       {rule.kept ? (
-        <>
-          <p>{ruleSentence(rule.kept, form)}</p>
-          <Link
-            href={settingsUrl}
-            target="_blank"
-            rel="noopener"
-            icon="view-on-site"
-            className="self-start"
-          >
-            Change this rule in the dashboard
-          </Link>
-        </>
+        <p>
+          {ruleSentence(rule.kept, form)}{' '}
+          <span className="text-content-muted">
+            The form no longer asks this, so the rule does nothing.
+          </span>
+        </p>
       ) : (
         <>
           <div className="flex flex-wrap gap-4">
@@ -320,46 +333,134 @@ function Rule({
               id={ruleId(rule.id, 'field')}
               label="When"
               className="min-w-48 flex-1"
-              options={choiceQuestions(form)}
+              options={ruleQuestions(form)}
               value={rule.field}
               onChange={(field) => {
-                if (field !== null)
-                  onChange({ field, value: answersOf(form, field)[0]?.value ?? '' });
+                if (field !== null && field !== rule.field) onChange(ruleAbout(form, field));
               }}
             />
-            <Select
-              id={ruleId(rule.id, 'value')}
-              label="is"
-              className="min-w-48 flex-1"
-              options={[
-                ...answers,
-                ...(known
-                  ? []
-                  : [{ value: rule.value, label: `${rule.value} (no longer a choice)` }]),
-              ]}
-              value={
-                answers.find((one) => one.value.toLowerCase() === rule.value.toLowerCase())
-                  ?.value ?? rule.value
-              }
-              onChange={(value) => {
-                if (value !== null) onChange({ value });
-              }}
-            />
+            {operators.length > 1 && (
+              <Select
+                label="Compare"
+                className="min-w-36 flex-1"
+                options={operators.map((op) => ({ value: op, label: RULE_OPERATOR_WORDS[op] }))}
+                value={rule.op}
+                onChange={(op) => {
+                  if (op !== null) onChange(comparedBy(rule, op as FormRuleOperator));
+                }}
+              />
+            )}
+            {comparesWith(rule.op) && (
+              <RuleValue rule={rule} form={form} error={valueError} onChange={onChange} />
+            )}
           </div>
-          <TextField
-            id={ruleId(rule.id, 'to')}
-            label="email this address instead"
-            value={rule.to}
-            onChange={(to) => {
-              onChange({ to });
+          {!rule.spam && (
+            <TextField
+              id={ruleId(rule.id, 'to')}
+              label="email this address instead"
+              value={rule.to}
+              onChange={(to) => {
+                onChange({ to });
+              }}
+              {...error}
+            />
+          )}
+          <Checkbox
+            isSelected={rule.spam}
+            onChange={(spam) => {
+              onChange({ spam });
             }}
-            {...error}
-          />
+          >
+            Mark it as spam, and email nobody
+          </Checkbox>
         </>
       )}
       <Button id={ruleId(rule.id, 'remove')} className="self-start" onPress={onRemove}>
         Remove rule {number}
       </Button>
     </fieldset>
+  );
+}
+
+/** Another comparison, with the answer already chosen carried over. */
+function comparedBy(rule: RuleDraft, op: FormRuleOperator): Partial<RuleDraft> {
+  if (op === 'is-one-of' && rule.values.length === 0 && rule.value !== '')
+    return { op, values: [rule.value] };
+  if (rule.op === 'is-one-of' && rule.values[0] !== undefined) return { op, value: rule.values[0] };
+  return { op };
+}
+
+/** What the answer is compared with: one of its choices, several of them, or words. */
+function RuleValue({
+  rule,
+  form,
+  error,
+  onChange,
+}: {
+  rule: RuleDraft;
+  form: Parameters<typeof answersOf>[0];
+  error: FieldError;
+  onChange: (patch: Partial<RuleDraft>) => void;
+}) {
+  const id = ruleId(rule.id, 'value');
+  const answers = answersOf(form, rule.field);
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const gone = (value: string) => ({ value, label: `${value} (no longer a choice)` });
+  if (answers.length === 0 || rule.op === 'contains')
+    return (
+      <TextField
+        id={id}
+        label={rule.op === 'is-one-of' ? 'any of these' : 'these words'}
+        className="min-w-48 flex-1"
+        {...(rule.op === 'is-one-of' ? { description: 'Separate them with commas.' } : {})}
+        value={rule.value}
+        onChange={(value) => {
+          onChange({ value });
+        }}
+        {...error}
+      />
+    );
+  if (rule.op === 'is-one-of') {
+    const lost = rule.values.filter((value) => !answers.some((one) => same(one.value, value)));
+    return (
+      <fieldset
+        className="m-0 flex basis-full flex-col items-start gap-2 border-0 p-0"
+        aria-describedby={error.errorMessage ? `${id}-error` : undefined}
+      >
+        <legend className="mb-2 p-0 text-label text-content">any of these</legend>
+        {[...answers, ...lost.map(gone)].map((one, index) => (
+          <Checkbox
+            key={one.value}
+            {...(index === 0 ? { id } : {})}
+            isSelected={rule.values.some((value) => same(value, one.value))}
+            onChange={(on) => {
+              const others = rule.values.filter((value) => !same(value, one.value));
+              onChange({ values: on ? [...others, one.value] : others });
+            }}
+          >
+            {one.label}
+          </Checkbox>
+        ))}
+        {error.errorMessage && (
+          <p id={`${id}-error`} className="text-small text-danger">
+            {error.errorMessage}
+          </p>
+        )}
+      </fieldset>
+    );
+  }
+  const known = answers.find((one) => same(one.value, rule.value));
+  return (
+    <Select
+      id={id}
+      label="this answer"
+      className="min-w-48 flex-1"
+      options={[...answers, ...(known || rule.value === '' ? [] : [gone(rule.value)])]}
+      value={known?.value ?? (rule.value === '' ? null : rule.value)}
+      onChange={(value) => {
+        if (value !== null) onChange({ value });
+      }}
+      {...error}
+    />
   );
 }

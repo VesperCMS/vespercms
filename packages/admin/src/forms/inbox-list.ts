@@ -3,6 +3,7 @@ import { answerRows, formControl, formLeaves, fieldName } from '@vespercms/core/
 import type { MenuItem } from '@vespercms/ui';
 import { useSyncExternalStore } from 'react';
 import { useStudio } from '../app/context.tsx';
+import { navigate } from '../app/router.ts';
 import type { InboxView, SubmissionsSnapshot, SubmissionsStore } from '../cloud/submissions.ts';
 
 /** What the list, the reading pane and the forms beside them share. */
@@ -68,12 +69,16 @@ export function summaryOf(
 }
 
 /** What a form's "…" menu holds beside its own actions. */
-export function inboxMenu(admin: boolean): MenuItem[] {
+export function inboxMenu(admin: boolean, paused = false): MenuItem[] {
   return [
     { id: 'export', label: 'Export what’s shown' },
     ...(admin
       ? [
-          { id: 'settings', label: 'Access and storage', icon: 'view-on-site' as const },
+          paused
+            ? { id: 'resume', label: 'Take submissions again' }
+            : { id: 'pause', label: 'Pause this form…' },
+          { id: 'storage', label: 'Storage and spam…' },
+          { id: 'people', label: 'Who sees submissions' },
           { id: 'test', label: 'Test a submission', icon: 'view-on-site' as const },
         ]
       : []),
@@ -103,7 +108,11 @@ export function runInboxMenu(
     );
     return true;
   }
-  if (action === 'settings' || action === 'test') {
+  if (action === 'people') {
+    navigate({ screen: 'people' });
+    return true;
+  }
+  if (action === 'test') {
     window.open(
       `${options.dashboardUrl}/forms/${encodeURIComponent(form)}/${action}`,
       '_blank',

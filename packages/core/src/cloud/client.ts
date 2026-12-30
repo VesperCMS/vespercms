@@ -1,5 +1,5 @@
 import { base64url, createDpopProof } from './dpop.ts';
-import type { SubmissionStatus } from '../forms/types.ts';
+import type { FormStorage, SubmissionStatus } from '../forms/types.ts';
 import { LIVE_PROTOCOL, type LiveTicket } from './live.ts';
 import type { ConfirmStatus, PeopleChanged, PeopleResponse, PersonAccess } from './people.ts';
 import type {
@@ -32,6 +32,8 @@ import type {
   ScheduleResponse,
   FileLink,
   FormEmailsResponse,
+  FormStorageResponse,
+  PauseForm,
   SaveFormEmailsRequest,
   SaveFormEmailsResponse,
   SubmissionResponse,
@@ -383,6 +385,17 @@ export class CloudClient {
   }
   saveFormEmails(form: string, request: SaveFormEmailsRequest): Promise<SaveFormEmailsResponse> {
     return this.site('POST', `/forms/${encodeURIComponent(form)}/settings`, request);
+  }
+  /** How long a form keeps what people send, and whether Akismet checks it. For a site's admins. */
+  formStorage(form: string): Promise<FormStorageResponse> {
+    return this.site('GET', `/forms/${encodeURIComponent(form)}/storage`);
+  }
+  saveFormStorage(form: string, storage: FormStorage): Promise<FormStorageResponse> {
+    return this.site('POST', `/forms/${encodeURIComponent(form)}/storage`, storage);
+  }
+  /** Stops a form taking submissions, or lets it again. For a site's admins. */
+  pauseForm(form: string, paused: boolean): Promise<PauseForm> {
+    return this.site('POST', `/forms/${encodeURIComponent(form)}/pause`, { paused });
   }
   deleteSubmissions(form: string, ids: readonly string[]): Promise<SubmissionsChanged> {
     return this.site('POST', `/forms/${encodeURIComponent(form)}/delete`, { ids });

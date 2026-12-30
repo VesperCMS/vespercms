@@ -271,3 +271,55 @@ test('a form’s Emails tab saves at once, and passes axe beside its preview and
     ),
   ).toBe(0);
 });
+
+test('a form is paused, its storage set and a longer rule written, by keyboard, each passing axe', async ({
+  page,
+}) => {
+  await signIn(page, 'u_admin', '#/forms/f/contact');
+  const more = page.getByRole('button', { name: 'More actions for Contact us' });
+  const choose = async (name: string) => {
+    await more.press('Enter');
+    const item = page.getByRole('menuitem', { name });
+    await expect(item).toBeVisible();
+    await item.press('Enter');
+  };
+  await choose('Storage and spam…');
+  const storage = page.getByRole('dialog', { name: 'Storage and spam' });
+  const keep = storage.getByRole('button', { name: /Keep submissions for/ });
+  await expect(keep).toBeVisible();
+  await axe(page);
+  await keep.press('Enter');
+  await page.keyboard.type('1 year');
+  await page.keyboard.press('Enter');
+  await expect(keep).toContainText('1 year');
+  await storage.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(storage).toBeHidden();
+  await expect(more).toBeFocused();
+
+  await choose('Pause this form…');
+  const pause = page.getByRole('alertdialog', { name: 'Pause “Contact us”?' });
+  await axe(page);
+  await pause.getByRole('button', { name: 'Pause the form' }).press('Enter');
+  await expect(page.getByText('Paused. The form says')).toBeVisible();
+  await expect(more).toBeFocused();
+  await axe(page);
+  await page.getByRole('button', { name: 'Take submissions again' }).press('Enter');
+  await expect(page.getByText('The form is taking submissions again.')).toBeFocused();
+
+  await page.getByRole('tab', { name: 'Emails' }).click();
+  await page.getByRole('button', { name: 'Send some answers elsewhere' }).press('Enter');
+  const rule = page.getByRole('group', { name: 'Rule 1' });
+  await rule.getByRole('button', { name: /Compare/ }).press('Enter');
+  await page.keyboard.type('is one of');
+  await page.keyboard.press('Enter');
+  await expect(rule.getByRole('checkbox', { name: 'Admissions' })).toBeChecked();
+  await axe(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await axe(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+  await page.getByRole('button', { name: 'Remove rule 1' }).press('Enter');
+});

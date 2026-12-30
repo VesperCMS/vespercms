@@ -248,8 +248,17 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 
 **A form has an Emails tab beside Questions: who's notified, the rules, the confirmation and a preview of each email. It's the fourth tab of a form (an exception to spec §10.4's tabs), approved with the design (2026-12-29).** They were only in the dashboard, where an admin who had just made a form didn't think to look.
 - **They stay in the cloud, never in the form's file.** They hold people's addresses, and the repository may be public. So they're saved apart from the form and used at once, which the tab says.
-- **A rule with more to it than "is" links to the dashboard,** which keeps every operator, the test panel, retention, pause and the site's keys.
-- **A save names the version it began from,** so two admins, or the studio and the dashboard, can't undo each other's change unseen.
+- **A rule can be about any question, with every comparison, and can mark what it catches as spam** (2026-12-30; those only linked to the dashboard at first). What a question can't answer isn't offered: a tick box is only ticked or not, a file only sent or not. "When more than one rule applies" shows once there are two. A rule about a question that's gone is only shown, to be removed.
+- **A save names the version it began from,** so two admins, or the studio and the dashboard, can't undo each other's change unseen. The version is the emails' own, so pausing the form or changing its storage meanwhile is no conflict.
+
+### 2026-12-30: A form is paused, and its storage set, from its menu
+
+**"Pause this form…" and "Storage and spam…" are in the "…" menu of a form's Submissions tab, for site admins, and each is used at once. They're the last of the form tools only the dashboard had, but for testing a submission** (the site settings design Jeremy approved, 2026-12-30).
+- **A menu and a small dialog, not a tab or a panel.** They're changed once in a form's life, and a form already has four tabs. Details names them too, since that's where someone looks for a form's settings.
+- **Pausing asks first, and starting again doesn't.** Pausing stops people sending something; starting again costs nothing. While a form is paused, a note over the list says so to everyone who handles it, with the way back for an admin.
+- **A form Vesper itself has stopped says so** when an admin tries to start it again, since their own switch can't.
+- **A new time to keep submissions is for what's sent from then on.** What's already there keeps the day it was given, so nobody loses answers by choosing from a list.
+- **The API answers for them apart from the emails (`/storage` and `/pause`),** so a save of one never carries an old copy of the other.
 
 ### 2026-12-29: A confirmation can carry a copy of the answers
 

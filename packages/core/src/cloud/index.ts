@@ -105,6 +105,8 @@ export {
   type SubmissionsChanged,
   FORM_EMAILS_CONFLICT,
   type FormEmailsResponse,
+  type FormStorageResponse,
+  type PauseForm,
   FILE_LINK_MS,
   type FileLink,
   type SaveFormEmailsRequest,

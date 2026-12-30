@@ -253,9 +253,57 @@ describe('what people sent', () => {
     await user.click(screen.getByRole('button', { name: 'More actions for Contact us' }));
     expect(screen.getAllByRole('menuitem').map((one) => one.textContent)).toEqual([
       'Export what’s shown',
-      'Access and storage',
+      'Pause this form…',
+      'Storage and spam…',
+      'Who sees submissions',
       'Test a submission',
     ]);
+  });
+
+  it('is paused and started again by a site admin, and says so to whoever handles it', async () => {
+    wide();
+    const user = userEvent.setup();
+    await open('u_admin', '#/forms/f/contact');
+    await user.click(await screen.findByRole('button', { name: 'More actions for Contact us' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Pause this form…' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Pause “Contact us”?' });
+    await expectNoViolations();
+    await user.click(within(dialog).getByRole('button', { name: 'Pause the form' }));
+    expect(await screen.findByText(/^Paused\. The form says/)).toBeInTheDocument();
+    expect(cloud.state.forms.settings.contact?.paused).toBe(true);
+    await expectNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Take submissions again' }));
+    await waitFor(() => {
+      expect(screen.getByText('The form is taking submissions again.')).toHaveFocus();
+    });
+    expect(screen.queryByText(/^Paused\. The form says/)).toBeNull();
+    expect(cloud.state.forms.settings.contact?.paused).toBe(false);
+  });
+
+  it('says so to someone who only handles the form, who can’t start it again', async () => {
+    cloud.state.forms.settings.contact = { notify: [], match: 'first', rules: [], paused: true };
+    await open('u_desk', '#/forms/f/contact');
+    expect(await screen.findByText(/^Paused\. The form says/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Take submissions again' })).toBeNull();
+  });
+
+  it('keeps submissions as long as a site admin says', async () => {
+    const user = userEvent.setup();
+    await open('u_admin', '#/forms/f/contact');
+    await user.click(await screen.findByRole('button', { name: 'More actions for Contact us' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Storage and spam…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Storage and spam' });
+    await user.click(await within(dialog).findByRole('button', { name: /Keep submissions for/ }));
+    await user.click(await screen.findByRole('option', { name: '1 month' }));
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: /Check submissions with Akismet/ }),
+    );
+    await expectNoViolations();
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(cloud.state.forms.settings.contact).toMatchObject({ retentionDays: 30, akismet: false });
   });
 });
 
@@ -346,7 +394,59 @@ describe('a form’s emails', () => {
     });
   });
 
-  it('say what’s wrong and go to it, keep a rule they can’t show, and never replace someone else’s', async () => {
+  it('have rules about any question, and say what happens when several apply', async () => {
+    cloud.state.forms.settings.contact = {
+      notify: [],
+      match: 'first',
+      rules: [
+        {
+          id: 'both',
+          when: { field: 'department', op: 'is-one-of', value: ['admissions', 'other'] },
+          notify: ['a@example.edu'],
+        },
+        { id: 'gone', when: { field: 'fax', op: 'is-empty' }, notify: ['b@example.edu'] },
+      ],
+    };
+    const user = await emails();
+    const first = screen.getByRole('group', { name: 'Rule 1' });
+    expect(within(first).getByRole('checkbox', { name: 'Admissions' })).toBeChecked();
+    await user.click(within(first).getByRole('checkbox', { name: 'Something else' }));
+    await user.click(within(first).getByRole('button', { name: /Compare/ }));
+    await user.click(await screen.findByRole('option', { name: 'is not' }));
+    expect(screen.getByText(/The form no longer asks this/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove rule 2' }));
+
+    await user.click(screen.getByRole('button', { name: 'Send some answers elsewhere' }));
+    const second = screen.getByRole('group', { name: 'Rule 2' });
+    await user.click(within(second).getByRole('button', { name: /When/ }));
+    await user.click(await screen.findByRole('option', { name: 'Message' }));
+    await user.click(within(second).getByRole('checkbox', { name: /Mark it as spam/ }));
+    await user.click(screen.getByRole('radio', { name: 'Use them all' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const words = within(second).getByRole('textbox', { name: 'these words' });
+    const problems = await screen.findByRole('alert');
+    await user.click(within(problems).getByRole('link', { name: /needs a value/ }));
+    await waitFor(() => {
+      expect(words).toHaveFocus();
+    });
+    await user.type(words, 'pills');
+    await expectNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/^Saved/);
+    expect(cloud.state.forms.settings.contact).toMatchObject({
+      match: 'every',
+      rules: [
+        {
+          id: 'both',
+          when: { field: 'department', op: 'is-not', value: 'admissions' },
+          notify: ['a@example.edu'],
+        },
+        { when: { field: 'message', op: 'contains', value: 'pills' }, spam: true },
+      ],
+    });
+  });
+
+  it('say what’s wrong and go to it, keep the other settings, and never replace someone else’s', async () => {
     cloud.state.forms.settings.contact = {
       notify: [],
       match: 'first',
@@ -356,7 +456,7 @@ describe('a form’s emails', () => {
       retentionDays: 30,
     };
     const user = await emails();
-    expect(screen.getByText('When Message contains pills, mark it as spam.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'these words' })).toHaveValue('pills');
     const notify = screen.getByRole('textbox', { name: /^Email each submission to/ });
     await user.type(notify, 'desk');
     await user.keyboard('{Control>}s{/Control}');
@@ -374,12 +474,12 @@ describe('a form’s emails', () => {
       retentionDays: 30,
     });
 
-    cloud.state.forms.versions.set('contact', 'someone else');
+    cloud.state.forms.settings.contact.notify = ['theirs@example.edu'];
     await user.type(notify, ', help@example.edu');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(await screen.findByRole('button', { name: 'Reload these emails' }));
     await waitFor(() => {
-      expect(notify).toHaveValue('desk@example.edu');
+      expect(notify).toHaveValue('theirs@example.edu');
     });
   });
 });

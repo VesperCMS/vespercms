@@ -71,6 +71,8 @@ export {
   confirmationEmail,
   confirmationRecipient,
   formEmails,
+  formStorage,
+  withStorage,
   notificationEmail,
   wantsCopy,
   withEmails,

@@ -240,6 +240,7 @@ export function submissionsContract<F extends Fixture>(
       equal(first.sendsFrom, null, 'and say while the site can’t send email');
       const emails = {
         notify: ['Desk@example.edu'],
+        match: 'every' as const,
         rules: [
           {
             id: 'admissions',
@@ -258,6 +259,16 @@ export function submissionsContract<F extends Fixture>(
       const again = await client.formEmails('contact');
       equal(again.emails, { ...emails, notify: ['desk@example.edu'] }, 'and read back');
       ok(again.sendsFrom !== null, 'with the address they come from');
+      const { match: _match, ...older } = emails;
+      const kept = await client.saveFormEmails('contact', {
+        emails: older,
+        version: again.version,
+      });
+      equal(
+        kept.ok ? kept.emails.match : null,
+        'every',
+        'and a studio that says no match keeps it',
+      );
       const late = await client.saveFormEmails('contact', { emails, version: null });
       equal(late.ok ? null : late.reason, 'conflict', 'an older copy never replaces them');
       const wrong = await client.saveFormEmails('contact', {
@@ -276,6 +287,79 @@ export function submissionsContract<F extends Fixture>(
         [403, 403],
         'someone who only handles the form can’t see or change them',
       );
+    });
+
+    it('lets an admin, and nobody else, say how long submissions are kept, and pause a form', async () => {
+      const fixture = await create();
+      await fixture.forms.keys({ resend: false, akismet: true });
+      const { client } = await signIn(fixture, 'admin');
+      equal(
+        await client.formStorage('contact'),
+        { retentionDays: 183, akismet: true, spamKey: true },
+        'six months and checked, unless someone says otherwise',
+      );
+      const { version } = await client.formEmails('contact');
+      const storage = { retentionDays: 30, akismet: false };
+      equal(
+        await client.saveFormStorage('contact', storage),
+        { ...storage, spamKey: true },
+        'they’re saved',
+      );
+      equal(await client.formStorage('contact'), { ...storage, spamKey: true }, 'and read back');
+      equal(
+        (await client.formEmails('contact')).version,
+        version,
+        'without making the emails someone has open an older copy',
+      );
+      await send(fixture, 'contact', contact('Ada', 'Is the library open on Sunday?'));
+      const [first] = (await client.submissions('contact')).items;
+      equal(
+        first && Date.parse(first.expiresAt ?? '') - Date.parse(first.createdAt),
+        30 * 86_400_000,
+        'what’s sent next is kept that long',
+      );
+      equal(first?.spam, 'off', 'and isn’t shown to Akismet');
+      equal(
+        await refusal(client.saveFormStorage('contact', { retentionDays: 5, akismet: true })),
+        400,
+        'a time that isn’t offered is refused',
+      );
+
+      equal(await client.pauseForm('contact', true), { paused: true }, 'a form is paused');
+      equal((await client.submissions('contact')).paused, true, 'and says so');
+      const form = `${fixture.settings.api}/forms/${encodeURIComponent(fixture.settings.project)}/contact`;
+      const post = await fixture.fetch(form, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+          origin: fixture.origin,
+          'cf-connecting-ip': '192.0.2.251',
+        },
+        body: new URLSearchParams(contact('Ben', 'Where do I park for the talk?')).toString(),
+      });
+      equal(post.status, 503, 'to whoever sends it too');
+      equal(await client.formStorage('contact'), { ...storage, spamKey: true }, 'the rest stays');
+      await fixture.forms.kill(true);
+      equal(
+        await client.pauseForm('contact', false),
+        { paused: true },
+        'one Vesper stopped stays stopped',
+      );
+      await fixture.forms.kill(false);
+      equal((await client.submissions('contact')).paused, false, 'and only until Vesper lets it');
+
+      const handler = await signIn(fixture, 'forms');
+      equal(
+        await Promise.all([
+          refusal(handler.client.formStorage('contact')),
+          refusal(handler.client.saveFormStorage('contact', storage)),
+          refusal(handler.client.pauseForm('contact', true)),
+        ]),
+        [403, 403, 403],
+        'someone who only handles the form can do none of it',
+      );
+      equal(await refusal(client.pauseForm('nope', true)), 404, 'nor can a form the site lacks');
     });
 
     it('lets someone who only handles forms sign in, and see only theirs', async () => {

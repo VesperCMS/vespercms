@@ -3,7 +3,14 @@ import type { FormManifest } from '../manifest/types.ts';
 import { answersText, mergeConfirmation, templateIssues } from './confirm.ts';
 import { confirmationField, formControl, formField, formLeaves, formTitle } from './fields.ts';
 import { valueAt } from './route.ts';
-import type { FormEmails, FormRuleOperator, FormSettings, FormTemplate } from './types.ts';
+import {
+  DEFAULT_RETENTION_DAYS,
+  type FormEmails,
+  type FormRuleOperator,
+  type FormSettings,
+  type FormStorage,
+  type FormTemplate,
+} from './types.ts';
 
 /*
  * A form's delivery settings: whether they can be saved, and the emails they
@@ -12,7 +19,7 @@ import type { FormEmails, FormRuleOperator, FormSettings, FormTemplate } from '.
  * use these, so what's previewed is what's sent.
  */
 
-/** How long a form keeps submissions, as offered in the dashboard; 0 keeps them until deleted. */
+/** How long a form can keep submissions; 0 keeps them until deleted. */
 export const RETENTION_CHOICES: readonly { days: number; label: string }[] = [
   { days: 30, label: '1 month' },
   { days: 91, label: '3 months' },
@@ -158,9 +165,10 @@ export function checkFormSettings(input: FormSettings, form: FormManifest): Sett
 
 /** The part of a form's settings the studio's Emails tab changes. */
 export function formEmails(settings: FormSettings): FormEmails {
-  const { notify, rules, confirmTo, confirmation, copy, replyTo } = settings;
+  const { notify, match, rules, confirmTo, confirmation, copy, replyTo } = settings;
   return {
     notify,
+    match,
     rules,
     ...(confirmTo !== undefined ? { confirmTo } : {}),
     ...(confirmation ? { confirmation } : {}),
@@ -169,11 +177,28 @@ export function formEmails(settings: FormSettings): FormEmails {
   };
 }
 
-/** Settings with that part replaced, and everything the dashboard keeps as it was. */
+/** Settings with that part replaced, and everything else as it was. */
 export function withEmails(settings: FormSettings, emails: FormEmails): FormSettings {
   const { confirmTo: _to, confirmation: _words, copy: _copy, replyTo: _reply, ...rest } = settings;
   const lists = { notify: listOf(emails.notify), rules: listOf(emails.rules) };
-  return { ...rest, ...formEmails({ ...emails, ...lists, match: settings.match }) };
+  const match = emails.match ?? settings.match;
+  return { ...rest, ...formEmails({ ...emails, ...lists, match }) };
+}
+
+/** What a form's settings say of what people send, with what's so when they say nothing. */
+export function formStorage(settings: FormSettings): FormStorage {
+  return {
+    retentionDays: settings.retentionDays ?? DEFAULT_RETENTION_DAYS,
+    akismet: settings.akismet !== false,
+  };
+}
+
+/** Settings with that replaced, or null when it isn't one of the choices. */
+export function withStorage(settings: FormSettings, storage: FormStorage): FormSettings | null {
+  const { retentionDays, akismet } = storage;
+  if (!RETENTION_CHOICES.some((one) => one.days === retentionDays)) return null;
+  const { akismet: _was, ...rest } = settings;
+  return { ...rest, retentionDays, ...(akismet ? {} : { akismet: false }) };
 }
 
 const listOf = <T>(value: readonly T[] | undefined): T[] =>

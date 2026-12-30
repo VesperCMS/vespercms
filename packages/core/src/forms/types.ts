@@ -84,12 +84,17 @@ export type FormSettings = {
 
 /**
  * The settings that say what a form emails and to whom, which the studio's
- * Emails tab changes. The rest stay the dashboard's.
+ * Emails tab changes. `match` is absent from a studio that doesn't know it,
+ * and then stays as it is.
  */
 export type FormEmails = Pick<
   FormSettings,
   'notify' | 'rules' | 'confirmTo' | 'confirmation' | 'copy' | 'replyTo'
->;
+> &
+  Partial<Pick<FormSettings, 'match'>>;
+
+/** What happens to what people send: how long it's kept, and whether Akismet checks it. */
+export type FormStorage = Required<Pick<FormSettings, 'retentionDays' | 'akismet'>>;
 
 export const DEFAULT_FORM_SETTINGS: FormSettings = { notify: [], match: 'first', rules: [] };
 /** About six months: libraries keep as little about patrons as they can (DECISIONS.md, "Phase 6a's calls"). */

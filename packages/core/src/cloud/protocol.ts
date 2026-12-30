@@ -1,5 +1,5 @@
 import type { FormManifest } from '../manifest/types.ts';
-import type { FormEmails, FormSubmission, SubmissionStatus } from '../forms/types.ts';
+import type { FormEmails, FormStorage, FormSubmission, SubmissionStatus } from '../forms/types.ts';
 import type {
   ChangeSet,
   CommitTrailers,
@@ -395,7 +395,7 @@ export type FormEmailsResponse = {
   /** The form as the deployed site asks it: what rules and the confirmation can be about. */
   form: FormManifest;
   emails: FormEmails;
-  /** Which save this is, to say back when saving. Null before the first. */
+  /** Which emails these are, to say back when saving. Null before any are set. */
   version: string | null;
   /** The address form emails come from, or null while the site has no key to send any with. */
   sendsFrom: string | null;
@@ -405,9 +405,25 @@ export type FormEmailsResponse = {
 /** `POST /sites/{site}/forms/{form}/settings`. The form's other settings stay as they are. */
 export type SaveFormEmailsRequest = { emails: FormEmails; version: string | null };
 export type SaveFormEmailsResponse =
-  | { ok: true; emails: FormEmails; version: string }
+  | { ok: true; emails: FormEmails; version: string | null }
   /** `conflict`: someone saved them since they were read. */
   | { ok: false; reason: 'invalid' | 'conflict'; problems: string[] };
+
+/**
+ * `GET` and `POST /sites/{site}/forms/{form}/storage`, for a site's admins:
+ * how long the form's submissions are kept, and whether Akismet checks them.
+ * A new time is for what's sent, or marked, from then on.
+ */
+export type FormStorageResponse = FormStorage & {
+  /** Whether the site has an Akismet key: without one nothing is checked. */
+  spamKey: boolean;
+};
+
+/**
+ * `POST /sites/{site}/forms/{form}/pause`, for a site's admins. The answer is
+ * whether the form takes nothing now, which Vesper can also have decided.
+ */
+export type PauseForm = { paused: boolean };
 
 /** What's said when someone else saved a form's emails first. */
 export const FORM_EMAILS_CONFLICT =

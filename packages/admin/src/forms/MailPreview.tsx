@@ -36,7 +36,7 @@ function Mail({
   const { siteName } = useStudio();
   const { form, sendsFrom } = read;
   const values = useMemo(() => sampleAnswers(form), [form]);
-  const settings = withEmails({ notify: [], match: 'first', rules: [] }, emailsOf(draft));
+  const settings = withEmails({ notify: [], match: 'first', rules: [] }, emailsOf(draft, form));
   const route = routeSubmission(settings, values, form);
   const template = { subject: draft.subject, body: draft.body };
   const to = mode === 'person' ? 'dana@example.com' : route.notify.join(', ');

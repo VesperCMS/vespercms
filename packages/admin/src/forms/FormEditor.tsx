@@ -84,6 +84,7 @@ import { Inbox } from './Inbox.tsx';
 import { inboxMenu, runInboxMenu, useSubmissions, waitingWords } from './inbox-list.ts';
 import { useFormEmails, type FormEmailsState } from './use-emails.ts';
 import { Questions, questionId, type QuestionIssues } from './Questions.tsx';
+import { PAUSED_WORDS, Paused, useFormTools, type FormTools } from './tools.tsx';
 import { setFormPreview, setFormTab, useFormTab, type FormPreviewState } from './store.ts';
 
 /*
@@ -211,6 +212,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   const { store } = useSubmissions();
   const [tab, setTab] = useTab(name, store && !isNew && !unpublished ? 'submissions' : 'questions');
   const [exportProblem, setExportProblem] = useState<string | null>(null);
+  const tools = useFormTools(name, form.title.trim() || 'this form');
   const emailing = tab === 'emails';
   const mail = useEmailsOf(name !== null && store && !unpublished ? name : null, emailing);
   const [open, setOpen] = useState<string | null>(null);
@@ -646,7 +648,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   const menuItems: MenuItem[] = inbox
     ? unpublished
       ? []
-      : inboxMenu(true)
+      : inboxMenu(true, tools.paused)
     : [
         ...(dirty
           ? [
@@ -765,6 +767,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
                   openHistory({ collection: FORMS, id: name });
                   return;
                 }
+                if (tools.run(action)) return;
                 if (
                   store &&
                   cloud &&
@@ -819,7 +822,10 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
                 Submissions show here once the form is published and on a page.
               </p>
             ) : (
-              <Inbox form={name} current={openIn()} problem={exportProblem} />
+              <>
+                <Paused tools={tools} />
+                <Inbox form={name} current={openIn()} problem={exportProblem} />
+              </>
             ),
           },
         ]
@@ -854,7 +860,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
             children: unpublished ? (
               <p className="text-content-muted">Emails are set here once the form is published.</p>
             ) : (
-              <EmailsPart state={mail.state} name={name} beside={beside} />
+              <EmailsPart state={mail.state} beside={beside} />
             ),
           },
         ]
@@ -921,14 +927,16 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
                 Who sees submissions and how long they’re kept don’t need a publish. They change at
                 once.
               </p>
-              <Link
-                href={`${cloud.dashboardUrl}/forms`}
-                target="_blank"
-                rel="noopener"
-                icon="view-on-site"
-              >
-                Open access and storage
-              </Link>
+              <Link href={hrefFor({ screen: 'people' })}>Who sees submissions</Link>
+              {name !== null && !unpublished && (
+                <Button
+                  onPress={() => {
+                    tools.run('storage');
+                  }}
+                >
+                  Storage and spam…
+                </Button>
+              )}
             </section>
           )}
           <OnPages usedBy={usedBy} name={doc?.name ?? null} />
@@ -1067,6 +1075,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
         </TabsRevealing>
       </div>
 
+      {tools.dialogs}
       <Dialog
         title={usedBy.length > 0 ? `“${title}” is still on a page` : `Delete “${title}”?`}
         role="alertdialog"
@@ -1268,7 +1277,7 @@ function InboxOnly({ name, note = null }: { name: string; note?: string | null }
     <InboxBar
       name={name}
       title={title}
-      admin={false}
+      tools={null}
       onProblem={setProblem}
       dashboardUrl={cloud?.dashboardUrl ?? ''}
     />
@@ -1277,6 +1286,9 @@ function InboxOnly({ name, note = null }: { name: string; note?: string | null }
     <Screen title={title} hideTitle={pane !== null} bar={bar} column>
       <div className="mx-auto flex max-w-editor flex-col gap-6">
         {gone && <p className="m-0 text-content-muted">{gone}</p>}
+        {!counted?.removed && counted?.paused && (
+          <p className="m-0 text-content-muted">{PAUSED_WORDS}</p>
+        )}
         {store && <Inbox form={name} current={openIn()} problem={problem} />}
       </div>
     </Screen>
@@ -1295,24 +1307,10 @@ function useEmailsOf(name: string | null, open: boolean) {
   return { state, dirtyRef };
 }
 
-function EmailsPart({
-  state,
-  name,
-  beside,
-}: {
-  state: FormEmailsState;
-  name: string;
-  beside: boolean;
-}) {
-  const { cloud } = useStudio();
-  const dashboard = `${cloud?.dashboardUrl ?? ''}/forms`;
+function EmailsPart({ state, beside }: { state: FormEmailsState; beside: boolean }) {
   return (
     <div className="flex flex-col gap-8">
-      <Emails
-        state={state}
-        keysUrl={`${dashboard}/keys`}
-        settingsUrl={`${dashboard}/${encodeURIComponent(name)}/settings`}
-      />
+      <Emails state={state} keysHref={hrefFor({ screen: 'setting', name: 'email' })} />
       {!beside && state.draft && <MailWithMode mail={state} />}
     </div>
   );
@@ -1346,14 +1344,15 @@ function EmailsStatus({ state }: { state: FormEmailsState }) {
 function InboxBar({
   name,
   title,
-  admin,
+  tools,
   dashboardUrl,
   emails,
   onProblem,
 }: {
   name: string;
   title: string;
-  admin: boolean;
+  /** What a site's admins can do with the form, or null for anyone else. */
+  tools: FormTools | null;
   dashboardUrl: string;
   /** While its Emails tab shows. */
   emails?: FormEmailsState | undefined;
@@ -1376,8 +1375,9 @@ function InboxBar({
       {emails && <SaveEmails state={emails} />}
       <Menu
         label={`More actions for ${title}`}
-        items={inboxMenu(admin)}
+        items={inboxMenu(tools !== null, tools?.paused)}
         onAction={(action) => {
+          if (tools?.run(action)) return;
           if (store) runInboxMenu(action, { store, dashboardUrl, form: name, title, onProblem });
         }}
       />
@@ -1427,6 +1427,7 @@ function CodeForm({ form }: { form: FormManifest }) {
     [mailDirty, pane, form.name],
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const tools = useFormTools(store ? form.name : null, title);
   const questions = (
     <>
       <p className="text-content-muted">
@@ -1474,7 +1475,7 @@ function CodeForm({ form }: { form: FormManifest }) {
         <InboxBar
           name={form.name}
           title={title}
-          admin
+          tools={tools}
           dashboardUrl={cloud.dashboardUrl}
           emails={emailing ? mail.state : undefined}
           onProblem={setProblem}
@@ -1490,20 +1491,24 @@ function CodeForm({ form }: { form: FormManifest }) {
               label: 'Submissions',
               children:
                 tab === 'submissions' ? (
-                  <Inbox form={form.name} current={openIn()} problem={problem} />
+                  <>
+                    <Paused tools={tools} />
+                    <Inbox form={form.name} current={openIn()} problem={problem} />
+                  </>
                 ) : null,
             },
             { id: 'questions', label: 'Questions', children: questions },
             {
               id: 'emails',
               label: 'Emails',
-              children: <EmailsPart state={mail.state} name={form.name} beside={beside} />,
+              children: <EmailsPart state={mail.state} beside={beside} />,
             },
           ]}
           selected={tab}
           onSelectedChange={setTab}
         />
       </div>
+      {tools.dialogs}
     </Screen>
   );
 }
