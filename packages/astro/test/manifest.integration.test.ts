@@ -359,7 +359,7 @@ describe('edge cases never crash and are explained', () => {
       expect.objectContaining({
         level: 'error',
         code: 'content-config',
-        message: expect.stringContaining('astro:env/server') as string,
+        message: expect.stringContaining('astro:actions') as string,
       }),
     ]);
   });

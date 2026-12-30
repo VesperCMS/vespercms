@@ -4,7 +4,8 @@ import { statSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { parseRepo } from '@vespercms/core';
 import type { Plugin } from 'vite';
-import { importSiteVite, processConditions } from './load-site.ts';
+import { envModule, envPlugin, publicEnv, type AstroSetup } from './astro-setup.ts';
+import { buildProblem, importSiteVite, processConditions } from './load-site.ts';
 
 /*
  * GitHub mode at build (spec §6.8): which repository, branch and folder the
@@ -101,6 +102,7 @@ export function githubSettings(
 const ENTRY = '\0vesper:schemas-entry';
 const CONTENT = '\0vesper:browser-content';
 const LOADERS = '\0vesper:browser-loaders';
+const CLIENT_ENV = '\0vesper:browser-env';
 
 /**
  * Builds `content.config.ts`'s schemas for the browser into `outFile`, with
@@ -113,17 +115,28 @@ export async function buildSchemaBundle(options: {
   root: string;
   contentConfig: string;
   outFile: string;
+  /** What astro.config gives the config. Only its public values reach this file, which anyone can read. */
+  astro?: AstroSetup;
 }): Promise<{ ok: true; bytes: number } | { ok: false; reason: string }> {
   try {
     const vite = await importSiteVite(options.root);
+    const setup = options.astro ?? {};
+    const env = publicEnv(vite, options.root, setup);
     await vite.build({
       root: options.root,
       configFile: false,
       envDir: false,
       logLevel: 'silent',
       publicDir: false,
-      resolve: { tsconfigPaths: true },
-      plugins: [browserShims(options.contentConfig), processConditions(vite)],
+      resolve: { tsconfigPaths: true, alias: setup.alias ?? [] },
+      plugins: [
+        browserShims(
+          options.contentConfig,
+          envModule({ fields: setup.env ?? {}, values: env }, 'client'),
+        ),
+        envPlugin(env),
+        processConditions(vite),
+      ],
       build: {
         outDir: dirname(options.outFile),
         emptyOutDir: false,
@@ -142,14 +155,14 @@ export async function buildSchemaBundle(options: {
   } catch (error) {
     return {
       ok: false,
-      reason: error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error),
+      reason: buildProblem(error),
     };
   }
 }
 
 const NODE_BUILTINS = new Set(builtinModules);
 
-function browserShims(contentConfig: string): Plugin {
+function browserShims(contentConfig: string, clientEnv: string): Plugin {
   return {
     name: 'vesper:browser-schemas',
     enforce: 'pre',
@@ -157,6 +170,7 @@ function browserShims(contentConfig: string): Plugin {
       if (source === ENTRY || source === CONTENT || source === LOADERS) return source;
       if (source === 'astro:content') return CONTENT;
       if (source === 'astro/loaders') return LOADERS;
+      if (source === 'astro:env/client') return CLIENT_ENV;
       if (source.startsWith('astro:')) {
         throw new Error(
           `content.config.ts imports ${source}, which the studio can't run in the browser.`,
@@ -184,6 +198,7 @@ function browserShims(contentConfig: string): Plugin {
           '}',
         ].join('\n');
       }
+      if (id === CLIENT_ENV) return clientEnv;
       if (id === CONTENT) {
         return [
           "import { z } from 'astro/zod';",

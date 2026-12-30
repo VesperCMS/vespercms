@@ -2,7 +2,8 @@ import { readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Plugin } from 'vite';
 import { widgetJsxPlugin } from '../integration/widget-jsx.ts';
-import { importSiteVite, processConditions } from './load-site.ts';
+import { envPlugin, publicEnv, type AstroSetup } from './astro-setup.ts';
+import { buildProblem, importSiteVite, processConditions } from './load-site.ts';
 
 /*
  * The site's own studio code for the hosted studio (Phase 4.6): custom
@@ -63,8 +64,11 @@ export async function buildStudioBundle(options: {
   /** The custom widgets vesper.config.ts registers (the site model's `widgetNames`). */
   widgetNames: readonly string[];
   outFile: string;
+  /** What astro.config gives the config. Only its public values reach this file, which anyone can read. */
+  astro?: AstroSetup;
 }): Promise<{ ok: true; bytes: number } | { ok: false; reason: string }> {
   try {
+    const setup = options.astro ?? {};
     const vite = await importSiteVite(options.root);
     const outDir = dirname(options.outFile);
     const name = options.outFile.slice(outDir.length + 1);
@@ -74,10 +78,17 @@ export async function buildStudioBundle(options: {
       envDir: false,
       logLevel: 'silent',
       publicDir: false,
-      resolve: { tsconfigPaths: true },
+      resolve: {
+        tsconfigPaths: true,
+        // React stays the hosted studio's, whatever the site points it at.
+        alias: (setup.alias ?? []).filter(({ find }) =>
+          typeof find === 'string' ? !SHARED_MODULES.test(find) : !find.test('react'),
+        ),
+      },
       plugins: [
         entryPlugin(options.vesperConfig, options.widgetNames),
         widgetJsxPlugin(options.vesperConfig),
+        envPlugin(publicEnv(vite, options.root, setup)),
         processConditions(vite),
       ],
       build: {
@@ -110,7 +121,7 @@ export async function buildStudioBundle(options: {
   } catch (error) {
     return {
       ok: false,
-      reason: error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error),
+      reason: buildProblem(error),
     };
   }
 }
