@@ -131,7 +131,7 @@ export function Redirects() {
         <Button
           variant="primary"
           icon="add"
-          className="ml-auto"
+          className="sm:ml-auto"
           isDisabled={!current}
           onPress={() => {
             setEditing({ index: null, from: '', to: '', permanent: true });

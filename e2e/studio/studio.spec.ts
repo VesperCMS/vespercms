@@ -267,6 +267,33 @@ test('the top bar’s glass is clear above the lines between panes and strips, i
   }
 });
 
+test('on a phone, a list’s search and its New button share a line', async ({ page }) => {
+  for (const [route, name] of [
+    ['c/blog', 'New blog post'],
+    ['c/pages', 'New page'],
+  ] as const) {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/admin/#/${route}`);
+      const search = page.getByRole('main').getByRole('searchbox', { name: 'Search' });
+      const button = page.getByRole('main').getByRole('link', { name });
+      await expect(search).toBeVisible();
+      const [field, link] = [await search.boundingBox(), await button.boundingBox()];
+      if (!field || !link) throw new Error('not drawn');
+      // Side by side, on one bottom line, and nothing pushed off the screen.
+      expect(link.x).toBeGreaterThan(field.x + field.width);
+      expect(Math.abs(link.y + link.height - (field.y + field.height))).toBeLessThan(2);
+      expect(field.width).toBeGreaterThan(100);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    await expectAccessible(page);
+    // By keyboard: from the search, Tab reaches the button.
+    await page.getByRole('main').getByRole('searchbox', { name: 'Search' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('main').getByRole('link', { name })).toBeFocused();
+  }
+});
+
 test('on a phone, the site’s menus stay on one line, and the editor’s bar keeps one below as its status changes', async ({
   page,
 }) => {
