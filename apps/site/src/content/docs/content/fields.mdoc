@@ -150,7 +150,7 @@ summary: z.string().meta({
 
 `.meta()` works before or after `.optional()` and `.default()`. Values must be plain data: a function in `widgetOptions` is dropped, with a warning.
 
-The built-in widgets you can name are `text`, `textarea`, `markdown`, `email`, `url`, `slug`, `color`, `file`, `number`, `switch`, `date`, `datetime`, `time`, `select`, `radio`, `icon`, `tags`, `multiselect`, `group`, `union`, `repeater`, `reference`, `references`, `form`, `image`, `geo` and `raw`. A name that doesn't exist, or a widget that can't edit the field's type (`color` on a number), falls back to the control the type implies. Vesper warns in the terminal, naming the field and the widget.
+The built-in widgets you can name are `text`, `textarea`, `markdown`, `email`, `url`, `slug`, `color`, `file`, `number`, `switch`, `date`, `datetime`, `time`, `select`, `radio`, `icon`, `tags`, `multiselect`, `group`, `union`, `repeater`, `reference`, `references`, `form`, `image`, `geo`, `seo` and `raw`. A name that doesn't exist, or a widget that can't edit the field's type (`color` on a number), falls back to the control the type implies. Vesper warns in the terminal, naming the field and the widget.
 
 ## Fields that come and go
 
@@ -202,6 +202,7 @@ const schema = z.object({
 | `fields.image(image, { ratios? })` | See [Images](/docs/content/images/) | `{ src, alt, … }` |
 | `fields.form()` | `z.string().meta({ widget: 'form' })` | A form's name, such as `"contact"`, chosen from the site's [forms](/docs/site/forms/#let-editors-add-a-form) |
 | `fields.reference(collection)` | `z.string().meta({ vesper: { kind: 'reference', collection } })` | An entry's ID. For Markdoc tags' and MDX components' schemas; in `content.config.ts`, use Astro's `reference()`. |
+| `fields.seo(image?)` | An object of `title`, `description`, `image` and `noindex`, with `.meta({ widget: 'seo', placement: 'seo' })` | `{ title, description, … }`, on a tab of its own. See [Search engines](/docs/site/seo/). |
 | `fields.hideFromSearch()` | `z.boolean().default(false).meta({ label: 'Hide from site search', description, placement: 'details', search: 'hide' })` | `true` or `false` |
 
 Options you pass go into `widgetOptions`, as they would in the raw form. What they do:
@@ -224,6 +225,8 @@ The editor shows the title as the page's heading, then tabs: Content holds the m
 - ordering and layout fields, such as `order`, `weight`, `layout` and `template`
 - `draft`, SEO fields such as `seo`, `seoTitle` and `metaDescription`, and `canonical`, `noindex` and `aliases`
 
+For search titles and descriptions, `fields.seo()` brings a ready-made SEO tab: see [Search engines](/docs/site/seo/).
+
 To move a field, set `.meta({ placement: 'main' })` or `'details'` on it, or set it per collection in `vesper.config.ts`, which wins:
 
 ```ts
@@ -239,13 +242,13 @@ A collection can have tabs of its own, between Content and Details. Declare them
 // vesper.config.ts
 collections: {
   blog: {
-    tabs: { seo: 'SEO' },
-    placement: { seoTitle: 'seo', metaDescription: 'seo', ogImage: 'seo' },
+    tabs: { credits: 'Credits' },
+    placement: { photographer: 'credits', editor: 'credits' },
   },
 },
 ```
 
-`.meta({ placement: 'seo' })` works too. A field placed on a tab nobody declared stays on Content, and Vesper warns in the terminal.
+`.meta({ placement: 'credits' })` works too. A field placed on a tab nobody declared stays on Content, and Vesper warns in the terminal.
 
 ## Custom widgets
 
