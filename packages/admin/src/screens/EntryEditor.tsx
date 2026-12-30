@@ -745,7 +745,7 @@ function EntryForm({
           : last.name;
       const mine = last !== undefined && last.id === cloud?.user.id;
       const short = last && !mine ? shortName(last.name, []) : by;
-      if (last && !mine) cloud.live.changed(pathRef.current ?? filePath, keys, last.name);
+      if (last && !mine) cloud.live.changed(pathRef.current ?? filePath, keys, last);
       const own = !deepEqual(found.form, found.saved);
       const names = [
         ...found.taken.fields.map(

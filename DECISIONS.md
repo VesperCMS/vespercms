@@ -744,6 +744,8 @@ Built 2026-10-25. `aria-required` is on the controls the studio draws itself (te
 
 The cloud's contract changes first, one change at a time with History's and Phase 4.5's. Account settings stay in the dashboard, so the studio never uploads a picture. Built here 2026-10-25: `CloudUser.avatar`, the contract's check that a picture comes from the API's own origin and loads without a token, the fake cloud serving one, and the studio showing it. Storing and serving pictures, and the dashboard's upload, are vespercms-cloud's to build; until then the cloud's members get initials.
 
+Built in the cloud 2026-12-30, at Jeremy's request ("We need profile pics"). The user menu gained **Your account**, which opens that page of the dashboard: without it, nobody in the studio would find where to add a picture. "Changed this just now" beside a field shows the person's picture too, taken from the live connection, since a draft names its author without one. GitHub's picture isn't stored for anyone yet, because the cloud has no sign-in with GitHub: people sign in by email.
+
 Rejected:
 - Gravatar, which would send a hash of the person's email address from `/admin` to a third party.
 - Initials only in the cloud.

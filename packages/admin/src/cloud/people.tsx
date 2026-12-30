@@ -164,14 +164,19 @@ export function FieldPeople({
     return here?.path === path && here.field === field;
   }, false);
   const changedBy = useLive(
-    (live) => live.changes().find((one) => one.path === path && one.field === field)?.name,
+    (live) => live.changes().find((one) => one.path === path && one.field === field)?.by,
+    undefined,
+  );
+  // A draft names who saved it but not their picture, which comes with where they are.
+  const picture = useLive(
+    (live) => live.people().find(({ user }) => user.id === changedBy?.id)?.user.avatar,
     undefined,
   );
   if (people.length === 0 && changedBy === undefined) return null;
   const text =
     people.length > 0
       ? `${named(people)} ${people.length > 1 ? 'are' : 'is'} editing this${mine ? ' too. You’ll choose if you both change it.' : ''}`
-      : `${shortName(changedBy ?? '', [])} changed this just now`;
+      : `${shortName(changedBy?.name ?? '', [])} changed this just now`;
   return (
     <span
       className={cx(
@@ -182,7 +187,7 @@ export function FieldPeople({
       {people.length > 0 ? (
         <Pictures people={people} size={20} />
       ) : (
-        <Avatar name={changedBy ?? ''} size={20} />
+        <Avatar name={changedBy?.name ?? ''} src={picture} size={20} />
       )}
       <span>{text}</span>
     </span>
