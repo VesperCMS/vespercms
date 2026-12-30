@@ -72,6 +72,8 @@ export function ScheduleSetting({ store, settings }: SettingProps) {
           url={settings.windows.hook}
           at={hookMark}
           onDone={() => {
+            // Saving or removing one there chooses the way too.
+            setDraft((typed) => typed && { ...typed, trigger: saved.trigger });
             saving.fail(null);
             saving.say(
               hookHost === null ? 'The deploy hook is removed.' : 'The deploy hook is saved.',

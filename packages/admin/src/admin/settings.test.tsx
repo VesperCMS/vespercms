@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { brandingCss } from '@vespercms/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -53,11 +54,12 @@ describe('Admin', () => {
 
   it('wears the branding as it’s chosen, saves it, and puts it back', async () => {
     const user = userEvent.setup();
+    const purple = { brand: '#7a1fa2', backgrounds: 'plain', bar: 'plain' } as const;
     const css = () => document.getElementById('vesper-brand')?.textContent ?? '';
     await open('u_admin', '#/admin/branding');
     await user.type(await screen.findByRole('textbox', { name: 'Brand color' }), '#7a1fa2');
     await waitFor(() => {
-      expect(css()).toContain('#7a1fa2');
+      expect(css()).toBe(brandingCss({ ...purple, dark: null, icon: null }));
     });
     expect(cloud.state.branding).toBeNull();
     await expectNoViolations();
@@ -72,7 +74,7 @@ describe('Admin', () => {
     );
     expect(await screen.findByText('The studio has Vesper’s own look again.')).toBeInTheDocument();
     expect(cloud.state.branding).toBeNull();
-    expect(css()).not.toContain('#7a1fa2');
+    expect(css()).toBe('');
   });
 
   it('names a color it can’t read, and goes to it', async () => {

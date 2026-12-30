@@ -5,16 +5,7 @@ import {
   type StudioBackgrounds,
   type StudioBranding,
 } from '@vespercms/core';
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  FileButton,
-  RadioGroup,
-  TextField,
-  cx,
-  focusRing,
-} from '@vespercms/ui';
+import { Button, Checkbox, Dialog, FileButton, RadioGroup, TextField, cx } from '@vespercms/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { wearBranding } from '../app/brand.ts';
 import { useStudio } from '../app/context.tsx';
@@ -174,7 +165,8 @@ export function BrandingSetting({ store, settings }: SettingProps) {
         }}
         className={cx(
           'mt-7 h-10 w-14 shrink-0 cursor-pointer rounded-md border border-border-strong bg-surface-raised p-1',
-          focusRing,
+          // The browser's own input, so not React Aria's attribute for focus.
+          'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus',
         )}
       />
     </div>
