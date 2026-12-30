@@ -128,6 +128,7 @@ function tagOf(
     name,
     label: hint?.label ?? humanize(name),
     ...(summary ? { summary } : {}),
+    ...(hint?.preview !== undefined ? { preview: hint.preview } : {}),
     ...(description ? { description } : {}),
     ...placeInMenu(hint),
     ...(render ? { render } : {}),
@@ -250,6 +251,13 @@ function checkHint(
       level: 'warning',
       code: 'markdoc-hint',
       message: `vesper.config.ts names "${hint.summary}" as the summary of the Markdoc tag "${name}", which has no such attribute.`,
+    });
+  }
+  if (hint.preview && !names.has(hint.preview)) {
+    diagnostics.push({
+      level: 'warning',
+      code: 'markdoc-hint',
+      message: `vesper.config.ts names "${hint.preview}" as the preview of the Markdoc tag "${name}", which has no such attribute.`,
     });
   }
   for (const attribute of Object.keys(hint.attributes ?? {})) {

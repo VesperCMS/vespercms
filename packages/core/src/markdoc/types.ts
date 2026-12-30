@@ -38,6 +38,11 @@ export type MarkdocTagManifest = {
   label: string;
   /** The attribute whose value the block's header shows ("Callout · Warning"). */
   summary?: string;
+  /**
+   * The attribute whose picture, or list of pictures, the block shows in the
+   * editor, or `false` for none. Left out, it's the first that holds any.
+   */
+  preview?: string | false;
   description?: string;
   /** The heading it's under in the Insert menu. */
   group?: string;
@@ -84,6 +89,11 @@ export type MdxComponentManifest = {
   /** The components it's a part of: it's offered only inside one of them. */
   inside?: string[];
   summary?: string;
+  /**
+   * The attribute whose picture, or list of pictures, the block shows in the
+   * editor, or `false` for none. Left out, it's the first that holds any.
+   */
+  preview?: string | false;
   /** Takes children (shown as an editable frame) rather than being a card. */
   children: boolean;
   /** Inserted inline, inside a paragraph, rather than as a block. */
@@ -99,6 +109,11 @@ export type MarkdocTagHint = {
   label?: string;
   description?: string;
   summary?: string;
+  /**
+   * The attribute whose picture, or list of pictures, the block shows in the
+   * editor, or `false` for none. Left out, it's the first that holds any.
+   */
+  preview?: string | false;
   /** A heading in the Insert menu, such as "Pictures and video". */
   group?: string;
   /**
@@ -129,6 +144,11 @@ export type MdxComponentConfig = {
   label?: string;
   description?: string;
   summary?: string;
+  /**
+   * The attribute whose picture, or list of pictures, the block shows in the
+   * editor, or `false` for none. Left out, it's the first that holds any.
+   */
+  preview?: string | false;
   /** A heading in the Insert menu, such as "Pictures and video". */
   group?: string;
   /** The component, or components, this one is a part of: Insert offers it only inside them. */

@@ -420,7 +420,7 @@ markdoc: {
 },
 ```
 
-Hints cover: label, help text, the summary attribute, value labels, a `widget` per attribute (so `color` and `geo` work inside tags too), and a Zod `schema` for an `Array` or `Object` attribute, as MDX components' `props` have (decided October 25, 2026).
+Hints cover: label, help text, the summary attribute, the attribute whose pictures the block shows (`preview`, decided December 30, 2026), value labels, a `widget` per attribute (so `color` and `geo` work inside tags too), and a Zod `schema` for an `Array` or `Object` attribute, as MDX components' `props` have (decided October 25, 2026).
 
 **Validation**
 - Run `Markdoc.validate()` against the site's real config as the editor types (debounced).

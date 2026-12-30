@@ -2201,6 +2201,16 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - **What's typed finds names first,** and what blocks do only when no name has it. Enter takes the first, and "/you" chose Form ("your visitors") over YouTube video.
 - **A described menu item's name is all it shows,** so speech control and axe's Label in Name check read it as sighted people do.
 
+### 2026-12-30: A block shows its pictures
+
+**A tag's or component's block in the writing view shows the pictures in its settings: the first setting that holds a picture, or a list of them. `preview` in `vesper.config.ts` names another setting, or is `false` for none. Asked for by Jeremy (2026-12-30), who saw "Sized picture" on wcpl.net's pages and had to open Settings to learn which picture it was.**
+- **It works with nothing configured,** because a site already says which settings are pictures (`fields.image()`). The studio works it out, not the manifest, so a site on an older Vesper has it as soon as the hosted studio does.
+- **A text setting is shown only when `preview` names it.** An address in a `String` could be anything, and guessing would ask for files that aren't pictures.
+- **Pictures are whole and small** (160px high, or 80px in a list, six at most, then "and 3 more"), not at the tag's own width or position: the block says what's there, and Preview shows how the page looks.
+- **A picture's name is its alt text; one without has none there.** The block is already named, and accessibility notes about alt text stay where they were.
+
+Rejected: a site's own component drawn in the block. The studio would have to load and run each site's Astro components, which Preview already does.
+
 ### 2026-12-30: View it, and newest media first
 
 **After one page is published, the line about the build offers "View it" once the build is live, and never before: the old page would look like a failed publish. Media lists the newest files first.** A file's date is its last publish where the cloud knows it, or its time on disk; otherwise the `YYYY/MM` folder it's in, then its name. Both from the interface review of 2026-12-29, approved by Jeremy.

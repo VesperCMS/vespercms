@@ -240,6 +240,7 @@ markdoc: {
 | `group` | A heading in the Insert menu, such as `'Pictures and video'`. |
 | `inside` | The tag, or a list of tags, this one is a part of, as a column is of columns. Insert then offers it only inside them. |
 | `summary` | The attribute whose value the block's header shows: "Callout · Warning". |
+| `preview` | The attribute whose picture, or list of pictures, the block shows, or `false` for none. Without it, the first attribute that uses `fields.image()`. |
 | `attributes` | Per attribute: `label`, `description`, `labels` for each value, and `widget`, such as `'color'`. |
 
 ### mdx
@@ -267,6 +268,7 @@ export default defineConfig({
 | `group` | None | A heading in the Insert menu, such as `'Pictures and video'`. |
 | `inside` | None | The component, or a list of components, this one is a part of: Insert offers it only inside them. |
 | `summary` | None | The prop the block's header shows. |
+| `preview` | The first picture prop | The prop whose picture, or list of pictures, the block shows, or `false` for none. |
 | `children` | `false` | `true` shows a frame whose content stays editable. |
 | `inline` | `false` | `true` inserts the component inside a line of text. |
 | `props` | None | A Zod object schema for its props. Saves check props with it, as your site does. |

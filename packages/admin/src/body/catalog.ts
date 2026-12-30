@@ -24,6 +24,8 @@ export type BlockKind = {
   name: string;
   label: string;
   summary?: string;
+  /** The setting whose pictures it shows, or false for none; absent, the first that holds any. */
+  preview?: string | false;
   description?: string;
   /** Its heading in the Insert menu. */
   group?: string;
@@ -76,6 +78,7 @@ export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
         name: tag.name,
         label: tag.label,
         ...(tag.summary ? { summary: tag.summary } : {}),
+        ...(tag.preview !== undefined ? { preview: tag.preview } : {}),
         ...(tag.description ? { description: tag.description } : {}),
         ...(tag.group ? { group: tag.group } : {}),
         ...(tag.inside ? { inside: tag.inside } : {}),
@@ -136,6 +139,7 @@ export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
         name: component.name,
         label: component.label,
         ...(component.summary ? { summary: component.summary } : {}),
+        ...(component.preview !== undefined ? { preview: component.preview } : {}),
         ...(component.description ? { description: component.description } : {}),
         ...(component.group ? { group: component.group } : {}),
         ...(component.inside ? { inside: component.inside } : {}),
