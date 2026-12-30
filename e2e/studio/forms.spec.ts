@@ -93,6 +93,10 @@ test('makes a form by keyboard, offers it to pages, and passes axe on the way', 
   ]);
   await expect(page.getByRole('link', { name: /^Ask a librarian/ })).toBeVisible();
 
+  // Saved, the form has three panes beside it, and the collections fold to make room. Opened
+  // again here, because a click on Docs before they fold only wins on a quick machine.
+  await page.getByRole('button', { name: 'Show Content' }).click();
+
   // On the way out the studio reads the site's forms again, so Insert offers the new one.
   // Waited for as an event: a question put to the page while it reloads is an error.
   const reloaded = page.waitForEvent('load');
