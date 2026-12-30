@@ -41,10 +41,18 @@ export function buildHostedStudio() {
   return join(admin, 'dist', 'hosted');
 }
 
-/** A test's own brand for the studio, as JSON in a cookie, so signing in and out keeps it. */
+/** A test's own brand for the studio, as JSON in a cookie, and its site's name in another, so signing in and out keeps it. */
 function branded(cookie = '') {
-  const value = /(?:^|; )test-branding=([^;]*)/.exec(cookie)?.[1];
-  return value ? { branding: JSON.parse(decodeURIComponent(value)) } : {};
+  const read = (name) => {
+    const value = new RegExp(`(?:^|; )${name}=([^;]*)`).exec(cookie)?.[1];
+    return value ? decodeURIComponent(value) : undefined;
+  };
+  const branding = read('test-branding');
+  const siteName = read('test-site-name');
+  return {
+    ...(branding ? { branding: JSON.parse(branding) } : {}),
+    ...(siteName ? { siteName } : {}),
+  };
 }
 
 /**

@@ -13,7 +13,11 @@
 //
 // The copies and the repository are gitignored and made fresh each run.
 //
-// Usage: node scripts/cloud-site.mjs [--serve]
+// Usage: node scripts/cloud-site.mjs [--serve] [--screens]
+//
+// With --screens it's what vespercms.com's pictures are taken from
+// (playwright.screens.config.ts): people with names of their own, a site
+// called Highlands College, and no preview, which few sites have.
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,6 +39,19 @@ const copy = join(root, 'e2e', '.cloud-preview');
 export const repository = join(root, 'e2e', '.cloud-site-repo.git');
 const SKIP = new Set(['node_modules', 'dist', '.astro', '.vesper']);
 
+const screens = process.argv.includes('--screens');
+const SITE_NAME = screens ? 'Highlands College' : 'Playground';
+
+/** The same people as they're called in vespercms.com's pictures. */
+const PICTURED = {
+  u_admin: { name: 'Robin Park', email: 'robin@highlands.example' },
+  u_contributor: { name: 'Cal Moreno', email: 'cal@highlands.example' },
+  u_nurse: { name: 'Nia Adeyemi', email: 'nia@highlands.example' },
+  u_sam: { name: 'Sam Ortiz', email: 'sam@highlands.example' },
+  u_viewer: { name: 'Vi Lindqvist', email: 'vi@highlands.example' },
+  u_desk: { name: 'Dee Watts', email: 'dee@highlands.example' },
+};
+
 /** The site's members, by role, as a site admin would have set them up in the dashboard. */
 export const PEOPLE = [
   { id: 'u_admin', name: 'Ada Admin', email: 'ada@example.edu', role: 'admin', picture: true },
@@ -51,7 +68,7 @@ export const PEOPLE = [
   { id: 'u_viewer', name: 'Vi Viewer', email: 'vi@example.edu', role: 'viewer' },
   // Not on the site: they only read what people send with the contact form.
   { id: 'u_desk', name: 'Dee Desk', email: 'dee@example.edu', forms: ['contact'] },
-];
+].map((person) => (screens ? { ...person, ...PICTURED[person.id] } : person));
 
 rmSync(target, { recursive: true, force: true });
 rmSync(copy, { recursive: true, force: true });
@@ -60,6 +77,26 @@ cpSync(source, target, {
   recursive: true,
   filter: (path) => !path.split(/[\\/]/).some((part) => SKIP.has(part)),
 });
+
+if (screens) {
+  // One event still to come, whatever the day the pictures are taken.
+  const year = String(new Date().getFullYear() + 1);
+  writeFileSync(
+    join(target, 'src/content/events/guest-lecture.md'),
+    `---
+title: Guest lecture on tides
+summary: A marine scientist explains what moves the harbor.
+startsAt: ${year}-02-14T18:00:00-05:00
+location: harbor-center
+publishAt: ${year}-02-04T09:00:00-05:00
+unpublishAt: ${year}-02-15T00:00:00-05:00
+unpublishRedirect: /events/
+---
+
+Doors open at half past five.
+`,
+  );
+}
 
 const config = join(target, 'astro.config.mjs');
 const text = readFileSync(config, 'utf8');
@@ -109,41 +146,43 @@ if (process.argv.includes('--serve')) {
   const cloud = createCloudFake({
     github,
     manifest,
-    site: { id: 'site_playground', name: 'Playground', origins: [SITE], studio: STUDIO },
+    site: { id: 'site_playground', name: SITE_NAME, origins: [SITE], studio: STUDIO },
     people: PEOPLE,
     base: CLOUD,
-    preview: PREVIEW,
+    ...(screens ? {} : { preview: PREVIEW }),
   });
   await serveCloudFake(cloud, PORTS.cloud, '127.0.0.1', { control: true });
   const server = createSiteWithStudio({
     dist: join(target, 'dist'),
     settings: {
-      siteName: 'Playground',
+      siteName: SITE_NAME,
       siteUrl: `${SITE}/`,
       files: '/_vesper/',
-      cloud: { ...cloudOptions, preview: true },
+      cloud: { ...cloudOptions, preview: !screens },
     },
   });
   await new Promise((resolve) => server.listen(PORTS.site, '127.0.0.1', resolve));
   // --ignore-lock keeps it attached under an AI agent (scripts/studio-site.mjs).
-  const preview = spawn(
-    process.execPath,
-    [
-      '--conditions=@vesper/source',
-      astro,
-      'dev',
-      '--root',
-      copy,
-      '--host',
-      '127.0.0.1',
-      '--port',
-      String(PORTS.preview),
-      '--ignore-lock',
-    ],
-    { stdio: 'inherit', cwd: root, env: { ...env, VESPER_PREVIEW_STUDIO: STUDIO } },
-  );
+  const preview = screens
+    ? null
+    : spawn(
+        process.execPath,
+        [
+          '--conditions=@vesper/source',
+          astro,
+          'dev',
+          '--root',
+          copy,
+          '--host',
+          '127.0.0.1',
+          '--port',
+          String(PORTS.preview),
+          '--ignore-lock',
+        ],
+        { stdio: 'inherit', cwd: root, env: { ...env, VESPER_PREVIEW_STUDIO: STUDIO } },
+      );
   const stop = () => {
-    preview.kill();
+    preview?.kill();
     process.exit(0);
   };
   process.on('SIGINT', stop);
