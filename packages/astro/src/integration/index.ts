@@ -113,6 +113,7 @@ export function previewStudio(value: string | undefined): string | null {
 export default function vesper(options: VesperOptions = {}): AstroIntegration {
   let cache: SiteModelCache | undefined;
   let root = '';
+  let cacheDir = '';
   let srcDir = 'src';
   let command: 'dev' | 'build' | 'preview' | 'sync' = 'dev';
   /** Astro's resolved routes, once known (spec §6.15.1). */
@@ -148,6 +149,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
         logger,
       }) => {
         root = fileURLToPath(config.root);
+        cacheDir = fileURLToPath(config.cacheDir);
         srcDir = relative(root, fileURLToPath(config.srcDir)).split(sep).join('/') || 'src';
         command = astroCommand;
         hostedStudio = command === 'dev' ? previewStudio(process.env.VESPER_PREVIEW_STUDIO) : null;
@@ -423,6 +425,7 @@ export default function vesper(options: VesperOptions = {}): AstroIntegration {
             settings: urlSettings(model),
             routes: staticRoutes,
             a11y: options.a11y ?? {},
+            cacheDir,
           });
           if (result.written) logger.info(summaryLine(result));
           else logger.warn(summaryLine(result));

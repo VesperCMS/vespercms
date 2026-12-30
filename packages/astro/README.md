@@ -269,7 +269,7 @@ After every `astro build`, each built page is loaded into jsdom (no browser) and
 - **The report** is `.vesper/a11y-report.json` in the project, never in `dist/`, so it's never deployed. The integration writes `.vesper/.gitignore` so it stays out of git. Each page with issues lists them in plain words, with axe's impact as `error` or `warning`, the element, and a link to axe's explanation.
 - **Page to entry.** A page is traced to the entry that produced it through its collection's `url` in vesper.config.ts, the URLs the studio uses, with the entry's file and its studio link ("fix in studio"). Pages without one (listings, the 404 page, collections with no `url`) have `entry: null`.
 - **Failing the build** is off by default. `vesper({ a11y: { failBuildOn: 'error' } })` fails it after the report is written.
-- It adds about a tenth of a second a page, plus a few seconds to load jsdom. `vesper({ a11y: false })` turns it off.
+- **A page is checked again only when its HTML changed.** The results are kept in Astro's cache folder (`node_modules/.astro/vesper/a11y.json`), and a new version of Vesper, axe-core or jsdom starts afresh. A page that is checked takes about a tenth of a second, with up to four checked at once, plus a few seconds to load jsdom. `vesper({ a11y: false })` turns the check off.
 
 Automated checks find some problems, not all. The report says so, and nothing replaces testing with a keyboard and a screen reader (D19).
 

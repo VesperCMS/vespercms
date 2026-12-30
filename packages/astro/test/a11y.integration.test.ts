@@ -137,4 +137,9 @@ describe('accessibility checks at build', () => {
     );
     expect(failingReport.summary.errors).toBe(2);
   });
+
+  it('keeps the results of pages that didn’t change, and reports and counts them the same', () => {
+    expect(failing.stdout).toMatch(/pages \(\d+ unchanged since the last build\), 4 issues/);
+    expect(failingReport).toEqual(report);
+  });
 });

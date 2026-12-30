@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   builtPages,
-  issuesOf,
   skipReason,
   summaryLine,
   urlPathOf,
   writeReport,
   type A11yReport,
 } from './a11y.ts';
+import { issuesOf } from './a11y-page.ts';
 
 const temps: string[] = [];
 afterEach(() => {
@@ -124,16 +124,36 @@ describe('the report', () => {
 
   it('is summed up in one line for the log', () => {
     const one = { ...report(0, 0), checked: { ...report(0, 0).checked, pages: 1 } };
-    expect(summaryLine({ report: one, written: '.vesper/a11y-report.json', failed: null })).toBe(
-      'Accessibility: checked 1 page, no issues. Report: .vesper/a11y-report.json',
-    );
     expect(
-      summaryLine({ report: report(0, 0), written: '.vesper/a11y-report.json', failed: null }),
+      summaryLine({ report: one, written: '.vesper/a11y-report.json', failed: null, unchanged: 0 }),
+    ).toBe('Accessibility: checked 1 page, no issues. Report: .vesper/a11y-report.json');
+    expect(
+      summaryLine({
+        report: report(0, 0),
+        written: '.vesper/a11y-report.json',
+        failed: null,
+        unchanged: 0,
+      }),
     ).toBe('Accessibility: checked 3 pages, no issues. Report: .vesper/a11y-report.json');
     expect(
-      summaryLine({ report: report(1, 1), written: '.vesper/a11y-report.json', failed: null }),
+      summaryLine({
+        report: report(1, 1),
+        written: '.vesper/a11y-report.json',
+        failed: null,
+        unchanged: 0,
+      }),
     ).toBe(
       'Accessibility: checked 3 pages, 2 issues on 1 page (1 error). Report: .vesper/a11y-report.json',
+    );
+    expect(
+      summaryLine({
+        report: report(0, 0),
+        written: '.vesper/a11y-report.json',
+        failed: null,
+        unchanged: 2,
+      }),
+    ).toBe(
+      'Accessibility: checked 3 pages (2 unchanged since the last build), no issues. Report: .vesper/a11y-report.json',
     );
   });
 });
