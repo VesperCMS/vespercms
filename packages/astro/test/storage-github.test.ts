@@ -57,6 +57,51 @@ const text = (bytes: Uint8Array | undefined) =>
 const encode = (value: string) => new TextEncoder().encode(value);
 
 describe('GitHub storage', () => {
+  it('reads earlier versions only from the branch, and only from the site’s folder', async () => {
+    const fake = fakeWith({ 'site/src/a.md': 'one\n', 'other/secret.md': 'private\n' });
+    const first = fake.head() ?? '';
+    fake.commitFiles({ 'site/src/a.md': 'two\n' }, 'On a branch of its own');
+    const elsewhere = fake.head() ?? '';
+    fake.reset(first);
+    fake.commitFiles({ 'site/src/a.md': 'three\n' });
+    const store = storageFor(fake, { root: 'site' });
+    expect(text((await store.readAt('src/a.md', first))?.bytes)).toBe('one\n');
+    expect(await store.readAt('src/a.md', elsewhere)).toBeNull();
+    expect(await store.readAt('src/none.md', first)).toBeNull();
+    await expect(store.readAt('../other/secret.md', first)).rejects.toThrow();
+    const { versions } = await store.history('src/a.md');
+    expect(versions.map((v) => v.path)).toEqual(['src/a.md', 'src/a.md']);
+    fake.commitFiles({ 'site/src/a.md': null });
+    expect((await store.removed('')).files.map((f) => f.path)).toEqual(['src/a.md']);
+  });
+
+  it('names a cloud publish’s people from its trailers, and never an address', async () => {
+    const fake = fakeWith({ 'src/a.md': 'one\n' });
+    fake.commitFiles(
+      { 'src/a.md': 'two\n' },
+      'Update “A”\n\nVesper-Collection: blog\nVesper-Editor: u_1\nVesper-Editor: u_2\nCo-authored-by: Ada L <u_1@users.noreply.vespercms.com>\nCo-authored-by: Bo <u_2@users.noreply.vespercms.com>\n',
+      'vespercms[bot]',
+    );
+    fake.commitFiles(
+      { 'src/a.md': 'three\n' },
+      'Fix a typo\n\nCo-authored-by: A Tool <tool@example.com>\n',
+      'Dev',
+    );
+    const { versions } = await storageFor(fake).history('src/a.md');
+    expect(versions.map((v) => [v.by, v.studio, v.summary])).toEqual([
+      [[{ name: 'Dev' }], false, 'Fix a typo'],
+      [
+        [
+          { name: 'Ada L', id: 'u_1' },
+          { name: 'Bo', id: 'u_2' },
+        ],
+        true,
+        'Update “A”',
+      ],
+      [[{ name: 'someone-else' }], false, 'Seed'],
+    ]);
+  });
+
   it('saves several files as one commit by the editor, with the message and its trailers', async () => {
     const fake = fakeWith({ 'src/content/blog/a.md': '---\ntitle: A\n---\n' });
     const store = storageFor(fake);

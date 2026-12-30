@@ -1,10 +1,15 @@
 import { gitBlobSha } from './git-blob-sha.ts';
 import { normalizePath } from './paths.ts';
 import { validateChangeSet, type ValidatedChange } from './validate.ts';
+import { VERSIONS_PAGE, isCommit, madeBy } from './versions.ts';
 import type {
   ChangeSet,
   CommitResult,
   Conflict,
+  FileVersion,
+  HistoryPage,
+  RemovedFile,
+  RemovedPage,
   StorageAdapter,
   StorageEntry,
   StoredFile,
@@ -80,6 +85,24 @@ const TEXT = /\.(md|markdown|mdx|mdoc|markdoc|ya?ml|json|jsonc|json5|toml|txt|cs
 /** GraphQL's `text` is only for files it doesn't truncate; larger ones are fetched raw. */
 const BATCH_MAX_BYTES = 512 * 1024;
 const BATCH_SIZE = 50;
+/** Commits looked through for deleted files at a time, and how many at once. */
+const REMOVED_COMMITS = 50;
+const REMOVED_PARALLEL = 8;
+
+/** A commit as GraphQL lists it in a path's history. */
+type HistoryCommit = {
+  oid: string;
+  message: string;
+  committedDate: string;
+  author: { name: string | null; user: { login: string; name: string | null } | null } | null;
+  file?: { oid: string } | null;
+  deletions?: number;
+};
+/** A commit's own changes, from REST: the only place GitHub says where a moved file came from. */
+type CommitChanges = {
+  parent: string | null;
+  files: { filename: string; previous_filename?: string; status: string }[];
+};
 
 const encoder = new TextEncoder();
 
@@ -216,6 +239,248 @@ export class GitHubStorage implements StorageAdapter {
         };
       }
     }
+  }
+
+  // Earlier versions -------------------------------------------------------
+
+  async history(
+    path: string,
+    options: { from?: string; limit?: number } = {},
+  ): Promise<HistoryPage> {
+    const limit = options.limit ?? VERSIONS_PAGE;
+    let name = normalizePath(path);
+    let at = options.from ?? (await this.current(true)).commit;
+    if (!isCommit(at)) return { versions: [], more: false };
+    const versions: FileVersion[] = [];
+    const page = (more: boolean): HistoryPage => {
+      this.prefetch(versions.map((v) => ({ path: v.path, version: v.version, size: 0 })));
+      return { versions, more };
+    };
+    // GitHub lists a path's commits and doesn't follow a move, so each move starts another list.
+    for (;;) {
+      let after: string | null = null;
+      let oldest: HistoryCommit | undefined;
+      do {
+        const found = await this.commitsOf(this.inRepo(name), at, limit, after, true);
+        for (const commit of found.nodes) {
+          oldest = commit;
+          // Gone here: deleted, and made again since.
+          if (!commit.file) continue;
+          if (versions.length === limit) return page(true);
+          this.versionAt.set(`${commit.oid}:${name}`, commit.file.oid);
+          versions.push({
+            commit: commit.oid,
+            path: name,
+            version: commit.file.oid,
+            at: commit.committedDate,
+            ...madeBy(commit.message, authorOf(commit)),
+          });
+        }
+        after = found.next;
+      } while (after !== null);
+      const before = oldest ? await this.movedFrom(oldest.oid, name) : null;
+      if (!before) return page(false);
+      if (versions.length === limit) return page(true);
+      ({ path: name, commit: at } = before);
+    }
+  }
+
+  async readAt(path: string, commit: string): Promise<StoredFile | null> {
+    const normalized = normalizePath(path);
+    if (!isCommit(commit)) return null;
+    const known = this.versionAt.get(`${commit}:${normalized}`);
+    const sha = known ?? (await this.findAt(normalized, commit));
+    if (!sha) return null;
+    return { path: normalized, bytes: (await this.blob(sha)).slice(), version: sha };
+  }
+
+  async removed(prefix: string, options: { from?: string } = {}): Promise<RemovedPage> {
+    const folder = prefix.replace(/\/+$/, '');
+    const start = options.from ?? (await this.current(true)).commit;
+    if (!isCommit(start)) return { files: [] };
+    const { nodes } = await this.commitsOf(
+      this.inRepo(folder),
+      start,
+      REMOVED_COMMITS + 1,
+      null,
+      false,
+    );
+    const next = nodes[REMOVED_COMMITS]?.oid;
+    // A commit that took no line away deleted no file, and most of a site's are like that.
+    const queue = nodes.slice(0, REMOVED_COMMITS).filter((commit) => commit.deletions !== 0);
+    const found = new Map<string, RemovedFile[]>();
+    const work = async (): Promise<void> => {
+      for (let commit = queue.shift(); commit; commit = queue.shift()) {
+        const { parent, files } = await this.changesOf(commit.oid);
+        if (!parent) continue;
+        const { by } = madeBy(commit.message, authorOf(commit));
+        const gone = files
+          .filter((file) => file.status === 'removed')
+          .map((file) => this.inSite(file.filename))
+          .filter((path): path is string => path !== null && path.startsWith(prefix));
+        found.set(
+          commit.oid,
+          gone.map((path) => ({ path, commit: parent, version: '', at: commit.committedDate, by })),
+        );
+      }
+    };
+    await Promise.all(Array.from({ length: REMOVED_PARALLEL }, work));
+    const files = await this.withVersions(nodes.flatMap((commit) => found.get(commit.oid) ?? []));
+    this.prefetch(files.map((file) => ({ path: file.path, version: file.version, size: 0 })));
+    return { files, ...(next ? { next } : {}) };
+  }
+
+  /** Versions already looked up, by commit and path: neither ever changes. */
+  private readonly versionAt = new Map<string, string>();
+  private readonly changes = new Map<string, Promise<CommitChanges>>();
+
+  /** A site path in the repository, and back; null for a file outside the site's folder. */
+  private inRepo(path: string): string {
+    return this.root && path ? `${this.root}/${path}` : this.root || path;
+  }
+  private inSite(path: string): string | null {
+    if (!this.root) return path;
+    return path.startsWith(`${this.root}/`) ? path.slice(this.root.length + 1) : null;
+  }
+
+  /** The commits that touched a path, from `commit` back, that commit included. */
+  private async commitsOf(
+    path: string,
+    commit: string,
+    first: number,
+    after: string | null,
+    withFile: boolean,
+  ): Promise<{ nodes: HistoryCommit[]; next: string | null }> {
+    // `deletions` makes GitHub work out each commit's changes, so it's asked for only where it's used.
+    const data = await this.ask<{
+      object: {
+        history?: {
+          nodes: HistoryCommit[];
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        };
+      } | null;
+    }>(
+      `query History($owner: String!, $name: String!, $commit: GitObjectID!, $path: String${withFile ? '!' : ''}, $first: Int!, $after: String) {
+        repository(owner: $owner, name: $name) { object(oid: $commit) { ... on Commit {
+          history(path: $path, first: $first, after: $after) {
+            nodes { oid message committedDate author { name user { login name } } ${withFile ? 'file(path: $path) { oid }' : 'deletions'} }
+            pageInfo { hasNextPage endCursor }
+          }
+        } } }
+      }`,
+      { commit, path: path || null, first: Math.min(first, 100), after },
+    );
+    const history = data.object?.history;
+    return {
+      nodes: history?.nodes ?? [],
+      next: history?.pageInfo.hasNextPage ? history.pageInfo.endCursor : null,
+    };
+  }
+
+  private changesOf(commit: string): Promise<CommitChanges> {
+    let asked = this.changes.get(commit);
+    if (!asked) {
+      asked = this.readChanges(commit);
+      this.changes.set(commit, asked);
+      asked.catch(() => this.changes.delete(commit));
+    }
+    return asked;
+  }
+
+  private async readChanges(commit: string): Promise<CommitChanges> {
+    type Answer = { parents: { sha: string }[]; files?: CommitChanges['files'] };
+    const files: CommitChanges['files'] = [];
+    // GitHub names at most 3,000 of a commit's files.
+    for (let page = 1; page <= 30; page++) {
+      const answer = await this.get<Answer>(`commits/${commit}?per_page=100&page=${String(page)}`);
+      files.push(...(answer.files ?? []));
+      if ((answer.files?.length ?? 0) < 100 || page === 30)
+        return { parent: answer.parents[0]?.sha ?? null, files };
+    }
+    return { parent: null, files };
+  }
+
+  /** Where a file was before the commit that put it here, when that was a move within the site. */
+  private async movedFrom(
+    commit: string,
+    path: string,
+  ): Promise<{ path: string; commit: string } | null> {
+    const { parent, files } = await this.changesOf(commit);
+    const moved = files.find(
+      (file) => file.status === 'renamed' && file.filename === this.inRepo(path),
+    );
+    const before = moved?.previous_filename ? this.inSite(moved.previous_filename) : null;
+    return parent && before !== null ? { path: before, commit: parent } : null;
+  }
+
+  /** A path's version at a commit, only where that commit is part of the branch. */
+  private async findAt(path: string, commit: string): Promise<string | null> {
+    const { commit: head } = await this.current();
+    if (commit !== head) {
+      // Any commit GitHub has can be asked for by its ID, one on somebody's private branch too.
+      const compared = await this.request(
+        `${this.repoUrl()}/compare/${commit}...${head}?per_page=1&page=2`,
+        {},
+        [404, 422],
+      );
+      if (!compared.ok) return null;
+      const { status } = (await compared.json()) as { status?: string };
+      if (status !== 'ahead' && status !== 'identical') return null;
+    }
+    const [file] = await this.withVersions([{ path, commit }]);
+    return file?.version ?? null;
+  }
+
+  /** Files with their versions at their commits, without the ones that aren't there. */
+  private async withVersions<T extends { path: string; commit: string }>(
+    files: readonly T[],
+  ): Promise<(T & { version: string })[]> {
+    const wanted = files.filter((f) => !this.versionAt.has(`${f.commit}:${f.path}`));
+    for (let i = 0; i < wanted.length; i += BATCH_SIZE) {
+      const batch = wanted.slice(i, i + BATCH_SIZE);
+      const variables = Object.fromEntries(
+        batch.map((file, n) => [`p${String(n)}`, this.inRepo(file.path)]),
+      );
+      const data = await this.ask<Record<string, { file?: { oid: string } | null } | null>>(
+        `query FilesAt($owner: String!, $name: String!, ${batch.map((_, n) => `$p${String(n)}: String!`).join(', ')}) {
+          repository(owner: $owner, name: $name) {
+            ${batch.map((file, n) => `f${String(n)}: object(oid: "${file.commit}") { ... on Commit { file(path: $p${String(n)}) { oid } } }`).join('\n')}
+          }
+        }`,
+        variables,
+      );
+      batch.forEach((file, n) => {
+        const oid = data[`f${String(n)}`]?.file?.oid;
+        if (oid) this.versionAt.set(`${file.commit}:${file.path}`, oid);
+      });
+    }
+    return files.flatMap((file) => {
+      const version = this.versionAt.get(`${file.commit}:${file.path}`);
+      return version ? [{ ...file, version }] : [];
+    });
+  }
+
+  /** Asks GraphQL about the repository. An answer without one is an error, whatever its status. */
+  private async ask<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    const response = await this.request(this.graphql, {
+      method: 'POST',
+      body: JSON.stringify({
+        query,
+        variables: { owner: this.options.owner, name: this.options.repo, ...variables },
+      }),
+    });
+    const answer = (await response.json()) as {
+      data?: { repository?: T | null } | null;
+      errors?: { message?: string; type?: string }[];
+    };
+    const repository = answer.data?.repository;
+    if (repository) return repository;
+    const error = answer.errors?.[0];
+    throw new GitHubError(
+      error?.type === 'RATE_LIMITED' ? 'rate-limit' : 'server',
+      response.status,
+      error?.message ?? 'GitHub sent no answer.',
+    );
   }
 
   /** Holds new files for the next commit, checked as that commit would check them. */
@@ -488,6 +753,11 @@ export class GitHubStorage implements StorageAdapter {
     if (response.ok || allowed.includes(response.status)) return response;
     throw await errorOf(response);
   }
+}
+
+/** Who made a commit: their GitHub name where there's an account, or the name on the commit. */
+function authorOf({ author }: HistoryCommit): string {
+  return author?.user?.name ?? author?.name ?? author?.user?.login ?? '';
 }
 
 async function errorOf(response: Response): Promise<GitHubError> {

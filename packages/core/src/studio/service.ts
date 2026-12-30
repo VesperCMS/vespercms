@@ -19,28 +19,35 @@ import { writeYaml } from '../files/yaml/write.ts';
 import { canonicalJson } from '../manifest/hash.ts';
 import type { CollectionManifest, Manifest } from '../manifest/types.ts';
 import { gitBlobSha } from '../storage/git-blob-sha.ts';
+import { isCommit } from '../storage/versions.ts';
 import {
   entryKey,
   type ChangeSet,
   type FileChange,
   type StorageAdapter,
+  type FileVersion,
   type StorageEntry,
   type StoredFile,
 } from '../storage/types.ts';
 import { DEFAULT_URL_SETTINGS, type UrlSettings } from '../urls/pattern.ts';
 import { rewriteBody, rewriteValues } from './links.ts';
-import { dirOf } from './media.ts';
+import { MEDIA_TYPES, dirOf, extensionOf, mediaNamed } from './media.ts';
 import {
   decodeData,
   encodeValue,
   type CollectionSummary,
   type EntryDocument,
   type EntryFormat,
+  type EntryHistory,
   type EntryStatus,
   type EntrySummary,
+  type EntryVersion,
   type FieldIssue,
+  type RemovedEntries,
+  type RemovedEntry,
   type ReorderEntryRequest,
   type ReorderEntryResult,
+  type RestoreEntryRequest,
   type SaveRequest,
   type SaveResponse,
   type ScheduledChange,
@@ -242,9 +249,13 @@ export class ContentService {
     const entry =
       (await this.locate(collection, id)) ?? (await this.locateByPathId(collection, id));
     if (!entry) return null;
+    return this.document(collection, entry);
+  }
+
+  private document(collection: CollectionManifest, entry: Located): EntryDocument {
     const status: EntryStatus = collection.editable ? entry.status : 'read-only';
     return {
-      collection: name,
+      collection: collection.name,
       id: entry.id,
       path: entry.path,
       version: entry.version,
@@ -401,6 +412,290 @@ export class ContentService {
       : response;
   }
 
+  // --- Earlier versions ------------------------------------------------
+
+  /** Whether this storage can say what was there before. */
+  get keepsHistory(): boolean {
+    return this.storage.history !== undefined && this.storage.readAt !== undefined;
+  }
+
+  /**
+   * An entry's versions, newest first, a page at a time, or null without the
+   * entry. Each says what changed since the one before it, so the oldest of
+   * a page waits for the next page, which is where that one is.
+   */
+  async history(name: string, id: string, cursor?: string): Promise<EntryHistory | null> {
+    const collection = this.require(name);
+    if (!this.storage.history || !this.storage.readAt) return { versions: [] };
+    const entry =
+      (await this.locate(collection, id)) ?? (await this.locateByPathId(collection, id));
+    if (!entry) return null;
+    const start = cursorOf(cursor);
+    let path = start?.path ?? entry.path;
+    let from = start?.commit;
+    const shared = collection.source.loader === 'file';
+    const found: { version: FileVersion; past: Located | null; key: string }[] = [];
+    let more = true;
+    // In a file that holds many entries, most versions are of another one.
+    for (let page = 0; more && page < (shared ? SHARED_PAGES : 1); page++) {
+      const answer = await this.storage.history(path, from === undefined ? {} : { from });
+      more = answer.more;
+      // The page after starts with the last one of the page before.
+      const versions = answer.versions.slice(page === 0 ? 0 : 1);
+      const read = await Promise.all(
+        versions.map(async (version) => {
+          const past = await this.pastEntry(collection, entry, version);
+          return { version, past, key: past ? contentKey(past) : '' };
+        }),
+      );
+      found.push(...read);
+      const last = answer.versions.at(-1);
+      if (!last) break;
+      ({ path, commit: from } = last);
+      if (shared && changesIn(found).length > SHARED_WANTED) break;
+    }
+    const versions: EntryVersion[] = [];
+    found.forEach(({ version, past, key }, i) => {
+      const before = found[i + 1];
+      if (!before && more) return;
+      if (!past || (shared && before?.key === key)) return;
+      const older = before?.past ?? null;
+      const same = found.find((other, at) => at > i + 1 && other.key === key);
+      versions.push({
+        commit: version.commit,
+        at: version.at,
+        by: version.by,
+        summary: version.summary,
+        studio: version.studio,
+        entry: { ...this.document(collection, past), id: entry.id, status: 'read-only' },
+        ...differences(past, older),
+        moved: before !== undefined && before.version.path !== version.path,
+        first: older === null,
+        ...(same && before?.key !== key
+          ? { restores: { commit: same.version.commit, at: same.version.at } }
+          : {}),
+      });
+    });
+    return { versions, ...(more && from !== undefined ? { next: `${from}:${path}` } : {}) };
+  }
+
+  /** The collection's deleted entries, the latest first, without any that are back. */
+  async removedEntries(name: string, cursor?: string): Promise<RemovedEntries> {
+    const collection = this.require(name);
+    const { source } = collection;
+    if (!this.keepsHistory || !collection.editable) return { entries: [] };
+    if (source.loader === 'file') return this.removedFromFile(collection, source, cursor);
+    if (source.loader !== 'glob' || !this.storage.removed) return { entries: [] };
+    const prefix = source.base === '.' ? '' : `${source.base}/`;
+    const matches = globMatcher(source.pattern);
+    const [{ files, next }, now] = await Promise.all([
+      this.storage.removed(prefix, cursor === undefined ? {} : { from: cursor }),
+      this.locateAll(collection),
+    ]);
+    const paths = new Set(now.map((entry) => entry.path));
+    const ids = new Set(now.map((entry) => entry.id));
+    const gone = files.filter((file) => {
+      if (paths.has(file.path) || !matches(file.path.slice(prefix.length))) return false;
+      paths.add(file.path);
+      return true;
+    });
+    const entries = await Promise.all(
+      gone.map(async (file): Promise<RemovedEntry | null> => {
+        const stored = await this.storage.readAt?.(file.path, file.commit);
+        const past = stored ? await this.readGlobFile(source, stored, stored) : null;
+        // Moved to another file, it's still here under its own name.
+        if (!past || ids.has(past.id)) return null;
+        return this.removedEntry(collection, past, file);
+      }),
+    );
+    return {
+      entries: entries.filter((entry) => entry !== null),
+      ...(next ? { next } : {}),
+    };
+  }
+
+  /** What a file of many entries once held and doesn't now. */
+  private async removedFromFile(
+    collection: CollectionManifest,
+    source: FileSource,
+    cursor: string | undefined,
+  ): Promise<RemovedEntries> {
+    const from = cursorOf(cursor);
+    const now = new Set((await this.locateAll(collection)).map((entry) => entry.id));
+    const page = await this.storage.history?.(
+      from?.path ?? source.path,
+      from ? { from: from.commit } : {},
+    );
+    if (!page) return { entries: [] };
+    const held = await Promise.all(
+      page.versions.map(async (version) => {
+        const stored = await this.storage.readAt?.(version.path, version.commit);
+        return { version, entries: stored ? await entriesIn(collection, source, stored) : [] };
+      }),
+    );
+    const entries: RemovedEntry[] = [];
+    held.forEach(({ entries: before, version: last }, i) => {
+      const after = held[i - 1];
+      if (!after) return;
+      const kept = new Set(after.entries.map((entry) => entry.id));
+      for (const past of before) {
+        if (kept.has(past.id) || now.has(past.id)) continue;
+        now.add(past.id);
+        const { at, by } = after.version;
+        entries.push(
+          this.removedEntry(collection, { ...past, path: source.path }, { ...last, at, by }),
+        );
+      }
+    });
+    const last = page.versions.at(-1);
+    return { entries, ...(page.more && last ? { next: `${last.commit}:${last.path}` } : {}) };
+  }
+
+  private removedEntry(
+    collection: CollectionManifest,
+    past: Located,
+    from: Pick<FileVersion, 'commit' | 'at' | 'by'>,
+  ): RemovedEntry {
+    return {
+      id: past.id,
+      path: past.path,
+      title: titleOf(collection, past.data, past.id),
+      commit: from.commit,
+      at: from.at,
+      by: from.by,
+      entry: { ...this.document(collection, past), status: 'read-only' },
+    };
+  }
+
+  /**
+   * Brings a deleted entry back to its own file, byte for byte, with the
+   * pictures it uses. Refused when something else has its place by now.
+   */
+  async restoreEntry(request: RestoreEntryRequest): Promise<SaveResponse> {
+    const collection = this.collections.get(request.collection);
+    if (!collection) return failure(`There's no collection called "${request.collection}".`);
+    if (!collection.editable) return failure(readOnlyMessage(collection));
+    const { source } = collection;
+    const stored = await this.storage.readAt?.(request.path, request.commit);
+    if (!stored) return failure('That version can’t be found any more.');
+    let past: Located | null | undefined;
+    if (source.loader === 'glob') {
+      const prefix = source.base === '.' ? '' : `${source.base}/`;
+      const inside =
+        request.path.startsWith(prefix) &&
+        globMatcher(source.pattern)(request.path.slice(prefix.length));
+      past = inside ? await this.readGlobFile(source, stored, stored) : null;
+    } else if (source.loader === 'file') {
+      past = (await entriesIn(collection, source, stored)).find((e) => e.id === request.id);
+    }
+    if (!past) return failure('That version can’t be found any more.');
+    const taken =
+      (await this.locate(collection, past.id)) ??
+      (source.loader === 'glob' ? await this.storage.read(past.path) : null);
+    if (taken) {
+      return {
+        ok: false,
+        reason: 'conflict',
+        message: 'Something else is in its place now, so it wasn’t restored.',
+      };
+    }
+    const data = isPlainObject(past.data) ? past.data : {};
+    const issues = past.status === 'editable' ? await this.check(collection.name, data) : [];
+    if (issues.length > 0 && !this.keepsDrafts) return { ok: false, reason: 'invalid', issues };
+    if (past.body !== undefined) {
+      const refused = await this.checkBody(collection, past.format, past.body, past.path);
+      if (refused) return refused;
+    }
+    let change: FileChange = {
+      op: 'put',
+      path: past.path,
+      bytes: past.file.bytes,
+      expectedVersion: null,
+    };
+    if (source.loader === 'file') {
+      const file = await this.storage.read(source.path);
+      if (!file) return failure(`${source.path} doesn't exist.`);
+      try {
+        const next = writeCollectionEntry(file.bytes, dataFormat(source), past.id, past.data);
+        change = {
+          op: 'put',
+          path: source.path,
+          bytes: next.bytes,
+          expectedVersion: file.version,
+        };
+      } catch (error) {
+        if (error instanceof SerializationError) return failure(error.message);
+        throw error;
+      }
+    }
+    const media = await this.missingMedia(request.commit, past.path, past.data, past.body);
+    const response = await this.commit(
+      [change, ...media],
+      `Restore "${titleOf(collection, past.data, past.id)}" to ${collection.label}`,
+      { id: past.id, path: change.path, version: '', reformatted: false },
+      collection.name,
+      this.mark(collection, change.path, past.id, issues.length > 0),
+    );
+    if (!response.ok) return response;
+    const after = await this.locate(collection, past.id);
+    return {
+      ...response,
+      ...(after ? { version: after.version } : {}),
+      ...(issues.length > 0 ? { unfinished: issues } : {}),
+    };
+  }
+
+  /** The entry as a version of its file has it, or null where that version doesn't hold it. */
+  private async pastEntry(
+    collection: CollectionManifest,
+    entry: Located,
+    version: FileVersion,
+  ): Promise<Located | null> {
+    const stored = await this.storage.readAt?.(version.path, version.commit);
+    if (!stored) return null;
+    const { source } = collection;
+    if (source.loader === 'file') {
+      return (await entriesIn(collection, source, stored)).find((e) => e.id === entry.id) ?? null;
+    }
+    if (source.loader !== 'glob') return null;
+    const past = await this.readGlobFile(source, stored, stored);
+    if (!past || dirOf(version.path) === dirOf(entry.path)) return past;
+    // It was in another folder: its paths, as they'd be written from where it is now.
+    const context = { settings: this.urls, pages: new Map(), files: new Map() };
+    const place = { path: { from: version.path, to: entry.path } };
+    const { format, body } = past;
+    return {
+      ...past,
+      data: rewriteValues(past.data, collection.fields, context, place).data,
+      ...(body !== undefined && (format === 'md' || format === 'mdx' || format === 'mdoc')
+        ? { body: rewriteBody(body, format, context, place).text }
+        : {}),
+    };
+  }
+
+  /** The media an entry names that's gone from the site, as a version of the site had it. */
+  private async missingMedia(
+    commit: string,
+    entryPath: string,
+    data: DataValue | undefined,
+    body: string | undefined,
+  ): Promise<FileChange[]> {
+    const { readAt } = this.storage;
+    if (!readAt) return [];
+    const roots = [`${this.srcDir}/assets/`, 'public/'];
+    const named = mediaNamed([...stringsIn(data), ...(body ? [body] : [])], entryPath).filter(
+      (path) =>
+        roots.some((root) => path.startsWith(root)) && MEDIA_TYPES[extensionOf(path)] !== undefined,
+    );
+    const there = await Promise.all(named.map((path) => this.storage.read(path)));
+    const files = await Promise.all(
+      named.filter((_, i) => !there[i]).map((path) => readAt.call(this.storage, path, commit)),
+    );
+    return files.flatMap((file): FileChange[] =>
+      file ? [{ op: 'put', path: file.path, bytes: file.bytes, expectedVersion: null }] : [],
+    );
+  }
+
   // --- Saves -----------------------------------------------------------
 
   private async update(
@@ -448,8 +743,20 @@ export class ContentService {
       return this.unchanged(entry);
     const id = entry.id;
     const title = titleOf(collection, data ?? entry.data, id);
+    const media =
+      request.restoredFrom === undefined
+        ? []
+        : await this.missingMedia(
+            request.restoredFrom,
+            entry.path,
+            data ?? entry.data,
+            request.body ?? entry.body,
+          );
     const response = await this.commit(
-      [{ op: 'put', path: entry.path, bytes: result.bytes, expectedVersion: entry.file.version }],
+      [
+        { op: 'put', path: entry.path, bytes: result.bytes, expectedVersion: entry.file.version },
+        ...media,
+      ],
       `Update "${title}" in ${collection.label}`,
       { id, path: entry.path, version: '', reformatted: result.reformatted },
       collection.name,
@@ -775,26 +1082,14 @@ export class ContentService {
   ): Promise<Located[] | null> {
     const stored = await this.storage.read(source.path);
     if (!stored) return null;
-    if (source.format !== 'json' && source.format !== 'yaml') return [];
-    const file = readCollectionFile(stored.bytes, source.format);
-    if (file.status !== 'editable') return [];
+    const entries = await entriesIn(collection, source, stored);
+    if (entries.length === 0) return [];
     const [listed] = (await this.storage.list({ prefix: source.path })).filter(
       (e) => e.path === source.path,
     );
-    const located: Located[] = [];
-    for (const entry of file.entries) {
-      located.push({
-        id: entry.id,
-        path: source.path,
-        file: stored,
-        version: await entryVersion(entry.data),
-        format: source.format,
-        status: collection.editable ? 'editable' : 'read-only',
-        data: entry.data,
-        ...(listed?.modifiedAt !== undefined ? { modifiedAt: listed.modifiedAt } : {}),
-      });
-    }
-    return located;
+    return listed?.modifiedAt === undefined
+      ? entries
+      : entries.map((entry) => ({ ...entry, modifiedAt: listed.modifiedAt as string }));
   }
 
   private summarize(collection: CollectionManifest, entry: Located): EntrySummary {
@@ -889,6 +1184,80 @@ function dataFormat(source: FileSource): DataFormat {
 /** A file() entry's version: the git blob SHA of its canonical JSON, so edits to other entries in the same file don't conflict. */
 async function entryVersion(data: DataValue): Promise<string> {
   return `entry:${await gitBlobSha(encodeUtf8(canonicalJson(encodeValue(data))))}`;
+}
+
+/** The entries a stored `file()` file holds, or none where it can't be read as one. */
+async function entriesIn(
+  collection: CollectionManifest,
+  source: FileSource,
+  stored: StoredFile,
+): Promise<Located[]> {
+  const { format } = source;
+  if (format !== 'json' && format !== 'yaml') return [];
+  const file = readCollectionFile(stored.bytes, format);
+  if (file.status !== 'editable') return [];
+  return Promise.all(
+    file.entries.map(async (entry) => ({
+      id: entry.id,
+      path: source.path,
+      file: stored,
+      version: await entryVersion(entry.data),
+      format,
+      status: collection.editable ? ('editable' as const) : ('read-only' as const),
+      data: entry.data,
+    })),
+  );
+}
+
+/** How many of a shared file's versions are looked through for one entry's, and how many of its own are enough. */
+const SHARED_PAGES = 5;
+const SHARED_WANTED = 10;
+
+/** `<commit>:<path>`: where a page of history goes on, or undefined for the start. */
+function cursorOf(cursor: string | undefined): { commit: string; path: string } | undefined {
+  const colon = cursor?.indexOf(':') ?? -1;
+  if (cursor === undefined || colon === -1) return undefined;
+  const commit = cursor.slice(0, colon);
+  return isCommit(commit) ? { commit, path: cursor.slice(colon + 1) } : undefined;
+}
+
+/** All an editor could change of an entry, as text to compare. */
+function contentKey(entry: Located): string {
+  return JSON.stringify([
+    canonicalJson(encodeValue(entry.data)),
+    entry.body ?? null,
+    entry.rawFrontmatter ?? null,
+  ]);
+}
+
+/** The versions in which the entry itself changed. */
+function changesIn<T extends { key: string }>(found: readonly T[]): T[] {
+  return found.filter((one, i) => one.key !== '' && one.key !== found[i + 1]?.key);
+}
+
+function differences(
+  now: Located,
+  before: Located | null,
+): Pick<EntryVersion, 'changed' | 'bodyChanged'> {
+  if (!before) return { changed: [], bodyChanged: false };
+  const [a, b] = [now, before].map(({ data }) => (isPlainObject(data) ? data : {})) as [
+    DataObject,
+    DataObject,
+  ];
+  const text = (value: DataValue) => (value === undefined ? '' : canonicalJson(encodeValue(value)));
+  return {
+    changed: [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+      (key) => text(a[key]) !== text(b[key]),
+    ),
+    bodyChanged: (now.body ?? '') !== (before.body ?? ''),
+  };
+}
+
+/** Every string in a value, however deep. */
+function stringsIn(value: DataValue | undefined): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  return isPlainObject(value) ? Object.values(value).flatMap(stringsIn) : [];
 }
 
 function newest(files: { modifiedAt?: string }[]): { updatedAt?: string } {

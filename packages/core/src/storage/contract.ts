@@ -158,6 +158,95 @@ export function runStorageContract(name: string, create: AdapterFactory, t: Cont
       equal(blocked.ok ? null : blocked.reason, 'conflict');
     });
 
+    it('lists a file’s versions newest first, across a move, a page at a time', async () => {
+      const store = await create(initial);
+      // Only where there's history to read: local mode's has its own tests, over a git repository.
+      if (!store.history || !store.readAt) return;
+      const page = `---\ntitle: A\n---\n${'A line that stays as it is.\n'.repeat(8)}`;
+      const put = (path: string, text: string) => ({
+        op: 'put' as const,
+        path,
+        bytes: bytes(text),
+      });
+      const save = (summary: string, changes: Parameters<typeof store.commit>[0]['changes']) =>
+        store.commit({
+          message: { summary, trailers: { 'Vesper-Collection': 'blog' } },
+          changes,
+        });
+      await save('One', [put('src/content/blog/a.md', page)]);
+      await save('Other', [put('src/content/blog/b.md', 'b\n')]);
+      await save('Move', [
+        {
+          op: 'move',
+          from: 'src/content/blog/a.md',
+          to: 'src/content/blog/2026/a.md',
+          bytes: bytes(`${page}After a move.\n`),
+        },
+      ]);
+      await save('Two', [put('src/content/blog/2026/a.md', `${page}Later.\n`)]);
+      const { versions, more } = await store.history('src/content/blog/2026/a.md');
+      equal(
+        versions.map((v) => [v.path, v.summary, v.studio]),
+        [
+          ['src/content/blog/2026/a.md', 'Two', true],
+          ['src/content/blog/2026/a.md', 'Move', true],
+          ['src/content/blog/a.md', 'One', true],
+          ['src/content/blog/a.md', versions[3]?.summary, false],
+        ],
+        'every version, under the name it had, and none of another file’s',
+      );
+      equal(more, false);
+      const at = async (i: number) => {
+        const version = versions[i];
+        const file = version ? await store.readAt?.(version.path, version.commit) : null;
+        equal(file?.version, version?.version, 'the version is its bytes’ blob SHA');
+        return file && decoder.decode(file.bytes);
+      };
+      equal(await at(0), `${page}Later.\n`);
+      equal(await at(2), page);
+      equal(await at(3), initial['src/content/blog/a.md']);
+
+      const first = await store.history('src/content/blog/2026/a.md', { limit: 2 });
+      equal([first.versions.length, first.more], [2, true]);
+      const last = first.versions[1];
+      const rest = await store.history(last?.path ?? '', { from: last?.commit ?? '' });
+      equal(
+        rest.versions.map((v) => v.summary),
+        versions.slice(1).map((v) => v.summary),
+        'going on from a version starts with it',
+      );
+      equal((await store.history('src/content/blog/none.md')).versions, []);
+      equal(await store.readAt('src/content/blog/a.md', '0'.repeat(40)), null);
+    });
+
+    it('lists deleted files, and reads them as they last were', async () => {
+      const store = await create(initial);
+      if (!store.removed || !store.readAt) return;
+      await store.commit({
+        message,
+        changes: [{ op: 'delete', path: 'src/content/blog/b.md' }],
+      });
+      await store.commit({
+        message,
+        changes: [{ op: 'delete', path: 'src/data/authors.json' }],
+      });
+      await store.commit({
+        message,
+        changes: [{ op: 'move', from: 'src/content/blog/a.md', to: 'src/content/blog/c.md' }],
+      });
+      const { files, next } = await store.removed('src/content/blog/');
+      equal(
+        files.map((file) => file.path),
+        ['src/content/blog/b.md'],
+        'under the folder asked for, and nothing that only moved',
+      );
+      equal(next, undefined);
+      const [file] = files;
+      const read = file ? await store.readAt(file.path, file.commit) : null;
+      equal(read && decoder.decode(read.bytes), initial['src/content/blog/b.md']);
+      equal(read?.version, file?.version);
+    });
+
     it('rejects invalid paths and paths repeated in one save', async () => {
       const store = await create(initial);
       for (const path of ['../outside.md', '/abs.md', 'src\\win.md', 'src//double.md', 'C:/x.md']) {
