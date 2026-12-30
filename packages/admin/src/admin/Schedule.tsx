@@ -1,12 +1,24 @@
-import { deepEqual, type ScheduleSettings } from '@vespercms/core';
-import { Button, Checkbox, RadioGroup } from '@vespercms/ui';
+import {
+  deepEqual,
+  scheduleTime,
+  type ScheduleSettings,
+  type ScheduledResult,
+} from '@vespercms/core';
+import { Button, Checkbox, Link, RadioGroup } from '@vespercms/ui';
 import { useState } from 'react';
+import { useStudio } from '../app/context.tsx';
+import { namesOf } from '../app/file-names.ts';
+import { useLoad } from '../app/load.ts';
+import { hrefFor } from '../app/router.ts';
+import { useNow } from '../schedule/now.ts';
+import { siteZone } from '../schedule/times.ts';
 import { Said, WindowButton, useSaving, useUnsaved } from './parts.tsx';
 import type { SettingProps } from './use-settings.ts';
 
 /** How a scheduled change goes live. The deploy hook is a secret, so it's typed only in Vesper's window. */
 export function ScheduleSetting({ store, settings }: SettingProps) {
-  const { hookHost, hookMark, ...saved } = settings.schedule;
+  const { hookHost, hookMark, trigger, holdScheduledDrafts, recent } = settings.schedule;
+  const saved: ScheduleSettings = { trigger, holdScheduledDrafts };
   const [draft, setDraft] = useState<ScheduleSettings | null>(null);
   const now = draft ?? saved;
   const changed = !deepEqual(now, saved);
@@ -27,7 +39,7 @@ export function ScheduleSetting({ store, settings }: SettingProps) {
     if (await saving.save(() => store.saveSchedule(now), 'Scheduled publishing is saved.'))
       setDraft(null);
   };
-  return (
+  const form = (
     <form
       className="flex flex-col gap-8"
       noValidate
@@ -103,5 +115,51 @@ export function ScheduleSetting({ store, settings }: SettingProps) {
         </Button>
       </div>
     </form>
+  );
+  return (
+    <div className="flex flex-col gap-8">
+      {form}
+      {recent.length > 0 && <Recent results={recent} />}
+    </div>
+  );
+}
+
+const STATES: Record<ScheduledResult['state'], string> = {
+  started: 'Rebuilding',
+  live: 'Live',
+  failed: 'Failed',
+};
+
+/** What became of the last changes whose time came, so an admin can tell whether the way above works. */
+function Recent({ results }: { results: readonly ScheduledResult[] }) {
+  const { api, manifest } = useStudio();
+  const { zone } = siteZone(manifest);
+  const now = useNow();
+  const paths = results.map((result) => result.path);
+  const [names] = useLoad(() => namesOf(api, manifest, paths), JSON.stringify(paths));
+  return (
+    <section className="flex flex-col gap-4 border-t border-border pt-6">
+      <h2 className="m-0 text-heading-3 text-content">Recent scheduled changes</h2>
+      <ul className="m-0 flex list-none flex-col gap-4 p-0">
+        {results.map((result) => {
+          const name = names.state === 'ready' ? names.value.get(result.path) : undefined;
+          return (
+            <li key={result.id}>
+              {name ? (
+                <Link href={hrefFor(name.route)}>{name.title}</Link>
+              ) : (
+                (result.path.split('/').pop() ?? result.path)
+              )}
+              <span className="block text-small text-content-muted">
+                {STATES[result.state]} ·{' '}
+                {result.change === 'publish' ? 'to go live' : 'to come down'}{' '}
+                {scheduleTime(new Date(result.at), zone, now)}
+              </span>
+              {result.message && <span className="block text-small">{result.message}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

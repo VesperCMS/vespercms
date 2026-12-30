@@ -240,7 +240,7 @@ export type ReviewAnswer = { action: 'comment' | 'request-changes'; body: string
 
 /**
  * How the cloud asks for a rebuild at a scheduled time (spec §6.17), as a
- * site admin chose in the dashboard: the host's deploy hook, or
+ * site admin chose under Admin: the host's deploy hook, or
  * `repository_dispatch` to the site's workflow. `null`: neither, so a time
  * in the files waits for the site's next build.
  */
@@ -383,7 +383,7 @@ export type SubmissionsChanged = { ids: string[] };
 
 /**
  * `GET /sites/{site}/forms/{form}/export?status=…&search=…`: everything that
- * matches. Files are links to the dashboard, which asks who's there first.
+ * matches. Files are links to Vesper's own address, which asks who's there first.
  */
 export type SubmissionsExport = { csv: string; count: number };
 

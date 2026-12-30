@@ -256,7 +256,6 @@ describe('what people sent', () => {
       'Pause this form…',
       'Storage and spam…',
       'Who sees submissions',
-      'Test a submission',
     ]);
   });
 
@@ -444,6 +443,42 @@ describe('a form’s emails', () => {
         { when: { field: 'message', op: 'contains', value: 'pills' }, spam: true },
       ],
     });
+  });
+
+  it('have their rules tried on sample answers, before they’re saved', async () => {
+    cloud.state.forms.settings.contact = {
+      notify: ['desk@example.edu'],
+      match: 'first',
+      rules: [
+        {
+          id: 'one',
+          when: { field: 'department', op: 'is', value: 'admissions' },
+          notify: ['a@example.edu'],
+        },
+      ],
+    };
+    const user = await emails();
+    const to = screen.getByRole('textbox', { name: 'email this address instead' });
+    await user.clear(to);
+    await user.type(to, 'b@example.edu');
+    await user.click(screen.getByRole('button', { name: 'Test the rules…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Test the rules' });
+    // Only what the rules look at is asked.
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    const see = within(dialog).getByRole('button', { name: 'See what would happen' });
+    await user.click(see);
+    expect(
+      within(dialog).getByText('No rule applies. It would be emailed to desk@example.edu.'),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /Department/ }));
+    await user.click(await screen.findByRole('option', { name: 'Admissions' }));
+    expect(within(dialog).queryByText(/No rule applies/)).toBeNull();
+    await user.click(see);
+    expect(
+      within(dialog).getByText('Rule 1 applies. It would be emailed to b@example.edu.'),
+    ).toBeInTheDocument();
+    await expectNoViolations();
+    expect(cloud.state.forms.settings.contact.rules[0]?.notify).toEqual(['a@example.edu']);
   });
 
   it('say what’s wrong and go to it, keep the other settings, and never replace someone else’s', async () => {

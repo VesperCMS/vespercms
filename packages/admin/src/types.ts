@@ -85,9 +85,9 @@ export type Account = {
   description: string;
   /** The menu's way out: "Sign out of GitHub", "Sign out of Vesper". */
   signOutLabel: string;
-  /** The cloud's dashboard, for "Open dashboard". */
-  dashboardUrl?: string;
-  /** The person's own page in the dashboard, where they change their picture. */
+  /** The person's sites, on the cloud's own pages. */
+  sitesUrl?: string;
+  /** The person's own page there, where they change their picture. */
   accountUrl?: string;
   /**
    * GitHub mode: the repository is public, so a change scheduled there can

@@ -66,7 +66,7 @@ function Mail({
           ))}
         </dl>
         <p className="pt-4 break-words whitespace-pre-line">{email.text}</p>
-        {mode === 'staff' && <p className="pt-4 text-content-muted">Open it in the dashboard</p>}
+        {mode === 'staff' && <p className="pt-4 text-content-muted">Open it in the studio</p>}
       </article>
       <p className="text-small text-content-muted">
         With made-up answers, as if someone had just sent the form. Nothing is sent.

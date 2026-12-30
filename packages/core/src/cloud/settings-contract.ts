@@ -121,6 +121,7 @@ export function settingsContract<F extends Fixture>(
         holdScheduledDrafts: true,
         hookHost: null,
         hookMark: null,
+        recent: [],
       });
 
       await fixture.setSchedule({

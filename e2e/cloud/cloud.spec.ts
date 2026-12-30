@@ -78,7 +78,7 @@ test('signs in with Vesper, and every screen on the way passes axe', async ({ pa
     /\/api\/avatars\/u_admin\.svg$/,
   );
   await page.getByRole('button', { name: 'Ada Admin' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Open dashboard' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Your sites' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Your account' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Sign out of Vesper' })).toBeVisible();
   await axe(page);

@@ -52,7 +52,7 @@ export function UserMenu() {
   const name = account?.name ?? localName ?? 'You';
   const items: MenuItem[] = account
     ? [
-        ...(account.dashboardUrl ? [{ id: 'dashboard', label: 'Open dashboard' }] : []),
+        ...(account.sitesUrl ? [{ id: 'sites', label: 'Your sites' }] : []),
         ...(account.accountUrl ? [{ id: 'account', label: 'Your account' }] : []),
         { id: 'sign-out', label: account.signOutLabel },
       ]
@@ -86,8 +86,8 @@ export function UserMenu() {
       }}
       items={items}
       onAction={(id) => {
-        if (id === 'dashboard' && account?.dashboardUrl) {
-          window.open(account.dashboardUrl, '_blank', 'noopener');
+        if (id === 'sites' && account?.sitesUrl) {
+          window.open(account.sitesUrl, '_blank', 'noopener');
         }
         if (id === 'account' && account?.accountUrl) {
           window.open(account.accountUrl, '_blank', 'noopener');

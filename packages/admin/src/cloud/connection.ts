@@ -44,8 +44,8 @@ export type CloudConnection = {
   user: CloudUser;
   member: Member;
   siteName: string;
-  dashboardUrl: string;
-  /** The person's own page in the dashboard. */
+  sitesUrl: string;
+  /** The person's own page there. */
   accountUrl: string;
   client: CloudClient;
   storage: CloudStorage;
@@ -362,7 +362,7 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     user: options.user,
     member,
     siteName: options.siteName,
-    dashboardUrl: `${app}/sites/${encodeURIComponent(options.settings.project)}`,
+    sitesUrl: `${app}/`,
     accountUrl: `${app}/account`,
     client: options.client,
     storage,

@@ -181,10 +181,7 @@ export function CloudGate({
               : {}),
             description: `Signed in to Vesper as ${connected.connection.user.name}`,
             signOutLabel: 'Sign out of Vesper',
-            // The site's own page there is for its admins.
-            dashboardUrl: formsOnly(connected.connection)
-              ? `${connected.connection.dashboardUrl}/forms`
-              : connected.connection.dashboardUrl,
+            sitesUrl: connected.connection.sitesUrl,
             accountUrl: connected.connection.accountUrl,
             signOut: leave,
             signInAgain: signIn,

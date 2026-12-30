@@ -145,11 +145,13 @@ export {
   type SitePerson,
 } from './people.ts';
 export {
+  RECENT_RESULTS,
   readAddresses,
   type AddressesRequest,
   type BrandingRequest,
   type KeySet,
   type ScheduleSettings,
+  type ScheduledResult,
   type SettingSaved,
   type SiteAddresses,
   type SiteSettings,

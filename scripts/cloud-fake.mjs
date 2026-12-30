@@ -24,6 +24,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import {
+  RECENT_RESULTS,
   ContentService,
   FORM_EMAILS_CONFLICT,
   GitHubStorage,
@@ -615,6 +616,20 @@ export function createCloudFake(options) {
     );
   }
 
+  /** What became of the last changes whose time came, latest first. */
+  const recentResults = () =>
+    [
+      ...[...state.schedule.results].map(([id, result]) => ({ id, ...result })),
+      ...state.schedule.holds
+        .filter((hold) => hold.state !== 'held')
+        .map((hold) => {
+          const { held: _held, ...event } = holdEvent(hold);
+          return event;
+        }),
+    ]
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      .slice(0, RECENT_RESULTS);
+
   /** Publishes a held change as Publish would, by whoever held it, or says why it can't. */
   async function publishHeld(hold) {
     const fail = (message) => {
@@ -1068,6 +1083,7 @@ export function createCloudFake(options) {
           holdScheduledDrafts: schedule.holdScheduledDrafts,
           hookHost: schedule.hookHost,
           hookMark: schedule.hookHost === null ? null : `mark-${String(schedule.hooksSaved)}`,
+          recent: recentResults(),
         },
         repository: {
           owner: github.owner,
@@ -1405,7 +1421,7 @@ export function createCloudFake(options) {
           ok: false,
           reason: 'rejected',
           message:
-            'This site publishes scheduled changes at once. A site admin can have Vesper keep them until their time, in the dashboard.',
+            'This site publishes scheduled changes at once. A site admin can have Vesper keep them until their time, under Admin.',
         });
       }
       if (ids.length === 0 || drafts.some((d) => !d)) {

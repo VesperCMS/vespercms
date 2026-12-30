@@ -32,6 +32,7 @@ import {
   type EmailsDraft,
   type RuleDraft,
 } from './emails-model.ts';
+import { TestRules } from './TestRules.tsx';
 import type { FormEmailsState } from './use-emails.ts';
 
 /*
@@ -187,6 +188,7 @@ export function Emails({
             <p className="text-small text-content-muted">
               For a form that several people answer: each answer can have an address of its own.
             </p>
+            {draft.rules.some((rule) => !rule.kept) && <TestRules form={form} draft={draft} />}
           </div>
         )}
       </section>
