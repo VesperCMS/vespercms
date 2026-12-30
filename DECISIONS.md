@@ -2471,6 +2471,14 @@ Rejected: a site's own component drawn in the block. The studio would have to lo
 - The screenshots are of the hosted studio now, not local mode's, since most editors meet that one. `npm run screens` runs the cloud tests' server with `--screens` (a made-up college's name, people and one event to come, and no preview). It has those tests' ports, so it no longer runs beside `npm run e2e`.
 - Rejected: a picture for the diagram (no themes, no phone layout, nothing for a screen reader but alt text); tabs for the audiences (two of the three would be hidden); a menu of audiences in the header (the footer and the home page's cards lead there, and the header has to fit a phone).
 
+### 2026-12-30: The Starlight page shows a real Starlight site, and says what doesn't work yet
+
+**vespercms.com has a page for Starlight docs, which Jeremy asked for if setting Vesper up on one was easy. Its pictures come from `fixtures/starlight-docs`, installed with the packages as npm would pack them (`npm run screens:starlight`).** Setting it up is one command only since `docsLoader()` is recognised, so the page goes live after the release that has it.
+- The page lists what's missing: components show as code, and a sidebar listed by hand needs its own line.
+- The theme, sidebar and search are said to stay as they were: built with and without Vesper, a page's HTML differed only in the name of Starlight's own search script.
+- It's linked from the footer, beside the audiences, not the header, which has to fit a phone.
+- Rejected: Starlight in the workspace, which would put its dependencies in every install and CI job for eight pictures.
+
 ### 2026-12-30: SEO fields are one line in the schema, with a tab and a component
 
 **`fields.seo(image)` is an object of `title`, `description`, `image` and `noindex`, all optional. It brings the SEO tab with it (`presentation.tabs` gains it, unless the site declares a `seo` tab of its own), and its widget draws the search result above the fields. `<Seo>` writes the tags. What's empty falls back to the page's own title, summary and picture.** Jeremy asked for an SEO tab, ready-made, on the collections and singletons a site chooses (2026-12-30).

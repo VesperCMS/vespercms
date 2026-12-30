@@ -27,6 +27,7 @@
     "e2e": "playwright test",
     "//screens": "The studio's pictures for vespercms.com's home page, light and dark, into apps/site/src/assets/home/, from the cloud tests' server (scripts/cloud-site.mjs --screens). Never part of e2e, nor beside it.",
     "screens": "playwright test -c playwright.screens.config.ts",
+    "screens:starlight": "node scripts/starlight-screens.mjs",
     "//manifest": "Prints the playground's manifest, generated from source by the vesper CLI.",
     "manifest": "node packages/astro/src/node/cli.ts manifest --root apps/playground",
     "//lint": "ESLint over the whole repo, including the package-boundary rules for @vespercms/core.",

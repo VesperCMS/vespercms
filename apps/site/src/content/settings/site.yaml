@@ -21,6 +21,8 @@ footer:
         href: /agencies/
       - label: Content teams
         href: /content-teams/
+      - label: Starlight docs
+        href: /starlight/
   - heading: Docs
     links:
       - label: Install
