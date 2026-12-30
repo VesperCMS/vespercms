@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { authorizeUrl, createPkce } from '@vespercms/core';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { createCloudFake, type CloudFake } from '../../../../scripts/cloud-fake.mjs';
@@ -188,6 +188,26 @@ describe('People', () => {
     await user.click(within(invited).getByRole('button', { name: /^Withdraw/ }));
     expect(await screen.findByText(/is withdrawn/)).toBeInTheDocument();
     expect(cloud.state.invites).toEqual([]);
+  });
+
+  it('says an invitation is withdrawn when that comes before the list’s own news', async () => {
+    const user = userEvent.setup();
+    await open('u_admin', '#/admin/people');
+    await user.click(await screen.findByRole('link', { name: 'Invite someone' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Email address' }), 'jo@x.edu');
+    await user.click(screen.getByRole('button', { name: 'Send invitation…' }));
+    await screen.findByText(/Waiting for you to confirm/);
+    await waitFor(() => {
+      expect(opened[0]?.location.href).toContain('/confirm/');
+    });
+    await press('confirm');
+    // Pressed the moment it's drawn, before "is sent" has been said.
+    fireEvent.click(await screen.findByRole('button', { name: /^Withdraw the invitation/ }));
+    await waitFor(() => {
+      expect(cloud.state.invites).toEqual([]);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByText(/is withdrawn/)).toBeInTheDocument();
   });
 
   it('removes someone after asking', async () => {

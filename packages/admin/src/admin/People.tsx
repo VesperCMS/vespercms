@@ -76,6 +76,8 @@ function PeopleList({
     setFailed(null);
     try {
       await people.withdraw(invite.id);
+      // News the list hasn't said yet would otherwise replace this.
+      people.takeNotice();
       setSaid(`The invitation to ${invite.email} is withdrawn.`);
       // Its button goes with it.
       document.getElementById('invited')?.focus();
