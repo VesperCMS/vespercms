@@ -62,6 +62,8 @@ export type LoaderInfo =
       pattern: string | string[];
       customId: boolean;
       defaults?: Pick<CollectionConfig, 'url' | 'placement'>;
+      /** The framework draws `:::note` boxes in these entries' bodies. */
+      asides?: boolean;
     }
   | { kind: 'file'; path: string; customParser: boolean }
   | { kind: 'other'; name?: string };
@@ -705,6 +707,7 @@ function buildCollection(
     fields,
     ...(extraKeys ? { extraKeys } : {}),
     presentation,
+    ...(input.loader.kind === 'glob' && input.loader.asides ? { asides: true } : {}),
   };
 }
 

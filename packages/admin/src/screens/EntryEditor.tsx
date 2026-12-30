@@ -2200,6 +2200,7 @@ function EntryForm({
         entryPath={entryPath}
         imageFolder={`${manifest.site.srcDir}/assets/${collection.name}`}
         headingStart={collection.presentation.headingStart ?? 2}
+        asides={collection.asides === true}
       />
     </Suspense>
   ) : null;

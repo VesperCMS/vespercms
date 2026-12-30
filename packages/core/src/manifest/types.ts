@@ -187,6 +187,8 @@ export type CollectionManifest = {
   fields: FieldModel[] | null;
   extraKeys?: FieldModel['extraKeys'];
   presentation: CollectionPresentation;
+  /** Its Markdown and MDX bodies may hold `:::note` boxes, which the site draws (Starlight's asides). */
+  asides?: true;
   /**
    * The route in src/pages that renders this collection's entries, from
    * Astro's resolved routes (spec §6.15.1). Set by the integration in dev

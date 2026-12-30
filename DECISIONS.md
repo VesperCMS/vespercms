@@ -1001,6 +1001,15 @@ The studio needs each of them to render the right control or message. They stay 
 - The API takes only a folder that holds an entry, and grants are asked of the folder chosen.
 - Paths in a new entry are written from the collection's own folder until it's saved, then rewritten for where it lands, as a copy's are. A new child page in a tree had the same need and didn't have it: its pictures pointed one folder too high.
 
+### 2026-12-30: Starlight's asides are one block with a kind
+
+**In a collection that uses Starlight's `docsLoader()`, `:::note`, `:::tip`, `:::caution` and `:::danger` are one block, "Note or tip", with a kind and a title. Any other site's `:::` stays text.** They're in most Starlight docs, and the studio showed the colons as words, where a new line in the wrong place would undo the box.
+- Core reads them with micromark's directive extension, from the parser family it already uses, and only the `:::` container: Starlight prints a stray `:word` as written. Other names, and boxes nothing closes, are kept as written.
+- One block, not four, so a note can become a warning. The kind is always written, and its settings change only the opening line. An `{icon="…"}` is kept but not offered: a name Starlight doesn't know fails the build.
+- A box needs more colons than any inside it, so a save lengthens the outer one's when an aside, or a line of colons, goes in.
+- Inside a list or a quote an aside is still text, so the list stays editable as a list.
+- Rejected: asides everywhere. `:::` means nothing to Astro alone, so the box would show in the studio and not on the site.
+
 ## Content files
 
 ### 2026-10-17: Saves splice edits into the original text

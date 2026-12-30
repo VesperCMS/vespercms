@@ -9,6 +9,7 @@ import { assembleBody, type BodyFormat } from '@vespercms/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { playgroundManifest } from '../test/helpers.tsx';
 import { catalogOf } from './catalog.ts';
+import { newNode } from './commands.ts';
 import { bodyItems, buildDocument, snapshot } from './document.ts';
 import {
   BlockIndex,
@@ -37,8 +38,8 @@ afterEach(() => {
 });
 
 /** The body in an editor with the studio's nodes (no React views), and its save. */
-export function open(body: string, format: BodyFormat = 'md') {
-  const catalog = catalogOf(playgroundManifest, format);
+export function open(body: string, format: BodyFormat = 'md', asides = false) {
+  const catalog = catalogOf(playgroundManifest, format, asides);
   const containers = containerTypes(catalog);
   editor = new Editor({
     extensions: [
@@ -60,6 +61,7 @@ export function open(body: string, format: BodyFormat = 'md') {
     markdown,
     catalog,
     containers,
+    asides,
     ...(playgroundManifest.markdoc ? { markdoc: playgroundManifest.markdoc.options } : {}),
   });
   editor.commands.setContent(built.doc, { emitUpdate: false });
@@ -374,5 +376,31 @@ describe('MDX blocks', () => {
     });
     e.chain().setTextSelection(end).insertContent(' Book ahead.').run();
     expect(save()).toBe(MDX.replace('at 10 and 2.', 'at 10 and 2. Book ahead.'));
+  });
+});
+
+describe('asides', () => {
+  const BODY = 'Before.\n\n:::tip[Did *you* know?]\nSome __text__.\n:::\n\nAfter.\n';
+
+  it('open as frames, and save only what changed inside', () => {
+    const { built, save, editor: e } = open(BODY, 'md', true);
+    expect(built.doc.content?.[1]?.attrs).toMatchObject({ syntax: 'aside', close: ':::' });
+    expect(save()).toBe(BODY);
+    e.commands.insertContentAt(find(e, 'paragraph', (a) => a.vesperBlock === '1.0') + 1, 'Now. ');
+    expect(save()).toBe(BODY.replace('Some __text__', 'Now. Some **text**'));
+  });
+
+  it('get more colons when an aside goes inside, or a line that would close them', () => {
+    const { save, editor: e, containers } = open(BODY, 'md', true);
+    const kind = catalogOf(playgroundManifest, 'md', true).find('aside', 'aside');
+    if (!kind) throw new Error('no asides');
+    const inside = find(e, 'paragraph', (a) => a.vesperBlock === '1.0');
+    e.commands.insertContentAt(inside, newNode(kind, 'container', containers, { type: 'danger' }));
+    expect(save()).toBe(
+      BODY.replace(
+        ':::tip[Did *you* know?]\nSome __text__.\n:::',
+        '::::tip[Did *you* know?]\n:::danger\n:::\n\nSome __text__.\n::::',
+      ),
+    );
   });
 });

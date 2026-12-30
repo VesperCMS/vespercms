@@ -18,7 +18,9 @@ import {
   type A11yNote,
   type BodyFormat,
   type BodyIssue,
+  type ParseBodyOptions,
   type TableValue,
+  type TagSyntax,
 } from '@vespercms/core';
 import {
   Button,
@@ -53,8 +55,8 @@ import { pageSuggestions, usePages } from '../editor/PagePicker.tsx';
 import { LineBreak } from './hard-break.ts';
 import { MediaPicker } from '../media/MediaPicker.tsx';
 import { inputClass } from '../widgets/basic.tsx';
-import { catalogOf, fallbackLabel } from './catalog.ts';
-import { chipInfo } from './chips.ts';
+import { catalogOf, headingOf } from './catalog.ts';
+import { chipInfo, tagValues } from './chips.ts';
 import { bodyNotes, noteDecorations } from './compare.ts';
 import {
   enclosingContainer,
@@ -127,6 +129,8 @@ export type BodyEditorProps = {
   drawn?: number;
   /** The level the body's top headings should have (the collection's `headingStart`); 2 when absent. */
   headingStart?: number;
+  /** `:::note` boxes are blocks in this collection (`CollectionManifest.asides`). */
+  asides?: boolean;
   /** An earlier version, shown to be read: the body as it is now, which its blocks are compared with. */
   comparedWith?: string;
 };
@@ -549,9 +553,11 @@ function selectionAnnouncement(editor: Editor, ui: Pick<BodyUi, 'catalog' | 'con
       kind?.label ??
       (info.kind === 'variable' ? 'Variable' : info.kind === 'annotation' ? 'Annotation' : 'Tag');
   } else {
-    const syntax = node.attrs.syntax as 'markdoc' | 'mdx';
+    const syntax = node.attrs.syntax as TagSyntax;
     const name = String(node.attrs.name);
-    label = ui.catalog.find(syntax, name)?.label ?? fallbackLabel(syntax, name);
+    const source = String(node.attrs.open ?? node.attrs.source ?? '');
+    const { values } = tagValues(syntax, source);
+    label = headingOf(ui.catalog.find(syntax, name), syntax, name, values).label;
   }
   return `${label} selected. Press Enter for its settings.`;
 }
@@ -580,6 +586,7 @@ function WritingView({
   imageFolder,
   partials = null,
   headingStart = 2,
+  asides = false,
   revealRef,
   editorRef,
   heldRef,
@@ -591,6 +598,14 @@ function WritingView({
   heldRef: RefObject<HeldCursor | null>;
 }) {
   const { manifest, loadMdxProps } = useStudio();
+  // What this site's bodies may hold besides plain Markdown.
+  const parsing = useMemo<ParseBodyOptions>(
+    () => ({
+      ...(manifest.markdoc ? { markdoc: manifest.markdoc.options } : {}),
+      ...(asides ? { asides } : {}),
+    }),
+    [manifest.markdoc, asides],
+  );
   const model = useRef<{ built: BodyDocument; initial: Map<string, string> } | null>(null);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -609,7 +624,7 @@ function WritingView({
 
   // The schema is made once per editor: the catalog decides its node types.
   const [setup] = useState(() => {
-    const catalog = catalogOf(manifest, format);
+    const catalog = catalogOf(manifest, format, asides);
     const containers = containerTypes(catalog);
     return { catalog, containers };
   });
@@ -699,7 +714,7 @@ function WritingView({
         markdown: created.markdown as MarkdownManager,
         catalog,
         containers,
-        ...(manifest.markdoc ? { markdoc: manifest.markdoc.options } : {}),
+        ...parsing,
       });
       created.commands.setContent(built.doc, { emitUpdate: false });
       // setContent maps the empty document's caret to the end, which selects a last block
@@ -728,7 +743,7 @@ function WritingView({
           markdown,
           catalog,
           containers,
-          ...(manifest.markdoc ? { markdoc: manifest.markdoc.options } : {}),
+          ...parsing,
         });
         const notes = bodyNotes(built.doc.content ?? [], now.doc.content ?? [], (node) =>
           blockWords(created, node, markdown),
@@ -744,7 +759,7 @@ function WritingView({
         containers,
         parsed: model.current.built.parsed,
         format,
-        ...(manifest.markdoc ? { markdoc: manifest.markdoc.options } : {}),
+        ...parsing,
       });
       onChangeRef.current(assembleBody(model.current.built.parsed, items));
     },
@@ -823,7 +838,7 @@ function WritingView({
           containers,
           format,
           ...(model.current ? { parsed: model.current.built.parsed } : {}),
-          ...(manifest.markdoc ? { markdoc: manifest.markdoc.options } : {}),
+          ...parsing,
         }),
       takeNewTable: () => {
         const fresh = newTable.current;
@@ -831,7 +846,7 @@ function WritingView({
         return fresh;
       },
     }),
-    [catalog, containers, disabled, checks, partials, entryPath, editor, format, manifest.markdoc],
+    [catalog, containers, disabled, checks, partials, entryPath, editor, format, parsing],
   );
 
   // How a note's Show finds its block: by the current text, parsed again.
@@ -844,13 +859,13 @@ function WritingView({
       revealInEditor(editor, valueRef.current, offset, {
         format,
         containers,
-        ...(manifest.markdoc ? { markdoc: manifest.markdoc.options } : {}),
+        ...parsing,
       });
     };
     return () => {
       revealRef.current = null;
     };
-  }, [editor, format, containers, manifest.markdoc, revealRef]);
+  }, [editor, format, containers, parsing, revealRef]);
 
   useEffect(() => {
     editorRef.current = editor;

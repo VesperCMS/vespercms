@@ -168,6 +168,7 @@ export type {
   InlineChip,
   MarkdocParseOptions,
   ParseBodyOptions,
+  TagSyntax,
   ParsedBody,
   BodyTable,
   TableAlign,
@@ -189,6 +190,16 @@ export {
   type MarkdocTagLayout,
   type MarkdocAttributeSpan,
 } from './body/markdoc-tag.ts';
+export {
+  ASIDE_CLOSING,
+  ASIDE_KINDS,
+  asideOpening,
+  editAsideOpening,
+  longestAsideFence,
+  readAsideOpening,
+  widenAside,
+  type AsideOpening,
+} from './body/aside-tag.ts';
 export {
   jsxTagLayout,
   jsxAttribute,

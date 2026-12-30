@@ -166,6 +166,7 @@ export function PastEntry({
                   disabled
                   entryPath={path}
                   imageFolder={manifest.site.srcDir}
+                  asides={collection.asides === true}
                   comparedWith={now ? now.body : then.body}
                 />
               </Suspense>
