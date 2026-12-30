@@ -169,6 +169,11 @@ export type SaveRequest = {
    */
   parent?: string;
   /**
+   * New entries in a flat collection only: the folder inside the collection
+   * that the entry goes in, one that already holds an entry ('' for none).
+   */
+  folder?: string;
+  /**
    * New entries only: the entry this one is a copy of (Duplicate, spec
    * §10.3). The new file starts as the original's own text, with the copy's
    * values and body spliced in, so its comments, key order and body bytes

@@ -56,6 +56,7 @@ export const BUILTIN_WIDGETS: Record<string, WidgetCheck> = {
   tags: (f) => f.kind === 'array' && childKinds(f)[0] === 'string',
   group: (f) => f.kind === 'object',
   union: (f) => f.kind === 'union',
+  choice: (f) => f.choices !== undefined,
   repeater: (f) => f.kind === 'array',
   reference: (f) => f.kind === 'reference',
   references: (f) => f.kind === 'array' && childKinds(f)[0] === 'reference',
@@ -117,7 +118,7 @@ export function inferWidget(field: FieldModel): string {
     case 'reference':
       return 'reference';
     case 'unknown':
-      return 'raw';
+      return field.choices ? 'choice' : 'raw';
   }
 }
 
@@ -163,8 +164,13 @@ function resolveField(
     ...variant,
     children: resolveWidgets(variant.children, diagnostics, options),
   }));
+  const choices = field.choices?.map((choice) => {
+    const [inner] = choice.field ? resolveWidgets([choice.field], diagnostics, options) : [];
+    return inner ? { ...choice, field: inner } : choice;
+  });
   const resolved: FieldModel = {
     ...field,
+    ...(choices ? { choices } : {}),
     ...(children ? { children } : {}),
     ...(variants ? { variants } : {}),
   };

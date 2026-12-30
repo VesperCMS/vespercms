@@ -502,8 +502,68 @@
           "required": false,
           "label": "Series",
           "unknownReason": "union",
-          "inferredWidget": "raw",
-          "widget": "raw"
+          "choices": [
+            {
+              "value": "string",
+              "label": "Text",
+              "field": {
+                "path": [
+                  "series"
+                ],
+                "kind": "string",
+                "required": true,
+                "label": "Series",
+                "inferredWidget": "text",
+                "widget": "text"
+              }
+            },
+            {
+              "value": "object-1",
+              "label": "Custom",
+              "field": {
+                "path": [
+                  "series"
+                ],
+                "kind": "object",
+                "required": true,
+                "label": "Series",
+                "children": [
+                  {
+                    "path": [
+                      "series",
+                      "name"
+                    ],
+                    "kind": "string",
+                    "required": true,
+                    "label": "Name",
+                    "inferredWidget": "text",
+                    "widget": "text"
+                  },
+                  {
+                    "path": [
+                      "series",
+                      "part"
+                    ],
+                    "kind": "number",
+                    "required": true,
+                    "label": "Part",
+                    "constraints": {
+                      "integer": true,
+                      "min": 0,
+                      "minInclusive": false
+                    },
+                    "inferredWidget": "number",
+                    "widget": "number"
+                  }
+                ],
+                "extraKeys": "strip",
+                "inferredWidget": "group",
+                "widget": "group"
+              }
+            }
+          ],
+          "inferredWidget": "choice",
+          "widget": "choice"
         }
       ],
       "extraKeys": "strip",
@@ -3428,5 +3488,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "eba9b5b4c13488d12167b5eac0951f247834f48a5a319a84152487060b2fc566"
+  "hash": "20c5e5c7c288ce191e3c2da493a489910db145ed0907f917b2801ca1c7fbee9e"
 }

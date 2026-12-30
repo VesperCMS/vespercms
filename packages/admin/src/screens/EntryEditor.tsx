@@ -22,6 +22,8 @@ import {
   type Draft,
   type PageTreeNode,
   type Review,
+  takesFolder,
+  type EntrySummary,
   type SaveRequest,
   type SaveResponse,
 } from '@vespercms/core';
@@ -32,6 +34,7 @@ import {
   IconButton,
   Link,
   Menu,
+  Select,
   Tabs,
   TextArea,
   TextField,
@@ -300,7 +303,9 @@ function EntryForm({
   /** The entry's file: known once it's saved, guessed for a new one. */
   const [savedPath, setSavedPath] = useState<string | null>(entry?.path ?? null);
   const pathRef = useRef(savedPath);
-  const filePath = savedPath ?? likelyPath(collection, parent);
+  const folders = useFolders(collection, copy ? doc : null, isNew && savedPath === null);
+  const { folder } = folders;
+  const filePath = savedPath ?? likelyPath(collection, parent ?? folder);
   // In the cloud, the member's grants decide what they may change (spec §7.5).
   const access = cloud ? cloud.access(filePath) : null;
   const editable = collection.editable && status !== 'read-only' && (access?.edit ?? true);
@@ -963,6 +968,7 @@ function EntryForm({
               }
             : {}),
           ...(isNew && parent !== undefined ? { parent } : {}),
+          ...(isNew && folder ? { folder } : {}),
           ...(copy && doc && fromVersion === null ? { copyOf: { id: doc.id } } : {}),
           ...(cloud ? { unfinished: !finish } : {}),
           ...(bringing.current !== null ? { restoredFrom: bringing.current } : {}),
@@ -1078,6 +1084,7 @@ function EntryForm({
       api,
       checks,
       parent,
+      folder,
       blockOn,
       recheck,
       account,
@@ -2367,6 +2374,17 @@ function EntryForm({
             {isNew && parent !== undefined && (
               <ParentNote collection={collection} parent={parent} />
             )}
+            {isNew && folders.options.length > 1 && (
+              <Select
+                label="Folder"
+                options={folders.options}
+                value={folder}
+                onChange={(next) => {
+                  folders.choose(next ?? '');
+                }}
+                isDisabled={!editable}
+              />
+            )}
 
             {/* Drawn again from the saved values by Discard changes. */}
             <Fragment key={drawn}>
@@ -2809,6 +2827,57 @@ function named(
 ): DataObject {
   const { title } = arrangeFields(collection);
   return name !== undefined && title ? { ...values, [keyOf(title)]: name } : values;
+}
+
+/**
+ * The folders a new entry can go in, where the collection's entries already
+ * sit in some and nothing else decides (DECISIONS.md, "A new entry can go in
+ * a folder that's there"). A copy starts in its original's, and everyone is
+ * offered only the folders they may add to.
+ */
+function useFolders(collection: CollectionManifest, original: EntryDocument | null, on: boolean) {
+  const { api, cloud } = useStudio();
+  const asks = on && takesFolder(collection);
+  const [load] = useLoad<string[]>(
+    async () => (asks ? foldersOf(collection, await api.listEntries(collection.name)) : []),
+    `${collection.name}:folders:${String(asks)}`,
+  );
+  const [chosen, choose] = useState<string | null>(null);
+  const found = load.state === 'ready' ? load.value : [];
+  const allowed = (found.length > 0 ? ['', ...found] : []).filter(
+    (one) => cloud?.access(likelyPath(collection, one)).edit ?? true,
+  );
+  const beside = asks && original ? folderOf(collection, original.path) : '';
+  const wanted = chosen ?? beside;
+  return {
+    options: allowed.map((one) => ({ value: one, label: one || 'Top level' })),
+    folder: allowed.length === 0 || allowed.includes(wanted) ? wanted : (allowed[0] ?? ''),
+    choose,
+  };
+}
+
+/**
+ * The folder an entry is in, inside its collection ('' for the collection's
+ * own). An `index` file's folder is the entry itself, so it's in the one above.
+ */
+function folderOf(collection: CollectionManifest, path: string): string {
+  const base = collection.source.loader === 'glob' ? collection.source.base : '.';
+  const inside = base === '.' ? path : path.slice(base.length + 1);
+  const folder = parentPath(inside);
+  return /(^|\/)index\.[^/]+$/.test(inside) ? parentPath(folder) : folder;
+}
+
+/** Every folder that holds an entry, and those above it. */
+function foldersOf(collection: CollectionManifest, entries: readonly EntrySummary[]): string[] {
+  const found = new Set<string>();
+  for (const entry of entries) {
+    let folder = folderOf(collection, entry.path);
+    while (folder) {
+      found.add(folder);
+      folder = parentPath(folder);
+    }
+  }
+  return [...found].sort((a, b) => a.localeCompare(b));
 }
 
 /** Where a new page will go in the tree: under its parent, named by title. */

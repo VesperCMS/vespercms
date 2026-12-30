@@ -15,6 +15,7 @@ import {
   TextAreaWidget,
   TextWidget,
 } from './basic.tsx';
+import { ChoiceWidget } from './choice.tsx';
 import { GeoWidget } from './geo.tsx';
 import { GroupWidget, RepeaterWidget } from './group.tsx';
 import { IconWidget } from './icon.tsx';
@@ -70,6 +71,8 @@ const BUILTIN: Record<string, BuiltinWidget> = {
   group: { component: GroupWidget, group: true, rendersChildren: true, section: true },
   union: { component: UnionWidget, group: true, rendersChildren: true, section: true },
   repeater: { component: RepeaterWidget, group: true, rendersChildren: true, section: true },
+  // No section: most of these are one short answer.
+  choice: { component: ChoiceWidget, group: true, rendersChildren: true },
   raw: { component: RawWidget },
   markdown: { component: LazyMarkdownWidget },
   slug: { component: SlugWidget },

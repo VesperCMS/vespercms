@@ -1,6 +1,7 @@
 import {
   fieldChildren,
   type CollectionManifest,
+  type FieldChoice,
   type FieldModel,
   type Manifest,
   type MarkdocAttributeManifest,
@@ -443,8 +444,24 @@ function describe(field: FieldModel): string {
     case 'image':
       return 'an image path, relative to the entry’s file';
     case 'unknown':
+      if (field.choices) return choicesText(field.choices);
       return `any value the schema accepts${field.unknownReason ? ` (a Zod ${field.unknownReason})` : ''}; the studio edits it as raw YAML`;
   }
+}
+
+/** "`true`, `false`, text or an object with `link` and `label`" */
+function choicesText(choices: readonly FieldChoice[]): string {
+  const ways = choices.map((choice) => {
+    if (choice.value === 'yes') return '`true`';
+    if (choice.value === 'no') return '`false`';
+    const { field } = choice;
+    if (field?.kind !== 'object') return field ? describe(field) : choice.label;
+    const keys = (field.children ?? []).map((child) => code(child.path.at(-1) ?? ''));
+    return `an object with ${keys.join(', ')}`;
+  });
+  return ways.length < 2
+    ? (ways[0] ?? '')
+    : `${ways.slice(0, -1).join(', ')} or ${ways.at(-1) ?? ''}`;
 }
 
 function presenceOf(field: FieldModel): string {

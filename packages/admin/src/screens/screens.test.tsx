@@ -177,10 +177,10 @@ describe('the entry editor', () => {
     expect(screen.getByRole('tab', { name: 'Content' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'false');
     expect(screen.queryByRole('combobox', { name: /^Tags/ })).not.toBeInTheDocument();
-    // A union the editor can't map is edited as YAML.
-    expect(screen.getByRole('textbox', { name: 'Series (optional)' })).toHaveValue(
-      'name: Waterfront walks\npart: 1',
-    );
+    // Text or an object: the kind the file holds is chosen, with its own fields.
+    const series = within(screen.getByRole('group', { name: 'Series (optional)' }));
+    expect(series.getByRole('radio', { name: 'Custom' })).toBeChecked();
+    expect(series.getByRole('textbox', { name: 'Name' })).toHaveValue('Waterfront walks');
     await expectNoViolations();
   });
 

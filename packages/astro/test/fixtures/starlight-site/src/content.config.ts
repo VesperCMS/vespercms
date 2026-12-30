@@ -4,7 +4,12 @@ import { z } from 'astro/zod';
 // @ts-expect-error -- as above
 import { docsLoader, i18nLoader } from '@astrojs/starlight/loaders';
 
-const schema = z.object({ title: z.string() });
+// As in Starlight's docsSchema(): the first is a setting most pages never touch.
+const schema = z.object({
+  title: z.string(),
+  editUrl: z.union([z.url(), z.boolean()]).optional().default(true),
+  pagefind: z.boolean().default(true).meta({ placement: 'main' }),
+});
 
 export const collections = {
   docs: defineCollection({ loader: docsLoader(), schema }),

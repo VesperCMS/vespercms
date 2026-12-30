@@ -51,11 +51,18 @@ export type IconSet = (name: string) => IconNode | undefined;
 
 /**
  * How a collection's entries are loaded, as Vesper's config loader observed
- * it. `url` is where the loader's own framework puts each entry's page, for a
- * site whose vesper.config.ts doesn't say.
+ * it. `defaults` is what's known of a framework's own loader (where each
+ * entry's page is, which fields are secondary), for a site whose
+ * vesper.config.ts doesn't say.
  */
 export type LoaderInfo =
-  | { kind: 'glob'; base: string; pattern: string | string[]; customId: boolean; url?: string }
+  | {
+      kind: 'glob';
+      base: string;
+      pattern: string | string[];
+      customId: boolean;
+      defaults?: Pick<CollectionConfig, 'url' | 'placement'>;
+    }
   | { kind: 'file'; path: string; customParser: boolean }
   | { kind: 'other'; name?: string };
 
@@ -598,10 +605,10 @@ function buildCollection(
   icons: IconSet | null,
   forms: readonly FormChoice[],
 ): CollectionManifest {
-  const loaderUrl = input.loader.kind === 'glob' ? input.loader.url : undefined;
-  const config =
-    configured.url === undefined && loaderUrl !== undefined
-      ? { ...configured, url: loaderUrl }
+  const defaults = input.loader.kind === 'glob' ? (input.loader.defaults ?? {}) : {};
+  const config: CollectionConfig =
+    configured.url === undefined && defaults.url !== undefined
+      ? { ...configured, url: defaults.url }
       : configured;
   const source = sourceOf(input.loader);
   const formats =
@@ -649,6 +656,7 @@ function buildCollection(
           config,
           diagnostics,
           input.name,
+          defaults.placement,
         )
       : null;
     extraKeys = walk.extraKeys;
@@ -763,19 +771,21 @@ function tabIds(config: CollectionConfig): Set<string> {
 
 /**
  * Each top-level field's tab: vesper.config.ts's `placement` over the
- * schema's `.meta({ placement })`. A tab nobody declared is left out, with
- * a warning, and the field stays on Content.
+ * schema's `.meta({ placement })`, over what's known of the loader. A tab
+ * nobody declared is left out, with a warning, and the field stays on
+ * Content.
  */
 function withPlacement(
   fields: FieldModel[],
   config: CollectionConfig,
   diagnostics: Diagnostic[],
   collection: string,
+  otherwise: Record<string, string> = {},
 ): FieldModel[] {
   const known = tabIds(config);
   return fields.map((field) => {
     const key = field.path[0] ?? '';
-    const where = config.placement?.[key] ?? field.placement;
+    const where = config.placement?.[key] ?? field.placement ?? otherwise[key];
     if (where === undefined) return field;
     if (known.has(where)) return { ...field, placement: where };
     diagnostics.push({
