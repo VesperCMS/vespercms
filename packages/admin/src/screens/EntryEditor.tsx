@@ -84,6 +84,7 @@ import {
   type Reconciled,
   type StartedFrom,
 } from '../editor/reconcile.ts';
+import { deleteWords } from '../app/delete-words.ts';
 import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
 import { issuePlace, issueTarget } from '../editor/target.ts';
 import {
@@ -374,8 +375,23 @@ function EntryForm({
   /** Each successful save glows Save once (glow-accent). */
   const [savedPulse, setSavedPulse] = useState(0);
 
+  /** Text in the form that can't be read as a value, by its control: it's in no value above, and isn't saved. */
+  const [unread, setUnread] = useState<ReadonlyMap<string, ValuePath>>(new Map());
+  const unreadRef = useRef(unread);
+  const unreadable = useCallback((control: string, path: ValuePath | null) => {
+    const next = new Map(unreadRef.current);
+    if (path) next.set(control, path);
+    else next.delete(control);
+    unreadRef.current = next;
+    setUnread(next);
+    // Once it reads again there's nothing to put right.
+    if (next.size === 0) setIssues((was) => was.filter((one) => one.message !== UNREADABLE));
+  }, []);
   const dirty =
-    !deepEqual(values, saved.values) || body !== saved.body || (sourceOnly && raw !== saved.raw);
+    unread.size > 0 ||
+    !deepEqual(values, saved.values) ||
+    body !== saved.body ||
+    (sourceOnly && raw !== saved.raw);
   /** The form as it is now, for a save that finds someone else's changes while the editor types on. */
   const formRef = useRef<FormState>({ values, body, raw });
   useLayoutEffect(() => {
@@ -389,7 +405,8 @@ function EntryForm({
     const now = formRef.current;
     return (
       !leaving.current &&
-      (!deepEqual(now.values, from.values) ||
+      (unreadRef.current.size > 0 ||
+        !deepEqual(now.values, from.values) ||
         now.body !== from.body ||
         (sourceOnly && now.raw !== from.raw))
     );
@@ -664,6 +681,7 @@ function EntryForm({
     () => ({
       collection,
       setValue,
+      unreadable,
       issues: issueMap,
       notes: noteMap,
       disabled: !editable || sourceOnly,
@@ -675,6 +693,7 @@ function EntryForm({
     [
       collection,
       setValue,
+      unreadable,
       issueMap,
       noteMap,
       editable,
@@ -795,6 +814,21 @@ function EntryForm({
     } = {}): Promise<boolean> => {
       if (!editable) return false;
       if (running.current && auto) return false;
+      // Saving the rest would look like all of it was saved.
+      if (unreadRef.current.size > 0) {
+        if (auto) setDraftBlocked(true);
+        else {
+          setNotice(null);
+          setIssues(
+            [...unreadRef.current.values()].map((path) => ({
+              path: [...path],
+              message: UNREADABLE,
+            })),
+          );
+          setRefusals((n) => n + 1);
+        }
+        return false;
+      }
       while (running.current) {
         waiting.current += 1;
         await running.current;
@@ -1380,8 +1414,15 @@ function EntryForm({
 
   const deleteEntry = async () => {
     if (!entryId || !version) return;
-    const result = await api.deleteEntry(collection.name, entryId, version);
-    setConfirmDelete(false);
+    let result: Awaited<ReturnType<typeof api.deleteEntry>>;
+    try {
+      result = await api.deleteEntry(collection.name, entryId, version);
+    } catch (error) {
+      setNotice({ kind: 'error', text: error instanceof Error ? error.message : String(error) });
+      return;
+    } finally {
+      setConfirmDelete(false);
+    }
     if (result.ok) {
       leaving.current = true;
       if (depth > 0) {
@@ -2213,11 +2254,7 @@ function EntryForm({
         isOpen={confirmDelete}
         onOpenChange={setConfirmDelete}
       >
-        <p className="mb-6">
-          {cloud
-            ? `This deletes ${doc?.path ?? 'the file'} in a draft. It leaves the site when the draft is published.`
-            : `This deletes ${doc?.path ?? 'the file'}. In local mode the file is removed from disk; git can bring it back.`}
-        </p>
+        <p className="mb-6">{deleteWords({ api, cloud }, doc?.path ?? 'the file')}</p>
         <div className="flex flex-wrap justify-end gap-3">
           <Button
             onPress={() => {
@@ -2477,6 +2514,8 @@ export function CloudNotices({
 }
 
 const SAVE_ID = 'entry-save';
+/** Said of a control whose text can't be read. The control itself says what's wrong with it. */
+const UNREADABLE = 'This can’t be read, so nothing was saved. Fix it, then save again.';
 /** The bar's least width, in pixels, with room for the notes' count as a button (36rem). */
 const NOTES_ROOM = 576;
 /** And with room for who else is here (40rem). */

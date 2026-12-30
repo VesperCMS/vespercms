@@ -15,6 +15,7 @@ import {
 } from '@vespercms/ui';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useStudio } from '../app/context.tsx';
+import { deleteWords } from '../app/delete-words.ts';
 import { onEntriesChanged } from '../app/entries-changed.ts';
 import { mayCreateIn, treeCovered } from '../cloud/access.ts';
 import { useDrafts } from '../cloud/editor.tsx';
@@ -587,12 +588,16 @@ function DeleteDialog({
   onClose: () => void;
   onDeleted: () => void;
 }) {
-  const { api } = useStudio();
+  const { api, cloud } = useStudio();
   const [problem, setProblem] = useState<string | null>(null);
   const remove = async () => {
-    const result = await api.deleteEntry(collection.name, row.entryId ?? '', row.version ?? '');
-    if (result.ok) onDeleted();
-    else setProblem('message' in result ? result.message : 'The page couldn’t be deleted.');
+    try {
+      const result = await api.deleteEntry(collection.name, row.entryId ?? '', row.version ?? '');
+      if (result.ok) onDeleted();
+      else setProblem('message' in result ? result.message : 'The page couldn’t be deleted.');
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    }
   };
   const under = flatten(row.children).filter((r) => r.entryId !== undefined).length;
   return (
@@ -605,11 +610,10 @@ function DeleteDialog({
       }}
     >
       <p>
-        This deletes {row.file ?? 'the page'}.
+        {deleteWords({ api, cloud }, row.file ?? 'the page')}
         {under > 0
-          ? ` The ${String(under)} ${under === 1 ? 'page' : 'pages'} under it stay, in a folder with no section page.`
-          : ''}{' '}
-        In local mode the file is removed from disk; git can bring it back.
+          ? ` The ${String(under)} ${under === 1 ? 'page' : 'pages'} under it ${under === 1 ? 'stays' : 'stay'}, in a folder with no section page.`
+          : ''}
       </p>
       {problem && (
         <p role="alert" className="text-danger">
