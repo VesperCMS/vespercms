@@ -1,0 +1,45 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import { inlineMarkdown } from '../../lib/inline-markdown.ts';
+import Composite from '../Composite.astro';
+import Icon from '../Icon.astro';
+import SectionHead from './SectionHead.astro';
+
+// Large pictures that lead to other pages. The link is the card's only one,
+// and its area is the whole card (site.css).
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'cards' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+}
+
+const { block, id } = Astro.props;
+---
+
+<section class="section" aria-labelledby={id}>
+  <SectionHead id={id} heading={block.heading} intro={block.intro} />
+  <ul class="link-cards">
+    {block.items.map((item) => (
+      <li class="link-card">
+        {item.image && (
+          <Composite
+            image={item.image}
+            imageDark={item.imageDark}
+            inset={item.inset}
+            insetDark={item.insetDark}
+            sizes="(min-width: 64rem) 24rem, calc(100vw - 3rem)"
+          />
+        )}
+        <div class="link-card-text">
+          <h3>{item.title}</h3>
+          <p set:html={inlineMarkdown(item.body)} />
+          <a href={item.link.href}>
+            {item.link.label}
+            <Icon name="arrow-right" size={16} class="button-arrow" />
+          </a>
+        </div>
+      </li>
+    ))}
+  </ul>
+</section>

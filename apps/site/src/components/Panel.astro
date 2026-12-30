@@ -1,0 +1,43 @@
+---
+import { Code } from 'astro:components';
+
+// Code, a change to a file, or a message to an AI agent, in a frame like a
+// screenshot's. What changed is said by the lines' own + and −; the colour
+// only helps.
+interface Props {
+  kind: 'code' | 'diff' | 'prompt';
+  title?: string | undefined;
+  text: string;
+  class?: string;
+}
+
+const { kind, title, text, class: className } = Astro.props;
+const extension = /\.(\w+)$/.exec(title ?? '')?.[1];
+// Named after a file, it's that file's language; with no name, a command.
+const lang =
+  kind === 'diff'
+    ? 'diff'
+    : extension === 'ts' || extension === 'md'
+      ? extension
+      : title
+        ? 'text'
+        : 'sh';
+---
+
+{kind === 'prompt' ? (
+  <figure class:list={['panel', 'panel-prompt', className]}>
+    <figcaption>{title ?? 'You, to your agent'}</figcaption>
+    <blockquote>{text}</blockquote>
+  </figure>
+) : (
+  <figure class:list={['panel', className]}>
+    {title && <figcaption>{title}</figcaption>}
+    <Code
+      code={text.trimEnd()}
+      lang={lang}
+      themes={{ light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' }}
+      defaultColor={false}
+      wrap
+    />
+  </figure>
+)}

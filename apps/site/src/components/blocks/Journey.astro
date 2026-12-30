@@ -1,0 +1,42 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import { inlineMarkdown } from '../../lib/inline-markdown.ts';
+import Icon from '../Icon.astro';
+import SectionHead from './SectionHead.astro';
+
+// A diagram made of lists, so it reads in order without its lines. Every lane
+// is as wide as the longest, step for step: a shorter journey looks shorter.
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'journey' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+}
+
+const { block, id } = Astro.props;
+const longest = Math.max(...block.lanes.map((lane) => lane.steps.length));
+---
+
+<section class="section" aria-labelledby={id}>
+  <SectionHead id={id} heading={block.heading} intro={block.intro} />
+  <div class="lanes" style={`--columns: ${String(longest)}`}>
+    {block.lanes.map((lane) => (
+      <div class:list={['lane', lane.highlight && 'lane-highlight']}>
+        <h3>{lane.title}</h3>
+        {lane.summary && <p class="lane-summary">{lane.summary}</p>}
+        <ol class="lane-steps" style={`--steps: ${String(lane.steps.length)}`}>
+          {lane.steps.map((step) => (
+            <li>
+              <span class="lane-icon">
+                <Icon name={step.icon} />
+              </span>
+              <strong>{step.title}</strong>
+              <span class="lane-detail">{step.detail}</span>
+            </li>
+          ))}
+        </ol>
+        {lane.note && <p class="lane-note" set:html={inlineMarkdown(lane.note)} />}
+      </div>
+    ))}
+  </div>
+</section>

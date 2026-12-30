@@ -125,6 +125,37 @@ test.describe('without scripts', () => {
   });
 });
 
+test('no marketing page scrolls sideways at 320 pixels wide', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const path of builtPages().filter((path) => !path.startsWith('/docs/'))) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(320);
+  }
+});
+
+test('the home page leads to a page for each audience, by keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [name, path] of [
+    ['Vesper for developers', '/developers/'],
+    ['Vesper for agencies', '/agencies/'],
+    ['Vesper for content teams', '/content-teams/'],
+  ] as const) {
+    await page.goto('/');
+    await page.getByRole('link', { name }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.locator('h1')).toBeVisible();
+  }
+});
+
+test('the comparison stays a table for a screen reader at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/why-static/');
+  const table = page.getByRole('table', { name: 'Side by side' });
+  await expect(table.getByRole('rowheader', { name: 'What answers a visitor' })).toBeVisible();
+  await expect(table.getByRole('cell', { name: 'A finished file' })).toBeVisible();
+});
+
 test('Copy puts the install command on the clipboard', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
