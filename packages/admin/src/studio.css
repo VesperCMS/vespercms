@@ -166,3 +166,10 @@
     outline-offset: 2px;
   }
 }
+
+/* An earlier version is there to be read, so its words aren't dimmed as what can't be used is.
+   In no layer, so it comes before the kit's own dimming, a utility. */
+[data-version] :is(input, textarea):disabled,
+[data-version] :is(input, textarea)[data-disabled] {
+  opacity: 1;
+}

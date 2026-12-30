@@ -75,7 +75,8 @@ function useItems(field: FieldModel, id: string, path: ValuePath, many: boolean)
   const { depth } = useFormPlace();
   const target = targetOf(field);
   const collection = target ? find(target) : undefined;
-  if (!collection || editor.idPrefix) return { open: undefined, add: undefined };
+  // Nor from an earlier version, which is only there to be read.
+  if (!collection || editor.idPrefix || editor.version) return { open: undefined, add: undefined };
   // A list's label ("Related posts") names them all, so its items go by their collection.
   const kind = many ? { field: field.label } : { kind: field.label, field: field.label };
   return {

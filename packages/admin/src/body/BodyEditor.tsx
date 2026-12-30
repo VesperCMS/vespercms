@@ -1,4 +1,4 @@
-import { Extension, type AnyExtension, type Editor } from '@tiptap/core';
+import { Extension, type AnyExtension, type Editor, type JSONContent } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { Markdown, type MarkdownManager } from '@tiptap/markdown';
 import type { Node } from '@tiptap/pm/model';
@@ -55,6 +55,7 @@ import { MediaPicker } from '../media/MediaPicker.tsx';
 import { inputClass } from '../widgets/basic.tsx';
 import { catalogOf, fallbackLabel } from './catalog.ts';
 import { chipInfo } from './chips.ts';
+import { bodyNotes, noteDecorations } from './compare.ts';
 import {
   enclosingContainer,
   insertBlock,
@@ -67,6 +68,7 @@ import {
 import {
   bodyItems,
   buildDocument,
+  nodeText,
   snapshot,
   sourceLabel,
   tableEdit,
@@ -125,6 +127,8 @@ export type BodyEditorProps = {
   drawn?: number;
   /** The level the body's top headings should have (the collection's `headingStart`); 2 when absent. */
   headingStart?: number;
+  /** An earlier version, shown to be read: the body as it is now, which its blocks are compared with. */
+  comparedWith?: string;
 };
 
 /** What the rest of the entry editor can ask of the body editor. */
@@ -210,8 +214,10 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
         <span id={`${id}-label`} className="text-label text-content">
           Body
         </span>
-        <FieldPeople path={props.entryPath} field="" className="ml-auto" />
-        {mode === 'writing' ? (
+        {props.comparedWith === undefined && (
+          <FieldPeople path={props.entryPath} field="" className="ml-auto" />
+        )}
+        {props.comparedWith !== undefined ? null : mode === 'writing' ? (
           // For whoever knows the format: most editors never need it, so it isn't on the page.
           <Menu
             label="More for the body"
@@ -550,6 +556,21 @@ function selectionAnnouncement(editor: Editor, ui: Pick<BodyUi, 'catalog' | 'con
   return `${label} selected. Press Enter for its settings.`;
 }
 
+/** A block's words on one line: its text, or what it's written as where it has none. */
+function blockWords(editor: Editor, node: JSONContent, markdown: MarkdownManager): string {
+  const read = editor.schema.nodeFromJSON(node);
+  const words = read.textBetween(0, read.content.size, ' ', ' ').trim() || written(node, markdown);
+  return words.length > 400 ? `${words.slice(0, 400)}…` : words;
+}
+
+function written(node: JSONContent, markdown: MarkdownManager): string {
+  const { text, source } = node.attrs ?? {};
+  if (typeof text === 'string') return text.trim();
+  if (typeof source === 'string') return source.trim();
+  if (node.type === 'vesperTable') return 'a table';
+  return nodeText(node, markdown).trim() || 'an empty line';
+}
+
 function WritingView({
   value,
   onChange,
@@ -563,6 +584,7 @@ function WritingView({
   editorRef,
   heldRef,
   id = 'entry-body',
+  comparedWith,
 }: BodyEditorProps & {
   revealRef: RefObject<((offset: number) => void) | null>;
   editorRef: RefObject<Editor | null>;
@@ -646,19 +668,30 @@ function WritingView({
     extensions,
     editorProps: {
       handleScrollToSelection: (view) => scrollClearOfToolbar(view, toolbarRef.current),
-      attributes: (state) => ({
-        id,
-        'data-entry-body': '',
-        'aria-labelledby': `${id}-label`,
-        'aria-describedby': `${id}-help`,
-        // The frame around the toolbar and text draws the boundary and the focus ring.
-        class: 'vesper-body min-h-72 resize-y overflow-y-auto px-4 py-3 text-body outline-none',
-        // A textbox, or a combobox while the "/" list is open.
-        ...slashAttributes(state, {
-          ...slashIds,
-          count: (query) => filterChoices(choicesAt(state, catalog, containers), query).length,
-        }),
-      }),
+      attributes: (state): Record<string, string> =>
+        comparedWith !== undefined
+          ? // Read as part of the page, not a box to type in.
+            {
+              id,
+              role: 'group',
+              'aria-labelledby': `${id}-label`,
+              class: 'vesper-body px-4 py-3 text-body outline-none',
+            }
+          : {
+              id,
+              'data-entry-body': '',
+              'aria-labelledby': `${id}-label`,
+              'aria-describedby': `${id}-help`,
+              // The frame around the toolbar and text draws the boundary and the focus ring.
+              class:
+                'vesper-body min-h-72 resize-y overflow-y-auto px-4 py-3 text-body outline-none',
+              // A textbox, or a combobox while the "/" list is open.
+              ...slashAttributes(state, {
+                ...slashIds,
+                count: (query) =>
+                  filterChoices(choicesAt(state, catalog, containers), query).length,
+              }),
+            },
     },
     onCreate: ({ editor: created }) => {
       const built = buildDocument(value, {
@@ -688,6 +721,21 @@ function WritingView({
         created.view.focus();
       }
       model.current = { built, initial: snapshot(created.getJSON(), containers) };
+      if (comparedWith !== undefined && comparedWith !== value) {
+        const markdown = created.markdown as MarkdownManager;
+        const now = buildDocument(comparedWith, {
+          format,
+          markdown,
+          catalog,
+          containers,
+          ...(manifest.markdoc ? { markdoc: manifest.markdoc.options } : {}),
+        });
+        const notes = bodyNotes(built.doc.content ?? [], now.doc.content ?? [], (node) =>
+          blockWords(created, node, markdown),
+        );
+        const marks = noteDecorations(created.state.doc, notes);
+        created.registerPlugin(new Plugin({ props: { decorations: () => marks } }));
+      }
     },
     onUpdate: ({ editor: updated }) => {
       if (!model.current) return;
@@ -835,29 +883,31 @@ function WritingView({
            * Stuck below the bar while the text scrolls, so the tools stay at
            * hand in a long body. Opaque, not glass: it covers text being edited.
            */}
-          <div ref={toolbarRef} className={stuckToolbar}>
-            <FormatToolbar
-              editor={editor}
-              disabled={disabled}
-              headingStart={headingStart}
-              onLink={() => {
-                setLinkOpen(true);
-              }}
-              onImage={() => {
-                setPicking(true);
-              }}
-              insert={
-                <InsertMenu
-                  editor={editor}
-                  choices={(state) => choicesAt(state, catalog, containers)}
-                  onChoose={(choice) => {
-                    insertChoice(choice);
-                  }}
-                  disabled={disabled}
-                />
-              }
-            />
-          </div>
+          {comparedWith === undefined && (
+            <div ref={toolbarRef} className={stuckToolbar}>
+              <FormatToolbar
+                editor={editor}
+                disabled={disabled}
+                headingStart={headingStart}
+                onLink={() => {
+                  setLinkOpen(true);
+                }}
+                onImage={() => {
+                  setPicking(true);
+                }}
+                insert={
+                  <InsertMenu
+                    editor={editor}
+                    choices={(state) => choicesAt(state, catalog, containers)}
+                    onChoose={(choice) => {
+                      insertChoice(choice);
+                    }}
+                    disabled={disabled}
+                  />
+                }
+              />
+            </div>
+          )}
           <EditorContent editor={editor} />
         </div>
         <SlashList
@@ -878,13 +928,15 @@ function WritingView({
         <div className="sr-only" role="status">
           {said}
         </div>
-        <p id={`${id}-help`} className="text-small text-content-muted">
-          Ctrl+B bold, Ctrl+I italic, Ctrl+K link.
-          {hasBlocks
-            ? ' Type / to insert a block or a table. Arrow onto a block and press Enter for its settings, or onto a table for its cells; Alt+↑ and Alt+↓ move it.'
-            : ' Type / to insert a table. Arrow onto a table and press Enter for its cells; Alt+↑ and Alt+↓ move it.'}{' '}
-          Escape leaves a block, then the text. Dashed boxes are kept exactly as written.
-        </p>
+        {comparedWith === undefined && (
+          <p id={`${id}-help`} className="text-small text-content-muted">
+            Ctrl+B bold, Ctrl+I italic, Ctrl+K link.
+            {hasBlocks
+              ? ' Type / to insert a block or a table. Arrow onto a block and press Enter for its settings, or onto a table for its cells; Alt+↑ and Alt+↓ move it.'
+              : ' Type / to insert a table. Arrow onto a table and press Enter for its cells; Alt+↑ and Alt+↓ move it.'}{' '}
+            Escape leaves a block, then the text. Dashed boxes are kept exactly as written.
+          </p>
+        )}
 
         <BlockSettings
           editor={editor}

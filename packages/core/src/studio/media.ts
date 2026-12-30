@@ -90,6 +90,28 @@ export function resolveMediaPath(value: string, entryPath: string): string | nul
   return null;
 }
 
+/**
+ * The media files an entry's values and body name, wherever in them they
+ * are: a whole value, or an address inside Markdown or a tag.
+ */
+export function mediaNamed(texts: readonly string[], entryPath: string): string[] {
+  const found = new Set<string>();
+  const add = (value: string) => {
+    if (MEDIA_TYPES[extensionOf(value)] === undefined) return;
+    const decoded = withDecoded(value).split('\n').at(-1) ?? value;
+    for (const one of [value, decoded]) {
+      const path = resolveMediaPath(one, entryPath);
+      if (path) found.add(path);
+    }
+  };
+  for (const text of texts) {
+    add(text);
+    // An address starts at the site's root or this file's folder, and ends at whatever closes it.
+    for (const [address] of text.matchAll(/(?:\.{0,2}\/)[^\s"'<>()[\]{}|]+/g)) add(address);
+  }
+  return [...found];
+}
+
 /** How an entry at `entryPath` refers to `mediaPath`: relative for assets, `/x` for public files. */
 export function mediaReference(mediaPath: string, entryPath: string): string {
   if (mediaPath.startsWith('public/')) return mediaPath.slice('public'.length);

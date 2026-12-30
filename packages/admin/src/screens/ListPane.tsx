@@ -12,6 +12,8 @@ import {
 import type { StudioApi } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
 import { entriesRewritten, onEntriesChanged } from '../app/entries-changed.ts';
+import { useKeepsHistory } from '../history/available.ts';
+import { DeletedEntries } from '../history/DeletedList.tsx';
 import { hasUnsavedChanges, hrefFor, navigate } from '../app/router.ts';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { PaneFrame, useLeadHeading } from '../app/Screen.tsx';
@@ -99,10 +101,13 @@ type Row = TreeNode & {
 export function ListPane({
   collection,
   currentId,
+  deleted = false,
 }: {
   collection: CollectionManifest;
   /** The entry open beside the list, or null. */
   currentId: string | null;
+  /** The deleted entries are listed in place of the ones there are. */
+  deleted?: boolean;
 }) {
   const { api, cloud } = useStudio();
   const memory = memoryOf(api, collection.name);
@@ -112,6 +117,7 @@ export function ListPane({
     () => cacheOf(api).get(collection.name) ?? null,
   );
   const [failed, setFailed] = useState(false);
+  const keepsHistory = useKeepsHistory() && collection.editable;
   const [query, setQuery] = useState(memory.query);
   const [filter, setFilter] = useState<Filter | null>(memory.filter);
   const [sort, setSort] = useState(memory.sort);
@@ -294,7 +300,19 @@ export function ListPane({
       toolbar={
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2">
           <TextField label="Search" type="search" icon="search" value={query} onChange={setQuery} />
-          <ListChoices list={list} onSort={setSort} onFilter={setFilter} />
+          <ListChoices
+            list={list}
+            deleted={keepsHistory || deleted ? deleted : null}
+            onSort={setSort}
+            onFilter={(next) => {
+              if (next === 'deleted') {
+                navigate({ screen: 'deleted', collection: collection.name });
+                return;
+              }
+              setFilter(next);
+              if (deleted) navigate({ screen: 'list', collection: collection.name });
+            }}
+          />
           {problem && (
             <p role="alert" className="text-small text-danger">
               {problem}
@@ -304,7 +322,9 @@ export function ListPane({
       }
     >
       <div className="pt-2 pb-3">
-        {failed && !entries ? (
+        {deleted ? (
+          <DeletedEntries collection={collection} query={query} currentId={currentId} />
+        ) : failed && !entries ? (
           <p role="alert" className="px-4 text-small text-danger">
             Couldn’t load {collection.label.toLowerCase()}.
           </p>
@@ -366,7 +386,7 @@ export function ListPane({
       {/* The count only while the list is narrowed: beside an entry, one on every load would be
           noise. Rows move only while it isn't, so a move's news shares the one region. */}
       <p className="sr-only" role="status">
-        {entries && (query.trim() !== '' || filter !== null)
+        {entries && !deleted && (query.trim() !== '' || filter !== null)
           ? `${String(rows.length)} of ${String(visible.length)} entries shown.`
           : announcement}
       </p>

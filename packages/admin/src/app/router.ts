@@ -10,6 +10,8 @@ export type Route =
   | { screen: 'home' }
   | { screen: 'list'; collection: string }
   | { screen: 'edit'; collection: string; id: string }
+  /** The collection's deleted entries in its list's place, and one of them beside it. */
+  | { screen: 'deleted'; collection: string; id?: string }
   | { screen: 'new'; collection: string; parent?: string }
   /** A new entry that starts as a copy of another (Duplicate, spec §10.3). */
   | { screen: 'copy'; collection: string; id: string }
@@ -17,6 +19,7 @@ export type Route =
   | { screen: 'redirects' }
   /** The site's forms, for the people who may build them (forms/access.ts). */
   | { screen: 'forms' }
+  | { screen: 'forms-deleted'; name?: string }
   | { screen: 'form'; name: string }
   | { screen: 'form-new' }
   /** One of the things people sent with a form, beside the form's list of them. */
@@ -54,6 +57,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'forms') {
     if (parts.length === 1) return { screen: 'forms' };
     if (parts[1] === 'new' && parts.length === 2) return { screen: 'form-new' };
+    if (parts[1] === 'deleted' && parts.length <= 3)
+      return { screen: 'forms-deleted', ...(parts[2] === undefined ? {} : { name: parts[2] }) };
     if (parts[1] === 'f' && parts[2] !== undefined && parts.length === 3)
       return { screen: 'form', name: parts[2] };
     if (parts[1] === 'f' && parts[2] !== undefined && parts[3] === 's' && parts.length === 5)
@@ -74,6 +79,12 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'c' && parts[1]) {
     if (parts.length === 2) return { screen: 'list', collection: parts[1] };
     if (parts[2] === 'new' && parts.length === 3) return { screen: 'new', collection: parts[1] };
+    if (parts[2] === 'deleted' && parts.length <= 4)
+      return {
+        screen: 'deleted',
+        collection: parts[1],
+        ...(parts[3] === undefined ? {} : { id: parts[3] }),
+      };
     // A new page under a parent in a tree collection (spec §6.15.2: "Add child page").
     if (parts[2] === 'new' && parts[3] !== undefined && parts.length === 4) {
       return { screen: 'new', collection: parts[1], parent: parts[3] };
@@ -99,6 +110,8 @@ export function hrefFor(route: KnownRoute): string {
       return '#/redirects';
     case 'forms':
       return '#/forms';
+    case 'forms-deleted':
+      return `#/forms/deleted${route.name === undefined ? '' : `/${enc(route.name)}`}`;
     case 'form':
       return `#/forms/f/${enc(route.name)}`;
     case 'form-new':
@@ -121,6 +134,8 @@ export function hrefFor(route: KnownRoute): string {
       return '#/changes';
     case 'list':
       return `#/c/${enc(route.collection)}`;
+    case 'deleted':
+      return `#/c/${enc(route.collection)}/deleted${route.id === undefined ? '' : `/${enc(route.id)}`}`;
     case 'new':
       return route.parent !== undefined
         ? `#/c/${enc(route.collection)}/new/${enc(route.parent)}`

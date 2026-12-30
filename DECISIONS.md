@@ -839,6 +839,30 @@ Spec §13.12 ("Product decisions from the spec", above) turned down conditional 
 
 **A list's `summary` may name several item fields, `['date', 'start', 'title']`, joined with " · ", leaving out empty ones; the hint is read from the list or its item object. A row shows a calendar date as "Mon, Sep 14", a time of day as the editor's clock reads it, and a select by its label, both in its name and in the muted words after it, so a schedule row with no title of its own no longer reads "4:00 PM" and nothing else. A name built from several fields has no muted words after it.** Gap 7 from washcofair.com, where Gates Open's six rows read "4:00 PM" three times.
 
+### 2026-12-30: History comes from git in every mode
+
+Jeremy approved the clickable design the same day ("yes, love it"). It keeps PLAN.md's October design ("History for an entry", calls H1 to H3) but for four things: a pane beside the entry instead of a drawer, what each field says now under it, deleted entries, and forms made in the studio.
+
+**An entry's versions are the commits that changed its file, read from git by whichever storage the studio runs on. Nothing is stored beside them, so the history reaches back to before the site used Vesper, and a version is what was published: a draft isn't one.**
+- **Reading.** `StorageAdapter` has optional `history`, `readAt` and `removed`, which `runStorageContract` tests for every adapter that has them. Local mode runs `git log` and `git show` (no shell), and has no History outside a repository. GitHub's REST list doesn't give a file's blob, so GitHub mode and the cloud use one GraphQL `history(path:)` with each commit's `file(path:)`; REST's `GET /commits/{sha}` only follows a move, which GraphQL doesn't report, and finds deleted files. A commit asked for by ID is checked to be on the branch (`compare`), or anyone's fork could be read through the site.
+- **The cloud** answers `/history`, `/history/{commit}` and `/removed` through core's `readHistory`, `readVersion` and `readRemoved`, so the fake and the real one allow the same: what `mayRead` allows, and nothing else. `POST /blobs` isn't widened to every blob in the repository.
+- **Who** is the commit's author, or for a cloud publish the people in its trailers. Drafts published together are one commit, so each of its entries names everyone in it. Naming one draft's authors would need the trailers to say whose was whose.
+- **"Restored the version of December 12"** is worked out by comparing contents, not from a trailer: it's then also true of a restore made with git, and a version that was changed before it was published isn't called one.
+
+**A restore changes what an entry says, never where it is.** Its address (`slug`, and the file's own path), its place in a list (`orderBy`), its times and, where the collection has one, `draft` stay as they are now, and aren't counted as differences (`placeKeys`). Restoring old words must not take a page down, move it or publish it a second time.
+
+**A restore is an edit like any other.** It's unsaved changes in local and GitHub mode, a draft in the cloud, with Undo in the notice; it goes through the usual splice, checks and publish gate. The next save carries `restoredFrom`, and pictures the version used that are gone come back in the same change set; `brought` lists them, so Undo takes them away again. Rejected: restoring straight to the site, which skips the reading over, and refusing a version whose picture is gone (October's design), which leaves an editor stuck.
+
+**A version is shown in the entry's own form, all its fields on one page rather than behind tabs,** so nothing that differs is out of sight. Its text isn't dimmed, though its fields are disabled: it's there to be read, and dimmed text fails contrast. Each field that differs says so with what it says now, in words, with no colour.
+
+**The pane takes the preview's place while it's open, and isn't in the address.** Two extra panes beside a form leave no room for the form. At 58rem and wider the list stays beside the version, with focus kept in it so the arrow from one version to the next is one Tab; narrower, each takes the screen in turn and its heading takes focus.
+
+**Deleted entries are the last choice in the list's Show menu, and have an address** (`#/c/<collection>/deleted/<id>`), since a deleted entry has no other place to be. Finding them means reading every commit that removed something, so the list goes back a stretch at a time and offers "Look further back". In GitHub mode, where there are no drafts, a restore publishes at once and the notice says so. Outside the cloud, one the schema refuses now is refused with the fields named; the cloud keeps it as an unfinished draft. A singleton has no list, so nothing of it is listed.
+
+**A form's history is in the builder's "…" menu, for people who build forms,** and not on Submissions, whose menu is the inbox's. A version is shown as its preview, with the parts that differ named. A restored form keeps its file's name and its questions' names, so stored answers stay with their questions.
+
+**Removing something from history for good stays a job for the repository.** It rewrites history for every copy of it, which a button must not do. The docs say so, because text removed from a page can still be read in its history.
+
 ## Schema introspection
 
 ### 2026-10-17: Walk the Zod schema; don't build the manifest from Astro's JSON Schemas
@@ -1576,9 +1600,10 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 ### 2026-12-30: Admin is in the studio
 
-**A site's settings move from the cloud's dashboard into its studio, as Admin, under Site in the sidebar, for site admins in the cloud. People is its first part: who's on the site, what they may change and which forms they handle, on one page.** Jeremy asked for it on 2026-12-30 ("so members, form access and the domain sit beside the content") and approved a clickable design the same day. Branding, scheduling, addresses, form keys and the repository follow; then the dashboard keeps signing in, the list of sites, adding one, and a plain setup page per site for when a studio can't open.
+**A site's settings move from the cloud's dashboard into its studio, as Admin, under Site in the sidebar, for site admins in the cloud. People is its first part: who's on the site, what they may change and which forms they handle, on one page.** Jeremy asked for it on 2026-12-30 ("so members, form access and the domain sit beside the content") and approved a clickable design the same day. Branding, scheduling, addresses, form keys and the repository followed the same day; next, the dashboard keeps only signing in, the list of sites, adding one, and a plain setup page per site for when a studio can't open.
 - It isn't called Settings: many sites, wcpl.net among them, have a Settings or Site settings page of their own content.
-- Admin opens straight on People while that's its only part. Its list of parts comes with the second one.
+- Its parts are a list pane, each with a line on how it stands ("No emails are sent yet"), beside the open one, and Admin opens on People. On a phone the list is a screen of its own, and each part links back to it. The lines make the list worth reading: a key that stopped working shows without opening anything.
+- Branding shows on the studio itself as it's chosen, so there's no preview to compare with it. Leaving without saving puts the saved look back.
 - Absent in `astro dev` and GitHub mode, where there's nobody to manage (spec §6.9).
 - People who only handle forms are on the same list as everyone else. The dashboard had two pages for one question, "what can Sam do here?"
 - Nobody changes or removes themselves, so a site can't lose its last admin by accident. The account's admins are named below the list: their access is the account's.
@@ -1593,6 +1618,17 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 - The studio only learns how it went by asking (`GET /people/changes/{id}`), every few seconds and when it gets focus back. The window can't answer it directly: it cuts its tie to the studio that opened it.
 - If the browser blocks the window, the page has a link to it.
 - Rejected: asking for the password or a code in the studio itself (the site's code could read it there); confirming every change (removing someone should be quick, and a window people see for everything is one they stop reading); keeping People in the dashboard for this reason alone.
+
+### 2026-12-30: Keys and addresses are set in Vesper's window
+
+**A key or a deploy hook is never typed in the studio: a button opens Vesper's own page for it, in the same small window. A change to the site's addresses is asked for in the studio and confirmed there. Branding, when a scheduled change goes live and whether drafts are held are saved at once.** The reason is the one above: a studio runs its site's own code, which could read a key as it's typed. The addresses matter as much, since the cloud reads who may change what from the site at its live address, and takes forms from the others: whoever could move them could name their own collections.
+- The studio is told whose keys they are, when they were set and which address the email comes from, never the key or the hook's address. `hookMark` changes with each hook saved, and only says that it did: that's how the studio knows its window is finished.
+- The deploy hook is kept while another way is chosen, so coming back to it needs no new one, and its button stays so it can be removed.
+- Saving a hook chooses it, and removing the one in use goes back to waiting for the next build.
+- The repository opens on Vesper's page in a tab: GitHub signs its owner in there.
+- What the window shows for addresses is both the new and the present ones, and a warning when no Vesper site answers at the new live address.
+- `SiteSettings`, `readAddresses` and the rest are core's (`cloud/settings.ts`), and `runCloudContract` checks them on the fake and the real cloud.
+- Rejected: confirming branding too. The worst a site's code can do with it is change the studio's colors, which it can do already.
 
 ### 2026-12-30: Only the App with a back end guards navigation
 

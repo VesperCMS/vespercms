@@ -93,7 +93,13 @@ export type {
   CommitTrailers,
   CommitResult,
   Conflict,
+  FileVersion,
+  HistoryPage,
+  RemovedFile,
+  RemovedPage,
+  VersionAuthor,
 } from './storage/types.ts';
+export { isCommit, madeBy } from './storage/versions.ts';
 export { entryKey, pathOfKey } from './storage/types.ts';
 export { MemoryStorage } from './storage/memory.ts';
 export { gitBlobSha } from './storage/git-blob-sha.ts';
@@ -224,6 +230,11 @@ export {
   type ScheduledChange,
   type CollectionSummary,
   type EntryDocument,
+  type EntryHistory,
+  type EntryVersion,
+  type RemovedEntries,
+  type RemovedEntry,
+  type RestoreEntryRequest,
   type SaveRequest,
   type SaveResponse,
   type ReorderEntryRequest,
@@ -386,11 +397,16 @@ export * from './forms/index.ts';
 export { formDiagnostics } from './forms/diagnostics.ts';
 export {
   FormService,
+  formDifferences,
   offersForms,
   type DeleteFormResult,
   type FormDocument,
+  type FormHistory,
   type FormSummary,
   type FormUse,
+  type FormVersion,
+  type RemovedForm,
+  type RemovedForms,
   type SaveFormRequest,
   type SaveFormResult,
 } from './studio/forms.ts';

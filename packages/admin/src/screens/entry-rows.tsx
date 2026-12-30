@@ -40,7 +40,7 @@ import {
  */
 
 export type Filter =
-  'upcoming' | 'past' | 'all' | 'unpublished' | 'edited' | 'attention' | 'scheduled';
+  'upcoming' | 'past' | 'all' | 'unpublished' | 'edited' | 'attention' | 'scheduled' | 'deleted';
 
 export const TITLE_KEYS = new Set(['title', 'name', 'heading', 'label']);
 
@@ -95,10 +95,13 @@ const labelFor = (collection: CollectionManifest, key: string): string =>
   listField(collection, key)?.label ?? humanize(key);
 
 /** Linked entries' titles by collection and ID, `null` while they load. */
-type Titles = ReadonlyMap<string, ReadonlyMap<string, string>> | null;
+export type Titles = ReadonlyMap<string, ReadonlyMap<string, string>> | null;
 
 /** The collections a list's fields point at. */
-function linkedCollections(collection: CollectionManifest, keys: readonly string[]): string[] {
+export function linkedCollections(
+  collection: CollectionManifest,
+  keys: readonly string[],
+): string[] {
   const names = keys.flatMap((key) => {
     const field = listField(collection, key);
     const target = field?.reference ?? field?.children?.[0]?.reference;
@@ -108,7 +111,7 @@ function linkedCollections(collection: CollectionManifest, keys: readonly string
 }
 
 /** Titles for what the list's fields link to, read again as those entries change. */
-function useTitles(names: readonly string[]): Titles {
+export function useTitles(names: readonly string[]): Titles {
   const { api } = useStudio();
   const key = names.join('\n');
   const [titles, setTitles] = useState<Titles>(names.length === 0 ? new Map() : null);
@@ -484,14 +487,21 @@ export function formatListValue(encoded: unknown, field?: FieldModel, titles?: T
 /** Sort and Show, as menus that say what's chosen, and the ways out of a filter that hides matches. */
 export function ListChoices({
   list,
+  deleted,
   onSort,
   onFilter,
 }: {
   list: EntryRows;
+  /** Whether the deleted entries are what's shown, or null where there's no telling what was. */
+  deleted: boolean | null;
   onSort: (sort: string) => void;
   onFilter: (filter: Filter) => void;
 }) {
-  const { filters, filter, sorts, sort, elsewhere } = list;
+  const { sorts, sort } = list;
+  const filters =
+    deleted === null ? list.filters : [...list.filters, { id: 'deleted', label: 'Deleted' }];
+  const filter = deleted ? 'deleted' : list.filter;
+  const elsewhere = deleted ? 0 : list.elsewhere;
   return (
     <>
       <div className="-ml-3 flex flex-wrap items-center gap-1">
@@ -511,13 +521,16 @@ export function ListChoices({
             onAction={() => undefined}
           />
         )}
-        <Menu
-          label="Sort"
-          triggerText={`Sort: ${sorts.find((s) => s.id === sort)?.label ?? 'Title'}`}
-          choice={{ title: 'Sort by', options: sorts, selected: sort, onChange: onSort }}
-          items={[]}
-          onAction={() => undefined}
-        />
+        {/* The deleted ones are in the order they went. */}
+        {!deleted && (
+          <Menu
+            label="Sort"
+            triggerText={`Sort: ${sorts.find((s) => s.id === sort)?.label ?? 'Title'}`}
+            choice={{ title: 'Sort by', options: sorts, selected: sort, onChange: onSort }}
+            items={[]}
+            onAction={() => undefined}
+          />
+        )}
       </div>
       {elsewhere > 0 && (
         <div className="-ml-3">

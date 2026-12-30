@@ -2,8 +2,10 @@ import type {
   CollectionSummary,
   DeleteFormResult,
   EntryDocument,
+  EntryHistory,
   EntrySummary,
   FormDocument,
+  FormHistory,
   FormSummary,
   MediaItem,
   MoveRequest,
@@ -12,10 +14,13 @@ import type {
   ScheduledChange,
   PageTree,
   RedirectsDocument,
+  RemovedEntries,
+  RemovedForms,
   ReorderEntryRequest,
   ReorderEntryResult,
   ReorderRequest,
   ReorderResult,
+  RestoreEntryRequest,
   SaveFormRequest,
   SaveFormResult,
   SaveRedirectsRequest,
@@ -87,6 +92,25 @@ export interface StudioApi {
    * for the user menu (DECISIONS.md, "Appearance is in the user menu").
    */
   person?(): Promise<{ name: string | null }>;
+  /** What was there before, where the site's files are kept in git. */
+  history?: HistoryApi;
+}
+
+/** Earlier versions of entries, and entries that were deleted. */
+export interface HistoryApi {
+  /** False for a site on this computer that isn't in a git repository. */
+  available(): Promise<boolean>;
+  /** An entry's versions, newest first; `cursor` is the page before's `next`. */
+  versions(collection: string, id: string, cursor?: string): Promise<EntryHistory>;
+  /** A collection's deleted entries, the latest first. */
+  removed(collection: string, cursor?: string): Promise<RemovedEntries>;
+  restore(request: RestoreEntryRequest): Promise<SaveResponse>;
+  /** The same for the forms made in the studio. */
+  formVersions(name: string, cursor?: string): Promise<FormHistory>;
+  removedForms(cursor?: string): Promise<RemovedForms>;
+  restoreForm(request: { name: string; commit: string }): Promise<SaveFormResult>;
+  /** A URL for a file, as a version of the site had it if it's gone since. */
+  fileUrl(path: string, commit: string): Promise<string>;
 }
 
 export class ApiError extends Error {
@@ -187,5 +211,20 @@ export function createLocalApi(base: string, fetcher: typeof fetch = fetch): Stu
     readForm: (name) => call(`/form${query({ name })}`),
     saveForm: (request) => call('/form', { method: 'PUT', body: JSON.stringify(request) }),
     deleteForm: (name, version) => call(`/form${query({ name, version })}`, { method: 'DELETE' }),
+    history: {
+      available: async () => (await call<{ available: boolean }>('/history')).available,
+      versions: (collection, id, cursor) =>
+        call(`/history/entry${query({ collection, id, ...(cursor ? { cursor } : {}) })}`),
+      removed: (collection, cursor) =>
+        call(`/history/removed${query({ collection, ...(cursor ? { cursor } : {}) })}`),
+      restore: (request) =>
+        call('/history/restore', { method: 'POST', body: JSON.stringify(request) }),
+      formVersions: (name, cursor) =>
+        call(`/history/form${query({ name, ...(cursor ? { cursor } : {}) })}`),
+      removedForms: (cursor) => call(`/history/removed-forms${cursor ? query({ cursor }) : ''}`),
+      restoreForm: (request) =>
+        call('/history/restore-form', { method: 'POST', body: JSON.stringify(request) }),
+      fileUrl: (path, commit) => Promise.resolve(`${root}/file${query({ path, commit })}`),
+    },
   };
 }
