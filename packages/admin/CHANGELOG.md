@@ -1,5 +1,33 @@
 # @vespercms/admin
 
+## 0.1.0-next.12
+
+### Minor Changes
+
+- addb1a7: In the cloud, a site's admins manage its people in the studio, under Admin: roles, what each person can change, and the forms they handle. Giving someone more access, or inviting them, is confirmed in a small window on Vesper's own address.
+- In a hosted studio, Admin holds the rest of a site's settings: the keys its forms send email and check spam with, the studio's branding, the site's addresses, scheduled publishing and the repository. Keys, the deploy hook and addresses are entered or confirmed in Vesper's own window.
+- b5e2670: In a hosted studio, a site admin can pause a form, choose how long its submissions are kept and whether Akismet checks them, and set email rules about any question, with every comparison, from the form itself.
+- 698036e: History, from the site's own git repository: "History" in an entry's "…" menu lists its versions, shows any of them beside what each field says now, and restores one as a draft or unsaved changes. "Deleted" in a list's Show menu brings deleted entries back. Forms made in the studio have both.
+- 565ea63: In a hosted studio, a form's email rules can be tried on sample answers before they're saved, and Admin's Scheduled publishing lists what became of the last scheduled changes. The user menu's "Open dashboard" is now "Your sites".
+- 8c71de1: The hosted preview shows the site's published page at once, while the preview starts, and changes to the preview where you were reading. A preview left on no longer starts by itself the next time you open a page, and one that couldn't start waits until you ask again.
+- 1ca6308: `fields.seo()` gives a collection an SEO tab with a search title, a description, a share image and "Hide from search engines", under a preview of the search result. `<Seo>` writes them into the page's head, and `seo.siteName` in vesper.config.ts ends every title with the site's name.
+
+### Patch Changes
+
+- 2dacf9a: A block's settings stay open when they hold YAML or a condition that can't be read, and say so, instead of losing what was typed. "Close without it" lets it go.
+- fad2271: Every field in the studio has the same background as the text editor: white in light, a step lighter than the page in dark.
+- 69ce80d: In a hosted studio, going elsewhere with unsaved changes asks “Leave without saving?” again. The link did nothing instead.
+- 87b8abb: On a phone, Content, Site and Search are on the same line as the logo and the user menu, and stay there while you edit. The way back, the status and Publish share the line below.
+- 9ce6844: On a phone, a list's search and its New button are on one line.
+- Updated dependencies [addb1a7]
+- Updated dependencies
+- Updated dependencies [b5e2670]
+- Updated dependencies [698036e]
+- Updated dependencies [565ea63]
+- Updated dependencies [8c71de1]
+- Updated dependencies [1ca6308]
+  - @vespercms/core@0.1.0-next.12
+
 ## 0.1.0-next.11
 
 ### Minor Changes
