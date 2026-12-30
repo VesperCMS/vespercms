@@ -210,6 +210,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
             'export const widgets = {};',
             'export const loadMdxProps = () => Promise.resolve({});',
             'export const loadUrlFunctions = () => Promise.resolve({});',
+            'export const loadListDates = () => Promise.resolve({});',
           ].join('\n');
         }
         const { widgetNames } = await options.cache.get();
@@ -233,6 +234,11 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           '  Object.entries(config.collections ?? {}).flatMap(([name, collection]) =>',
           "    typeof collection?.url === 'function' ? [[name, collection.url]] : []),",
           '));',
+          // What works out an entry's next date, for the lists that show one.
+          'export const loadListDates = () => load().then((config) => Object.fromEntries(',
+          '  Object.entries(config.collections ?? {}).flatMap(([name, collection]) =>',
+          "    typeof collection?.listDate?.next === 'function' ? [[name, collection.listDate.next]] : []),",
+          '));',
         ].join('\n');
       }
       if (name === IMAGES) {
@@ -254,7 +260,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           `import { createLocalApi, mountStudio } from ${JSON.stringify(toPosix(options.adminEntry))};`,
           `import ${JSON.stringify(toPosix(options.adminCss))};`,
           `import manifest from '${MANIFEST}';`,
-          `import { widgets, loadMdxProps, loadUrlFunctions } from '${WIDGETS}';`,
+          `import { widgets, loadMdxProps, loadUrlFunctions, loadListDates } from '${WIDGETS}';`,
           "const element = document.getElementById('vesper-studio');",
           'if (element) {',
           '  mountStudio(element, {',
@@ -269,6 +275,7 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
           '    routes: [],',
           '    preview: true,',
           '    loadUrlFunctions,',
+          '    loadListDates,',
           '  });',
           '}',
           // Astro reloads every open page when a content file changes (a

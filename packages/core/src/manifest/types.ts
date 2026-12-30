@@ -155,6 +155,16 @@ export type CollectionPresentation = {
   orderBy?: string;
   /** The entry list's first sort, from vesper.config.ts's `listSort`: `title` or a list field. */
   listSort?: { field: string; direction: 'ascending' | 'descending' };
+  /** One entry's name, from vesper.config.ts's `singular` ("Person"). `entryName` guesses without it. */
+  singular?: string;
+  /**
+   * The top-level field that says when each entry happens (vesper.config.ts's
+   * `listDate`). The entry list then shows that date and opens on what's
+   * upcoming. `computed` when the site's own function reads the date out of
+   * the field, as for a repeating schedule; the studio loads it with the
+   * site's widgets.
+   */
+  listDate?: { field: string; computed?: true };
 };
 
 export type CollectionManifest = {

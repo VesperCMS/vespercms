@@ -56,7 +56,7 @@ export type EntrySummary = {
   path: string;
   title: string;
   status: EntryStatus;
-  /** Encoded values of the collection's list fields (`presentation.listFields`) and its `orderBy` field. */
+  /** Encoded values of the collection's list fields (`presentation.listFields`), and of its `orderBy` and `listDate` fields. */
   fields: Record<string, unknown>;
   /** Last change time of the file, ISO 8601, when the back end knows it. */
   updatedAt?: string;
