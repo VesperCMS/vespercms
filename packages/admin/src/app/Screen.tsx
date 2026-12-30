@@ -418,8 +418,12 @@ function DefaultBar() {
       <div className="ml-auto flex min-w-0">
         <UserMenu />
       </div>
-      {/* Pulled out by a trigger's padding, so "Content" lines up with the site's name. */}
-      <nav aria-label="Studio" className="-ml-3 flex basis-full items-center gap-2">
+      {/* Pulled out by a button's padding, so "Content" lines up with the site's name. The
+          padding is small so that all four fit one line of a phone. */}
+      <nav
+        aria-label="Studio"
+        className="-ml-2 flex basis-full flex-wrap items-center sm:gap-2 [&_button]:px-2"
+      >
         <Menu
           label="Content"
           triggerText="Content"

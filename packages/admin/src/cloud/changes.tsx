@@ -115,6 +115,7 @@ export function DraftsWaiting() {
       </span>
       <Button
         variant="quiet"
+        className="-ml-4"
         onPress={() => {
           changes.setOpen(true);
         }}

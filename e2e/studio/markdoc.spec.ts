@@ -98,7 +98,7 @@ test('a selected block is outlined only while the text has focus; Insert is ther
   await page.goto('/admin/#/c/docs/e/guides%2Fwriting-callouts');
   page.on('load', () => reloaded.add(page));
   const body = page.getByRole('textbox', { name: 'Body' });
-  const partial = body.getByRole('group', { name: /^Partial/ });
+  const partial = body.getByRole('group', { name: /^Shared text/ });
   const outline = () => partial.evaluate((block) => getComputedStyle(block).outlineStyle);
   // As the entry opens nothing has focus, and the caret waits in the first text.
   await expect(

@@ -418,12 +418,13 @@ describe('Dialog, Menu and Disclosure', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'Add section' })).toHaveFocus();
     await user.keyboard('{Enter}');
-    const faq = await screen.findByRole('menuitem', { name: 'FAQ' });
+    const faq = await screen.findByRole('menuitem', { name: /^FAQ/ });
     await waitFor(() => expect(faq).toHaveFocus());
-    expect(faq).toHaveAccessibleDescription('Questions and answers.');
+    // All an item shows is in its name (WCAG 2.5.3).
+    expect(faq).toHaveAccessibleName(/^FAQ ?Questions and answers\.$/);
     await user.keyboard('{ArrowDown}{ArrowRight}');
-    const stats = await screen.findByRole('menuitem', { name: 'Stat band' });
-    expect(stats).toHaveAccessibleDescription('Big numbers.');
+    const stats = await screen.findByRole('menuitem', { name: /^Stat band/ });
+    expect(stats).toHaveAccessibleName(/^Stat band ?Big numbers\.$/);
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onAction).toHaveBeenCalledWith('below:stats');
     await expectNoViolations();

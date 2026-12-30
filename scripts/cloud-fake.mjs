@@ -1102,6 +1102,8 @@ export function createCloudFake(options) {
         const access = mayEdit(member, draft);
         if (!access.ok) return error(request, 403, 'forbidden', access.message);
       }
+      const unfinished = unfinishedReason(drafts);
+      if (unfinished) return error(request, 400, 'invalid_request', unfinished);
       const review = {
         id: `r_${token().slice(0, 12)}`,
         drafts: drafts.map((d) => d.id),

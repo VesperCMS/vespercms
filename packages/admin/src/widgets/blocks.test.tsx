@@ -81,8 +81,8 @@ describe('a list of kinds', () => {
   it('adds a kind chosen from Add’s menu, at the end, opened and announced', async () => {
     const { api, user } = open(tuition);
     await user.click(await screen.findByRole('button', { name: 'Add block' }));
-    const faq = await screen.findByRole('menuitem', { name: 'FAQ' });
-    expect(faq).toHaveAccessibleDescription('Questions and answers.');
+    const faq = await screen.findByRole('menuitem', { name: /^FAQ/ });
+    expect(faq).toHaveAccessibleName(/^FAQ ?Questions and answers\.$/);
     await user.click(faq);
     expect(screen.getByText('Added FAQ, block 3 of 3.')).toBeInTheDocument();
     const rows = screen.getAllByRole('button', { name: /^FAQ/ });
@@ -103,7 +103,7 @@ describe('a list of kinds', () => {
     text.focus();
     await user.keyboard('{Shift>}{F10}{/Shift}');
     await user.click(await screen.findByRole('menuitem', { name: 'Add below' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Text' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Text/ }));
     expect(screen.getByText('Added Text, block 2 of 3.')).toBeInTheDocument();
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
@@ -133,8 +133,8 @@ describe('a list of kinds', () => {
     await user.keyboard('{Shift>}{F10}{/Shift}');
     await user.click(await screen.findByRole('menuitem', { name: 'Change to' }));
     // Only the other kinds are offered.
-    expect(screen.queryByRole('menuitem', { name: 'FAQ' })).toBeNull();
-    await user.click(await screen.findByRole('menuitem', { name: 'Text' }));
+    expect(screen.queryByRole('menuitem', { name: /^FAQ/ })).toBeNull();
+    await user.click(await screen.findByRole('menuitem', { name: /^Text/ }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Change FAQ to Text?' });
     expect(dialog).toHaveTextContent('Items has no place in Text, so it is removed.');
     await expectNoViolations();
@@ -148,7 +148,7 @@ describe('a list of kinds', () => {
     // Back to FAQ: nothing is lost, so nothing is asked, and the items come back.
     await user.keyboard('{Shift>}{F10}{/Shift}');
     await user.click(await screen.findByRole('menuitem', { name: 'Change to' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'FAQ' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^FAQ/ }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(await saved(user, api)).toEqual(tuition);
   });
@@ -159,7 +159,7 @@ describe('a list of kinds', () => {
     faq.focus();
     await user.keyboard('{Shift>}{F10}{/Shift}');
     await user.click(await screen.findByRole('menuitem', { name: 'Change to' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Figure' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Figure/ }));
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
@@ -180,7 +180,7 @@ describe('a list of kinds', () => {
     await user.keyboard('{Shift>}{F10}{/Shift}');
     await user.click(await screen.findByRole('menuitem', { name: 'Change to' }));
     for (const name of ['Text', 'FAQ', 'Figure']) {
-      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
     }
     await expectNoViolations();
   });

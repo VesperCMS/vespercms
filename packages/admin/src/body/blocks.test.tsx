@@ -420,7 +420,7 @@ describe('Markdoc tags in the writing view', () => {
       editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     });
     await user.click(screen.getByRole('button', { name: /Insert/ }));
-    await user.click(await screen.findByRole('menuitem', { name: 'YouTube video' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^YouTube video/ }));
     let dialog = await screen.findByRole('dialog', { name: 'YouTube video settings' });
     expect(within(dialog).getByText('Video ID is required.')).toBeInTheDocument();
     await waitFor(() => {
@@ -490,10 +490,12 @@ describe('Markdoc tags in the writing view', () => {
       ['Text and layout', 'Abbreviation (in this line)', 'Callout', 'Form', 'Shared text', 'Table'],
       ['Pictures and video', 'Picture gallery', 'YouTube video'],
     ]);
-    // Read by its name; what it does is its description.
-    expect(within(listbox).getByRole('option', { name: 'Callout' })).toHaveAccessibleDescription(
-      'A box for a note, a warning or a tip.',
-    );
+    // What it does is read with its name.
+    expect(
+      within(listbox).getByRole('option', {
+        name: /^Callout ?A box for a note, a warning or a tip\.$/,
+      }),
+    ).toBeInTheDocument();
     expect(combobox).toHaveAttribute(
       'aria-activedescendant',
       within(listbox).getAllByRole('option')[0]?.id,

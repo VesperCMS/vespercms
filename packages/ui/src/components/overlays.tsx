@@ -18,7 +18,6 @@ import {
   Popover,
   SearchField,
   SubmenuTrigger,
-  Text,
   Tooltip as RACTooltip,
   TooltipTrigger,
   type Key,
@@ -273,10 +272,9 @@ function renderItem(
       )}
       {item.description ? (
         <span className="flex min-w-0 flex-col py-1">
-          <Text slot="label">{item.label}</Text>
-          <Text slot="description" className="text-small text-content-muted">
-            {item.description}
-          </Text>
+          {/* Plain text, so the item's name is all it shows, as WCAG 2.5.3 (Label in Name) reads. */}
+          <span>{item.label}</span>
+          <span className="text-small text-content-muted">{item.description}</span>
         </span>
       ) : (
         item.label

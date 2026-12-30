@@ -41,18 +41,18 @@ Add one whenever a published page’s URL changes. `from` and `to` are paths on 
 
 Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build fails on an unknown tag or a missing required attribute, and the studio refuses to save one.
 
-- `{% callout %}…{% /callout %}` (Callout): a block holding paragraphs, lists.
+- `{% callout %}…{% /callout %}` (Callout): a block holding paragraphs, lists. A box for a note, a warning or a tip.
   - `type`: one of `note`, `warning`, `tip`. Default `"note"`.
   - `title`: text. Optional. Shown above the callout. Leave it empty to use the type.
-- `{% youtube /%}` (YouTube video): self-closing.
+- `{% youtube /%}` (YouTube video): self-closing. A video that plays on the page.
   - `id` (Video ID): text. Required. The part after “v=” in the video’s address.
   - `title`: text. Required. Describes the video for screen reader users.
   - `captions` (The video has captions): `true` or `false`. Optional.
-- `{% pictures /%}` (Picture gallery): self-closing.
+- `{% pictures /%}` (Picture gallery): self-closing. Several pictures, each with a caption.
   - `items` (Pictures): a list. Required.
 - `{% form /%}` (Form): self-closing.
   - `name` (Which form): one of `contact` (Contact us), `borrow` (Borrow from another library), `room-booking` (Book a study room). Required.
-- `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text.
+- `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text. Says what the letters stand for.
   - `title` (Full form): text. Required. What the abbreviation stands for.
 
 Variables, conditionals (`{% if %}`), functions, partials and annotations are kept exactly as written by the studio; change them by hand only when asked. The config declares variables `$product.name`, `$product.beta`, `$product.tier`.

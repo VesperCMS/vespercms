@@ -23,7 +23,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 **The interface review (2026-12-29)**
 - [x] Jeremy's first six: what list rows say, unpublished edits, one button for a new linked item, lists on a phone and plainer words, here (`DECISIONS.md`, "A list row says what tells entries apart" and "A new linked item has one button"), and wcpl.net's event form order there.
 - [ ] After the next prerelease: wcpl.net's `listDate`, from its `src/lib/next-date.ts`.
-- [ ] The review's other eight ideas, each Jeremy's call: a start page, Insert descriptions, unfinished drafts, search across everything, "View it" after a publish, groups in the sidebar, newest media first, and a studio button in the dashboard.
+- [x] The review's other eight ideas, approved by Jeremy and built 2026-12-30: a start page, Insert descriptions, unfinished drafts, search across everything, "View it" after a publish, groups in the sidebar, newest media first, and a studio button in the dashboard.
 
 **Finish Phase 4.5**
 - [ ] The free tier's real-world check ("Tests, mapped to Done when", 2). `jeremybise/vesper-github-test` is the playground on Cloudflare Pages from Phase 3, older than scheduling, with GitHub Actions off. Bring it up to `main` without the playground's `VESPER_BUILD_TIME` line, sign in in GitHub mode rather than the cloud (whose trigger would fire at the exact time instead), turn Actions on, and run `vesper deploy init --target hook --rebuild-every 15 --url https://vesper-github-test.pages.dev` (the playground has no `site`, and a scheduled run reads the live `schedule.json`). Jeremy adds a Pages deploy hook as the `VESPER_BUILD_HOOK` secret. A post scheduled in the studio must be live after the first run past its time.

@@ -70,16 +70,18 @@ export function slashQuery(state: EditorState): string | null {
   return state.doc.textBetween(slash.from + 1, state.selection.from, '\n');
 }
 
+/**
+ * What a few typed letters find: blocks by their name, or, when no name has
+ * them, by what a block does or its heading. Together they'd hide the block
+ * someone is typing the name of: "you" is in "a form your visitors fill in",
+ * and Enter takes the first.
+ */
 export function filterChoices(choices: readonly InsertChoice[], query: string): InsertChoice[] {
-  return choices.filter((choice) => matches(choice, query));
-}
-
-/** By name, what it does, its heading, or the name of its tag. */
-function matches({ kind, group }: InsertChoice, query: string): boolean {
   const q = query.toLowerCase();
-  return [kind.label, kind.name, kind.description ?? '', group].some((text) =>
-    text.toLowerCase().includes(q),
-  );
+  const having = (texts: (choice: InsertChoice) => string[]) =>
+    choices.filter((choice) => texts(choice).some((text) => text.toLowerCase().includes(q)));
+  const named = having(({ kind }) => [kind.label, kind.name]);
+  return named.length > 0 ? named : having(({ kind, group }) => [kind.description ?? '', group]);
 }
 
 /** Runs of choices under one heading; the choices come sorted by it. */
@@ -322,8 +324,6 @@ function SlashOption({
       role="option"
       tabIndex={-1}
       aria-selected={isActive}
-      aria-labelledby={`${id}-name`}
-      {...(description ? { 'aria-describedby': `${id}-about` } : {})}
       className={cx(
         'flex min-h-9 cursor-default flex-col justify-center rounded-md px-3 py-1 text-body text-content',
         isActive && 'bg-accent-subtle',
@@ -334,15 +334,11 @@ function SlashOption({
         onChoose();
       }}
     >
-      <span id={`${id}-name`}>
+      <span>
         {choice.kind.label}
         {choice.shape === 'inline' && <span className="text-content-muted"> (in this line)</span>}
       </span>
-      {description && (
-        <span id={`${id}-about`} className="text-small text-content-muted">
-          {description}
-        </span>
-      )}
+      {description && <span className="text-small text-content-muted">{description}</span>}
     </div>
   );
 }
@@ -396,10 +392,8 @@ export function InsertMenu({
         ? {
             search: {
               label: 'Search blocks',
-              matches: (id: string, query: string) => {
-                const choice = available.find((c) => idOf(c) === id);
-                return choice !== undefined && matches(choice, query);
-              },
+              matches: (id: string, query: string) =>
+                filterChoices(available, query).some((choice) => idOf(choice) === id),
             },
           }
         : {})}

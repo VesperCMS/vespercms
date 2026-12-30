@@ -1,4 +1,4 @@
-import { entryName, type PublishedFile } from '@vespercms/core';
+import { entryName, type CollectionManifest, type PublishedFile } from '@vespercms/core';
 import { Button, ButtonLink, Link } from '@vespercms/ui';
 import { useId, type ReactNode } from 'react';
 import { collectionGroups } from '../app/collection-groups.ts';
@@ -27,6 +27,7 @@ const RECENT = 6;
 /** Beside the collections, the page of its own that Home opens on. */
 export function Start() {
   const { account } = useStudio();
+  const addable = useAddable();
   const first = account && !account.name.includes('@') ? account.name.trim().split(/\s+/)[0] : '';
   return (
     <Screen title={first ? `Welcome back, ${first}` : 'Welcome back'} afterglow>
@@ -34,24 +35,29 @@ export function Start() {
         <AddNew />
         <Waiting />
         <Recent />
-        <p className="m-0 text-content-muted">
-          Everything on the site is under Content, or search for it by name.
-        </p>
+        {addable.length === 0 && (
+          <p className="m-0 text-content-muted">
+            Everything on the site is under Content, or search for it by name.
+          </p>
+        )}
       </div>
     </Screen>
   );
 }
 
-/** "New event" and the like, for the everyday collections this person can add to. */
-export function AddNew() {
+/** The everyday collections this person can add to. */
+function useAddable(): CollectionManifest[] {
   const { manifest, cloud } = useStudio();
   const [main] = collectionGroups(manifest.collections.filter((c) => shownTo(cloud, c.name)));
-  const open = (main?.main ? main.collections : [])
-    .filter(
-      (collection) =>
-        collection.editable && !collection.presentation.singleton && mayCreateIn(cloud, collection),
-    )
-    .slice(0, NEW);
+  return (main?.main ? main.collections : []).filter(
+    (collection) =>
+      collection.editable && !collection.presentation.singleton && mayCreateIn(cloud, collection),
+  );
+}
+
+/** "New event" and the like, for the everyday collections this person can add to. */
+export function AddNew() {
+  const open = useAddable().slice(0, NEW);
   if (open.length === 0) return null;
   return (
     <Part title="Add something new">
@@ -118,7 +124,7 @@ export function Waiting() {
           );
         })}
       </Rows>
-      <div className="-ml-3">
+      <div className="-ml-4">
         <Button
           variant="quiet"
           onPress={() => {

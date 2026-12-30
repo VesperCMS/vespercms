@@ -370,6 +370,11 @@ export function runCloudContract(
       const commits = (await fixture.commits()).length;
       equal(reason(await client.publish([id])), 'rejected', 'it can’t be published');
       equal((await fixture.commits()).length, commits, 'and nothing is');
+      const asked = await client.requestReview({ drafts: [id], note: '' }).then(
+        () => 'asked',
+        () => 'refused',
+      );
+      equal(asked, 'refused', 'nor sent for review');
 
       // A save that checked nothing, such as a page move rewriting a link, leaves it as it was.
       await save(pathOf, 'Half, linked\n');
