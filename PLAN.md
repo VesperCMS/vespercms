@@ -27,7 +27,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 
 **Branding (Jeremy, 2026-12-30)**
 - [x] The studio's half: colors from one brand color, the picture, the top bar (`DECISIONS.md`, "A studio can wear its organization's brand").
-- [ ] The cloud's half, in vespercms-cloud: the Branding page, and serving it. Then a docs page once it's live.
+- [x] The cloud's half, in vespercms-cloud: the Branding page, and serving it. Live since 2026-12-30, and in the docs (Publishing, "Make the studio your organization's own").
 - [ ] Which part of it is paid: with pricing, Jeremy's call.
 
 **Finish Phase 4.5**
