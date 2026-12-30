@@ -2132,6 +2132,15 @@ The 4px is less than the text's own padding, so a toolbar in its place above the
 
 The cost is 48px more of a phone's height while editing. Rejected: a third line for the buttons (more height still), and the way back with its words above the status (what it was: two lines at the left of one row).
 
+### 2026-12-30: On a phone, a list's search and its New button share a line
+
+**One screen at a time, a list's search and its New button sit on one line, on a phone too: the search takes what the button leaves (`app/search-row.ts`). A button too long for that goes below, at the start of the line, never across from the search.** Jeremy asked: the search filled the line on a phone, and the button sat alone below it at the other side.
+
+- The page tree's New page moved beside its search too, from beside the paragraph above it.
+- On Media and Redirects, which have more tools than one line holds, Upload and Add redirect follow the others from the left on a phone. From 640px every such button is at the line's end, as before.
+
+Rejected: "New" alone on a phone. It fits with the kind of entry too, at 320px, and the words say what the button makes.
+
 ### 2026-10-27: The user menu's button is the person's picture (an exception to spec §10.4)
 
 **The user menu's button shows the person's picture (their avatar, or their initials) and a chevron, not their name. Their name, or "@login" in GitHub mode, still names the button, as text only screen readers get; the open menu shows it above Appearance.** Jeremy didn't think the name needed spelling out. It's an icon-only button outside spec §10.4's list, added to it here: a picture of the person signed in is the convention for an account menu, and the chevron says it opens. The kit's `Menu` takes `triggerPicture` as standing for `triggerText`, which then names the button without being shown.

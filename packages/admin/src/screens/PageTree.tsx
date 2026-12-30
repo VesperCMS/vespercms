@@ -27,6 +27,7 @@ import { collectionIcon } from '../app/collection-icon.ts';
 import { useMediaQuery } from '../app/media.ts';
 import { usePane } from '../app/pane-context.ts';
 import { Screen } from '../app/Screen.tsx';
+import { searchRowClass, searchRowFieldClass } from '../app/search-row.ts';
 import {
   StateWords,
   entryState,
@@ -316,31 +317,31 @@ export function PageTree({
           </p>
         </>
       ) : (
-        <div className="mb-6 flex flex-wrap items-end gap-4">
-          <p className="max-w-2xl text-content-muted">
+        <>
+          <p className="mb-6 max-w-2xl text-content-muted">
             Pages are listed as they nest on the site. Each page’s “…” menu adds a page under it,
             moves it or changes its order.
             {/* Only where there's a keyboard to press them on. */}
             {keyboard &&
               ' From a page, the right arrow or Shift+F10 reaches its menu, and Alt+↑ and Alt+↓ move it.'}
           </p>
-          {newPage && (
-            // The screen's one primary action.
-            <ButtonLink variant="primary" icon="add" href={newPage} className="ml-auto">
-              New page
-            </ButtonLink>
-          )}
-        </div>
-      )}
-      {!pane && (
-        <TextField
-          label="Search"
-          type="search"
-          icon="search"
-          value={query}
-          onChange={setQuery}
-          className="mb-6 w-full max-w-xs"
-        />
+          <div className={cx('mb-6', searchRowClass)}>
+            <TextField
+              label="Search"
+              type="search"
+              icon="search"
+              value={query}
+              onChange={setQuery}
+              className={searchRowFieldClass}
+            />
+            {newPage && (
+              // The screen's one primary action.
+              <ButtonLink variant="primary" icon="add" href={newPage} className="sm:ml-auto">
+                New page
+              </ButtonLink>
+            )}
+          </div>
+        </>
       )}
       {problem && (
         <p role="alert" className="mb-4 text-danger">
