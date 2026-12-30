@@ -27,6 +27,7 @@ const FILES: Record<string, string> = {
     import { fileURLToPath } from 'node:url';
     import { defineConfig, envField } from 'astro/config';
     import vesper from 'vespercms';
+    import { sourceConditionsPlugin } from '../../scripts/vite-source-conditions.mjs';
     const adapter = {
       name: 'stand-in',
       hooks: {
@@ -43,7 +44,10 @@ const FILES: Record<string, string> = {
       adapter,
       security: { csp: true },
       env: { schema: { TITLE_LENGTH: envField.number({ context: 'server', access: 'public' }) } },
-      vite: { resolve: { alias: { '~lib': fileURLToPath(new URL('./lib', import.meta.url)) } } },
+      vite: {
+        plugins: [sourceConditionsPlugin()],
+        resolve: { alias: { '~lib': fileURLToPath(new URL('./lib', import.meta.url)) } },
+      },
       integrations: [vesper()],
     });`,
   'lib/image.ts': `
