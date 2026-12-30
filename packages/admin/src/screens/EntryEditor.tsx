@@ -54,7 +54,14 @@ import { ApiError } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
 import { useMediaQuery } from '../app/media.ts';
 import { onSite, pageAddress, pageUrl, useFunctionUrl } from '../app/page-url.ts';
-import { PREVIEW, setChosen, setPreviewEntry, setPreviewOn, usePreview } from '../preview/store.ts';
+import {
+  PREVIEW,
+  setChosen,
+  setPreviewEntry,
+  setPreviewOn,
+  usePreview,
+  usePreviewOn,
+} from '../preview/store.ts';
 import { findInSource, textsOf } from '../preview/text.ts';
 import { formatCount, formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
@@ -1588,7 +1595,7 @@ function EntryForm({
       : null;
 
   // The site's page beside the form (spec §6.12): what it shows, and what's chosen on it.
-  const previewOn = usePreview((state) => state.on);
+  const previewOn = usePreviewOn(cloud !== undefined);
   const chosen = usePreview((state) => state.chosen);
   const previewable =
     useMediaQuery(PREVIEW) && hasPreview === true && !isNew && pane !== null && !shared;

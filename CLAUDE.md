@@ -289,6 +289,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **The studio and the page in its preview speak only through core's `PreviewPageMessage` and `PreviewStudioMessage`, never by reaching into the frame.** A hosted preview is on another origin.
 
+**In the cloud, only a press of Preview starts a copy: read whether it's on with `usePreviewOn`, and while waiting only look (`client.preview()`), never ask to open again.** A copy costs money while it runs, Jeremy said no to starting one by itself, and asking again restarted one that had failed (DECISIONS.md, "The published page stands in while the preview starts").
+
 **A dev server run for a hosted studio (`VESPER_PREVIEW_STUDIO`) has no `/admin` and no dev API, and its pages speak only to that studio's origin.** It's reached over the network, and the dev API writes files with no sign-in (DECISIONS.md, "The hosted preview is a running copy of the site (a trial)").
 
 ### GitHub mode

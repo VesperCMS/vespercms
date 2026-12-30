@@ -13,7 +13,8 @@ import { onPreviewChange, previewState, setChosen, usePreview } from './store.ts
  * while it's on: the form and the page, never three columns.
  *
  * In local mode the page is on the studio's own origin. In the cloud it's a
- * private running copy of the site, on an origin of its own (copy.ts).
+ * private running copy of the site, on an origin of its own (copy.ts). Until
+ * that's up, a second frame shows the site's published page in its place.
  */
 
 /** The page is drawn as wide as a small desktop and scaled to fit, or as a phone. */
@@ -21,13 +22,23 @@ const DESKTOP = 1200;
 const PHONE = 390;
 /** How long a page may take to say it's ready once it has loaded. */
 const SILENT_AFTER = 5000;
+/** How long the copy's page may go on loading, once it's ready, before it's shown as it is. */
+const SHOWN_AFTER = 2000;
+/** How long the published page may take to hand over where it's scrolled to. */
+const HANDED_WITHIN = 300;
 
 export function PreviewPane() {
   const { siteUrl = '/', siteName, cloud } = useStudio();
-  const { copy, again } = useCopy(cloud?.client ?? null);
+  const { copy, published, again } = useCopy(cloud?.client ?? null);
   const origin = copy.state === 'ready' ? copy.origin : null;
   const enter = copy.state === 'ready' ? copy.enter : undefined;
   const frame = useRef<HTMLIFrameElement>(null);
+  const publishedFrame = useRef<HTMLIFrameElement>(null);
+  /** The copy whose page has loaded, by its way in: until then the published page stays. */
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const way = origin === null ? null : (enter ?? origin);
+  const standingIn =
+    cloud !== undefined && published !== null && (way === null || revealed !== way);
   const [editing, setEditing] = useState(true);
   const [phone, setPhone] = useState(false);
   const [page, setPage] = useState<{ fields: number; unmarked: boolean } | null>(null);
@@ -63,9 +74,31 @@ export function PreviewPane() {
   const shown = useRef<string | null>(null);
   /** The way in already used: a new copy, or a new sign-in to it, starts from the entry's page. */
   const entered = useRef<string | null>(null);
+
+  // The published page follows the entry the same way, until the copy's page has loaded.
+  /** The page asked of it, and where a link on it has led since. */
+  const asked = useRef<string | null>(null);
+  const strayed = useRef<string | null>(null);
+  const publishedWay = useRef<string | null>(null);
   useEffect(() => {
-    if (key === null || origin === null) return;
-    const way = enter ?? origin;
+    if (!standingIn || key === null) return;
+    const first = publishedWay.current !== published.enter;
+    if (first) asked.current = strayed.current = null;
+    const page = url ?? (first ? siteUrl : null);
+    if (page === null) return;
+    const { pathname, search } = new URL(page, published.origin);
+    const next = pathname + search;
+    if (next === asked.current) return;
+    publishedWay.current = published.enter;
+    asked.current = next;
+    strayed.current = null;
+    publishedFrame.current?.contentWindow?.location.replace(
+      first ? `${published.enter}&to=${encodeURIComponent(next)}` : published.origin + next,
+    );
+  }, [standingIn, published, key, url, siteUrl]);
+
+  useEffect(() => {
+    if (key === null || origin === null || way === null) return;
     if (entered.current !== way) {
       followed.current = null;
       shown.current = null;
@@ -77,8 +110,9 @@ export function PreviewPane() {
     followed.current = now;
     if (fromPage.current === key && shown.current !== null) return;
     fromPage.current = null;
+    const strayedTo = shown.current === null ? strayed.current : null;
     // An entry with no page of its own keeps the page that's there, or starts at the home page.
-    const page = url ?? (shown.current === null ? siteUrl : null);
+    const page = strayedTo ?? url ?? (shown.current === null ? siteUrl : null);
     if (page === null) return;
     // The path alone: in the cloud an entry's address is the live site's.
     const { pathname, search } = new URL(page, origin);
@@ -90,7 +124,7 @@ export function PreviewPane() {
     frame.current?.contentWindow?.location.replace(
       first ? `${enter}&to=${encodeURIComponent(next)}` : new URL(next, origin).href,
     );
-  }, [key, url, siteUrl, origin, enter]);
+  }, [key, url, siteUrl, origin, enter, way]);
 
   // Sent as it's typed, without drawing this pane again.
   const sendText = useCallback(() => {
@@ -120,6 +154,47 @@ export function PreviewPane() {
     send({ vesper: 'preview-mode', edit: editing });
   }, [editing, send]);
 
+  // The copy's page takes the published one's place where that was scrolled to, and with its focus.
+  const revealing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reveal = useCallback(() => {
+    revealing.current = undefined;
+    if (publishedFrame.current && document.activeElement === publishedFrame.current)
+      requestAnimationFrame(() => frame.current?.focus());
+    setRevealed(way);
+  }, [way]);
+  const handOver = useCallback(() => {
+    clearTimeout(revealing.current);
+    const page = publishedFrame.current?.contentWindow;
+    if (!page || !published) {
+      reveal();
+      return;
+    }
+    const message: PreviewStudioMessage = { vesper: 'preview-handover' };
+    page.postMessage(message, published.origin);
+    revealing.current = setTimeout(reveal, HANDED_WITHIN);
+  }, [published, reveal]);
+  useEffect(
+    () => () => {
+      clearTimeout(revealing.current);
+      revealing.current = undefined;
+    },
+    [way],
+  );
+
+  useEffect(() => {
+    if (!standingIn) return;
+    const onMessage = (event: MessageEvent<PreviewPageMessage | null>) => {
+      if (event.source !== publishedFrame.current?.contentWindow) return;
+      if (event.origin !== published.origin || event.data?.vesper !== 'preview-published') return;
+      const { path } = event.data;
+      strayed.current = asked.current !== null && !samePage(path, asked.current) ? path : null;
+    };
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+    };
+  }, [standingIn, published]);
+
   useEffect(() => {
     const onMessage = (event: MessageEvent<PreviewPageMessage | null>) => {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
@@ -130,6 +205,8 @@ export function PreviewPane() {
         setPage({ fields: message.fields, unmarked: message.unmarked });
         send({ vesper: 'preview-mode', edit: mode.current });
         sendText();
+        // Its pictures may take longer, or never come.
+        if (standingIn) revealing.current ??= setTimeout(handOver, SHOWN_AFTER);
       } else if (message?.vesper === 'preview-edit') {
         const { field, text } = message;
         setChosen({ field, ...(text !== undefined ? { text } : {}) });
@@ -146,7 +223,7 @@ export function PreviewPane() {
     return () => {
       window.removeEventListener('message', onMessage);
     };
-  }, [send, sendText, origin]);
+  }, [send, sendText, origin, standingIn, handOver]);
 
   // A copy of a site on an older Vesper shows its pages, but never says it's ready.
   const [silent, setSilent] = useState(false);
@@ -160,6 +237,7 @@ export function PreviewPane() {
   const onLoad = () => {
     clearTimeout(waiting.current);
     setSilent(false);
+    if (standingIn && shown.current !== null) handOver();
     if (cloud && shown.current !== null && page === null)
       waiting.current = setTimeout(() => {
         setSilent(true);
@@ -168,6 +246,13 @@ export function PreviewPane() {
 
   const drawn = phone ? PHONE : Math.max(DESKTOP, width);
   const scale = Math.min(1, width / drawn);
+  const size = {
+    width: drawn,
+    height: height / scale,
+    left: Math.max(0, (width - drawn * scale) / 2),
+    transform: `scale(${String(scale)})`,
+    transformOrigin: '0 0',
+  };
   const note = page?.unmarked
     ? 'This page can’t be clicked to edit: its code needs its text exactly as written.'
     : page?.fields === 0
@@ -192,32 +277,42 @@ export function PreviewPane() {
           Phone size
         </ToggleButton>
       </div>
-      {note && copy.state === 'ready' && (
+      {note && copy.state === 'ready' && !standingIn && (
         <p role="status" className="px-4 py-2 text-small text-content-muted">
           {note}
         </p>
       )}
-      {copy.state !== 'ready' && (
+      {standingIn && copy.state !== 'failed' && copy.state !== 'off' && (
+        <p role="status" className="px-4 py-2 text-small text-content-muted">
+          {publishedWords(copy)}
+        </p>
+      )}
+      {copy.state !== 'ready' && !standingIn && (
         <div className="flex flex-col items-start gap-3 p-4">
           <p role="status">{copyWords(copy)}</p>
           {copy.state !== 'starting' && <Button onPress={again}>Start the preview again</Button>}
         </div>
       )}
       <div ref={room} className="relative min-h-0 flex-1 overflow-clip">
+        {/* Drawn at its size while it loads out of sight, so it can be scrolled to its place. */}
         <iframe
           ref={frame}
           onLoad={onLoad}
           hidden={copy.state !== 'ready'}
           title={`Preview of ${siteName}`}
-          className="absolute top-0 border-0 bg-surface-raised"
-          style={{
-            width: drawn,
-            height: height / scale,
-            left: Math.max(0, (width - drawn * scale) / 2),
-            transform: `scale(${String(scale)})`,
-            transformOrigin: '0 0',
-          }}
+          className={`absolute top-0 border-0 bg-surface-raised ${standingIn ? 'invisible' : ''}`}
+          style={size}
         />
+        {standingIn && (
+          <iframe
+            // One per start, so a new start never shows the last one's page.
+            key={published.enter}
+            ref={publishedFrame}
+            title={`Published page of ${siteName}`}
+            className="absolute top-0 border-0 bg-surface-raised"
+            style={size}
+          />
+        )}
       </div>
     </section>
   );
@@ -230,4 +325,17 @@ function copyWords(copy: Exclude<PreviewResponse, { state: 'ready' }>): string {
   return copy.step === 'installing'
     ? 'Getting your site ready to preview. The first time takes a minute or so.'
     : 'Opening the preview. This takes a few seconds.';
+}
+
+/** What's in the frame while the site's published page stands in for the preview. */
+function publishedWords(copy: PreviewResponse): string {
+  return copy.state === 'starting' && copy.step === 'installing'
+    ? 'This is the published page. Your latest changes and click to edit will be ready in about a minute.'
+    : 'This is the published page. Your latest changes and click to edit will be ready in under a minute.';
+}
+
+/** Whether two paths are one page: hosts add and drop the slash at the end. */
+function samePage(a: string, b: string): boolean {
+  const plain = (path: string) => path.replace(/(\/index)?(\.html)?\/*(?=\?|$)/, '');
+  return plain(a) === plain(b);
 }

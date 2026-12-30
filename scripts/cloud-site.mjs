@@ -8,19 +8,22 @@
 // - 4407: the built site on the plain static server, as any host serves it,
 //   and at studio.localhost:4407 its hosted studio (scripts/hosted-studio.mjs).
 //   The build keeps `cloud` for its forms.
-// - 4412: the site's preview (spec §6.12): a second copy in `astro dev`, shown
-//   to the hosted studio as the cloud's running copy would be.
+// - 4412: the site's preview (spec §6.12), as the cloud serves it
+//   (scripts/preview-door.mjs): the built site while the copy is said to be
+//   starting, then a second copy in `astro dev`, on a free port.
 //
 // The copies and the repository are gitignored and made fresh each run.
 //
 // Usage: node scripts/cloud-site.mjs [--serve]
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCloudFake, serveCloudFake } from './cloud-fake.mjs';
 import { createGitHubFake } from './github-fake.mjs';
 import { createSiteWithStudio } from './hosted-studio.mjs';
+import { createPreviewDoor } from './preview-door.mjs';
 
 export const PORTS = { cloud: 4406, site: 4407, preview: 4412 };
 const CLOUD = `http://127.0.0.1:${String(PORTS.cloud)}`;
@@ -125,6 +128,17 @@ if (process.argv.includes('--serve')) {
     },
   });
   await new Promise((resolve) => server.listen(PORTS.site, '127.0.0.1', resolve));
+  const free = createServer();
+  await new Promise((resolve) => free.listen(0, '127.0.0.1', resolve));
+  const copyPort = free.address().port;
+  await new Promise((resolve) => free.close(resolve));
+  const door = createPreviewDoor({
+    copy: copyPort,
+    published: SITE,
+    studio: STUDIO,
+    starting: () => cloud.state.preview.state === 'starting',
+  });
+  await new Promise((resolve) => door.listen(PORTS.preview, '127.0.0.1', resolve));
   // --ignore-lock keeps it attached under an AI agent (scripts/studio-site.mjs).
   const preview = spawn(
     process.execPath,
@@ -137,7 +151,7 @@ if (process.argv.includes('--serve')) {
       '--host',
       '127.0.0.1',
       '--port',
-      String(PORTS.preview),
+      String(copyPort),
       '--ignore-lock',
     ],
     { stdio: 'inherit', cwd: root, env: { ...env, VESPER_PREVIEW_STUDIO: STUDIO } },

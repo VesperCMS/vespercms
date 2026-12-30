@@ -147,8 +147,8 @@ export function createCloudFake(options) {
     /** Who's here: tickets not used yet, and each open connection by ID. */
     tickets: new Map(),
     live: new Map(),
-    /** Whether the site's preview is running. */
-    preview: false,
+    /** How far the site's preview is, and how many looks it takes to be ready. */
+    preview: { state: 'off', looks: 2 },
     /** Emails the cloud would have sent. */
     emails: [],
     log: [],
@@ -1391,18 +1391,25 @@ export function createCloudFake(options) {
     if (rest === '/published' && method === 'GET') {
       return json(request, 200, { files: lastPublished(state.publishes) });
     }
-    // A copy of the site that's already running, at `options.preview`: the
-    // first ask of each run of the studio hears that it's on its way.
+    // A copy of the site that's already running, at `options.preview`, said to
+    // be starting for as many looks as `state.preview` has left.
     if (rest === '/preview' && options.preview) {
-      if (method === 'POST' && !state.preview) {
-        state.preview = true;
-        return json(request, 200, { state: 'starting', step: 'installing' });
-      }
-      return json(
-        request,
-        200,
-        state.preview ? { state: 'ready', origin: options.preview } : { state: 'off' },
-      );
+      const { preview } = state;
+      const enter = `${options.preview}/_vesper/enter?ticket=${crypto.randomUUID()}`;
+      if (method === 'GET' && preview.state === 'starting' && preview.looks-- <= 0)
+        preview.state = 'ready';
+      if (method === 'POST' && preview.state === 'off') preview.state = 'starting';
+      const way = method === 'POST' ? { enter } : {};
+      const answers = {
+        off: { state: 'off' },
+        starting: {
+          state: 'starting',
+          step: 'installing',
+          ...(way.enter ? { published: { origin: options.preview, enter } } : {}),
+        },
+        ready: { state: 'ready', origin: options.preview, ...way },
+      };
+      return json(request, 200, answers[preview.state]);
     }
     if (rest === '/schedule' && method === 'GET') {
       return json(request, 200, {
@@ -1869,6 +1876,7 @@ export function createCloudFake(options) {
  * which answers even while it's down:
  * - `POST /__test/sign-in-as` `{ id }`: who the app signs in next;
  * - `POST /__test/down` `{ down }`;
+ * - `POST /__test/preview` `{ state, looks }`: how far the preview is (off, starting or ready), and how many looks until it's ready;
  * - `POST /__test/deploy` `{ commit, state, url? }`: what the host reports;
  * - `POST /__test/schedule` `{ trigger?, holdScheduledDrafts?, publicRepository? }`;
  * - `POST /__test/advance` `{ ms }`: scheduling's clock moves on, and what fell due runs;
@@ -1896,6 +1904,10 @@ export function serveCloudFake(fake, port, host = '127.0.0.1', options = {}) {
       if (req.url === '/__test/down') {
         fake.state.down = input.down === true;
         if (fake.state.down) for (const one of fake.state.live.values()) one.socket.close(1012);
+        return answer({ ok: true });
+      }
+      if (req.url === '/__test/preview') {
+        fake.state.preview = { state: input.state, looks: input.looks ?? 2 };
         return answer({ ok: true });
       }
       if (req.url === '/__test/deploy') {

@@ -25,11 +25,15 @@ export type PreviewPageMessage =
       /** Marking the text broke this page's own code, so it's shown unmarked. */
       unmarked: boolean;
     }
+  /** The published page, shown while the preview starts, is at this path. Nothing on it can be clicked to edit. */
+  | { vesper: 'preview-published'; path: string }
   /** Someone chose something to edit. `text` is what the block says, for the body. */
   | { vesper: 'preview-edit'; field: PreviewField; text?: string };
 
 /** From the studio to the page in the frame. */
 export type PreviewStudioMessage =
+  /** The preview is about to take this published page's place, so it's scrolled to where this one is. */
+  | { vesper: 'preview-handover' }
   /** Whether a click edits, or uses the page as a visitor would. */
   | { vesper: 'preview-mode'; edit: boolean }
   /**
