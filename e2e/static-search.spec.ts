@@ -50,6 +50,26 @@ async function search(dialog: Locator, query: string): Promise<void> {
 const results = (dialog: Locator) =>
   dialog.getByRole('list', { name: 'Search results' }).getByRole('link');
 
+test('search opens on a page Astro’s <ClientRouter> brings, by button and by one shortcut', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+  // What <ClientRouter> does: another page's body in this one's place, then its event.
+  await page.evaluate(async () => {
+    const text = await (await fetch('/blog/')).text();
+    document.body.replaceWith(new DOMParser().parseFromString(text, 'text/html').body);
+    document.dispatchEvent(new Event('astro:page-load'));
+  });
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Search this site' });
+  await search(dialog, 'harbor');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press('Control+k');
+  await expect(dialog).toBeVisible();
+});
+
 test('a query in each collection finds its page', async ({ page }) => {
   const dialog = await openSearch(page);
   for (const [query, title, href] of [

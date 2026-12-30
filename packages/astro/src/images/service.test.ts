@@ -5,7 +5,8 @@ import sharpService from 'astro/assets/services/sharp';
 import { pixelRect } from '@vespercms/core/images';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
-import vesperService, { extractCrop, formatCrop, parseCrop } from './service.ts';
+import { extractCrop, formatCrop, parseCrop } from './crop-service.ts';
+import vesperService from './service.ts';
 
 /*
  * The crop step around Astro's Sharp service (spec §6.6.5), with the real

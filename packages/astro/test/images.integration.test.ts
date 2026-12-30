@@ -183,7 +183,7 @@ describe('the crop step on', () => {
 
   it('says so in the build log, cuts the manual crop, and still never changes an original', async () => {
     expect(on.status, on.stderr + on.stdout).toBe(0);
-    expect(on.stdout).toContain('cut by Vesper’s step inside Astro’s Sharp image service');
+    expect(on.stdout).toContain('cut by Vesper’s step around the site’s image service');
     const html = readFileSync(join(site, 'dist/images/index.html'), 'utf8');
     const file = readFileSync(
       join(site, 'dist', imageAttributes(html, 'harbor-at-dawn', 'square').src ?? ''),

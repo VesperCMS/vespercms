@@ -16,6 +16,9 @@ import { SEARCH_DIR, searchFile, type SearchOptions } from './search.ts';
 
 const SEARCH = 'virtual:vesper/search';
 
+/** <Search>'s own file, wherever the package is installed. */
+const SEARCH_COMPONENT = /[\\/]components[\\/]Search\.astro$/;
+
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
   '.json': 'application/json',
@@ -32,6 +35,8 @@ export function searchPlugin(options: {
   /** Whether the build makes `sitemap-index.xml` (@astrojs/sitemap). */
   sitemap: boolean;
   dev: boolean;
+  /** Told when a page drawn on request has a <Search>: the build has no HTML of it to find one in. */
+  onDemandUse?: () => void;
 }): Plugin {
   const { settings, search } = options;
   const base = settings.base.endsWith('/') ? settings.base : `${settings.base}/`;
@@ -71,6 +76,15 @@ export function searchPlugin(options: {
         sort,
       };
       return `export const search = ${JSON.stringify(value)};`;
+    },
+    generateBundle(_output, bundled) {
+      // Prerendered pages, Vesper's /search among them, are built in `prerender`.
+      if (this.environment.name !== 'ssr') return;
+      for (const chunk of Object.values(bundled)) {
+        if (chunk.type !== 'chunk') continue;
+        for (const [id, module] of Object.entries(chunk.modules))
+          if (SEARCH_COMPONENT.test(id) && module.renderedLength > 0) options.onDemandUse?.();
+      }
     },
     configureServer(server) {
       if (!options.dev) return;

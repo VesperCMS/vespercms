@@ -16,6 +16,14 @@ import {
   type MarkdocConfigLike,
 } from '@vespercms/core';
 import type { Plugin, ViteDevServer } from 'vite';
+import {
+  configOf,
+  envModule,
+  envPlugin,
+  envValues,
+  type AstroSetup,
+  type EnvFields,
+} from './astro-setup.ts';
 import { checkConfig, type VesperConfig } from '../config/index.ts';
 
 /*
@@ -34,6 +42,10 @@ import { checkConfig, type VesperConfig } from '../config/index.ts';
  * over a fixed folder, made only when Astro runs them, so what they'd load is
  * recorded here instead (DECISIONS.md, "Starlight's docs are edited like any
  * glob() collection").
+ *
+ * What Astro's own Vite gives a content config is given here too: the site's
+ * aliases, `import.meta.env` from its .env files, and `astro:env`
+ * (astro-setup.ts).
  *
  * Schema functions are called with an image() that marks the field, because
  * Astro's own image() is an unmarked string transform. Any other astro:*
@@ -80,6 +92,11 @@ export type LoadSiteOptions = {
   srcDir?: string;
   /** Astro's URL settings (base, trailingSlash, build.format, site), when loaded inside Astro. */
   urls?: NonNullable<ManifestInput['site']['urls']>;
+  /**
+   * What astro.config gives the site's own code, when loaded inside Astro.
+   * Without it (the CLI), astro.config is read first for it.
+   */
+  astro?: AstroSetup;
 };
 
 export type LoadedSite = Omit<ManifestInput, 'generator'> & { root: string };
@@ -132,7 +149,7 @@ export async function loadSite(options: LoadSiteOptions): Promise<LoadedSite> {
     markdocConfig: markdocConfigPath,
   } = siteConfigFiles(root, srcDir);
 
-  const server = await createIsolatedServer(root);
+  const server = await createIsolatedServer(root, options.astro ?? (await readAstroSetup(root)));
   try {
     const astroZod = (await server.ssrLoadModule('astro/zod')) as {
       z: { string: () => { meta: (m: object) => unknown } };
@@ -306,6 +323,27 @@ export async function loadSiteSettings(siteRoot: string): Promise<SiteSettings> 
     };
   } finally {
     await server.close();
+  }
+}
+
+/**
+ * The site's aliases, env schema and env folder, from astro.config, for the
+ * CLI. It takes a server of its own, since a server's aliases are fixed when
+ * it starts. A config that can't be read on its own gives none, as before.
+ */
+async function readAstroSetup(root: string): Promise<AstroSetup> {
+  const path = astroConfigFile(root);
+  if (!path) return {};
+  try {
+    const server = await createIsolatedServer(root);
+    try {
+      const module = (await server.ssrLoadModule(path)) as { default?: unknown };
+      return configOf(module.default, 'production');
+    } finally {
+      await server.close();
+    }
+  } catch {
+    return {};
   }
 }
 
@@ -617,7 +655,7 @@ export async function importSiteVite(root: string): Promise<typeof import('vite'
   )) as typeof import('vite');
 }
 
-async function createIsolatedServer(root: string): Promise<ViteDevServer> {
+async function createIsolatedServer(root: string, setup: AstroSetup = {}): Promise<ViteDevServer> {
   const vite = await importSiteVite(root);
   // Astro's real loaders, from the site's own Astro. Vite externalizes bare
   // `astro/*` imports in SSR before any plugin sees them, so the shim is
@@ -627,6 +665,7 @@ async function createIsolatedServer(root: string): Promise<ViteDevServer> {
   // @astrojs/markdoc keeps its options in a closure; a wrapper records them
   // when astro.config calls it, so Vesper parses Markdoc as Astro does.
   const realMarkdoc = resolveFrom(fromSite, '@astrojs/markdoc');
+  const env = envValues(vite, root, setup);
   return vite.createServer({
     root,
     configFile: false,
@@ -641,9 +680,15 @@ async function createIsolatedServer(root: string): Promise<ViteDevServer> {
         { find: /^astro\/loaders$/, replacement: LOADERS_SPECIFIER },
         { find: /^@astrojs\/starlight\/loaders$/, replacement: STARLIGHT_SPECIFIER },
         ...(realMarkdoc ? [{ find: /^@astrojs\/markdoc$/, replacement: MARKDOC_SPECIFIER }] : []),
+        // The site's own come after Vesper's, which have to win.
+        ...(setup.alias ?? []),
       ],
     },
-    plugins: [vesperShims(realLoaders, realMarkdoc), processConditions(vite)],
+    plugins: [
+      vesperShims(realLoaders, realMarkdoc, { fields: setup.env ?? {}, values: env }),
+      envPlugin(env),
+      processConditions(vite),
+    ],
   });
 }
 
@@ -719,7 +764,11 @@ export const MARKDOC_OPTIONS = Symbol.for('vesper.markdocOptions');
  * at the top of this file. `realLoaders` and `realMarkdoc` are the absolute
  * paths of the site's own modules.
  */
-export function vesperShims(realLoaders: string, realMarkdoc?: string): Plugin {
+export function vesperShims(
+  realLoaders: string,
+  realMarkdoc?: string,
+  env: { fields: EnvFields; values: Record<string, string> } = { fields: {}, values: {} },
+): Plugin {
   return {
     name: 'vesper:shims',
     enforce: 'pre',
@@ -728,6 +777,8 @@ export function vesperShims(realLoaders: string, realMarkdoc?: string): Plugin {
       if (source === LOADERS_SPECIFIER) return LOADERS_ID;
       if (source === STARLIGHT_SPECIFIER) return STARLIGHT_ID;
       if (source === MARKDOC_SPECIFIER && realMarkdoc) return MARKDOC_ID;
+      if (source === 'astro:env/server' || source === 'astro:env/client')
+        return `\0vesper:${source}`;
       if (source.startsWith('astro:')) return `${UNAVAILABLE_PREFIX}${source}`;
       return null;
     },
@@ -753,6 +804,8 @@ export function vesperShims(realLoaders: string, realMarkdoc?: string): Plugin {
           ].map((name) => `export const ${name} = unavailable('${name}');`),
         ].join('\n');
       }
+      if (id === '\0vesper:astro:env/server') return envModule(env, 'server');
+      if (id === '\0vesper:astro:env/client') return envModule(env, 'client');
       if (id === LOADERS_ID) {
         const real = JSON.stringify(toPosix(realLoaders));
         return [
@@ -805,4 +858,14 @@ export function packageVersion(): string {
     readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
   ) as { version: string };
   return manifest.version;
+}
+
+/** What went wrong in a Vite build, in one line: the first error's own words, since the build's say only how many there were. */
+export function buildProblem(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const [first] = (error as { errors?: unknown[] }).errors ?? [];
+  const { message } = first instanceof Error ? first : error;
+  const line = message.split('\n').find((text) => text.trim() !== '') ?? '';
+  // It's quoted inside a sentence.
+  return line.replace(/\.$/, '');
 }

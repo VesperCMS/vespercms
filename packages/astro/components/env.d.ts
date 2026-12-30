@@ -4,6 +4,8 @@
 declare module 'virtual:vesper/images' {
   /** The site's aspect ratios: `images.ratios` from vesper.config.ts, then the built-in `og`. */
   export const ratios: Record<string, number>;
+  /** Whether the site has Astro's `security.csp`, which refuses inline styles. */
+  export const csp: boolean;
 }
 
 declare module 'virtual:vesper/seo' {

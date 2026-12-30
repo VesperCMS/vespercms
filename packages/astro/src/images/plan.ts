@@ -12,6 +12,7 @@ import {
   type CropRect,
   type FocalPoint,
 } from '@vespercms/core/images';
+import { focalAttributes } from './focal-css.ts';
 import { serviceKind, type ServiceKind } from './register.ts';
 
 /*
@@ -93,6 +94,8 @@ export type ImageContext = {
   breakpoints: readonly number[];
   /** Astro's `image.layout`, the default for images that don't set one. */
   layout?: string;
+  /** Whether Astro writes the site a content security policy, which refuses inline styles (focal-css.ts). */
+  csp?: boolean;
 };
 
 /** Astro's default breakpoints for a service that transforms images itself (Astro's `LIMITED_RESOLUTIONS`). */
@@ -106,6 +109,7 @@ const OTHER_BREAKPOINTS = [
 export function imageContext(
   imageConfig: { service?: unknown; breakpoints?: number[]; layout?: string },
   ratios: Record<string, number>,
+  csp = false,
 ): ImageContext {
   const entrypoint = (imageConfig.service as { entrypoint?: unknown } | undefined)?.entrypoint;
   const service = serviceKind(entrypoint);
@@ -118,6 +122,7 @@ export function imageContext(
         ? OTHER_BREAKPOINTS
         : LOCAL_BREAKPOINTS,
     ...(imageConfig.layout ? { layout: imageConfig.layout } : {}),
+    ...(csp ? { csp } : {}),
   };
 }
 
@@ -155,6 +160,18 @@ function withObjectPosition(style: ImageProps['style'], position: string): Image
   if (style === undefined) return `object-position: ${position}`;
   if (typeof style === 'string') return `object-position: ${position}; ${style}`;
   return { objectPosition: position, ...style };
+}
+
+/** What keeps the focal point in frame: a style, or attributes the stylesheet reads where styles are refused. */
+function focusProps(
+  focus: FocalPoint | undefined,
+  style: ImageProps['style'],
+  ctx: ImageContext,
+): Record<string, unknown> {
+  if (!focus) return {};
+  return ctx.csp
+    ? focalAttributes(focus)
+    : { style: withObjectPosition(style, objectPosition(focus)) };
 }
 
 /**
@@ -211,9 +228,7 @@ function planOne(
       ...rest,
       src,
       alt,
-      ...(value.focus
-        ? { style: withObjectPosition(rest.style, objectPosition(value.focus)) }
-        : {}),
+      ...focusProps(value.focus, rest.style, ctx),
     };
   }
 
@@ -231,9 +246,7 @@ function planOne(
       ...rest,
       src,
       alt,
-      ...(value.focus
-        ? { style: withObjectPosition(rest.style, objectPosition(value.focus)) }
-        : {}),
+      ...focusProps(value.focus, rest.style, ctx),
     };
   }
 
@@ -271,9 +284,7 @@ function planOne(
     height: outHeight,
     ...(widths && widths.length > 0 ? { widths } : {}),
     ...service,
-    ...(value.focus
-      ? { style: withObjectPosition(rest.style, objectPosition(focusWithin(cut, value.focus))) }
-      : {}),
+    ...focusProps(value.focus && focusWithin(cut, value.focus), rest.style, ctx),
   };
 }
 

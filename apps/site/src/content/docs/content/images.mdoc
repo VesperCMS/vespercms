@@ -165,7 +165,11 @@ const og = await getImg({ image: post.data.hero, ratio: 'og', width: 1200 });
 
 With Astro's default Sharp image service, Vesper adds a step to it: the stored rectangle is cut from the upright image, then Astro resizes and encodes it as usual. The crops are ordinary files in `dist/`, so they work on any host. The build log says the step is on. It uses the copy of `sharp` that Astro's own service loads.
 
-`vesper({ imageService: false })` turns the step off. Then, and with a host's image service (Cloudflare, Netlify, Vercel), `<Img>` asks Astro for the ratio's size, which is Astro's own server crop, and keeps the focal point as `object-position`. Crops an editor adjusted by hand are applied only with the step on.
+`vesper({ imageService: false })` turns the step off. Then, and with a host's own image service (Netlify, Vercel), `<Img>` asks Astro for the ratio's size, which is Astro's own server crop, and keeps the focal point as `object-position`. Crops an editor adjusted by hand are applied only with the step on.
+
+With Cloudflare's Astro adapter, the step cuts the images of pages made at build. In `astro dev`, and on pages drawn on request, Cloudflare resizes the images itself, so an adjusted crop doesn't show there.
+
+With Astro's `security.csp` on, a page can't have inline styles, so `<Img>` writes the focal point as attributes, to the nearest percent, and adds a stylesheet that reads them.
 
 {% callout type="warning" title="Keep focal points out of position" %}
 Never pass a focal point to Astro's `position` prop. Sharp accepts only its own keywords there, such as `top` or `left`, and a value like `62% 35%` fails the build. `<Img>` writes the focal point into `style` as `object-position`. Do the same if you render an image field with Astro's components directly.

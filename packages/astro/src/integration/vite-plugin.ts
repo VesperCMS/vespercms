@@ -10,6 +10,7 @@ import {
 } from '@vespercms/core';
 import type { Connect, Plugin, ViteDevServer } from 'vite';
 import { newPreviewStore, preview } from '../runtime/preview-marks.ts';
+import { focalCss } from '../images/focal-css.ts';
 import { createDevApi } from './dev-api.ts';
 import { markPlan, type MarkPlan } from './mark-plan.ts';
 import { formsFolder } from '../node/load-site.ts';
@@ -32,7 +33,8 @@ import type { SiteModelCache } from './site-model.ts';
  * - `virtual:vesper/page` gives the page its title.
  * - `virtual:vesper/preview-overlay` is the script a page in the studio's
  *   preview runs (spec §6.12).
- * - `virtual:vesper/images` gives `<Img>` the site's aspect ratios (spec §6.6.3).
+ * - `virtual:vesper/images` gives `<Img>` the site's aspect ratios (spec §6.6.3),
+ *   and the focal points' stylesheet where the site's policy refuses inline styles.
  * - `virtual:vesper/seo` gives `<Seo>` the site's name for titles.
  */
 
@@ -70,6 +72,8 @@ export type StudioPluginOptions = {
    * the site for its preview (spec §6.12), otherwise null: local mode.
    */
   hostedStudio: string | null;
+  /** Whether Astro writes the site a content security policy (`security.csp`). */
+  csp: boolean;
   /** The build's one instant (spec §6.17), which filters scheduled collections. */
   instant: Date;
 };
@@ -94,13 +98,15 @@ const MANIFEST = 'virtual:vesper/manifest';
 const WIDGETS = 'virtual:vesper/widgets';
 const PAGE = 'virtual:vesper/page';
 const IMAGES = 'virtual:vesper/images';
+/** The focal points' rules, for a site whose pages may have no inline styles (images/focal-css.ts). */
+const FOCAL_CSS = 'virtual:vesper/focal.css';
 const SEO = 'virtual:vesper/seo';
 const OVERLAY = 'virtual:vesper/preview-overlay';
 const FORMS = 'virtual:vesper/forms';
 const CONTENT = 'vesper:content';
 /** Told to the studio when a form's file changes, so it reads the site's forms again once it can. */
 const FORMS_EVENT = 'vesper:forms-changed';
-const IDS = new Set([STUDIO, MANIFEST, WIDGETS, PAGE, IMAGES, SEO, OVERLAY, CONTENT]);
+const IDS = new Set([STUDIO, MANIFEST, WIDGETS, PAGE, IMAGES, FOCAL_CSS, SEO, OVERLAY, CONTENT]);
 
 const toPosix = (path: string) => path.split('\\').join('/');
 
@@ -245,8 +251,13 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
       }
       if (name === IMAGES) {
         const { manifest } = await options.cache.get();
-        return `export const ratios = ${JSON.stringify(manifest.site.images?.ratios ?? siteRatios())};`;
+        return [
+          ...(options.csp ? [`import '${FOCAL_CSS}';`] : []),
+          `export const ratios = ${JSON.stringify(manifest.site.images?.ratios ?? siteRatios())};`,
+          `export const csp = ${String(options.csp)};`,
+        ].join('\n');
       }
+      if (name === FOCAL_CSS) return focalCss();
       if (name === SEO) {
         const { manifest } = await options.cache.get();
         return `export const seo = ${JSON.stringify(manifest.site.seo ?? {})};`;
@@ -383,6 +394,9 @@ function previewRequests(
   admin: string,
   hosted: boolean,
 ): Connect.NextHandleFunction {
+  // Pages drawn in this process find the store opened below. Any other
+  // runtime (Cloudflare's adapter draws them in workerd) opens its own.
+  preview.opened = true;
   return (request, _response, next) => {
     const framed =
       request.headers['sec-fetch-dest'] === 'iframe' &&

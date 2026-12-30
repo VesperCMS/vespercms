@@ -12,13 +12,13 @@
 import type { GetImageResult } from 'astro';
 import { Image, Picture, getImage, imageConfig } from 'astro:assets';
 import { imageContext, mimeType, planArt, planImg, type ImgProps } from 'vespercms/images';
-import { ratios } from 'virtual:vesper/images';
+import { csp, ratios } from 'virtual:vesper/images';
 import { resolveRootImage } from './root-images.ts';
 
 type Props = ImgProps;
 type Options = Parameters<typeof getImage>[0];
 
-const ctx = imageContext(imageConfig, ratios);
+const ctx = imageContext(imageConfig, ratios, csp);
 // A Markdoc tag's image is a path from the site's root (root-images.ts).
 const props = { ...Astro.props, image: await resolveRootImage(Astro.props.image) };
 const { art, formats, fallbackFormat, pictureAttributes } = props;

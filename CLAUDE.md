@@ -113,6 +113,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **`packages/core` has no `@types/node`. If code there needs `process`, `Buffer` or `node:*`, it belongs in `vespercms`.** The missing types make typecheck fail before review has to catch it.
 
+### Reading a site's config
+
+**Whatever loads a site's `content.config.ts` or `vesper.config.ts` takes the site's `AstroSetup` (`node/astro-setup.ts`), and whatever is built for the browser takes only `publicEnv`.** A config with an alias or `astro:env` otherwise gives a studio with no collections, and `_vesper/` files are public (DECISIONS.md, "A content config gets what Astro gives it").
+
 ### Content files
 
 **Never re-stringify a whole file to save one field. Splice the change into the original text.** Re-saving through the `yaml` Document API rewrote 73 of 988 real frontmatter blocks; round-trip fidelity is a hard requirement (spec §6.5).
@@ -150,6 +154,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 **An image in a Markdoc tag's settings is a path from the site's root (`rootReference`), and `<Img>` and `getImg()` resolve it with `resolveRootImage`; never store it relative to the entry.** A tag's component doesn't know its entry, and link rewriting doesn't reach tag attributes (DECISIONS.md, "A tag's image is a path from the site's root").
 
 **Never pass a focal point as Astro's `position`; it goes into `style` as `object-position`.** Sharp takes only its own keywords, and a percentage fails the build (DECISIONS.md, "Astro hands `position` to Sharp unchanged").
+
+**Where the site has `security.csp`, `<Img>` writes the focal point with `focalAttributes`, never a style; no component may count on an inline style being applied.** The browser refuses them there (DECISIONS.md, "Under a content security policy, a focal point is two attributes").
+
+**The crop step's planning half (`crop-service.ts`) imports nothing from Node at its top, only inside the functions that cut.** Cloudflare's adapter plans its pages' images in workerd (DECISIONS.md, "Crops with Cloudflare's adapter are cut at build, in Node").
 
 **A new option for the crop step goes into its `propertiesToHash`, its `/_image` URL and its HTML filter.** Astro hashes only the properties a service names and passes the rest to the page as attributes.
 
@@ -200,6 +208,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 ### Site search
 
 **Annotate a page for Pagefind in the copy handed to `addHTMLFile`, never in `dist/`.** The deployed page must stay the one Astro built (DECISIONS.md, "What the index knows about a page").
+
+**A script of a public component also mounts on `astro:page-load`, mounts each element once, and takes its document and window listeners off once its element is gone.** With Astro's `<ClientRouter>` a script runs once and pages come after it (DECISIONS.md, "Search and forms start again for each page `<ClientRouter>` brings").
+
+**Never index a page drawn on request from its entries.** It may be for signed-in people only, and the index is a public file (DECISIONS.md, "Pages drawn on request aren't searched, and keep `/search`").
 
 **`<Search>` loads no framework on public pages: its script is Vesper's own, on Pagefind's JS API.** Pagefind's Component UI failed the spec's criteria, and React alone would break the 300 KB first-search budget (DECISIONS.md, "Site search is Vesper's own UI on Pagefind's JS API").
 
