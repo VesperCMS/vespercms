@@ -1,5 +1,35 @@
 # @vespercms/admin
 
+## 0.1.0-next.8
+
+### Minor Changes
+
+- 6f40cb9: Forms can ask a question only after a certain answer, check an answer (its length, digits, how it starts, its range or date), and take files: pictures, PDFs, Office documents and plain text. A form's Emails tab in the studio sets who hears about it and the confirmation people get, which can include a copy of their answers.
+
+### Patch Changes
+
+- 3c5c6db: Changes: "Open" goes to a moved page's new place and to entries with their own `slug`; a review you've asked for changes on no longer counts as waiting for you, and can be sent again from Changes once it's edited; an answer or a discard that fails says so; and a publish that went out is never reported as "Nothing was published" because the drafts couldn't be read again after it.
+- 1ad732b: Inserting a tag that holds only other tags, such as Columns or Accordion, works: columns start as two, and an accordion with its first section. An error in one part of the studio no longer blanks all of it.
+- dc127d7: The body's Insert button is there when a whole block is selected, as on a page that's a single tag, and what it inserts goes after that block.
+- a5b4e10: The Media screen no longer offers to delete a file the site's own templates, styles or settings use, such as its logo or favicon, and finds files whose names an entry writes encoded (`town%20map.png`).
+- 5ff3e90: A studio sign-in no longer ends when the cloud asks it to wait before renewing. In `astro dev`, lists no longer fail while another save is writing. A studio address with a stray `%` shows "not found" rather than a blank page.
+- 994943d: The Redirects screen shows the current list after someone else changed it, and saves an edit to the redirect it was made to. Changing an entry's time from the Scheduled view no longer publishes a draft that was waiting: the new time joins the draft.
+- 29a1fe2: Publish, Unpublish and Schedule work while a draft is still saving, instead of doing nothing, and take in what was typed meanwhile. What you type while a new entry is first saved is kept, and publishing a new entry says so. Discard draft puts the published version back without asking which changes to keep.
+- e8e795d: Typing a year into a date-and-time field that already has a value no longer turns 2027 into 1907.
+- 29a1fe2: An image chosen while a save is under way goes out with the next save, instead of being lost.
+- 7396531: In the hosted studio, "View on site" opens the page on the site instead of the studio's own address, and "Copy page address" copies that same address.
+- fa71588: The studio builds on Windows again: two of its files had names that differ only by case, which Windows treats as one.
+- Updated dependencies [3c5c6db]
+- Updated dependencies [255fc8c]
+- Updated dependencies [6f40cb9]
+- Updated dependencies [a5b4e10]
+- Updated dependencies [5ff3e90]
+- Updated dependencies [2da6b00]
+- Updated dependencies [1612eb4]
+- Updated dependencies [e8e795d]
+- Updated dependencies [29a1fe2]
+  - @vespercms/core@0.1.0-next.8
+
 ## 0.1.0-next.7
 
 ### Minor Changes
