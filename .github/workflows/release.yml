@@ -34,8 +34,5 @@ jobs:
       # Builds dist/ for every package and imports each published entry point
       # without the source condition, as a site installing from npm would.
       - run: npm run check:dist
+      # No npm token: each package trusts this workflow (.changeset/README.md).
       - run: npm exec -- changeset publish
-        env:
-          # Only for a package npm doesn't have yet, which can't be trusted by
-          # OIDC; empty once every package has its trusted publisher.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

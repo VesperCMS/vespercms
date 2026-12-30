@@ -437,9 +437,12 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     if (!cloud || publishing) return;
     setCloudNotice(null);
     let at = doc?.path ?? null;
+    // What the form shows, when there's nothing here to save: a save is checked by the cloud.
+    let shown = version;
     if (dirtyRef.current || isNew) {
       at = await save();
       if (at === null) return;
+      shown = null;
     }
     setPublishing(true);
     try {
@@ -447,6 +450,14 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       const waiting = at === null ? undefined : cloud.drafts.draftOf(at);
       if (!waiting || at === null) {
         setCloudNotice({ kind: 'nothing', text: 'There’s nothing new to publish.' });
+        return;
+      }
+      const drafted = waiting.files.find((f) => f.path === at);
+      if (shown !== null && !(drafted?.op === 'put' && drafted.version === shown)) {
+        setCloudNotice({
+          kind: 'refused',
+          text: `${waiting.updatedBy.name} changed this form since you opened it. Reload to see it, then publish.`,
+        });
         return;
       }
       const result = await cloud.drafts.publish([waiting.id]);

@@ -44,6 +44,29 @@ export type PublishedFiles = {
   read(path: string): Promise<StoredFile | null>;
 };
 
+/**
+ * A draft's contents in one string: each file, the version drafted and the
+ * published one it replaces. The same contents saved again are the same.
+ */
+export function draftContents(draft: Pick<Draft, 'files'>): string {
+  return draft.files
+    .map((file) => JSON.stringify([file.path, file.op === 'put' ? file.version : null, file.base]))
+    .sort()
+    .join('\n');
+}
+
+/** Why drafts can't go out when one has changed since its sender last saw it, or null. */
+export function changedSince(drafts: readonly Draft[], seen: unknown): string | null {
+  if (typeof seen !== 'object' || seen === null) return null;
+  const known = new Map<string, unknown>(Object.entries(seen));
+  const changed = drafts.find(
+    (draft) => known.has(draft.id) && known.get(draft.id) !== draftContents(draft),
+  );
+  return changed
+    ? `${changed.updatedBy.name} changed “${changed.summary}” since you last looked at it. Look at it again, then publish.`
+    : null;
+}
+
 /** Where a path stands with the drafts applied: a drafted version, deleted, or untouched. */
 function draftedFile(
   state: DraftState,

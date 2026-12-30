@@ -17,6 +17,8 @@ import {
   type Manifest,
   type Member,
   type PublishResponse,
+  type SeenDrafts,
+  draftContents,
   type Review,
   type ScheduleResponse,
 } from '@vespercms/core';
@@ -156,8 +158,14 @@ export class DraftsStore {
     return this.snapshot.drafts.find((d) => d.files.some((f) => f.path === path));
   }
 
-  async publish(ids: readonly string[]): Promise<PublishResponse> {
-    const result = await this.client.publish(ids);
+  /** What each draft holds as this studio last read it, for a publish to be checked against. */
+  contents(): SeenDrafts {
+    return Object.fromEntries(this.snapshot.drafts.map((d) => [d.id, draftContents(d)]));
+  }
+
+  /** Publishes drafts as they were in `seen`: what this studio last showed, unless a screen kept its own. */
+  async publish(ids: readonly string[], seen = this.contents()): Promise<PublishResponse> {
+    const result = await this.client.publish(ids, seenOf(ids, seen));
     await this.refreshAfter();
     return result;
   }
@@ -189,8 +197,8 @@ export class DraftsStore {
   }
 
   /** Holds drafts in the cloud until `at`, to be published then (`holdScheduledDrafts`). */
-  async hold(ids: readonly string[], at: Date): Promise<HoldResponse> {
-    const result = await this.client.hold(ids, at.toISOString());
+  async hold(ids: readonly string[], at: Date, seen = this.contents()): Promise<HoldResponse> {
+    const result = await this.client.hold(ids, at.toISOString(), seenOf(ids, seen));
     await this.refreshAfter();
     return result;
   }
@@ -253,6 +261,9 @@ export class DraftsStore {
         };
   }
 }
+
+const seenOf = (ids: readonly string[], seen: SeenDrafts): SeenDrafts =>
+  Object.fromEntries(Object.entries(seen).filter(([id]) => ids.includes(id)));
 
 /** Every drafted file's version, `''` for one the draft deletes. */
 function versionsOf(drafts: readonly Draft[]): Map<string, string> {

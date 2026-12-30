@@ -1527,7 +1527,15 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 ### 2026-12-29: Editors change content, and site admins the site's code
 
-**Through the cloud, `fileAccess` and `changeAccess` give everyone but a site admin only what the studio writes for them: entries and their order files, media of the types the studio uploads, `vesper.redirects.yaml`, and `vercel.json` for its redirects. Everything else in the repository, and source files inside a collection's folder, is a site admin's. A path is checked as storage will write it, so `./x` and `x` are one file.** The rules said "the whole site" for an editor without grants, which meant every file, though the studio never offers one that isn't content. An MDX collection's entries stay an editor's: MDX is code by nature, so who edits one is the site admin's choice. Rejected: checking what changed inside `vercel.json`, since the rules see a change and never the file it replaces.
+**Through the cloud, `fileAccess` and `changeAccess` give everyone but a site admin only what the studio writes for them: entries and their order files, media of the types the studio uploads, `vesper.redirects.yaml`, and `vercel.json` for its redirects. Everything else in the repository, and source files inside a collection's folder, is a site admin's. A path is checked as storage will write it, so `./x` and `x` are one file.** The rules said "the whole site" for an editor without grants, which meant every file, though the studio never offers one that isn't content. An MDX collection's entries stay an editor's: MDX is code by nature, so who edits one is the site admin's choice.
+
+**Two rules since 2026-12-30.** In `vercel.json`, everyone but a site admin changes only `redirects`: `settingsRefusal` reads the file as the drafts show it and compares the rest, which `changeAccess` alone can't, as it never sees the file a change replaces. And `mayRead` shows them the content, the media folders and the site's source, but not the rest of the repository, such as notes, scripts and workflows. The source stays readable because the media library searches it for a picture's uses; hiding it too would let someone delete a picture the design needs.
+
+### 2026-12-30: A publish carries what its sender last saw
+
+**Publish and Schedule send `seen`: what each draft held (`draftContents`: its files and the versions they hold and replace) when the studio last showed it. The cloud refuses with `changed` when a draft holds something else, and the studio asks the person to look again.** Drafts belong to the site, so someone else's save can land between reading and pressing. The entry editor compares the draft's file with the version in the form; Changes keeps what each draft was when the drawer first showed it, since its list follows other people's saves.
+- Contents rather than a time or a counter: the same words saved again change nothing, so they refuse nothing.
+- `seen` is optional, so a studio opened before an update goes on publishing until it's reloaded.
 
 ### 2026-10-21: A publish credits every draft's author
 

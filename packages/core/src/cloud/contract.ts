@@ -1,5 +1,6 @@
 import type { ContractHarness } from '../storage/contract.ts';
 import { gitBlobSha } from '../storage/git-blob-sha.ts';
+import { draftContents } from './drafts.ts';
 import type { Member } from './grants.ts';
 import { CloudClient, CloudError, authorizeUrl, createPkce } from './client.ts';
 import { createDpopKey } from './dpop.ts';
@@ -325,6 +326,96 @@ export function runCloudContract(
         message: { summary: 'Update' },
       });
       equal(!stale.ok && stale.reason, 'conflict', 'a save from a stale version is a conflict');
+    });
+
+    it('publishes and holds a draft only as its sender last saw it', async () => {
+      const fixture = await create();
+      const { client } = await signIn(fixture, 'admin');
+      const { client: contributor } = await signIn(fixture, 'contributor');
+      await fixture.setSchedule({
+        trigger: null,
+        holdScheduledDrafts: true,
+        publicRepository: false,
+      });
+      const save = async (words: string) => {
+        const [now] = (await contributor.drafts()).drafts;
+        const file = now?.files[0];
+        await contributor.saveDraft({
+          changes: [
+            encodeChange({
+              op: 'put',
+              path: pathOf,
+              bytes: text(words),
+              ...(file?.op === 'put' ? { expectedVersion: file.version } : {}),
+            }),
+          ],
+          message: { summary: 'Update “Apply”' },
+        });
+        const [draft] = (await client.drafts()).drafts;
+        return { id: draft?.id ?? '', seen: draft ? draftContents(draft) : '' };
+      };
+      const first = await save('One\n');
+      const second = await save('Two\n');
+      equal(second.id, first.id, 'a later save joins the draft');
+      const seen = { [first.id]: first.seen };
+      const refused = await client.publish([first.id], seen);
+      equal(!refused.ok && refused.reason, 'changed', 'words saved since aren’t published');
+      const at = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const held = await client.hold([first.id], at, seen);
+      equal(!held.ok && held.reason, 'changed', 'nor scheduled');
+      equal(
+        (await client.publish([second.id], { [second.id]: second.seen })).ok,
+        true,
+        'seen as it is, it goes out',
+      );
+      equal(await fixture.published(pathOf), 'Two\n');
+    });
+
+    it('shows only site admins the repository’s files that aren’t part of the site', async () => {
+      const fixture = await create();
+      const { client: admin } = await signIn(fixture, 'admin');
+      const { client: viewer } = await signIn(fixture, 'viewer');
+      await fixture.publishElsewhere('notes/plans.txt', 'For developers\n');
+      const version = await gitBlobSha(text('For developers\n'));
+      const lists = async (client: CloudClient) =>
+        (await client.tree()).entries.some((e) => e.path === 'notes/plans.txt');
+      const reads = async (client: CloudClient) =>
+        (await client.blobs([version])).blobs[version] !== undefined;
+      equal(await lists(admin), true, 'an admin sees them');
+      equal(await reads(admin), true, 'and reads them');
+      equal(await lists(viewer), false, 'a viewer doesn’t');
+      equal(await reads(viewer), false, 'nor reads one by its version');
+    });
+
+    it('lets editors change only the redirects in vercel.json', async () => {
+      const fixture = await create();
+      const { client: admin } = await signIn(fixture, 'admin');
+      const { client: contributor } = await signIn(fixture, 'contributor');
+      const save = async (client: CloudClient, value: unknown) => {
+        const file = (await client.drafts()).drafts
+          .flatMap((d) => d.files)
+          .find((f) => f.path === 'vercel.json');
+        return client.saveDraft({
+          changes: [
+            encodeChange({
+              op: 'put',
+              path: 'vercel.json',
+              bytes: text(JSON.stringify(value)),
+              expectedVersion: file?.op === 'put' ? file.version : null,
+            }),
+          ],
+          message: { summary: 'Update redirects' },
+        });
+      };
+      const redirects = [{ source: '/a', destination: '/b/' }];
+      equal((await save(admin, { cleanUrls: true })).ok, true, 'an admin changes its settings');
+      equal(
+        (await save(contributor, { cleanUrls: true, redirects })).ok,
+        true,
+        'redirects can go in',
+      );
+      const refused = await save(contributor, { cleanUrls: false, redirects });
+      equal(!refused.ok && refused.reason, 'forbidden', 'the other settings can’t change');
     });
 
     it('publishes drafts as one commit, and clears them', async () => {

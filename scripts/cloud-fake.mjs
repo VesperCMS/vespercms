@@ -46,6 +46,10 @@ import {
   lastPublished,
   unfinishedReason,
   peopleFor,
+  changedSince,
+  mayRead,
+  readOverlay,
+  settingsRefusal,
   publishChangeSet,
   readLiveRequest,
   readsForm,
@@ -895,12 +899,20 @@ export function createCloudFake(options) {
     }
     if (rest === '/tree' && method === 'GET') {
       const [head, entries] = await Promise.all([published.head(), published.list()]);
-      return json(request, 200, { commit: head.version, entries });
+      return json(request, 200, {
+        commit: head.version,
+        entries: entries.filter((entry) => mayRead(member, manifest, entry.path)),
+      });
     }
     if (rest === '/blobs' && method === 'POST') {
       const body = await request.json();
       const blobs = {};
+      const hidden = new Set();
+      for (const { path, version } of member.role === 'admin' ? [] : await published.list()) {
+        if (!mayRead(member, manifest, path)) hidden.add(version);
+      }
       for (const version of (body.versions ?? []).slice(0, 100)) {
+        if (hidden.has(version)) continue;
         const bytes = await readBlob(version);
         if (bytes) blobs[version] = toBase64(bytes);
       }
@@ -924,6 +936,10 @@ export function createCloudFake(options) {
           message: access.message,
         });
       }
+      const settings = await settingsRefusal(member, changes, (path) =>
+        readOverlay(state.drafts, published, path),
+      );
+      if (settings) return json(request, 403, { ok: false, reason: 'forbidden', ...settings });
       const saved = await saveDraft(
         state.drafts,
         published,
@@ -984,6 +1000,8 @@ export function createCloudFake(options) {
           });
         }
       }
+      const changed = changedSince(drafts, body.seen);
+      if (changed) return json(request, 409, { ok: false, reason: 'changed', message: changed });
       const unfinished = unfinishedReason(drafts);
       if (unfinished)
         return json(request, 422, { ok: false, reason: 'rejected', message: unfinished });
@@ -1057,6 +1075,8 @@ export function createCloudFake(options) {
           message: 'That time has passed. Choose a later one.',
         });
       }
+      const changed = changedSince(drafts, body.seen);
+      if (changed) return json(request, 409, { ok: false, reason: 'changed', message: changed });
       const unfinished = unfinishedReason(drafts);
       if (unfinished)
         return json(request, 400, { ok: false, reason: 'rejected', message: unfinished });

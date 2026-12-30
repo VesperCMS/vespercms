@@ -15,7 +15,7 @@ Leave prerelease mode with `npm run changeset -- pre exit` before the first rele
 
 ## Publishing to npm
 
-The Release workflow publishes with npm's trusted publishing (OIDC): npm trusts this repository's `release.yml`, and no npm token is kept anywhere. A package npm doesn't have yet can't be trusted that way, so the first publish of each takes a token, as the repository secret `NPM_TOKEN`. Checked against npm's docs on 2026-10-28.
+The Release workflow publishes with npm's trusted publishing (OIDC): npm trusts this repository's `release.yml`, and no npm token is kept anywhere. A package npm doesn't have yet can't be trusted that way, so the first publish of each takes a token, as the repository secret `NPM_TOKEN`. All three have been trusted since `0.1.0-next.2` (2026-11-10), and `release.yml` passes no token since 2026-12-30: a new package's first publish needs `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` put back in its `env` for that run. Checked against npm's docs on 2026-10-28.
 
 ### The first publish: a token
 
@@ -36,6 +36,6 @@ Set this up just before the next release, not straight after the first: npm says
 - **Organization or user:** `VesperCMS`. **Repository:** `vespercms`. **Workflow filename:** `release.yml`. **Environment name:** empty.
 - **Allowed actions:** include `npm publish`, and `npm dist-tag` too. Without them the workflow may only stage versions, which `changeset publish` doesn't do.
 
-Then delete the secret (`gh secret delete NPM_TOKEN -R vespercms/vespercms`) and revoke the token on npmjs.com. The workflow's `NODE_AUTH_TOKEN` is then empty, and npm uses the workflow's OIDC token instead. That needs npm 11.5.1 or later, which recent Node 24 releases ship.
+Then delete the secret (`gh secret delete NPM_TOKEN -R vespercms/vespercms`) and revoke the token on npmjs.com. npm then uses the workflow's OIDC token instead. That needs npm 11.5.1 or later, which recent Node 24 releases ship.
 
 Since the repository went public, trusted publishing also signs a provenance statement saying which repository and workflow built each version. npm refuses the publish unless each package's `repository.url` names the repository exactly as GitHub spells it, case included: `git+https://github.com/VesperCMS/vespercms.git`. (Found on 2026-11-09, when `vespercms/vespercms` stopped `0.1.0-next.2`.)

@@ -1,6 +1,6 @@
 import picomatch from 'picomatch/posix.js';
 import type { CollectionManifest, Manifest } from '../manifest/types.ts';
-import type { FileChange } from '../storage/types.ts';
+import type { FileChange, StoredFile } from '../storage/types.ts';
 import { formOfPath } from '../forms/file.ts';
 import { MEDIA_TYPES, extensionOf } from '../studio/media.ts';
 import { REDIRECTS_FILE, VERCEL_FILE } from '../studio/pages.ts';
@@ -141,6 +141,67 @@ function isMedia(manifest: Manifest, path: string): boolean {
 function isContent(manifest: Manifest, path: string): boolean {
   if (path === REDIRECTS_FILE || path === VERCEL_FILE || isMedia(manifest, path)) return true;
   return collectionOf(manifest, path) !== null && !CODE.test(path);
+}
+
+/**
+ * Whether a member may read a file of the site through the cloud: everything
+ * for a site admin; for everyone else what the studio shows and searches,
+ * which is the content, the media folders, and the site's own source, where
+ * the media library looks for a picture's uses.
+ */
+export function mayRead(member: Member, manifest: Manifest, path: string): boolean {
+  if (member.role === 'admin') return true;
+  if (member.role === 'forms') return false;
+  return (
+    path.startsWith('public/') ||
+    path.startsWith(`${manifest.site.srcDir}/`) ||
+    /^astro\.config\.[cm]?[jt]s$/.test(path) ||
+    path === REDIRECTS_FILE ||
+    path === VERCEL_FILE ||
+    collectionOf(manifest, path) !== null
+  );
+}
+
+/**
+ * Why a change set can't touch `vercel.json` as it does, or null. The file
+ * holds the site's settings for its host beside the redirects a page's move
+ * writes, so only a site admin may change more of it than its `redirects`.
+ * `read` answers with the site as its drafts show it.
+ */
+export async function settingsRefusal(
+  member: Member,
+  changes: readonly FileChange[],
+  read: (path: string) => Promise<StoredFile | null>,
+): Promise<{ path: string; message: string } | null> {
+  if (member.role === 'admin') return null;
+  const touching = changes.filter((change) =>
+    (change.op === 'move' ? [change.from, change.to] : [change.path]).some(
+      (path) => storedPath(path) === VERCEL_FILE,
+    ),
+  );
+  if (touching.length === 0) return null;
+  const refused = {
+    path: VERCEL_FILE,
+    message: 'Only a site admin can change the site’s hosting settings.',
+  };
+  const file = await read(VERCEL_FILE);
+  const before = file ? settingsBesideRedirects(file.bytes) : '[]';
+  for (const change of touching) {
+    if (change.op !== 'put' || before === null) return refused;
+    if (settingsBesideRedirects(change.bytes) !== before) return refused;
+  }
+  return null;
+}
+
+/** `vercel.json` less its redirects, as text to compare, or null when it can't be read. */
+function settingsBesideRedirects(bytes: Uint8Array): string | null {
+  try {
+    const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+    return JSON.stringify(Object.entries(value).filter(([key]) => key !== 'redirects'));
+  } catch {
+    return null;
+  }
 }
 
 /** What a member may do to one file of the site. */
