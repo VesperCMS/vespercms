@@ -259,6 +259,7 @@ export {
   ContentService,
   titleOf,
   slugify,
+  takesFolder,
   expandNewEntryPath,
   type ContentServiceOptions,
   type StoredEntry,

@@ -267,6 +267,23 @@ describe('PageService.move: Nursing and its pages to the top level', () => {
   });
 });
 
+describe('a new page under a parent', () => {
+  it('has the paths written before it had a place pointed from where it lands', async () => {
+    const { content, text } = await setup();
+    const result = await content.saveEntry({
+      collection: 'pages',
+      id: '',
+      version: null,
+      parent: 'academics',
+      slug: 'music',
+      data: { title: 'Music' },
+      body: '\n![A choir](../../assets/choir.jpg)\n',
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(await text(`${P}academics/music.md`)).toContain('](../../../assets/choir.jpg)');
+  });
+});
+
 describe('PageService.move: refused in plain language, with nothing written', () => {
   const cases: [string, Parameters<PageService['move']>[0], string][] = [
     [

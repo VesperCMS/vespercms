@@ -834,6 +834,20 @@ export class ContentService {
       relative = placed.relative;
       placement = placed.changes;
     }
+    const folder = hooks ? '' : (request.folder ?? '');
+    if (folder) {
+      // Only a folder that's there: this chooses a place, it doesn't make one.
+      const inside = `${joinBase(source.base, folder)}/`;
+      const held = await this.globFiles(source);
+      if (
+        !takesFolder(collection) ||
+        folder.split('/').some((part) => part === '' || part === '.' || part === '..') ||
+        !held.some((file) => file.path.startsWith(inside))
+      ) {
+        return failure(`There's no folder called "${folder}" here. Choose another one.`);
+      }
+      relative = `${folder}/${relative}`;
+    }
     if (!globMatcher(source.pattern)(relative)) {
       return failure(
         `New entries would be saved as ${relative}, which this collection's pattern (${String(source.pattern)}) doesn't include. Set newEntryPath in vesper.config.ts.`,
@@ -844,13 +858,15 @@ export class ContentService {
     if (await this.locate(collection, id)) {
       return { ok: false, reason: 'conflict', message: `An entry called "${id}" already exists.` };
     }
-    // A copy in another folder: paths relative to the file (images, imports,
-    // partials) are rewritten to point at the same files from there, as a move does.
+    // The studio writes paths relative to the file (images, imports, partials)
+    // from the original's folder, or a new entry's from the collection's own.
+    // Landing elsewhere, they're rewritten to the same files, as a move does.
     let copied = values;
     let body = request.body;
-    if (original && dirOf(original.path) !== dirOf(path)) {
+    const from = original?.path ?? joinBase(source.base, `new-entry.${extension}`);
+    if (dirOf(from) !== dirOf(path)) {
       const context = { settings: this.urls, pages: new Map(), files: new Map() };
-      const place = { path: { from: original.path, to: path } };
+      const place = { path: { from, to: path } };
       const rewritten = rewriteValues(values, collection.fields, context, place).data;
       if (isPlainObject(rewritten)) copied = rewritten;
       if (
@@ -866,7 +882,7 @@ export class ContentService {
     }
     const written = original
       ? copiedFile(original, copied, body)
-      : { bytes: newFileBytes(relative, values, body), reformatted: false };
+      : { bytes: newFileBytes(relative, copied, body), reformatted: false };
     const response = await this.commit(
       [...placement, { op: 'put', path, bytes: written.bytes, expectedVersion: null }],
       `Add "${titleOf(collection, values, id)}" to ${collection.label}`,
@@ -1312,6 +1328,15 @@ export function slugify(input: string | undefined): string {
     .map((segment) => githubSlug(segment).replace(/-{2,}/g, '-').replace(/^-|-$/g, ''))
     .filter(Boolean)
     .join('/');
+}
+
+/**
+ * Whether a new entry's folder is the editor's to choose: a tree puts it
+ * under its parent, and `newEntryPath` is the site saying where.
+ */
+export function takesFolder(collection: CollectionManifest): boolean {
+  const { source, presentation } = collection;
+  return source.loader === 'glob' && !presentation.tree && presentation.newEntryPath === undefined;
 }
 
 /** `newEntryPath` tokens (spec §6.5): `:slug`, `:year`, `:month`, `:day`. Defaults to `:slug`. */

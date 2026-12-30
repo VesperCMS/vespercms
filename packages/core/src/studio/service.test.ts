@@ -441,6 +441,31 @@ describe('ContentService: creating and deleting', () => {
     );
   });
 
+  it('saves a new entry in a folder that’s there, pointing its paths from there', async () => {
+    const { service, storage } = await setup();
+    const fresh = (folder: string) =>
+      service.saveEntry({
+        collection: 'blog',
+        id: '',
+        version: null,
+        slug: 'spring-fair',
+        folder,
+        data: { title: 'Spring fair' },
+        body: '\n![Stalls](./stalls.jpg)\n',
+      });
+    expect(await fresh('2026')).toMatchObject({
+      ok: true,
+      id: '2026/spring-fair',
+      path: 'src/content/blog/2026/spring-fair.md',
+    });
+    expect(
+      new TextDecoder().decode((await storage.read('src/content/blog/2026/spring-fair.md'))?.bytes),
+    ).toBe('---\ntitle: Spring fair\n---\n\n![Stalls](../stalls.jpg)\n');
+    for (const folder of ['2027', '../blog/2026', '2026/', '/2026', '..', '202']) {
+      expect(await fresh(folder)).toMatchObject({ ok: false, reason: 'error' });
+    }
+  });
+
   it('saves a copy whose original has gone as any new entry', async () => {
     const { service, storage } = await setup();
     const result = await service.saveEntry({
