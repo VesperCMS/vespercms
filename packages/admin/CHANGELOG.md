@@ -1,5 +1,27 @@
 # @vespercms/admin
 
+## 0.1.0-next.11
+
+### Minor Changes
+
+- f5b8da9: A Markdoc tag's or MDX component's block in the editor shows the pictures in its settings. `preview` in `vesper.config.ts` names the setting to show, or `false` for none.
+- 4e47ad8: In the cloud, Publish stops when someone changed a draft after you looked at it. Only site admins change the hosting settings in `vercel.json` or read files outside the site's own source.
+- 99edc62: A hosted studio can wear its organization's brand: its colors, worked out from one brand color to read well in light and dark, and its picture beside the site's name.
+- 3bf57ac: In the cloud, the user menu has "Your account", where people add their picture, and a field someone just changed shows theirs.
+
+### Patch Changes
+
+- 1e8a9d8: A deleted form's submissions stay in Forms until someone deletes them.
+- f539cd4: The studio says so when two versions can't be loaded to compare, when a change in the Scheduled view fails, and when a deletion fails, and its delete dialogs say what deleting does where the site is edited.
+- f539cd4: An optional choice can be cleared again: radio buttons, lists and color palettes offer "None".
+- f539cd4: A field edited as YAML stops a save while its text can't be read, instead of leaving it out.
+- Updated dependencies [f5b8da9]
+- Updated dependencies [1e8a9d8]
+- Updated dependencies [515270a]
+- Updated dependencies [4e47ad8]
+- Updated dependencies [99edc62]
+  - @vespercms/core@0.1.0-next.11
+
 ## 0.1.0-next.10
 
 ### Patch Changes
