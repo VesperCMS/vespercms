@@ -25,7 +25,7 @@ export type PreviewEntry = {
 /** A place chosen on the page, waiting for its entry's form. */
 export type Chosen = { field: PreviewField; text?: string };
 
-type State = { on: boolean; entry: PreviewEntry | null; chosen: Chosen | null };
+type State = { on: boolean; asked: boolean; entry: PreviewEntry | null; chosen: Chosen | null };
 
 const KEY = 'vesper:preview';
 
@@ -37,7 +37,7 @@ function readOn(): boolean {
   }
 }
 
-let state: State = { on: readOn(), entry: null, chosen: null };
+let state: State = { on: readOn(), asked: false, entry: null, chosen: null };
 const listeners = new Set<() => void>();
 
 function set(change: Partial<State>): void {
@@ -52,7 +52,7 @@ export function setPreviewOn(on: boolean): void {
   } catch {
     // For this visit only.
   }
-  set({ on });
+  set({ on, asked: true });
 }
 
 export function setPreviewEntry(entry: PreviewEntry | null): void {
@@ -82,4 +82,14 @@ export function usePreview<T extends string | boolean | Chosen | null>(
   pick: (state: State) => T,
 ): T {
   return useSyncExternalStore(onPreviewChange, () => pick(state));
+}
+
+/**
+ * Whether the preview shows. A browser remembers it for next time in local
+ * mode. In the cloud it only shows once someone has pressed Preview in this
+ * visit: showing it starts a copy of the site, which costs money while it
+ * runs, and opening a page must never do that by itself.
+ */
+export function usePreviewOn(cloud: boolean): boolean {
+  return usePreview((now) => now.on && (now.asked || !cloud));
 }

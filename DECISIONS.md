@@ -90,13 +90,26 @@ Phase 1's storage design already assumes D13: a draft records the git blob SHA i
 
 Rejected: sending text to the page only once typing pauses, which would hide the delay on the page and leave it in the field; and React's deferred values, which keep the field quick but still draw the whole form behind it.
 
+### 2026-12-30: The published page stands in while the preview starts
+
+**Pressing Preview in the hosted studio shows the site's published page at once. The running copy's page loads behind it and takes its place, scrolled to where someone had read to.** Jeremy found the start "painfully slow" on December 30, 2026: that day's four starts took 52 to 76 seconds, with nothing to see but a line of text.
+
+- **The published page, not a picture or a saved copy of the last preview:** it's there for every page of every site, costs nothing to keep and is never older than the site. What it lacks, drafts and click to edit, the pane says is coming. A page that isn't published yet says so in the frame.
+- **In a second frame, on the preview's own origin.** The cloud passes the site's pages through there, since many hosts' headers refuse a frame, and adds one small script (`preview/published.ts`). The script tells the studio which page a link led to, and scrolls the copy's page when it takes over. Being on one origin, it can do that for a site on any version of Vesper.
+- **The copy's page is swapped in once it has loaded,** or two seconds after it says it's ready, whichever is first. Keyboard focus moves with it.
+- **The studio only looks while it waits.** Asking to open again each second started a copy that had failed over and over, each time at a cost. It asks once more when the copy is ready, for the way in.
+- **In the cloud, Preview is off until someone presses it in this visit.** The browser remembered it, so opening an entry the next day started a copy by itself, which Jeremy had said no to (2026-12-29). Local mode still remembers, since nothing is started there.
+- **In the interface (§10.4):** the pane's one line of text, and nothing else new.
+
+Rejected: a picture of the page, which can't be scrolled, read by a screen reader or followed to another page; and typing the drafts' words into the published page, which has no marks to say where they go.
+
 ### 2026-12-29: The hosted preview is a running copy of the site (a trial)
 
 **Preview in the hosted studio shows a private copy of the site that Vesper's cloud runs: the site's own `astro dev`, in a container, with the site's drafts in place. The studio frames it on an origin of its own and speaks to it as it does to the page in local mode.** Jeremy agreed to a trial on vespercms.com alone on December 29, 2026, to learn how fast it starts and what it costs. D9 and D17 stand for every other site until he decides from that.
 
 - **Why `astro dev`, not a preview build on the customer's host (spec §6.11, tier 4):** it needs nothing from the client, it's exact, and click-to-edit already works in it. The cost is Vesper's: a container for as long as someone is previewing.
 - **One variable says it's for a hosted studio: `VESPER_PREVIEW_STUDIO`, the studio's origin.** The dev server then has no `/admin` and no dev API, since those write files and nobody here signs in to them; it marks text for a frame from any site; and its page listens only to that studio and answers only it.
-- **The studio asks, the cloud answers with a state** (`PreviewResponse`: off, starting, ready or failed), once a second while it starts. A stream would say the same few words sooner by less than a second.
+- **The studio asks, the cloud answers with a state** (`PreviewResponse`: off, starting, ready or failed), once a second while it starts (since 2026-12-30 it asks to open once, and then only looks). A stream would say the same few words sooner by less than a second.
 - **The way in is a one-time address** (`enter`), so the frame can be signed in on its own origin without the studio's token ever leaving the studio.
 - **A site without previews has no Preview button,** not a disabled one (§6.9).
 - **In the interface (§10.4):** the same Preview button and pane as local mode. What it hides behind is the pane's one line of text while the copy starts, and a plain button to start it again once it has stopped.

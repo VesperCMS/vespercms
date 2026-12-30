@@ -40,14 +40,22 @@ export type CloudStudioSettings = {
 
 /**
  * `POST /preview`: the site's preview, a private running copy of it with its
- * drafts in place (spec §6.12). Asking starts it when it isn't running, so
- * the studio asks again until it's ready. `GET /preview` only looks, and
- * starts nothing.
+ * drafts in place (spec §6.12). Asking starts it when it isn't running, and
+ * is answered at once. The studio then looks with `GET /preview`, which
+ * starts nothing, until it's ready, and asks once more for the way in.
  */
 export type PreviewResponse =
   | { state: 'off' }
-  /** `installing`: the first time, or after the site's packages change. */
-  | { state: 'starting'; step: 'installing' | 'opening' }
+  /**
+   * `installing`: the first time, or after the site's packages change.
+   * `published`, only in a POST's answer: the site's published pages, to show
+   * meanwhile. `enter` signs a frame in to them, once.
+   */
+  | {
+      state: 'starting';
+      step: 'installing' | 'opening';
+      published?: { origin: string; enter: string };
+    }
   /** `enter` signs a frame in to the preview, once, and is only in a POST's answer. */
   | { state: 'ready'; origin: string; enter?: string }
   | { state: 'failed'; message: string };

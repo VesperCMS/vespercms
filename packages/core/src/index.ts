@@ -13,6 +13,12 @@ export { conditionMet } from './field-model.ts';
 
 // What the studio and a page in its preview say to each other (spec §6.12).
 export type { PreviewField, PreviewPageMessage, PreviewStudioMessage } from './preview/protocol.ts';
+export {
+  NOT_PUBLISHED,
+  PUBLISHED_SCRIPT,
+  PUBLISHED_SCRIPT_PATH,
+  publishedScriptTag,
+} from './preview/published.ts';
 
 // Schema introspection: Zod 4 schemas into field models (spec §6.2, §6.3.1).
 export {

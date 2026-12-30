@@ -12,6 +12,8 @@ const CLOUD = 'http://127.0.0.1:4406';
 const STUDIO = 'http://studio.localhost:4407';
 /** Under the studio's own name, as `preview--x` and `x` share vespersite.net. */
 const PREVIEW = 'http://preview.studio.localhost:4412';
+/** Its address for Node, which doesn't know `*.localhost` as Chromium does. */
+const COPY = PREVIEW.replace('preview.studio.localhost', '127.0.0.1');
 const WCAG21_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 const frameOf = (page: Page) => page.frameLocator('iframe[title^="Preview of"]');
@@ -26,20 +28,83 @@ async function openEntry(page: Page): Promise<void> {
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
 }
 
-test('Preview says the copy is on its way, then shows the page beside its form', async ({
+/** How far the fake cloud says the copy is, for as many looks as a test needs. */
+const preview = (state: 'off' | 'starting' | 'ready', looks = 2) =>
+  fetch(`${CLOUD}/__test/preview`, { method: 'POST', body: JSON.stringify({ state, looks }) });
+
+test.beforeEach(() => preview('off'));
+
+test('Preview shows the published page at once, then the preview in its place', async ({
   page,
 }) => {
+  await preview('off', 1000);
   await openEntry(page);
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   const pane = page.getByRole('region', { name: 'Preview' });
-  await expect(pane.getByRole('status')).toHaveText(/Getting your site ready to preview/);
+  const published = page.locator('iframe[title^="Published page of"]');
+  const there = published.contentFrame();
+  await expect(there.getByRole('heading', { level: 1 })).toHaveText('Academics');
+  await expect(pane.getByRole('status')).toHaveText(/This is the published page/);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG21_AA).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, at: nodes.map((n) => n.target) }))).toEqual([]);
 
+  // A page the site doesn't have yet says so.
+  const other = await page.request.get(`${COPY}/none/`, {
+    headers: { 'sec-fetch-dest': 'iframe' },
+  });
+  expect(await other.text()).toContain('This page isn’t on your site yet');
+
+  // Narrow, so there's something to scroll.
+  await pane.getByRole('button', { name: 'Phone size' }).click();
+  await there.locator('body').evaluate(() => {
+    window.scrollTo(0, 120);
+  });
+  const at = await there.locator('body').evaluate(() => window.scrollY);
+  expect(at).toBeGreaterThan(0);
+  await preview('ready');
+  await expect(published).toHaveCount(0, { timeout: 20_000 });
   const heading = frameOf(page).getByRole('heading', { level: 1 });
-  await expect(heading).toHaveText('Academics', { timeout: 20_000 });
+  await expect(heading).toHaveText('Academics');
+  await expect(frameOf(page).getByRole('button', { name: /^Edit Summary/ })).toBeAttached();
   await expect(pane.getByRole('status')).toHaveCount(0);
+  // Where someone had read to, and no jump.
+  expect(
+    await frameOf(page)
+      .locator('body')
+      .evaluate(() => window.scrollY),
+  ).toBe(at);
   expect(page.frames().some((frame) => frame.url().startsWith(`${PREVIEW}/`))).toBe(true);
+});
+
+test('the preview opens where a link on the published page led', async ({ page }) => {
+  await preview('off', 1000);
+  await openEntry(page);
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const published = page.locator('iframe[title^="Published page of"]');
+  const there = published.contentFrame();
+  await expect(there.getByRole('heading', { level: 1 })).toHaveText('Academics');
+  await there.getByRole('link', { name: 'Nursing' }).first().click();
+  await expect(there.getByRole('heading', { level: 1 })).toHaveText(/Nursing/);
+  await preview('ready');
+  await expect(published).toHaveCount(0, { timeout: 20_000 });
+  await expect(frameOf(page).getByRole('heading', { level: 1 })).toHaveText(/Nursing/);
+});
+
+test('coming back to the studio starts no preview by itself', async ({ page }) => {
+  await openEntry(page);
+  const button = page.getByRole('button', { name: 'Preview', exact: true });
+  await button.click();
+  await expect(frameOf(page).getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
+  await preview('off');
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/preview')) asked.push(request.method());
+  });
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('region', { name: 'Preview' })).toHaveCount(0);
+  expect(asked).toEqual([]);
 });
 
 test('across origins, a click opens the field and typing shows at once', async ({ page }) => {
@@ -58,9 +123,7 @@ test('across origins, a click opens the field and typing shows at once', async (
 });
 
 test('the copy has no studio and no way to write the site’s files', async ({ request }) => {
-  // Node doesn't know `*.localhost`, as Chromium does.
-  const copy = PREVIEW.replace('preview.studio.localhost', '127.0.0.1');
-  expect((await request.get(`${copy}/`)).status()).toBe(200);
-  expect((await request.get(`${copy}/admin/`)).status()).toBe(404);
-  expect((await request.get(`${copy}/_vesper/api/manifest`)).status()).toBe(404);
+  expect((await request.get(`${COPY}/`)).status()).toBe(200);
+  expect((await request.get(`${COPY}/admin/`)).status()).toBe(404);
+  expect((await request.get(`${COPY}/_vesper/api/manifest`)).status()).toBe(404);
 });

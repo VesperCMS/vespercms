@@ -33,21 +33,40 @@ describe('the running copy behind the preview', () => {
     expect(result.current.copy).toEqual({ state: 'ready', origin: window.location.origin });
   });
 
-  it('asks again while the copy starts, and stops asking to once it’s there', async () => {
-    const client = cloud([
-      { state: 'starting', step: 'installing' },
-      { state: 'starting', step: 'opening' },
-      READY,
-    ]);
+  it('shows the published pages meanwhile, and only looks until the copy is there', async () => {
+    const published = {
+      origin: 'https://preview--a.example',
+      enter: 'https://preview--a.example/1',
+    };
+    const client = cloud(
+      [{ state: 'starting', step: 'installing', published }, READY],
+      [{ state: 'starting', step: 'installing' }, { state: 'starting', step: 'opening' }, READY],
+    );
     const { result } = renderHook(() => useCopy(client));
+    expect(result.current.published).toBeNull();
     await pass(0);
-    expect(result.current.copy).toEqual({ state: 'starting', step: 'installing' });
-    await pass(1000);
+    expect(result.current.copy.state).toBe('starting');
+    expect(result.current.published).toEqual(published);
+    await pass(2000);
     expect(result.current.copy).toEqual({ state: 'starting', step: 'opening' });
+    expect(result.current.published).toEqual(published);
+    expect(client.openPreview).toHaveBeenCalledTimes(1);
     await pass(1000);
     expect(result.current.copy).toEqual(READY);
+    // Until the copy's page has loaded, there's still something to see.
+    expect(result.current.published).toEqual(published);
     await pass(20_000);
-    expect(client.openPreview).toHaveBeenCalledTimes(3);
+    expect(client.openPreview).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts one that failed only when asked to', async () => {
+    const failure: PreviewResponse = { state: 'failed', message: 'The site didn’t start.' };
+    const client = cloud([{ state: 'starting', step: 'opening' }], [failure]);
+    const { result } = renderHook(() => useCopy(client));
+    await pass(60_000);
+    expect(result.current.copy).toEqual(failure);
+    expect(result.current.published).toBeNull();
+    expect(client.openPreview).toHaveBeenCalledTimes(1);
   });
 
   it('says when it has stopped, and starts it only when asked to', async () => {

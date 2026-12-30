@@ -47,7 +47,7 @@ import { BESIDE, closeHistory, sameSubject, useHistory } from '../history/store.
 import { useMediaQuery } from './media.ts';
 import { PaneContext, usePane, type PaneInfo } from './pane-context.ts';
 import { PreviewPane } from '../preview/PreviewPane.tsx';
-import { PREVIEW, usePreview } from '../preview/store.ts';
+import { PREVIEW, usePreviewOn } from '../preview/store.ts';
 import { focusWhenShown } from '../editor/reveal.ts';
 import { FormPlaceContext, type FormPlace } from '../linked/place.ts';
 import {
@@ -285,7 +285,7 @@ export function PaneShell({
     if (left) closeHistory();
   }, [left]);
   // The preview takes the lists' place while it's on: the form and the page (spec §10.3).
-  const on = usePreview((state) => state.on);
+  const on = usePreviewOn(studio.cloud !== undefined);
   const roomy = useMediaQuery(PREVIEW) && wide;
   const previewing =
     roomy && on && studio.preview === true && route.screen === 'edit' && !shared && past === null;
