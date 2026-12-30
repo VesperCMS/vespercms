@@ -226,7 +226,9 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Measure an element's size with `useMeasure` (`app/Screen.tsx`) and its callback ref, never a ref object.** The top bar among panes leaves and comes back new as the window crosses 768px, and a ref object kept its last size, 0, so every pane's header sat beneath it (DECISIONS.md, "Sizes are measured through a callback ref").
 
-**Say an entry's state with `entryState` and `StateWords` (`screens/status.tsx`), never by colouring a word yourself.** The editor's bar, the lists and the page tree must agree, and Live is said only where an entry could be something else (DECISIONS.md, "Status words have colour").
+**Say an entry's state with `entryState` and `StateWords` (`screens/status.tsx`), never by colouring a word yourself.** The editor's bar, the lists and the page tree must agree, and Live is said only where an entry could be something else (DECISIONS.md, "Status words have colour"). A list's rows go through `rowState`, which leaves Live out: they mark only exceptions (DECISIONS.md, "A list row says what tells entries apart").
+
+**Name one entry with core's `entryName`, and build a list's rows, search and filters only in `useEntryRows`.** The pane and the phone's list then say the same words, and "New event" never becomes a guess such as "New new".
 
 **A `date`, `datetime-local` or `time` input takes `useBlankWhenEmpty` (`widgets/blank-date.ts`).** Safari draws today's date in an empty one, and editors read it as a time already chosen (DECISIONS.md, "An empty date field is blank until it's used").
 
@@ -366,7 +368,7 @@ Treat these like lint rules. Breaking one needs a dated note in `DECISIONS.md`.
 
 - At most one primary (accent-filled) button per screen.
 - At most two levels of navigation visible at once.
-- No colored status badges. Status is text. The one exception is the state's first word on its pill, `StatusPill`: Live green, Scheduled violet, Draft and Unpublished neutral, with the rest of the status plain text (DECISIONS.md, "Status words have colour").
+- No colored status badges. Status is text. The one exception is the state's first word on its pill, `StatusPill`: Live green, Scheduled violet, Not published and Unpublished neutral, with the rest of the status plain text (DECISIONS.md, "Status words have colour").
 - No icon-only buttons except close, overflow ("…"), drag handles, the outline's expand toggle and the body editor's formatting tools (DECISIONS.md, 2026-10-18), all with accessible names; the formatting tools also show a tooltip. The plus beside a relation field is one too, with a tooltip (DECISIONS.md, "A linked item opens beside its entry"). Phase 4.5 adds the menu half of the split Publish ▾ button (DECISIONS.md, "Where scheduling lives in the studio"). The panes' collapse button is one too, with a tooltip (DECISIONS.md, "The studio is panes, full width"). So is the user menu's button, the person's picture and a chevron, named by their name (DECISIONS.md, "The user menu's button is the person's picture"), and the "x" that removes one of a question's choices (DECISIONS.md, "The Forms screen"). Everywhere else an icon sits beside its words, and icons come only from the kit's `Icon` (Lucide).
 - At most five color tokens beyond neutrals on any screen: accent, accent-subtle, danger, focus, plus optional warning. Status pills add the live and scheduled hues and their fills, and nothing else uses them.
 - No tabs inside the editor but Content, Details and the collection's own (DECISIONS.md, "The entry editor has tabs"). A form's are Submissions, Questions, Emails and Details.

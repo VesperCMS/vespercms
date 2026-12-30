@@ -2039,7 +2039,7 @@ The 4px is less than the text's own padding, so a toolbar in its place above the
 
 ### 2026-10-29: Status words have colour (an exception to spec §10.4)
 
-**Jeremy asked, dogfooding, for colour on the status: live in a green bubble, scheduled in a violet that suits Pine, drafts grey, and the save in the top bar animated. An entry's state is now its first status word on a pill of its colour (`StatusPill`): Live green, Scheduled violet, Draft and Unpublished neutral. The words are the ones the studio already said, and only the first is coloured, so "Scheduled · Sat, Oct 31, 8:00 AM" reads, and is heard, exactly as before. While a save or publish runs, the status dot takes the accent and pulses.** (Since 2026-12-29 there is no dot, and the words pulse instead: "The status words pulse, and there is no dot".) Spec §10.4 says "No colored status badges. Status is text", and §10.1 counts "five status hues on colored badges" among what made Taproot's admin busy; this entry is the dated note that rule asks for.
+**Jeremy asked, dogfooding, for colour on the status: live in a green bubble, scheduled in a violet that suits Pine, drafts grey, and the save in the top bar animated. An entry's state is now its first status word on a pill of its colour (`StatusPill`): Live green, Scheduled violet, Draft and Unpublished neutral. The words are the ones the studio already said, and only the first is coloured, so "Scheduled · Sat, Oct 31, 8:00 AM" reads, and is heard, exactly as before. While a save or publish runs, the status dot takes the accent and pulses.** (Since 2026-12-29 lists no longer say Live, "Draft" is "Not published", and a published entry with a draft waiting is "Live with unpublished edits": "A list row says what tells entries apart".) (Since 2026-12-29 there is no dot, and the words pulse instead: "The status words pulse, and there is no dot".) Spec §10.4 says "No colored status badges. Status is text", and §10.1 counts "five status hues on colored badges" among what made Taproot's admin busy; this entry is the dated note that rule asks for.
 
 How it's held to the rest of the budget:
 - Two hues and their fills join the tokens, `live`/`live-subtle` and `scheduled`/`scheduled-subtle`, used only by `StatusPill` (`budget.test.ts` allows them in `data.tsx` alone, beside the pulse). Their words pass 6.2:1 to 8.6:1 on their fills in both themes, in `npm run a11y:contrast`. They're extra to the five colour roles a screen may show, inside pills only.
@@ -2090,7 +2090,7 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 **A relation field has a plus button, offers "Add “Jane Smith”" as an unlisted name is typed, and opens the item already picked. Each opens the item's whole form in a pane to the right of the entry, as Sanity does, at Jeremy's request. The new item is an entry of its own, with its own Save draft and Publish, and the field takes it once it's first saved.** wcpl.net's events need this for organizers, venues and series. The first proposal, a small dialog whose item joined the event's draft, was set aside: it could show only some of the item's fields, and one draft holding two entries is harder to follow in Changes.
 
 - **Panes.** With an item open, the lists fold to strips and the two forms share the row from about 1,050 pixels. Narrower, the item takes the screen with "Back to the entry". Two forms show at most; going deeper folds the first to a strip named after its entry.
-- **The pane says what it holds, by the field's name:** "New Venue entry" until it's saved, then "Venue · Barter Theatre" (Jeremy's request). The collection's name can be another word ("Event places"), so it's used only for a list field, whose label names many.
+- **The pane says what it holds:** "New event place" until it's saved, or "New Venue entry", by the field's name, where the collection's own name can't say what one is, then "Venue · Barter Theatre" (Jeremy's request). The collection's name can be another word ("Event places"), so it's used only for a list field, whose label names many.
 - **Folded forms stay mounted, hidden.** Nothing typed is lost, so every form's ids carry its depth (`formScope`), and Ctrl+S saves the form that has focus.
 - **Open items aren't in the address.** A reload, or the browser's Back button, returns to the entry or leaves it, with the usual warning when work is unsaved. Putting them in the address would need a route that names two entries and their fields.
 - **Abandoning the entry** leaves a saved item in Changes as a draft. One never saved leaves nothing.
@@ -2098,6 +2098,27 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - **The plus is an icon-only button, an exception to spec §10.4.** It sits beside every relation field, where words would crowd the field out in half a pane. It has a name ("Add to Event organizers for Organizer") and a tooltip.
 - **Not offered in a block's settings.** They're a dialog over the form, and a pane would open beneath it.
 - Closing an item gives focus to the plus or Open button that opened it, never to the search box: focus alone would open its list.
+
+### 2026-12-29: A new linked item has one button
+
+**A new item opened from a relation field has one button, "Add this place": it publishes the item (or saves it, outside the cloud), picks it in the field and closes its pane. Until then the entry's own Publish isn't there. Jeremy approved this from the interface review of 2026-12-29.** The two forms side by side had two Save drafts and two Publishes, and a first-time editor couldn't tell which finished the job.
+- The bar says what the item is for ("For Winter Reading Kickoff, Venue") until there's something else to say. Ctrl+S in the item presses the same button.
+- Someone who may not publish the item saves it as a draft, which goes for review with the entry. The Publish dialog that names unpublished items stays, for items drafted elsewhere.
+- Words typed while the item is being added keep the pane open, so nothing is closed over.
+- An item already there, opened with Open, keeps its own Save draft and Publish.
+- Where it lives: the item's bar, in place of the buttons that were there.
+
+### 2026-12-29: A list row says what tells entries apart
+
+**An entry's row is its title, then when it happens, then `listFields` in words, and its state only when it isn't simply live. Jeremy approved this from the interface review of 2026-12-29, which found that 352 of wcpl.net's 393 events share a title with another and that nothing in the list told them apart.**
+- **`listDate`** is a top-level date field, or a field and a function of the site's own that works its next date out. The function runs in the studio, from the bundle that already carries the site's widgets, because only the site knows its recurrence rules. Rejected: a recurrence format of Vesper's own (gap 5 is still Jeremy's call), and a path into the field (`schedule.date` is a weekly event's first date, usually long past).
+- A list with dates opens on Upcoming, soonest first. A search that finds more elsewhere says so, with a button to look there.
+- A reference shows its entry's title, never its file name, and search looks in everything the row says.
+- **States are exceptions.** Live on every row says nothing. Edited (published, with a draft waiting), Not published and Scheduled do. Edited is accent text, not a pill, so no new colour joins the budget. A collection kept in one file never says Edited: its draft doesn't say which entries changed, and one of them may be new. The editor's bar keeps its pill, Live included.
+- "Draft" had two meanings, an unpublished edit and the `draft` field, so the state is "Not published" and the bar says "Live with unpublished edits". The `draft` switch leaves Details wherever the "…" menu has Unpublish, unless the site places the field itself.
+- **One list for every width.** The one-screen list was a table whose columns ran off a phone. It's now a plain list of links with the same rows as the pane, and Sort is a menu in both.
+- **`singular`** names one entry ("New event"). Vesper derives it only from a plain plural and otherwise says "entry": a wrong guess ("New new") reads worse than a plain word.
+- "Edit as Markdoc" moved into a "…" menu above the body. Few editors need it, and it was the first control they met there.
 
 ## Vesper's own site
 
