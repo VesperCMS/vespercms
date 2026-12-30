@@ -80,6 +80,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('a page <ClientRouter> brings', () => {
+  it('has its form mounted when mountForms runs again, once', async () => {
+    const first = await page();
+    expect(first.hasAttribute('data-mounted')).toBe(true);
+    const add = vi.spyOn(HTMLFormElement.prototype, 'addEventListener');
+    mountForms();
+    expect(add).not.toHaveBeenCalled();
+    add.mockRestore();
+    const second = await page();
+    expect(second).not.toBe(first);
+    expect(second.hasAttribute('data-mounted')).toBe(true);
+  });
+});
+
 describe('mountForms', () => {
   it('stops a post with problems, links each from the summary and moves focus there', async () => {
     const fetch = vi.fn((_url: string, _init?: RequestInit) =>

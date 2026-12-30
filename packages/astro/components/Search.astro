@@ -141,6 +141,8 @@ const noJsLink = search.noJsLink ?? search.home;
 <script>
   import { mountSearch } from './search/ui.ts';
   mountSearch();
+  // With Astro's <ClientRouter>, this script runs once and each page arrives after it.
+  document.addEventListener('astro:page-load', mountSearch);
 </script>
 
 <style is:global>

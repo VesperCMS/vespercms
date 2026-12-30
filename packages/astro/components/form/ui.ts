@@ -64,8 +64,9 @@ function mount(wrapper: HTMLElement): void {
       one.setAttribute('required', '');
     apply(read().hidden);
     // Back to this page, a browser may put earlier answers in after the script has run.
-    window.addEventListener('pageshow', () => {
-      apply(read().hidden);
+    window.addEventListener('pageshow', function put() {
+      if (form.isConnected) apply(read().hidden);
+      else window.removeEventListener('pageshow', put);
     });
   }
 

@@ -49,6 +49,8 @@ const html = formHtml(form, {
 <script>
   import { mountForms } from './form/ui.ts';
   mountForms();
+  // With Astro's <ClientRouter>, this script runs once and each page arrives after it.
+  document.addEventListener('astro:page-load', () => mountForms());
 </script>
 
 <style is:global>

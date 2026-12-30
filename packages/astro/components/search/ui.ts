@@ -46,6 +46,14 @@ type Pagefind = {
   ) => Promise<Response>;
 };
 
+/** What an empty index finds. */
+const NOTHING: Pagefind = {
+  options: () => Promise.resolve(),
+  init: () => Promise.resolve(),
+  filters: () => Promise.resolve({}),
+  search: () => Promise.resolve({ results: [], filters: {} }),
+};
+
 const PAGE_SIZE = 10;
 /** How long typing must pause before a search runs and its count is announced. */
 const PAUSE = 300;
@@ -58,6 +66,8 @@ function loadPagefind(bundle: string): Promise<Pagefind> {
   if (!pagefind) {
     pagefind = (import(/* @vite-ignore */ `${bundle}pagefind.js`) as Promise<Pagefind>).then(
       async (module) => {
+        // With no page in it, Pagefind fails to start, and people would read that search is broken.
+        if (await isEmpty(bundle)) return NOTHING;
         await module.options({ excerptLength: 24 });
         await module.init();
         // Searches count results per filter only once the filters are loaded.
@@ -71,6 +81,18 @@ function loadPagefind(bundle: string): Promise<Pagefind> {
     });
   }
   return pagefind;
+}
+
+/** Whether the index holds no page, as on a site that draws every page on request. */
+async function isEmpty(bundle: string): Promise<boolean> {
+  try {
+    const entry = (await (await fetch(`${bundle}pagefind-entry.json`)).json()) as {
+      languages?: Record<string, unknown>;
+    };
+    return entry.languages !== undefined && Object.keys(entry.languages).length === 0;
+  } catch {
+    return false;
+  }
 }
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -477,7 +499,12 @@ function mountDialog(root: HTMLElement, config: Config, box: SearchBox, first: b
     if (event.target === dialog) close();
   });
   if (shortcut) {
-    document.addEventListener('keydown', (event) => {
+    const onKey = (event: KeyboardEvent) => {
+      // <ClientRouter> put another page in this one's place, with a <Search> of its own.
+      if (!root.isConnected) {
+        document.removeEventListener('keydown', onKey);
+        return;
+      }
       if (
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
@@ -487,15 +514,19 @@ function mountDialog(root: HTMLElement, config: Config, box: SearchBox, first: b
         event.preventDefault();
         open();
       }
-    });
+    };
+    document.addEventListener('keydown', onKey);
   }
 }
 
-/** Every `<Search>` on the page. */
+/** Every `<Search>` on the page that isn't mounted yet: it runs again for each page <ClientRouter> brings. */
 export function mountSearch(): void {
   let dialogs = 0;
   for (const root of document.querySelectorAll<HTMLElement>('[data-vesper-search]')) {
-    if (root.dataset.vesperSearchMounted) continue;
+    if (root.dataset.vesperSearchMounted !== undefined) {
+      if (root.dataset.vesperSearch === 'dialog') dialogs++;
+      continue;
+    }
     root.dataset.vesperSearchMounted = '';
     const config = JSON.parse(root.dataset.vesperSearchConfig ?? '{}') as Config;
     const box = new SearchBox(root, config);
