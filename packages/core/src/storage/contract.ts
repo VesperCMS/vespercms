@@ -160,8 +160,8 @@ export function runStorageContract(name: string, create: AdapterFactory, t: Cont
 
     it('lists a file’s versions newest first, across a move, a page at a time', async () => {
       const store = await create(initial);
-      // Only where there's history to read: local mode's has its own tests, over a git repository.
-      if (!store.history || !store.readAt) return;
+      // Only where a save makes a version: local mode's git and the cloud's drafts have their own tests.
+      if (!store.history || !store.readAt || store.kind === 'cloud') return;
       const page = `---\ntitle: A\n---\n${'A line that stays as it is.\n'.repeat(8)}`;
       const put = (path: string, text: string) => ({
         op: 'put' as const,
@@ -221,7 +221,7 @@ export function runStorageContract(name: string, create: AdapterFactory, t: Cont
 
     it('lists deleted files, and reads them as they last were', async () => {
       const store = await create(initial);
-      if (!store.removed || !store.readAt) return;
+      if (!store.removed || !store.readAt || store.kind === 'cloud') return;
       await store.commit({
         message,
         changes: [{ op: 'delete', path: 'src/content/blog/b.md' }],

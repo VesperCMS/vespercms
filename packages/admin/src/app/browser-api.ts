@@ -10,6 +10,7 @@ import {
   type FieldIssue,
   type Manifest,
   type StorageAdapter,
+  type StoredFile,
   type UrlEntry,
 } from '@vespercms/core';
 import { ApiError, type StudioApi } from './api.ts';
@@ -118,6 +119,17 @@ export function createBrowserApi(options: BrowserApiOptions): StudioApi {
   };
   const known = (name: string) => manifest.collections.some((c) => c.name === name);
   const objectUrls = new Map<string, string>();
+  /** A URL for a file's bytes, one for each version. */
+  const urlOf = (file: StoredFile | null | undefined, path: string): string => {
+    if (!file) throw new ApiError(404, `${path} wasn't found.`);
+    let url = objectUrls.get(file.version);
+    if (!url) {
+      const type = MEDIA_TYPES[extensionOf(path)] ?? 'application/octet-stream';
+      url = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type }));
+      objectUrls.set(file.version, url);
+    }
+    return url;
+  };
 
   return {
     publishesOnSave: () => options.publishesOnSave,
@@ -148,18 +160,7 @@ export function createBrowserApi(options: BrowserApiOptions): StudioApi {
       ),
     deleteMedia: (path) => call(async () => (await services()).media.remove(path)),
     listPartials: () => call(async () => (await services()).content.listPartials()),
-    fileUrl: (path) =>
-      call(async () => {
-        const file = await storage.read(path);
-        if (!file) throw new ApiError(404, `${path} wasn't found.`);
-        let url = objectUrls.get(file.version);
-        if (!url) {
-          const type = MEDIA_TYPES[extensionOf(path)] ?? 'application/octet-stream';
-          url = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type }));
-          objectUrls.set(file.version, url);
-        }
-        return url;
-      }),
+    fileUrl: (path) => call(async () => urlOf(await storage.read(path), path)),
     listPages: () => call(async () => (await services()).pages.pages()),
     listScheduled: () => call(async () => (await services()).content.scheduledChanges(new Date())),
     pageTree: (collection) => call(async () => (await services()).pages.tree(collection)),
@@ -183,5 +184,23 @@ export function createBrowserApi(options: BrowserApiOptions): StudioApi {
       }),
     saveForm: (request) => call(async () => (await services()).forms.save(request)),
     deleteForm: (name, version) => call(async () => (await services()).forms.remove(name, version)),
+    history: {
+      available: () => call(async () => (await services()).content.keepsHistory),
+      versions: (collection, id, cursor) =>
+        call(async () => {
+          const found = known(collection)
+            ? await (await services()).content.history(collection, id, cursor)
+            : null;
+          if (!found) throw new ApiError(404, `"${id}" wasn't found in ${collection}.`);
+          return found;
+        }),
+      removed: (collection, cursor) =>
+        call(async () => (await services()).content.removedEntries(collection, cursor)),
+      restore: (request) => call(async () => (await services()).content.restoreEntry(request)),
+      fileUrl: (path, commit) =>
+        call(async () =>
+          urlOf((await storage.read(path)) ?? (await storage.readAt?.(path, commit)), path),
+        ),
+    },
   };
 }

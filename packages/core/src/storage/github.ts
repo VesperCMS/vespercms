@@ -250,7 +250,7 @@ export class GitHubStorage implements StorageAdapter {
     const limit = options.limit ?? VERSIONS_PAGE;
     let name = normalizePath(path);
     let at = options.from ?? (await this.current(true)).commit;
-    if (!isCommit(at)) return { versions: [], more: false };
+    if (!(await this.onBranch(at))) return { versions: [], more: false };
     const versions: FileVersion[] = [];
     const page = (more: boolean): HistoryPage => {
       this.prefetch(versions.map((v) => ({ path: v.path, version: v.version, size: 0 })));
@@ -287,17 +287,17 @@ export class GitHubStorage implements StorageAdapter {
 
   async readAt(path: string, commit: string): Promise<StoredFile | null> {
     const normalized = normalizePath(path);
-    if (!isCommit(commit)) return null;
-    const known = this.versionAt.get(`${commit}:${normalized}`);
-    const sha = known ?? (await this.findAt(normalized, commit));
-    if (!sha) return null;
-    return { path: normalized, bytes: (await this.blob(sha)).slice(), version: sha };
+    if (!(await this.onBranch(commit))) return null;
+    const [file] = await this.withVersions([{ path: normalized, commit }]);
+    if (!file) return null;
+    const bytes = await this.blob(file.version);
+    return { path: normalized, bytes: bytes.slice(), version: file.version };
   }
 
   async removed(prefix: string, options: { from?: string } = {}): Promise<RemovedPage> {
     const folder = prefix.replace(/\/+$/, '');
     const start = options.from ?? (await this.current(true)).commit;
-    if (!isCommit(start)) return { files: [] };
+    if (!(await this.onBranch(start))) return { files: [] };
     const { nodes } = await this.commitsOf(
       this.inRepo(folder),
       start,
@@ -371,6 +371,7 @@ export class GitHubStorage implements StorageAdapter {
       { commit, path: path || null, first: Math.min(first, 100), after },
     );
     const history = data.object?.history;
+    for (const { oid } of history?.nodes ?? []) this.branchCommits.add(oid);
     return {
       nodes: history?.nodes ?? [],
       next: history?.pageInfo.hasNextPage ? history.pageInfo.endCursor : null,
@@ -394,8 +395,11 @@ export class GitHubStorage implements StorageAdapter {
     for (let page = 1; page <= 30; page++) {
       const answer = await this.get<Answer>(`commits/${commit}?per_page=100&page=${String(page)}`);
       files.push(...(answer.files ?? []));
-      if ((answer.files?.length ?? 0) < 100 || page === 30)
-        return { parent: answer.parents[0]?.sha ?? null, files };
+      if ((answer.files?.length ?? 0) < 100 || page === 30) {
+        const parent = answer.parents[0]?.sha ?? null;
+        if (parent) this.branchCommits.add(parent);
+        return { parent, files };
+      }
     }
     return { parent: null, files };
   }
@@ -413,23 +417,29 @@ export class GitHubStorage implements StorageAdapter {
     return parent && before !== null ? { path: before, commit: parent } : null;
   }
 
-  /** A path's version at a commit, only where that commit is part of the branch. */
-  private async findAt(path: string, commit: string): Promise<string | null> {
+  /**
+   * Whether a commit is part of the branch. GitHub answers for any commit it
+   * has when asked by ID, one on somebody's private branch or fork too.
+   */
+  private async onBranch(commit: string): Promise<boolean> {
+    if (!isCommit(commit)) return false;
+    if (this.branchCommits.has(commit)) return true;
     const { commit: head } = await this.current();
     if (commit !== head) {
-      // Any commit GitHub has can be asked for by its ID, one on somebody's private branch too.
       const compared = await this.request(
         `${this.repoUrl()}/compare/${commit}...${head}?per_page=1&page=2`,
         {},
         [404, 422],
       );
-      if (!compared.ok) return null;
+      if (!compared.ok) return false;
       const { status } = (await compared.json()) as { status?: string };
-      if (status !== 'ahead' && status !== 'identical') return null;
+      if (status !== 'ahead' && status !== 'identical') return false;
     }
-    const [file] = await this.withVersions([{ path, commit }]);
-    return file?.version ?? null;
+    this.branchCommits.add(commit);
+    return true;
   }
+  /** Commits known to be part of the branch: those its history listed, and their parents. */
+  private readonly branchCommits = new Set<string>();
 
   /** Files with their versions at their commits, without the ones that aren't there. */
   private async withVersions<T extends { path: string; commit: string }>(

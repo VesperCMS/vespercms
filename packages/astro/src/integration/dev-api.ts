@@ -11,6 +11,7 @@ import {
   type MoveRequest,
   type ReorderEntryRequest,
   type ReorderRequest,
+  type RestoreEntryRequest,
   type SaveFormRequest,
   type SaveRedirectsRequest,
   type SaveRequest,
@@ -18,6 +19,7 @@ import {
   type TreeHooks,
 } from '@vespercms/core';
 import { bodyValidator, schemaValidator, type SiteModel } from '../node/manifest.ts';
+import { gitHistory } from '../node/git-history.ts';
 import { LocalStorage } from '../node/storage-local.ts';
 
 /*
@@ -52,6 +54,10 @@ const MAX_BODY = 25 * 1024 * 1024;
 
 export function createDevApi(options: DevApiOptions): Handler {
   const storage = new LocalStorage(options.root);
+  // Asked of git once: a site moved into a repository meanwhile has it after a restart.
+  let past: Promise<unknown> | undefined;
+  const withHistory = () =>
+    (past ??= gitHistory(options.root).then((history) => Object.assign(storage, history)));
   const base = options.base.endsWith('/') ? options.base : `${options.base}/`;
 
   return (req, res, next) => {
@@ -79,7 +85,9 @@ export function createDevApi(options: DevApiOptions): Handler {
   ): Promise<void> {
     const method = req.method ?? 'GET';
     if (route === 'file' && (method === 'GET' || method === 'HEAD')) {
-      await serveFile(res, query.get('path') ?? '', method === 'HEAD');
+      const commit = query.get('commit');
+      if (commit !== null) await withHistory();
+      await serveFile(res, query.get('path') ?? '', method === 'HEAD', commit);
       return;
     }
 
@@ -88,6 +96,7 @@ export function createDevApi(options: DevApiOptions): Handler {
       return;
     }
 
+    await withHistory();
     const model = await (
       route === 'forms' || route === 'form' ? (options.formsModel ?? options.model) : options.model
     )();
@@ -123,6 +132,22 @@ export function createDevApi(options: DevApiOptions): Handler {
     } else if (route === 'entry' && method === 'PUT') {
       const request = (await readJson(req)) as SaveRequest;
       const result = await service.saveEntry(request);
+      send(res, statusOf(result), result);
+    } else if (route === 'history' && method === 'GET') {
+      send(res, 200, { available: service.keepsHistory });
+    } else if (route === 'history/entry' && method === 'GET') {
+      const id = query.get('id') ?? '';
+      const found = known
+        ? await service.history(collection, id, query.get('cursor') ?? undefined)
+        : null;
+      if (found) send(res, 200, found);
+      else send(res, 404, { message: `"${id}" wasn't found in ${collection || 'this site'}.` });
+    } else if (route === 'history/removed' && method === 'GET') {
+      if (!known) send(res, 404, { message: `There's no collection called "${collection}".` });
+      else
+        send(res, 200, await service.removedEntries(collection, query.get('cursor') ?? undefined));
+    } else if (route === 'history/restore' && method === 'POST') {
+      const result = await service.restoreEntry((await readJson(req)) as RestoreEntryRequest);
       send(res, statusOf(result), result);
     } else if (route === 'partials' && method === 'GET') {
       send(res, 200, await service.listPartials());
@@ -190,7 +215,12 @@ export function createDevApi(options: DevApiOptions): Handler {
     }
   }
 
-  async function serveFile(res: ServerResponse, path: string, head: boolean): Promise<void> {
+  async function serveFile(
+    res: ServerResponse,
+    path: string,
+    head: boolean,
+    commit: string | null,
+  ): Promise<void> {
     let normalized: string;
     try {
       normalized = normalizePath(path);
@@ -200,7 +230,11 @@ export function createDevApi(options: DevApiOptions): Handler {
     }
     // Only media types, never source files, config or secrets.
     const type = MEDIA_TYPES[extensionOf(normalized)];
-    const file = type ? await storage.read(normalized) : null;
+    // A picture an earlier version used, and that's gone since, is shown as it was then.
+    const file = type
+      ? ((await storage.read(normalized)) ??
+        (commit === null ? null : await storage.readAt?.(normalized, commit)))
+      : null;
     if (!type || !file) {
       send(res, 404, { message: `${normalized} wasn't found.` });
       return;

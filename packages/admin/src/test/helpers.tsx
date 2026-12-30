@@ -58,8 +58,8 @@ export type FakeData = {
 
 /** An in-memory StudioApi. Every method is a `vi.fn`, so tests can assert on calls. */
 export function fakeApi(data: FakeData = {}): {
-  [K in keyof StudioApi]-?: Mock<NonNullable<StudioApi[K]>>;
-} {
+  [K in Exclude<keyof StudioApi, 'history'>]-?: Mock<NonNullable<StudioApi[K]>>;
+} & Pick<StudioApi, 'history'> {
   const notFound = (what: string) => Promise.reject(new Error(`${what} not found`));
   return {
     summary: vi.fn(() => Promise.resolve(data.summary ?? [])),

@@ -387,6 +387,90 @@ export function runCloudContract(
       equal(await reads(viewer), false, 'nor reads one by its version');
     });
 
+    it('lists a file’s publishes newest first with their people, and only to who may read it', async () => {
+      const fixture = await create();
+      const { client: admin } = await signIn(fixture, 'admin');
+      const { client: contributor, user } = await signIn(fixture, 'contributor');
+      const { client: viewer } = await signIn(fixture, 'viewer');
+      const publish = async (client: CloudClient, words: string) => {
+        await client.saveDraft({
+          changes: [encodeChange({ op: 'put', path: pathOf, bytes: text(words) })],
+          message: { summary: `Say ${words.trim()}`, trailers: { 'Vesper-Collection': 'pages' } },
+        });
+        const [draft] = (await admin.drafts()).drafts;
+        const sent = await admin.publish([draft?.id ?? '']);
+        equal(sent.ok, true, 'it’s published');
+      };
+      const before = await fixture.published(pathOf);
+      await publish(admin, 'One\n');
+      await publish(contributor, 'Two\n');
+      const { versions, blobs, more } = await viewer.history(pathOf);
+      equal(more, false);
+      equal(
+        versions.slice(0, 2).map((v) => [v.summary, v.studio, v.by.length]),
+        [
+          ['Say Two', true, 2],
+          ['Say One', true, 1],
+        ],
+        'the newest first, with everyone whose work was in it',
+      );
+      equal(versions[0]?.by[1], { name: user.name, id: user.id }, 'its author by name and ID');
+      equal(versions[2]?.studio, false, 'what was there before the studio is there too');
+      equal(
+        JSON.stringify(versions).includes('@'),
+        false,
+        'and nobody’s address, not even a no-reply one',
+      );
+      const words = (version: string | undefined) =>
+        decoder.decode(fromBase64(blobs[version ?? ''] ?? ''));
+      equal(words(versions[1]?.version), 'One\n', 'each with its bytes');
+      equal(words(versions[2]?.version), before);
+      const again = await viewer.history(pathOf, versions[1]?.commit ?? '');
+      equal(again.versions[0]?.commit, versions[1]?.commit, 'going on starts where it’s told');
+      const one = await viewer.version(pathOf, versions[1]?.commit ?? '');
+      equal(one && decoder.decode(fromBase64(one.bytes)), 'One\n', 'a version by its commit');
+      equal(await viewer.version(pathOf, '0'.repeat(40)), null, 'and none that isn’t the site’s');
+
+      await fixture.publishElsewhere('notes/plans.txt', 'For developers\n');
+      const notes = await admin.history('notes/plans.txt');
+      equal(notes.versions.length, 1, 'an admin reads any file’s');
+      const refused = await viewer.history('notes/plans.txt').then(
+        () => null,
+        (error: unknown) => (error instanceof CloudError ? error.status : error),
+      );
+      equal(refused, 404, 'nobody else a file that isn’t part of the site');
+      equal(await viewer.version('notes/plans.txt', notes.versions[0]?.commit ?? ''), null);
+      equal(await viewer.version('../outside.md', versions[1]?.commit ?? ''), null);
+    });
+
+    it('lists what was deleted, and takes it back as a draft', async () => {
+      const fixture = await create();
+      const { client } = await signIn(fixture, 'admin');
+      const path = 'src/content/blog/a.md';
+      const before = await fixture.published(path);
+      const file = (await client.tree()).entries.find((e) => e.path === path);
+      await client.saveDraft({
+        changes: [encodeChange({ op: 'delete', path, expectedVersion: file?.version ?? '' })],
+        message: { summary: 'Delete “A”' },
+      });
+      await client.publish([(await client.drafts()).drafts[0]?.id ?? '']);
+      equal(await fixture.published(path), null, 'it’s gone');
+      const { client: viewer } = await signIn(fixture, 'viewer');
+      const { files, blobs } = await viewer.removed('src/content/blog/');
+      equal(
+        files.map((f) => [f.path, f.version, f.by.length]),
+        [[path, file?.version, 1]],
+      );
+      const bytes = blobs[file?.version ?? ''] ?? '';
+      equal(decoder.decode(fromBase64(bytes)), before, 'as it last was');
+      const saved = await client.saveDraft({
+        changes: [{ op: 'put', path, bytes, expectedVersion: null }],
+        message: { summary: 'Restore “A”' },
+      });
+      equal(saved.ok, true);
+      equal(await fixture.published(path), null, 'which nobody sees until it’s published');
+    });
+
     it('lets editors change only the redirects in vercel.json', async () => {
       const fixture = await create();
       const { client: admin } = await signIn(fixture, 'admin');

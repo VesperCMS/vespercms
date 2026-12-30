@@ -1,3 +1,4 @@
+export { readHistory, readRemoved, readVersion, type HistoryReader } from './history.ts';
 export {
   changeAccess,
   mayRead,
@@ -61,6 +62,9 @@ export {
   readsForm,
   type BlobsRequest,
   type BlobsResponse,
+  type HistoryResponse,
+  type RemovedResponse,
+  type VersionResponse,
   type CloudErrorBody,
   type CloudErrorCode,
   type CloudForm,
