@@ -350,6 +350,17 @@ function checkInside(
     }));
 }
 
+function checkPreview(preview: unknown, where: string): Problem[] {
+  if (preview === undefined || preview === false) return [];
+  if (typeof preview === 'string' && preview.trim()) return [];
+  return [
+    {
+      level: 'error',
+      message: `${where}.preview must be the name of a setting that holds a picture, or false to show none.`,
+    },
+  ];
+}
+
 function checkMarkdoc(markdoc: unknown): Problem[] {
   if (markdoc === undefined) return [];
   if (!isObject(markdoc)) return [{ level: 'error', message: '"markdoc" must be an object.' }];
@@ -371,9 +382,10 @@ function checkMarkdoc(markdoc: unknown): Problem[] {
     problems.push(
       ...unknownKeys(
         hint,
-        ['label', 'description', 'summary', 'group', 'inside', 'attributes'],
+        ['label', 'description', 'summary', 'preview', 'group', 'inside', 'attributes'],
         where,
       ),
+      ...checkPreview(hint.preview, where),
       ...checkGroup(hint.group, where),
       ...checkInside(hint.inside, name, tags, where),
     );
@@ -424,9 +436,20 @@ function checkMdx(mdx: unknown): Problem[] {
     problems.push(
       ...unknownKeys(
         component,
-        ['label', 'description', 'summary', 'group', 'inside', 'children', 'inline', 'props'],
+        [
+          'label',
+          'description',
+          'summary',
+          'preview',
+          'group',
+          'inside',
+          'children',
+          'inline',
+          'props',
+        ],
         where,
       ),
+      ...checkPreview(component.preview, where),
       ...checkGroup(component.group, where),
       ...checkInside(component.inside, name, components, where),
     );

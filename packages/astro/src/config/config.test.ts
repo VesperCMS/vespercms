@@ -108,6 +108,24 @@ describe('markdoc and mdx', () => {
     ).toEqual([]);
   });
 
+  it('checks which setting a block previews', () => {
+    expect(
+      checkConfig({
+        markdoc: { tags: { picture: { preview: 'image' }, video: { preview: false } } },
+        mdx: { components: { Card: { preview: 'cover' } } },
+      }),
+    ).toEqual([]);
+    expect(
+      checkConfig({
+        markdoc: { tags: { picture: { preview: true } } },
+        mdx: { components: { Card: { preview: '' } } },
+      }).map((problem) => problem.message),
+    ).toEqual([
+      'markdoc.tags.picture.preview must be the name of a setting that holds a picture, or false to show none.',
+      'mdx.components.Card.preview must be the name of a setting that holds a picture, or false to show none.',
+    ]);
+  });
+
   it('checks where a tag goes in the Insert menu', () => {
     expect(
       checkConfig({

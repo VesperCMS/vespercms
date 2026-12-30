@@ -418,6 +418,7 @@ function mdxOf(
         ...(component.description ? { description: component.description } : {}),
         ...placeInMenu(component),
         ...(component.summary ? { summary: component.summary } : {}),
+        ...(component.preview !== undefined ? { preview: component.preview } : {}),
         children: component.children === true,
         inline: component.inline === true,
         fields,
