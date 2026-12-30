@@ -38,7 +38,7 @@ describe('the body editor', () => {
     expect(within(body).getByText(/^Component, kept as written/)).toBeInTheDocument();
     expect(within(body).getByText('<Gallery photos={3} />')).toBeInTheDocument();
     expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit as MDX' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'More for the body' })).toBeInTheDocument();
     await expectNoViolations();
   });
 
@@ -123,7 +123,8 @@ describe('the body editor', () => {
     renderStudio('#/c/pages/e/campus-life', { api });
     const user = userEvent.setup();
     await screen.findByRole('textbox', { name: 'Body' });
-    await user.click(screen.getByRole('button', { name: 'Edit as MDX' }));
+    await user.click(screen.getByRole('button', { name: 'More for the body' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit as MDX' }));
     await user.click(screen.getByRole('button', { name: 'Back to the writing view' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {

@@ -125,9 +125,12 @@ export {
   type CollectionInput,
   type CollectionConfig,
   type ScheduleConfig,
+  type ListDate,
+  type ListDateFunction,
   type LoaderInfo,
   type IconSet,
 } from './manifest/build.ts';
+export { entryName } from './manifest/entry-name.ts';
 export { canonicalJson, manifestHash } from './manifest/hash.ts';
 export type {
   Manifest,

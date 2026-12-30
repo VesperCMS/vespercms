@@ -22,6 +22,8 @@ export type LinkedItem = {
   name?: string;
   /** What the item is to the entry: its field's label, "Venue", where the field holds just one. */
   kind?: string;
+  /** The label of the field it was opened from. */
+  field?: string;
   /** Where a new item goes in the form that asked for it, once it's saved. */
   into?: { path: ValuePath; many: boolean };
   /** The control that opened it, which gets focus back. */
@@ -132,13 +134,16 @@ export function bringForward(depth: number): void {
   set({ front: depth });
 }
 
-/** The item at `depth` was saved: a new one is handed to the form that asked for it. */
-export function linkedSaved(depth: number, id: string): void {
+/** The item at `depth` was saved: a new one is handed to the form that asked for it, and closed if it's done. */
+export function linkedSaved(depth: number, id: string, { close = false } = {}): void {
   const item = state.items[depth - 1];
   if (!item) return;
   const { into, ...rest } = item;
   set({
-    items: state.items.map((other, index) => (index === depth - 1 ? { ...rest, id } : other)),
+    items: close
+      ? state.items.slice(0, depth - 1)
+      : state.items.map((other, index) => (index === depth - 1 ? { ...rest, id } : other)),
+    ...(close ? { front: null } : {}),
     picked: into ? [...state.picked, { depth: depth - 1, id, ...into }] : state.picked,
   });
 }

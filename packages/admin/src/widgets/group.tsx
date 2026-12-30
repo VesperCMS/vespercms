@@ -49,7 +49,14 @@ export function itemNames(list: FieldModel): { one: string; many: string } {
   const item = list.children?.[0];
   const many = list.label.toLowerCase();
   const own = item?.label && item.label !== '[]' && item.label !== 'Item' ? item.label : '';
-  const one = own ? own.toLowerCase() : /[^s]s$/.test(many) ? many.slice(0, -1) : many;
+  const one = own
+    ? own.toLowerCase()
+    : // "Add main menu" would read as adding another menu.
+      /(^|\s)menu$/.test(many)
+      ? 'menu item'
+      : /[^s]s$/.test(many)
+        ? many.slice(0, -1)
+        : many;
   return { one, many };
 }
 

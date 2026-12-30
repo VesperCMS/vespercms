@@ -63,8 +63,9 @@ test('a long list draws the rows in view, and the keyboard reaches them all', as
 
   // Searched, then whole again.
   const search = pane.getByRole('searchbox', { name: 'Search' });
-  await search.fill('filler 12');
-  await expect(rows).toHaveCount(10);
+  // The date in a row counts too, so "12" would also find March 12.
+  await search.fill('filler 120');
+  await expect(rows).toHaveCount(1);
   await search.fill('');
   await expect(rows.first()).toHaveAttribute('aria-setsize', String(size));
 

@@ -16,6 +16,7 @@ import { useRouter, type Route } from './router.ts';
 
 const NO_WIDGETS: Record<string, WidgetLoader> = {};
 const NO_PROPS = (): Promise<Record<string, unknown>> => Promise.resolve({});
+const NO_DATES = (): Promise<Record<string, never>> => Promise.resolve({});
 
 export function App({
   manifest,
@@ -27,6 +28,7 @@ export function App({
   github,
   routes,
   loadUrlFunctions,
+  loadListDates = NO_DATES,
   account,
   cloud,
   connection,
@@ -48,6 +50,7 @@ export function App({
       widgets: lazyWidgets(widgets),
       widgetContent: widgetContent(api),
       loadMdxProps,
+      loadListDates,
       siteName,
       siteUrl,
       ...(preview && siteUrl !== undefined ? { preview } : {}),
@@ -55,7 +58,18 @@ export function App({
       ...(account ? { account } : {}),
       ...(connection ? { cloud: connection } : {}),
     };
-  }, [manifest, api, widgets, loadMdxProps, siteName, siteUrl, account, connection, preview]);
+  }, [
+    manifest,
+    api,
+    widgets,
+    loadMdxProps,
+    loadListDates,
+    siteName,
+    siteUrl,
+    account,
+    connection,
+    preview,
+  ]);
 
   // Stable, so the gate keeps one GitHub API for the whole visit.
   const gateOptions = useMemo(
@@ -63,12 +77,13 @@ export function App({
       manifest,
       widgets,
       loadMdxProps,
+      loadListDates,
       siteName,
       ...(siteUrl !== undefined ? { siteUrl } : {}),
       ...(routes ? { routes } : {}),
       ...(loadUrlFunctions ? { loadUrlFunctions } : {}),
     }),
-    [manifest, widgets, loadMdxProps, siteName, siteUrl, routes, loadUrlFunctions],
+    [manifest, widgets, loadMdxProps, loadListDates, siteName, siteUrl, routes, loadUrlFunctions],
   );
 
   if (!studio) {

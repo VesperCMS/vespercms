@@ -77,7 +77,7 @@ function useItems(field: FieldModel, id: string, path: ValuePath, many: boolean)
   const collection = target ? find(target) : undefined;
   if (!collection || editor.idPrefix) return { open: undefined, add: undefined };
   // A list's label ("Related posts") names them all, so its items go by their collection.
-  const kind = many ? {} : { kind: field.label };
+  const kind = many ? { field: field.label } : { kind: field.label, field: field.label };
   return {
     open: (entry: string, from = openId(id)) => {
       openLinked(depth, { collection: collection.name, id: entry, from, ...kind });

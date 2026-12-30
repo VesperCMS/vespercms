@@ -15,15 +15,17 @@ The first screen, headed Content, lists your collections, with how many entries 
 
 ## A collection's list
 
-A collection opens as a table of its entries: title, any columns you name in `listFields`, when each was edited, and its status. Where an entry could be something other than live (in a collection with a `draft` field or a `schedule`, and in every collection in the cloud, where a new entry starts as a draft), the status starts with a word on its colour: Live in green, Scheduled in violet, Draft (`draft: true`) and Unpublished in grey. Words such as Read only follow it. Search filters by title, and the column headings sort.
+A collection opens as a list of its entries, each with its title and, under it, the fields you name in `listFields`. With [`listDate`](/docs/reference/integration/#listdate), an event's row shows when it happens, and the list opens on Upcoming, with Past and All beside it. Search looks for words anywhere in the row. Show narrows the list, and Sort puts it in another order.
 
-New entry starts one. Its file is named after its title the first time you save it. A singleton skips the list and opens its one entry.
+A row says its state only when it isn't simply live: Edited when what's on the site is older than what you see here, Not published, or Scheduled. Words such as Read only follow.
+
+"New blog post", named after your collection, starts one. Its file is named after its title the first time you save it. A singleton skips the list and opens its one entry.
 
 ## The entry editor
 
-The title field is the page's heading. Below it are tabs: **Content** holds the main fields, in your schema's order, then the body, and **Details** the secondary fields: slugs, dates, tags, `draft`, ordering and SEO. The arrow keys move between tabs. A field's `.meta({ placement: 'details' })` or `'main'` overrides the rule, and a collection can add tabs of its own, such as SEO (see [Fields](/docs/content/fields/)).
+The title field is the page's heading. Below it are tabs: **Content** holds the main fields, in your schema's order, then the body, and **Details** the secondary fields: slugs, dates, tags, ordering and SEO. A `draft` field shows there only when the "…" menu can't unpublish the entry instead. The arrow keys move between tabs. A field's `.meta({ placement: 'details' })` or `'main'` overrides the rule, and a collection can add tabs of its own, such as SEO (see [Fields](/docs/content/fields/)).
 
-The top bar also has the entry's status ("No changes", "Unsaved changes", "Saved just now", or "Read only" for an entry you can't edit), after its coloured word as in the list ("Live · Saved just now"), Save, and a "…" menu. The words pulse while a save runs. The status has a line of its own, under the entry's title, or on a narrow screen under the way back to the list, so the bar keeps its size as the status changes. The menu has:
+The top bar also has the entry's status ("No changes", "Unsaved changes", "Saved just now", or "Read only" for an entry you can't edit), after a word for its state on its colour ("Live · Saved just now"): Live in green, Scheduled in violet, Not published and Unpublished in grey, Save, and a "…" menu. The words pulse while a save runs. The status has a line of its own, under the entry's title, or on a narrow screen under the way back to the list, so the bar keeps its size as the status changes. The menu has:
 
 - **View on site** and **Copy page address**, for a collection with a `url`. Both use the site's address in Vesper. While you work locally, View on site opens the page on your own computer, and the copied address is on Astro's `site` when your config sets one, so it's the live page's.
 - **Copy editing link**, the studio's address for this entry, to send to a colleague. It opens the entry after a reload, and after signing in.
@@ -36,7 +38,7 @@ After a copy, the status says "Link copied" for a few seconds. Where the browser
 
 ## Panes
 
-On a screen 768 pixels wide or more, the studio is panes, side by side across the whole width: your collections first, then a collection's list, then the entry. With nothing chosen, your collections are the only pane. Choosing a collection opens its list in a pane beside the collections, and an entry you open from it opens beside the list, which stays as it is, with the open entry marked. The list pane has a search field, Sort and New entry, and Show when some entries are drafts or need a developer; a collection of pages shows its outline there instead, with a search field, each page's “…” menu and New page. Each pane scrolls on its own, and the collections are always one click away. To make more room, collapse a pane with the button at the end of its header: it becomes a narrow strip, and stays one in this browser until you click the strip. When the panes don't all fit, the studio folds the earlier ones into strips itself. Moving to another entry asks first when the open one has unsaved changes. Narrower than 768 pixels, the studio shows one screen at a time, with the top bar's menus.
+On a screen 768 pixels wide or more, the studio is panes, side by side across the whole width: your collections first, then a collection's list, then the entry. With nothing chosen, your collections are the only pane. Choosing a collection opens its list in a pane beside the collections, and an entry you open from it opens beside the list, which stays as it is, with the open entry marked. The list pane has the same search, Show and Sort, and a button for a new entry; a collection of pages shows its outline there instead, with a search field, each page's “…” menu and New page. Each pane scrolls on its own, and the collections are always one click away. To make more room, collapse a pane with the button at the end of its header: it becomes a narrow strip, and stays one in this browser until you click the strip. When the panes don't all fit, the studio folds the earlier ones into strips itself. Moving to another entry asks first when the open one has unsaved changes. Narrower than 768 pixels, the studio shows one screen at a time, with the top bar's menus.
 
 ## What Save does
 
@@ -63,7 +65,7 @@ Markdoc tags from `markdoc.config.mjs`, and MDX components you declare in `vespe
 
 Tables are grids. Arrow onto one and press Enter to move into its cells: the arrow keys move between cells, Enter or F2 edits one, and Tab goes on to the next, adding a row after the last. Table actions, the "…" above the table or Shift+F10 on a cell, insert, move and delete rows and columns, and align a column. More in [Markdoc and MDX](/docs/content/markdoc-and-mdx/#tables).
 
-Anything the writing view can't save back exactly is a source block, a dashed box such as "HTML, kept as written": HTML, comments, footnotes, imports, undeclared MDX components, and tables it can't show as a grid. They're kept byte for byte, and Edit as text changes one as plain text. Edit as Markdoc (or Markdown, or MDX) shows the whole body as text, exactly as it's saved.
+Anything the writing view can't save back exactly is a source block, a dashed box such as "HTML, kept as written": HTML, comments, footnotes, imports, undeclared MDX components, and tables it can't show as a grid. They're kept byte for byte, and Edit as text changes one as plain text. Edit as Markdoc (or Markdown, or MDX), in the "…" menu above the body, shows the whole body as text, exactly as it's saved.
 
 A body your site's build would fail on, such as a tag without a required attribute, can't be saved; the problem shows on its block. More in [Markdoc and MDX](/docs/content/markdoc-and-mdx/).
 

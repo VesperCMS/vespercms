@@ -1,4 +1,4 @@
-import type { HostedStudioSettings, Manifest, UrlEntry } from '@vespercms/core';
+import type { HostedStudioSettings, ListDateFunction, Manifest, UrlEntry } from '@vespercms/core';
 import { mountStudio } from './mount.tsx';
 import type { WidgetLoader } from './types.ts';
 
@@ -16,6 +16,7 @@ type SiteCode = {
   loadWidgets?: () => Promise<Record<string, () => ReturnType<WidgetLoader>>>;
   loadMdxProps?: () => Promise<Record<string, unknown>>;
   loadUrlFunctions?: () => Promise<Readonly<Record<string, (entry: UrlEntry) => unknown>>>;
+  loadListDates?: () => Promise<Readonly<Record<string, ListDateFunction>>>;
 };
 
 async function readJson<T>(url: string): Promise<T> {
@@ -29,6 +30,7 @@ export function siteCodeOptions(code: SiteCode | null): {
   widgets: Record<string, WidgetLoader>;
   loadMdxProps?: () => Promise<Record<string, unknown>>;
   loadUrlFunctions?: SiteCode['loadUrlFunctions'];
+  loadListDates?: SiteCode['loadListDates'];
 } {
   const load = code?.loadWidgets;
   const widgets: Record<string, WidgetLoader> = {};
@@ -46,6 +48,7 @@ export function siteCodeOptions(code: SiteCode | null): {
     widgets,
     ...(code?.loadMdxProps ? { loadMdxProps: code.loadMdxProps } : {}),
     ...(code?.loadUrlFunctions ? { loadUrlFunctions: code.loadUrlFunctions } : {}),
+    ...(code?.loadListDates ? { loadListDates: code.loadListDates } : {}),
   };
 }
 

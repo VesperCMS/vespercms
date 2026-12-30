@@ -1,4 +1,9 @@
-import type { CollectionManifest, Manifest, WidgetContent } from '@vespercms/core';
+import type {
+  CollectionManifest,
+  ListDateFunction,
+  Manifest,
+  WidgetContent,
+} from '@vespercms/core';
 import { createContext, useContext } from 'react';
 import type { Account, WidgetComponent } from '../types.ts';
 import type { CloudConnection } from '../cloud/connection.ts';
@@ -13,6 +18,8 @@ export type Studio = {
   widgetContent: WidgetContent;
   /** Loads declared MDX components' Zod props schemas, from vesper.config.ts (spec §6.5.2). */
   loadMdxProps: () => Promise<Readonly<Record<string, unknown>>>;
+  /** The site's `listDate` functions, by collection. A site published before they existed has none. */
+  loadListDates: () => Promise<Readonly<Record<string, ListDateFunction>>>;
   siteName: string;
   siteUrl: string | undefined;
   /** The site's pages can be shown beside the editor (spec §6.12). Absent, so is the Preview button. */

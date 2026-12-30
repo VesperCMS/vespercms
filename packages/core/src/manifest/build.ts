@@ -71,6 +71,29 @@ export type ScheduleConfig = {
   unpublishRedirect?: string;
 };
 
+/** When an entry next happens, or last did: what a `listDate` function returns. */
+export type ListDate = {
+  /** The calendar date, "2027-01-05". */
+  date: string;
+  /** The time that day, "18:00", when it has one. */
+  time?: string;
+  /** A few words more, such as "Every Tuesday". */
+  note?: string;
+};
+
+/**
+ * Works out an entry's next date from one field's value, as it's stored: the
+ * first on or after `today` ("2026-12-29", in the site's zone), or its last
+ * one when they've all passed. Nothing for a value with no date. It runs in
+ * the studio, in the browser.
+ */
+export type ListDateFunction = (
+  // The site knows its own field's shape; Vesper hands over whatever the file holds.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  value: any,
+  context: { today: string },
+) => ListDate | null | undefined;
+
 /** The presentation part of `vesper.config.ts` for one collection. Never field definitions (D2). */
 export type CollectionConfig = {
   label?: string;
@@ -88,6 +111,15 @@ export type CollectionConfig = {
    * Without it, the first date among `listFields` sorts newest first.
    */
   listSort?: { field: string; direction?: 'ascending' | 'descending' };
+  /**
+   * When each entry happens, for events and the like: a top-level date field,
+   * or a field and a function that works its next date out (`ListDateFunction`).
+   * The entry list shows the date, and opens on what's upcoming, soonest
+   * first, with the past a choice away.
+   */
+  listDate?: string | { field: string; next: ListDateFunction };
+  /** What the studio calls one entry, where `label` is the whole collection: "Person" for "People". */
+  singular?: string;
   newEntryPath?: string;
   schedule?: boolean | ScheduleConfig;
   search?: boolean;
@@ -616,6 +648,9 @@ function buildCollection(
   const sort = listSortOf(input.name, config, presentation, fields);
   diagnostics.push(...sort.diagnostics);
   if (sort.listSort) presentation.listSort = sort.listSort;
+  const dated = listDateOf(input.name, config, presentation, fields);
+  diagnostics.push(...dated.diagnostics);
+  if (dated.listDate) presentation.listDate = dated.listDate;
   // A page that isn't searched, or an entry with no page, has nothing to hide.
   const searchHidden =
     presentation.url !== undefined && presentation.search !== false
@@ -741,6 +776,8 @@ function presentationOf(config: CollectionConfig, icons: IconSet | null): Collec
   if (typeof config.url === 'string') presentation.url = config.url;
   else if (typeof config.url === 'function') presentation.url = { kind: 'function' };
   if (config.listFields) presentation.listFields = [...config.listFields];
+  if (typeof config.singular === 'string' && config.singular.trim() !== '')
+    presentation.singular = config.singular.trim();
   if (config.newEntryPath !== undefined) presentation.newEntryPath = config.newEntryPath;
   if (config.schedule) presentation.schedule = scheduleOf(config.schedule);
   if (config.search !== undefined) presentation.search = config.search;
@@ -880,6 +917,47 @@ function listSortOf(
       `listSort names "${field}", which isn't one of this collection's listFields, so the list keeps its usual order. Add it to listFields, or sort by "title".`,
     );
   return { listSort: { field, direction }, diagnostics: [] };
+}
+
+/**
+ * The field that dates a list's entries, if the studio can read it: a
+ * top-level date, or any top-level field with a function to read it by.
+ */
+function listDateOf(
+  collection: string,
+  config: CollectionConfig,
+  presentation: CollectionPresentation,
+  fields: FieldModel[] | null,
+): { listDate?: NonNullable<CollectionPresentation['listDate']>; diagnostics: Diagnostic[] } {
+  const setting = config.listDate as unknown;
+  if (setting === undefined) return { diagnostics: [] };
+  const warn = (message: string) => ({
+    diagnostics: [{ level: 'warning' as const, code: 'list-date', message, collection }],
+  });
+  const { field: named, next } =
+    typeof setting === 'object' && setting !== null
+      ? (setting as { field?: unknown; next?: unknown })
+      : { field: setting, next: undefined };
+  const computed = typeof next === 'function';
+  if (typeof named !== 'string' || named === '' || (typeof setting === 'object' && !computed))
+    return warn(
+      'listDate names a date field, "startsAt", or a field and a function: { field: "schedule", next: (schedule, { today }) => ({ date: "2027-01-05" }) }.',
+    );
+  if (presentation.tree) return warn('listDate is ignored: a tree is shown as an outline.');
+  if (presentation.orderBy)
+    return warn(
+      `listDate is ignored: entries are in the set order orderBy gives ("${presentation.orderBy}").`,
+    );
+  const field = fields?.find((f) => f.path.length === 1 && f.path[0] === named);
+  if (fields !== null && !field)
+    return warn(
+      `listDate names "${named}", which isn't a top-level field in this collection's schema, so the list shows no dates.`,
+    );
+  if (field && !computed && field.kind !== 'date')
+    return warn(
+      `listDate names "${named}", which isn't a date. Give a function that reads one out of it: { field: "${named}", next: (value, { today }) => ({ date: "2027-01-05" }) }.`,
+    );
+  return { listDate: { field: named, ...(computed ? { computed } : {}) }, diagnostics: [] };
 }
 
 const toPosix = (path: string) => path.replaceAll('\\', '/').replace(/^\.\//, '');

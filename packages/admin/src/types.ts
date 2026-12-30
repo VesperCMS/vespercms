@@ -1,4 +1,11 @@
-import type { Manifest, UrlEntry, WidgetContent, WidgetEntry, WidgetProps } from '@vespercms/core';
+import type {
+  ListDateFunction,
+  Manifest,
+  UrlEntry,
+  WidgetContent,
+  WidgetEntry,
+  WidgetProps,
+} from '@vespercms/core';
 import type { CloudConnection } from './cloud/connection.ts';
 import type { CloudSettings } from './cloud/session.ts';
 import type { GitHubStudioSettings } from './github/session.ts';
@@ -50,6 +57,8 @@ export type StudioOptions = {
   routes?: readonly (readonly [string, string])[];
   /** Function-form URL patterns from vesper.config.ts, for GitHub mode's moves and links. */
   loadUrlFunctions?: () => Promise<Readonly<Record<string, (entry: UrlEntry) => unknown>>>;
+  /** `listDate` functions from vesper.config.ts, by collection, loaded when a dated list first shows. */
+  loadListDates?: () => Promise<Readonly<Record<string, ListDateFunction>>>;
   /** Who is signed in, set by GitHub mode and the cloud. */
   account?: Account;
   /**

@@ -120,6 +120,8 @@ const KNOWN_COLLECTION = new Set([
   'url',
   'listFields',
   'listSort',
+  'listDate',
+  'singular',
   'newEntryPath',
   'schedule',
   'search',
@@ -183,14 +185,21 @@ export function checkConfig(config: unknown): { level: 'warning' | 'error'; mess
             });
           }
         }
-        const { url, maxDepth, headingStart, icon, orderBy, listSort } = value as {
+        const { url, maxDepth, headingStart, icon, orderBy, listSort, singular } = value as {
           url?: unknown;
           maxDepth?: unknown;
           headingStart?: unknown;
           icon?: unknown;
           orderBy?: unknown;
           listSort?: unknown;
+          singular?: unknown;
         };
+        if (singular !== undefined && !(typeof singular === 'string' && singular.trim() !== '')) {
+          problems.push({
+            level: 'error',
+            message: `collections.${name}.singular must be what one entry is called, such as "Person".`,
+          });
+        }
         if (listSort !== undefined) {
           const sort =
             typeof listSort === 'object' && listSort !== null

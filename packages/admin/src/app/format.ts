@@ -37,3 +37,38 @@ export function formatCount(
   const number = new Intl.NumberFormat(locale).format(count);
   return `${number} ${count === 1 ? singular : plural}`;
 }
+
+const asDay = (date: string) => new Date(`${date}T00:00:00Z`);
+const HALF_YEAR = 183 * 24 * 3600 * 1000;
+
+/**
+ * When an entry happens, for a list row: "Tue, Jan 5, 10:30 AM", "Tue, Jan 5,
+ * 2 PM". `date` is a calendar date and `time` a time that day, both as the
+ * site keeps them, so no zone comes into it. The year is said only half a
+ * year or more from `today`, where the month alone could be another year's.
+ */
+export function formatListDate(date: string, time: string | undefined, today: string): string {
+  const day = asDay(date);
+  const far = Math.abs(day.getTime() - asDay(today).getTime()) >= HALF_YEAR;
+  const text = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(far ? { year: 'numeric' } : {}),
+  }).format(day);
+  if (!time) return text;
+  const clock = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    hour: 'numeric',
+    ...(time.endsWith(':00') ? {} : { minute: '2-digit' }),
+  }).format(new Date(`${date}T${time}:00Z`));
+  return `${text}, ${clock}`;
+}
+
+/** "Tuesday, January 5, 2027": what a search for a month or a weekday looks through. */
+export function longDate(date: string): string {
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' }).format(
+    asDay(date),
+  );
+}

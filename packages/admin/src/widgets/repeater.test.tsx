@@ -374,6 +374,7 @@ describe('item names', () => {
       one: 'opening hour',
       many: 'opening hours',
     });
+    expect(itemNames(list('Main menu'))).toEqual({ one: 'menu item', many: 'main menu' });
     expect(itemNames(list('Address'))).toEqual({ one: 'address', many: 'address' });
     expect(itemNames(list('Team', 'Person'))).toEqual({ one: 'person', many: 'team' });
     expect(itemSummary({}, 2, list('Points')).name).toBe('Point 3');

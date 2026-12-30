@@ -278,9 +278,7 @@ describe('the studio and the cloud', () => {
     const user = userEvent.setup();
     const title = await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 });
     await user.type(title, ', drafted');
-    expect(
-      await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Saved/, undefined, { timeout: 10_000 })).toBeInTheDocument();
     const before = new TextDecoder().decode(github.files()['src/content/blog/harbor-at-dawn.md']);
     expect(before).toContain('title: Harbor at dawn\n');
     expect(cloud.state.drafts.drafts).toHaveLength(1);
@@ -363,7 +361,7 @@ describe('the studio and the cloud', () => {
       expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Keep editing' }));
       // Until it's saved it's kept on this device, where the next test would find it.
-      await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 });
+      await screen.findByText(/^Saved/, undefined, { timeout: 10_000 });
     });
 
     it('keeps what was typed while a new entry was first saved', async () => {
@@ -464,7 +462,7 @@ describe('the studio and the cloud', () => {
       const user = userEvent.setup({ delay: null });
       const title = await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 });
       await user.type(title, ', drafted');
-      await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 });
+      await screen.findByText(/^Saved/, undefined, { timeout: 10_000 });
       await user.type(title, ' again');
       await discard(user, 'Harbor at dawn, drafted again');
       await waitFor(
@@ -551,7 +549,7 @@ describe('the studio and the cloud', () => {
     const user = userEvent.setup();
     const title = await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 });
     await user.type(title, ', mine');
-    await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 });
+    await screen.findByText(/^Saved/, undefined, { timeout: 10_000 });
     const path = 'src/content/blog/harbor-at-dawn.md';
     const current = new TextDecoder().decode(github.files()[path]);
     github.commitFiles(
@@ -611,7 +609,7 @@ describe('the studio and the cloud', () => {
     ).toBeInTheDocument();
     expect(cloud.state.drafts.drafts).toEqual([]);
     down = false;
-    expect(await afterTimers(() => screen.getByText(/^Draft saved/))).toBeInTheDocument();
+    expect(await afterTimers(() => screen.getByText(/^Saved/))).toBeInTheDocument();
     expect(cloud.state.drafts.drafts).toHaveLength(1);
   });
   it('shows an editor only the collections they edit, and no redirects', async () => {

@@ -120,13 +120,15 @@ Keyed by the collection's name in `src/content.config.ts`. A name that isn't a c
 | Key | Default | What it does |
 |---|---|---|
 | `label` | From the name: `blogPosts` is "Blog posts" | The collection's name in the studio, and its Section filter in search. |
+| `singular` | From the label: "Blog posts" is "blog post" | What the studio calls one entry, as in "New blog post". Set it where the label isn't a plain plural, such as `'Person'` for "People"; without it those say "New entry". |
 | `icon` | A page; an outline for a tree; sliders for a singleton | A [Lucide](https://lucide.dev/icons) icon name, as that site lists it, such as `newspaper`. Install the `lucide` package to use one. |
 | `url` | None | Where each entry lives on the site: a pattern or a function, below. |
 | `tree` | `false` | Shows the collection as an outline: folders are sections, and an optional `_order.yaml` in each folder sets its order. Collections loaded with `glob()` only. |
 | `maxDepth` | No limit | For a tree: how many levels deep a page may be, 1 or more. |
 | `singleton` | `false` | The collection holds one entry, and the studio opens it directly. |
-| `listFields` | None | Top-level fields shown as columns in the entry list, a select by its label. The first date field among them sorts the list, newest first, unless `listSort` says otherwise. |
-| `listSort` | None | How the entry list is first sorted: `{ field, direction }`, where `field` is `'title'` or one of `listFields`, and `direction` is `'ascending'` (the default: A to Z, earliest first) or `'descending'`. Upcoming events read best as `{ field: 'startsAt', direction: 'ascending' }`. `orderBy` wins over it. |
+| `listFields` | None | Top-level fields shown under each title in the entry list, a select by its label and a reference by its entry's title. Search looks in them too. The first date field among them sorts the list, newest first, unless `listSort` says otherwise. |
+| `listSort` | None | How the entry list is first sorted: `{ field, direction }`, where `field` is `'title'` or one of `listFields`, and `direction` is `'ascending'` (the default: A to Z, earliest first) or `'descending'`. `listDate` and `orderBy` win over it. |
+| `listDate` | None | When each entry happens: a top-level date field, or `{ field, next }` for dates worked out from a field, [below](#listdate). The list shows the date and opens on what's upcoming, soonest first. Ignored for a tree, and with `orderBy`. |
 | `orderBy` | None | For a collection that isn't a tree: a top-level number field that puts its entries in order, lowest first, then by title, with entries that have no number last. The list sorts that way, and editors drag an entry to a new place, which writes the number: usually only that entry's, halfway between its new neighbours'. Sort your pages by the same field so the site agrees. |
 | `newEntryPath` | `:slug` | Where new entries are saved, inside the collection's folder, with `:slug`, `:year`, `:month` and `:day`. Trees place new pages under their parent instead. |
 | `placement` | Each field's own `.meta({ placement })` | Per top-level field, the editor tab it's on: `'main'` for Content, `'details'` for Details, or a tab from `tabs`. |
@@ -154,6 +156,23 @@ collections: {
   },
 },
 ```
+
+#### listDate
+
+Events are easier to tell apart by their date than by their title. `listDate: 'startsAt'` puts each entry's date in its row and opens the list on what's upcoming. When the date isn't a field of its own, because an event repeats, say, give the field that holds it and a function:
+
+```ts
+collections: {
+  events: {
+    listDate: {
+      field: 'schedule',
+      next: (schedule, { today }) => ({ date: '2027-01-05', time: '18:00', note: 'Every Tuesday' }),
+    },
+  },
+},
+```
+
+`next` gets the field's value as it's stored and `today` as `2027-01-02`, in the site's time zone. Return the first date from `today` on or, once they've all passed, the last one. `time` and `note` are optional, and an entry you return nothing for has no date. The studio runs it in the browser, so keep it pure, with no server-only imports.
 
 `/admin` and `/_vesper` are Vesper's, so no page may live there. See [Pages and URLs](/docs/content/pages-and-urls/) for trees, section pages and moves.
 

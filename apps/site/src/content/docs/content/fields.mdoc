@@ -41,7 +41,7 @@ An editor who picks an event's venue may find it isn't there yet. A reference fi
 - **The plus** beside the field opens a new, empty item. Typing a name that isn't in the list offers it too, as in "Add “Jane Smith”", and starts the item with that title.
 - **Open**, on an item already picked, opens that one.
 
-Either way the item's whole form opens in a pane beside the entry, headed by what it is, such as "New Venue entry". On a narrow screen it takes the screen, with a way back to the entry. The item is an entry of its own, with its own Save, and the field takes it once it's first saved.
+Either way the item's whole form opens in a pane beside the entry, headed by what it is, such as "New venue", and saying what it's for. On a narrow screen it takes the screen, with a way back to the entry. A new item has one button, "Add this venue": it saves the item as an entry of its own (in the cloud it publishes it, for whoever may publish), picks it in the field and closes the pane. Until then the entry beside it has no Publish.
 
 ## Raw YAML fields
 
@@ -304,9 +304,11 @@ collections: {
 ```
 
 - `label` is the collection's name in the studio. Without one, it's the collection's key in sentence case.
+- `singular` is what one entry is called, for buttons such as "New person". Vesper works it out from a plain plural ("Blog posts" gives "New blog post"), so it's only needed for names such as "People" or "News".
 - `singleton: true` is for a collection with one entry, such as site settings. Home lists it on its own, and it opens straight into its editor.
-- `listFields` names the fields the entry list shows beside each title. A select shows its label.
+- `listFields` names the fields the entry list shows under each title. A select shows its label, and a reference shows the title of what it links to. The list's search finds these words too.
 - `listSort` sorts the list as it opens: `listSort: { field: 'startsAt', direction: 'ascending' }` lists upcoming events soonest first. Without it, the first date among `listFields` sorts newest first.
+- `listDate` is for entries that happen on a date, such as events: `listDate: 'startsAt'`. Each row shows its date, and the list opens on what's upcoming, soonest first, with Past and All beside it. [Dates that repeat](/docs/reference/integration/#listdate) take a function.
 - `orderBy: 'order'` puts the entries in a set order by a number field, such as services shown in the order you choose. The list is sorted by it, and editors drag an entry to a new place, move it with Alt+↑ and Alt+↓, or use Move up and Move down in its “…” menu. Each move writes the number into the entry's file, so sort by the same field on your pages.
 - `icon` names a [Lucide](https://lucide.dev/icons) icon. Install the `lucide` package to use one.
 

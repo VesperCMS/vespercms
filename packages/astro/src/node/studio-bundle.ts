@@ -6,7 +6,7 @@ import { importSiteVite, processConditions } from './load-site.ts';
 
 /*
  * The site's own studio code for the hosted studio (Phase 4.6): custom
- * widgets, function-form `url`s and MDX components' props schemas from
+ * widgets, function-form `url`s, `listDate` functions and MDX components' props schemas from
  * vesper.config.ts, as one ES module, `_vesper/studio.js`, with its lazy
  * chunks beside it. The hosted studio is the cloud's own build, so this
  * file carries no studio and no React: `react` and `react-dom` stay bare
@@ -35,6 +35,10 @@ export function studioEntry(vesperConfig: string, widgetNames: readonly string[]
     'export const loadUrlFunctions = () => load().then((config) => Object.fromEntries(',
     '  Object.entries(config.collections ?? {}).flatMap(([name, collection]) =>',
     "    typeof collection?.url === 'function' ? [[name, collection.url]] : []),",
+    '));',
+    'export const loadListDates = () => load().then((config) => Object.fromEntries(',
+    '  Object.entries(config.collections ?? {}).flatMap(([name, collection]) =>',
+    "    typeof collection?.listDate?.next === 'function' ? [[name, collection.listDate.next]] : []),",
     '));',
   ].join('\n');
 }

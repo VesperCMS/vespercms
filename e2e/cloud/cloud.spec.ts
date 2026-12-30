@@ -128,7 +128,7 @@ test('saves a draft as the editor types, and publishes it as one commit by the a
   const title = page.getByRole('textbox', { name: 'Title' });
   await expect(title).toHaveValue('Harbor at dawn');
   await title.fill('Harbor at dawn, drafted');
-  await expect(page.getByText(/^Draft saved/)).toBeVisible();
+  await expect(page.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   // A draft is never a commit.
   expect(github.log()).toHaveLength(commits);
   expect(text(HARBOR)).toBe(before);
@@ -203,14 +203,14 @@ test('publishes two people’s drafts as one commit that credits each of them', 
   ).newPage();
   await signIn(cal, 'u_contributor', '#/c/blog/e/welcome');
   await cal.getByRole('textbox', { name: 'Title' }).fill('Welcome to the playground, by Cal');
-  await expect(cal.getByText(/^Draft saved/)).toBeVisible();
+  await expect(cal.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   await cal.context().close();
 
   await signIn(page, 'u_admin', '#/c/blog/e/harbor-at-dawn');
   const title = page.getByRole('textbox', { name: 'Title' });
   await expect(title).toHaveValue('Harbor at dawn, reviewed');
   await title.fill('Harbor at dawn, by Ada');
-  await expect(page.getByText(/^Draft saved/)).toBeVisible();
+  await expect(page.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   const commits = github.log().length;
   // Home, among panes: the drafts waiting are beside the collections, which stay the page.
   await page.goto(`${STUDIO}/#/`);
@@ -246,7 +246,7 @@ test('shows a change published elsewhere beside the draft, and keeps the draft o
   await signIn(page, 'u_admin', '#/c/blog/e/harbor-at-dawn');
   const title = page.getByRole('textbox', { name: 'Title' });
   await title.fill('Harbor at dawn, mine');
-  await expect(page.getByText(/^Draft saved/)).toBeVisible();
+  await expect(page.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   github.commitFiles(
     { [HARBOR]: text(HARBOR).replace(/title: .*\n/, 'title: Harbor at dawn, theirs\n') },
     'Elsewhere',
@@ -295,7 +295,7 @@ test('two people on one entry: edits to different fields are both kept', async (
   await ada.getByRole('textbox', { name: 'Body' }).click();
   await ada.keyboard.press('ControlOrMeta+Home');
   await ada.keyboard.type('Ada wrote this. ');
-  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+  await expect(ada.getByText(/^(Draft saved|Saved) /)).toBeVisible();
 
   // Cal opened the entry before any of that, and types in another field.
   await summary.fill('A summary from Cal, who had the old version open.');
@@ -306,13 +306,13 @@ test('two people on one entry: edits to different fields are both kept', async (
   await expect(cal.getByRole('textbox', { name: 'Body' })).toContainText('Ada wrote this.');
   await expect(summary).toHaveValue('A summary from Cal, who had the old version open.');
   await expect(summary).toBeFocused();
-  await expect(cal.getByText(/^Draft saved/)).toBeVisible();
+  await expect(cal.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   await axe(cal);
 
   // Ada, still in the version before Cal's, takes Cal's change the same way.
   await ada.getByRole('textbox', { name: 'Title' }).fill('Welcome, from Ada again');
   await expect(ada.getByText(/^Cal changed Summary\./)).toBeVisible();
-  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+  await expect(ada.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   const published = await publishedAs(ada, 'src/content/blog/welcome.md');
   expect(published).toContain('Welcome, from Ada again');
   expect(published).toContain('A summary from Cal');
@@ -333,7 +333,7 @@ test('two people on one field: the second chooses, and a reload asks again', asy
   await expect(title).toBeVisible();
   await ada.getByRole('textbox', { name: 'Title' }).fill('Ada’s title');
   await ada.getByRole('textbox', { name: 'Summary' }).fill('Ada’s summary.');
-  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+  await expect(ada.getByText(/^(Draft saved|Saved) /)).toBeVisible();
 
   await title.fill('Cal’s title');
   const choice = cal.getByRole('region', { name: 'Ada Admin changed this too' });
@@ -357,10 +357,10 @@ test('two people on one field: the second chooses, and a reload asks again', asy
 
   // And the other way: keeping one's own saves it over theirs, knowingly.
   await ada.getByRole('textbox', { name: 'Title' }).fill('Ada’s second title');
-  await expect(ada.getByText(/^Draft saved/)).toBeVisible();
+  await expect(ada.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   await title.fill('Cal’s second title');
   await choice.getByRole('button', { name: 'Keep yours: Title' }).click();
-  await expect(cal.getByText(/^Draft saved/)).toBeVisible();
+  await expect(cal.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   await ada.reload();
   await expect(ada.getByRole('textbox', { name: 'Title' })).toHaveValue('Cal’s second title');
   const published = await publishedAs(ada, 'src/content/blog/welcome.md');
@@ -439,7 +439,7 @@ test('says who else is here, where they are, and brings their changes in as they
   await expect(body).toBeFocused();
 
   // Both write in the body, one after the other, and Ada's cursor keeps its place in the text.
-  await expect(cal.getByText(/^Draft saved/)).toBeVisible();
+  await expect(cal.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   await cal.getByRole('textbox', { name: 'Body' }).click();
   // The editor puts its own cursor back a moment after a click.
   await cal.waitForTimeout(100);
@@ -483,7 +483,7 @@ test('keeps unsaved changes on this device while the cloud is down, through a re
   await expect(
     page.getByText('Your unsaved changes were kept on this device, and are back.'),
   ).toBeVisible();
-  await expect(page.getByText(/^Draft saved/)).toBeVisible();
+  await expect(page.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   const state = (await control('state')) as { drafts: { files: string[] }[] };
   expect(state.drafts.flatMap((d) => d.files)).toContain(HARBOR);
 });
@@ -513,19 +513,54 @@ const siteWall = (at: Date) =>
     .format(at)
     .replace(' ', 'T');
 
-test('publishes an entry together with the new item it uses, as one commit', async ({ page }) => {
+test('adds a new item with one button, which publishes it, picks it and closes its pane', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page, 'u_admin', '#/c/blog/e/harbor-at-dawn');
   const form = (depth: number) => page.locator(`[data-form="${String(depth)}"]`);
+  const publish = page.getByRole('button', { name: 'Publish', exact: true });
   await page.getByRole('button', { name: 'Add to People for Author' }).click();
-  await form(1).getByRole('textbox', { name: 'Name' }).fill('Zed Quill');
-  await form(1).getByRole('textbox', { name: 'Email' }).fill('zed@example.com');
-  await form(1).getByRole('button', { name: 'Save draft' }).click();
-  await expect(form(0).getByRole('combobox', { name: /^Author/ })).toHaveValue('Zed Quill');
-  await expect(form(0).getByRole('status').first()).toHaveText(/Draft saved/);
-  await form(1)
-    .getByRole('button', { name: /^Close/ })
-    .click();
+  await form(1).getByRole('textbox', { name: 'Name' }).fill('Quinn Vale');
+  await form(1).getByRole('textbox', { name: 'Email' }).fill('quinn@example.com');
+  // One thing to do at a time: the post's own Publish waits until the author is there.
+  await expect(publish).toHaveCount(0);
+  await expect(form(1).getByRole('button', { name: 'Save draft' })).toHaveCount(0);
+  await axe(page);
+  const commits = github.log().length;
+  await form(1).getByRole('button', { name: 'Add this author' }).click();
+  await expect(form(1)).toHaveCount(0);
+  await expect(form(0).getByRole('combobox', { name: /^Author/ })).toHaveValue('Quinn Vale');
+  expect(github.log()).toHaveLength(commits + 1);
+  expect(text('src/data/authors.json')).toContain('Quinn Vale');
+  await expect(publish).toBeVisible();
+  await expect(form(0).getByRole('status').first()).toHaveText(
+    /^Live with unpublished edits · Saved /,
+  );
+});
+
+test('publishes an entry together with the new item it uses, as one commit', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // An author who is only a draft so far.
+  await signIn(page, 'u_admin', '#/c/authors/new');
+  const form = (depth: number) => page.locator(`[data-form="${String(depth)}"]`);
+  await form(0).getByRole('textbox', { name: 'Name' }).fill('Zed Quill');
+  await form(0).getByRole('textbox', { name: 'Email' }).fill('zed@example.com');
+  await form(0).getByRole('button', { name: 'Save draft' }).click();
+  await expect(form(0).getByRole('status').first()).toHaveText(/Draft saved /);
+  await page.goto(`${page.url().split('#')[0] ?? ''}#/c/blog/e/harbor-at-dawn`);
+  const author = form(0).getByRole('combobox', { name: /^Author/ });
+  // Arriving moves focus to the heading, which would close a list opened before it.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(author).toHaveValue('Quinn Vale');
+  await author.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Zed');
+  await expect(page.getByRole('option', { name: /^Zed Quill/ })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(author).toHaveValue('Zed Quill');
+  await expect(form(0).getByRole('status').first()).toHaveText(/· Saved /);
 
   const commits = github.log().length;
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -549,7 +584,9 @@ test('rebuilds at a scheduled time through the workflow’s dispatch, once', asy
   await signIn(page, 'u_admin', '#/c/events/e/spring-commencement');
   await page.getByRole('textbox', { name: 'Title' }).fill('Spring commencement, 2027');
   // Publishing waits for the draft: pressed while it saves, it does nothing (PLAN.md).
-  await expect(page.getByRole('main').getByRole('status').first()).toHaveText(/Draft saved/);
+  await expect(page.getByRole('main').getByRole('status').first()).toHaveText(
+    /(Draft saved|· Saved) /,
+  );
   await page.getByRole('button', { name: 'More ways to publish' }).click();
   await page.getByRole('menuitem', { name: 'Schedule…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Schedule' });
@@ -585,7 +622,9 @@ test('holds a scheduled draft in Vesper, and publishes it as one commit at its t
   await signIn(page, 'u_admin', '#/c/events/e/book-sale');
   await expect(page.getByRole('main').getByRole('status').first()).toHaveText(/^Scheduled · /);
   await page.getByRole('textbox', { name: 'Title' }).fill('Book sale, all week');
-  await expect(page.getByRole('main').getByRole('status').first()).toHaveText(/Draft saved/);
+  await expect(page.getByRole('main').getByRole('status').first()).toHaveText(
+    /(Draft saved|· Saved) /,
+  );
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(
     page.getByText(/^Scheduled\. Vesper keeps it as a draft until .+, then publishes it\.$/),

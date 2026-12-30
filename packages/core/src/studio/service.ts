@@ -760,9 +760,10 @@ export class ContentService {
   private summarize(collection: CollectionManifest, entry: Located): EntrySummary {
     const data = isPlainObject(entry.data) ? entry.data : {};
     const fields: Record<string, unknown> = {};
-    // The order field too, which the list sorts by even when it doesn't show it.
-    const { listFields = [], orderBy } = collection.presentation;
-    for (const key of orderBy ? [...listFields, orderBy] : listFields) {
+    // The order and date fields too, which the list sorts by even when they aren't columns.
+    const { listFields = [], orderBy, listDate } = collection.presentation;
+    for (const key of [...listFields, orderBy, listDate?.field]) {
+      if (key === undefined) continue;
       if (data[key] !== undefined) fields[key] = encodeValue(data[key]);
     }
     const { publishAt, unpublishAt } = publishWindow(collection.presentation.schedule, data);
@@ -869,10 +870,16 @@ export function titleOf(collection: CollectionManifest, data: DataValue, id: str
     ...(collection.presentation.listFields ?? []).slice(0, 1),
   ];
   for (const key of keys) {
-    const value = stringValue(data[key]);
+    const value = stringValue(data[key]) ?? dayInWords(data[key]);
     if (value) return value;
   }
   return id;
+}
+
+/** "June 23, 2026" for a calendar date, which titles entries that have nothing else, such as meetings. */
+function dayInWords(value: DataValue): string | undefined {
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) return undefined;
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(value);
 }
 
 function stringValue(value: DataValue): string | undefined {
