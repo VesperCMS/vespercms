@@ -1,0 +1,59 @@
+---
+title: History and restoring
+menuLabel: History
+summary: See who changed an entry and when, bring an earlier version back, and restore what was deleted.
+---
+
+Your content is files in a git repository, and git keeps every version of a file. The studio reads that history, so there's nothing to turn on, and it goes back to before the site used Vesper.
+
+## See an earlier version
+
+Open an entry and choose **History** in its "…" menu. A list opens beside the entry, newest first, with when each version was made, who made it, and what changed. On a narrow screen the list takes the entry's place, and the entry's name above it leads back.
+
+Choose a version to see the entry as it was, in its own form. You can't type in it. Each field that's different says so, with what it says now underneath.
+
+Versions are what was published. In the hosted studio, a draft isn't one until it goes out, and changes made in the repository, outside the studio, are listed too. When several people's drafts are published together, each of those versions names all of them.
+
+## Restore a version
+
+**Restore this version** puts it back into the form. Nothing on your site changes yet:
+
+- **Signed in with Vesper,** it becomes a draft, to read over, publish or send for review like any other.
+- **Signed in with GitHub, or in `astro dev`,** it becomes unsaved changes, to publish or save.
+
+**Undo**, in the notice above the form, takes it back. Publishing a restored version adds a new version to the history. It never removes the ones in between.
+
+A picture the version used comes back with it if it has been deleted since.
+
+Some things stay as they are now, because they say where an entry is rather than what it says: its address, its place in a list, its publish and unpublish times, and whether it's on the site. To change those, use the entry's own controls.
+
+A version can't always be restored as it was. If the site's schema has changed since, a field that's new and required still needs filling in before you publish.
+
+## Bring back what was deleted
+
+In a collection's list, open **Show** and choose **Deleted**. It lists the entries that were removed, with when and by whom. It looks through recent changes first, and **Look further back** goes on from there.
+
+Choose one to see it as it was, then **Restore this event**, or whatever the collection calls its entries. It gets its old address back.
+
+- **Signed in with Vesper,** it comes back as a draft.
+- **Signed in with GitHub,** it's published right away.
+- **In `astro dev`,** its file is written back into the site's folder.
+
+An entry that moved isn't in Deleted, since it's still there under its new address. Its history follows it across the move.
+
+## Forms
+
+[Forms made in the studio](/docs/site/forms/) have a history too, in the "…" menu beside their questions, and deleted ones are under **Show**, then **Deleted**. Only the people who can build forms see them. A restored form keeps its questions' names, so the answers people already sent stay with their questions.
+
+Forms defined in code are your site's code, and their history is in the repository.
+
+## Who sees it
+
+Anyone who can open an entry in the studio can see its history. Restoring takes the same access as editing it.
+
+Text you've removed from a page is still in its history, and anyone with access to the repository can read it there. Taking something out for good, such as a phone number published by mistake, means rewriting the repository's history. That's a job for a developer: see [GitHub's guide to removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
+
+## When there's no History
+
+- In `astro dev`, the site's folder has to be in a git repository, with git installed.
+- An entry that's one of a kind, such as a site's settings, has a history but no Deleted, since it has no list.

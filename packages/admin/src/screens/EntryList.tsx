@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { useLoad } from '../app/load.ts';
 import { hrefFor, navigate } from '../app/router.ts';
+import { useKeepsHistory } from '../history/available.ts';
+import { DeletedEntries } from '../history/DeletedList.tsx';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { Screen } from '../app/Screen.tsx';
 import { searchRowClass, searchRowFieldClass } from '../app/search-row.ts';
@@ -24,7 +26,14 @@ import {
  * same words as the pane's rows (entry-rows.tsx): a table's columns left a
  * phone three words wide.
  */
-export function EntryList({ collection }: { collection: CollectionManifest }) {
+export function EntryList({
+  collection,
+  deleted = false,
+}: {
+  collection: CollectionManifest;
+  /** The deleted entries are listed in place of the ones there are. */
+  deleted?: boolean;
+}) {
   const { api, cloud } = useStudio();
   const [load] = useLoad(() => api.listEntries(collection.name), collection.name);
   const [query, setQuery] = useState('');
@@ -39,6 +48,7 @@ export function EntryList({ collection }: { collection: CollectionManifest }) {
 
   // A singleton has no list: open its one entry, or start it.
   const singleton = collection.presentation.singleton === true;
+  const keepsHistory = useKeepsHistory() && collection.editable;
   useEffect(() => {
     if (!singleton || load.state !== 'ready') return;
     const [only] = load.value;
@@ -86,9 +96,23 @@ export function EntryList({ collection }: { collection: CollectionManifest }) {
         )}
       </div>
       <div className="mb-4 flex flex-col gap-2">
-        <ListChoices list={list} onSort={setSort} onFilter={setFilter} />
+        <ListChoices
+          list={list}
+          deleted={keepsHistory || deleted ? deleted : null}
+          onSort={setSort}
+          onFilter={(next) => {
+            if (next === 'deleted') {
+              navigate({ screen: 'deleted', collection: collection.name });
+              return;
+            }
+            setFilter(next);
+            if (deleted) navigate({ screen: 'list', collection: collection.name });
+          }}
+        />
       </div>
-      {load.state === 'loading' || (load.state === 'ready' && !list.ready) ? (
+      {deleted ? (
+        <DeletedEntries collection={collection} query={query} currentId={null} />
+      ) : load.state === 'loading' || (load.state === 'ready' && !list.ready) ? (
         <p className="text-small text-content-muted">Loading…</p>
       ) : list.rows.length === 0 ? (
         <p className="border-t border-border pt-4 text-small text-content-muted">
@@ -124,7 +148,7 @@ export function EntryList({ collection }: { collection: CollectionManifest }) {
         </ul>
       )}
       <p className="sr-only" role="status">
-        {load.state === 'ready' && list.ready
+        {load.state === 'ready' && list.ready && !deleted
           ? `${String(list.rows.length)} of ${String(entries.length)} ${collection.label.toLowerCase()} shown.`
           : ''}
       </p>

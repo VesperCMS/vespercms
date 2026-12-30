@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useStudio } from './context.tsx';
+
+/**
+ * The version of the site a screen's pictures come from where they're gone
+ * since: an earlier version of an entry, or one just restored and not saved.
+ */
+export const PastFilesContext = createContext<string | null>(null);
 
 /**
  * A URL the studio can show a site file from, or `''` until it's ready. In
@@ -9,11 +15,14 @@ import { useStudio } from './context.tsx';
  */
 export function useFileUrl(path: string | null): string {
   const { api } = useStudio();
+  const commit = useContext(PastFilesContext);
   const [found, setFound] = useState<{ path: string; url: string } | null>(null);
   useEffect(() => {
     if (!path) return;
     let live = true;
-    api.fileUrl(path).then(
+    const { history } = api;
+    const url = commit !== null && history ? history.fileUrl(path, commit) : api.fileUrl(path);
+    url.then(
       (url) => {
         if (live) setFound({ path, url });
       },
@@ -24,7 +33,7 @@ export function useFileUrl(path: string | null): string {
     return () => {
       live = false;
     };
-  }, [api, path]);
+  }, [api, path, commit]);
   return path && found?.path === path ? found.url : '';
 }
 

@@ -1,5 +1,6 @@
 import { isoWithOffset, offsetOf, parseIsoWithOffset } from '../files/date-offset.ts';
 import type { BodyIssue } from '../body/validate.ts';
+import type { VersionAuthor } from '../storage/types.ts';
 import { isPlainObject, type DataObject, type DataValue } from '../files/equal.ts';
 
 /*
@@ -108,6 +109,48 @@ export type EntryDocument = {
   rawFrontmatter?: string;
 };
 
+/** An entry as it was published at one time. */
+export type EntryVersion = {
+  /** Names the version: with the entry, all it takes to find it again. */
+  commit: string;
+  /** ISO 8601. */
+  at: string;
+  by: VersionAuthor[];
+  /** What the commit says it did, for a change made outside the studio. */
+  summary: string;
+  studio: boolean;
+  /** The entry as it was, read only, with its paths as they'd be written where it is now. */
+  entry: EntryDocument;
+  /** Its top-level values that differ from the version before. */
+  changed: string[];
+  bodyChanged: boolean;
+  /** The entry got a new address or place. */
+  moved: boolean;
+  /** Nothing is older. */
+  first: boolean;
+  /** An older version this is the same as: someone restored it. */
+  restores?: { commit: string; at: string };
+};
+
+/** An entry's versions, newest first. `next` asks for older ones. */
+export type EntryHistory = { versions: EntryVersion[]; next?: string };
+
+/** An entry that was deleted, as it last was. */
+export type RemovedEntry = {
+  id: string;
+  path: string;
+  title: string;
+  commit: string;
+  at: string;
+  by: VersionAuthor[];
+  entry: EntryDocument;
+};
+
+export type RemovedEntries = { entries: RemovedEntry[]; next?: string };
+
+/** Brings a deleted entry back where it was, as a version has it. */
+export type RestoreEntryRequest = { collection: string; id: string; path: string; commit: string };
+
 export type SaveRequest = {
   collection: string;
   id: string;
@@ -142,6 +185,11 @@ export type SaveRequest = {
    * everywhere else.
    */
   unfinished?: boolean;
+  /**
+   * The version these values were restored from (`EntryVersion.commit`):
+   * pictures and files it uses that have been deleted since come back with it.
+   */
+  restoredFrom?: string;
 };
 
 /**
@@ -172,6 +220,8 @@ export type SaveResponse =
       reformatted: boolean;
       /** Kept as an unfinished draft (`SaveRequest.unfinished`): what's still to do. */
       unfinished?: FieldIssue[];
+      /** Files brought back with a restored version (`SaveRequest.restoredFrom`), for an undo to take out again. */
+      brought?: string[];
     }
   | {
       ok: false;

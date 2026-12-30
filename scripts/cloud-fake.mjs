@@ -52,6 +52,9 @@ import {
   peopleFor,
   changedSince,
   mayRead,
+  readHistory,
+  readRemoved,
+  readVersion,
   readAccess,
   readOverlay,
   settingsRefusal,
@@ -1067,6 +1070,18 @@ export function createCloudFake(options) {
         if (bytes) blobs[version] = toBase64(bytes);
       }
       return json(request, 200, { blobs });
+    }
+    const reader = { storage: published, member, manifest };
+    if (rest === '/history' && method === 'GET') {
+      const page = await readHistory(reader, url.searchParams);
+      return page ? json(request, 200, page) : error(request, 404, 'not_found', 'Not found.');
+    }
+    if ((found = /^\/history\/([0-9a-f]{40})$/.exec(rest)) && method === 'GET') {
+      const version = await readVersion(reader, found[1], url.searchParams);
+      return version ? json(request, 200, version) : error(request, 404, 'not_found', 'Not found.');
+    }
+    if (rest === '/removed' && method === 'GET') {
+      return json(request, 200, await readRemoved(reader, url.searchParams));
     }
     if (rest === '/drafts' && method === 'GET') {
       return json(request, 200, {

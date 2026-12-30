@@ -1,4 +1,5 @@
 import {
+  CloudError,
   encodeChange,
   fromBase64,
   overlayEntries,
@@ -8,7 +9,9 @@ import {
   type CommitResult,
   type Draft,
   type FileChange,
+  type HistoryPage,
   type PublishedFile,
+  type RemovedPage,
   type StorageAdapter,
   type StorageEntry,
   type StoredFile,
@@ -180,6 +183,59 @@ export class CloudStorage implements StorageAdapter {
     if (!entry) return null;
     const bytes = await this.bytes(entry.version);
     return bytes ? { path, bytes, version: entry.version } : null;
+  }
+
+  /**
+   * A file's published versions: a draft isn't one of them. Each page brings
+   * its bytes along, so reading the versions asks the cloud for nothing more.
+   */
+  async history(path: string, options: { from?: string } = {}): Promise<HistoryPage> {
+    try {
+      const { versions, more, blobs } = await this.client.history(path, options.from);
+      await this.keepVersions(versions, blobs);
+      return { versions, more };
+    } catch (error) {
+      // Never published, or not this person's to read.
+      if (error instanceof CloudError && error.status === 404) return { versions: [], more: false };
+      throw error;
+    }
+  }
+
+  async readAt(path: string, commit: string): Promise<StoredFile | null> {
+    const key = `${commit}:${path}`;
+    const known = this.pastFiles.get(key);
+    if (known) return known;
+    const file = await this.client.version(path, commit);
+    if (!file) return null;
+    await this.keepVersions([{ path, commit, version: file.version }], {
+      [file.version]: file.bytes,
+    });
+    return this.pastFiles.get(key) ?? null;
+  }
+
+  async removed(prefix: string, options: { from?: string } = {}): Promise<RemovedPage> {
+    const { files, next, blobs } = await this.client.removed(prefix, options.from);
+    await this.keepVersions(files, blobs);
+    return { files, ...(next ? { next } : {}) };
+  }
+
+  /** Files as past versions have them, by commit and path: neither ever changes. */
+  private readonly pastFiles = new Map<string, StoredFile>();
+
+  private async keepVersions(
+    files: readonly { path: string; commit: string; version: string }[],
+    blobs: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    await Promise.all(
+      files.map(async ({ path, commit, version }) => {
+        const text = blobs[version];
+        if (text === undefined) return;
+        const bytes = fromBase64(text);
+        // Only bytes that match their SHA are used, as everywhere here.
+        if ((await gitBlobSha(bytes)) === version)
+          this.pastFiles.set(`${commit}:${path}`, { path, bytes, version });
+      }),
+    );
   }
 
   /**

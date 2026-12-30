@@ -5,6 +5,8 @@ import type {
   CommitTrailers,
   Conflict,
   FileChange,
+  HistoryPage,
+  RemovedPage,
   StorageEntry,
 } from '../storage/types.ts';
 import { toBase64 } from '../storage/github.ts';
@@ -113,6 +115,17 @@ export type TreeResponse = { commit: string; entries: StorageEntry[] };
 /** `POST /sites/{site}/blobs`: file contents by version, published or drafted. */
 export type BlobsRequest = { versions: string[] };
 export type BlobsResponse = { blobs: Record<string, string> };
+
+/**
+ * `GET /sites/{site}/history?path=…&from=…`: a file's published versions,
+ * newest first, followed across moves, with their bytes by version as
+ * `/blobs` sends them. `from` is a version's commit to start at, included.
+ */
+export type HistoryResponse = HistoryPage & BlobsResponse;
+/** `GET /sites/{site}/history/{commit}?path=…`: a file as that commit has it. */
+export type VersionResponse = { path: string; version: string; bytes: string };
+/** `GET /sites/{site}/removed?prefix=…&from=…`: files deleted under a folder, the latest first. */
+export type RemovedResponse = RemovedPage & BlobsResponse;
 
 /** A file change on the wire: bytes as base64. */
 export type WireChange =
