@@ -259,6 +259,41 @@ describe('what people sent', () => {
   });
 });
 
+describe('a form the site no longer has', () => {
+  it('is still listed while it holds submissions, to read and delete', async () => {
+    wide();
+    cloud.state.forms.submissions = [
+      sent('sub_eve', 'Eve', { form: 'book-a-tour', values: { name: 'Eve', guests: '4' } }),
+    ];
+    const user = userEvent.setup();
+    await open('u_admin', '#/forms');
+    const row = await screen.findByRole('link', { name: /^Book a tour/ });
+    expect(row).toHaveTextContent('1 new · 1 in all · deleted');
+    await user.click(row);
+    expect(
+      await screen.findByText(
+        'The site no longer has this form. What people sent stays here until it’s deleted.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('link', { name: /^Eve\b/ }));
+    const pane = await screen.findByRole('main', { name: 'Eve' });
+    expect(within(pane).getByText('Guests')).toBeInTheDocument();
+    await expectNoViolations();
+    await user.click(within(pane).getByRole('button', { name: /^More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete for good' }));
+    await waitFor(() => {
+      expect(cloud.state.forms.submissions).toEqual([]);
+    });
+    // With nothing left of it, the list behind the dialog lets it go too.
+    await screen.findByRole('link', { name: /^Contact us/ });
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /^Book a tour/ })).not.toBeInTheDocument();
+    });
+  });
+});
+
 describe('a form’s emails', () => {
   const emails = async (route = '#/forms/f/contact') => {
     const user = userEvent.setup();

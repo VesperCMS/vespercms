@@ -1,5 +1,6 @@
 import type { ContractHarness } from '../storage/contract.ts';
 import type { FormSubmission } from '../forms/types.ts';
+import { answerRows } from '../forms/inbox.ts';
 import { filesIn } from '../forms/uploads.ts';
 import { CloudClient, CloudError } from './client.ts';
 import type { FormsFixture } from './forms-contract.ts';
@@ -307,6 +308,56 @@ export function submissionsContract<F extends Fixture>(
         [403, 403, 403, 403, 403],
         'another form is refused',
       );
+    });
+
+    it('keeps the submissions of a form the site no longer has within reach', async () => {
+      const fixture = await create();
+      await fixture.forms.keep({
+        id: 'sub_tour',
+        form: 'book-a-tour',
+        values: { name: 'Ada', 'party-size': '4' },
+        status: 'new',
+        spam: 'off',
+        fired: [],
+        createdAt: new Date().toISOString(),
+      });
+      const desk = await signIn(fixture, 'forms');
+      equal(
+        (await desk.client.forms()).forms.map((one) => one.name),
+        ['contact'],
+        'only those with access to it are told of it',
+      );
+      equal(await refusal(desk.client.submissions('book-a-tour')), 403, 'nobody else reads it');
+      const { client } = await signIn(fixture, 'admin');
+      equal(
+        (await client.forms()).forms.map((one) => [one.name, one.title, one.total, one.removed]),
+        [
+          ['contact', 'Contact us', 0, undefined],
+          ['feedback', 'Feedback', 0, undefined],
+          ['book-a-tour', 'Book a tour', 1, true],
+        ],
+        'it’s listed after the site’s own, as one the site no longer has',
+      );
+      const list = await client.submissions('book-a-tour');
+      equal([list.total, list.items[0]?.values.name], [1, 'Ada'], 'its submissions are listed');
+      const { form, submission } = await client.submission('book-a-tour', 'sub_tour');
+      equal(
+        answerRows(form, submission.values).map((row) => [row.label, row.answer]),
+        [
+          ['Name', 'Ada'],
+          ['Party size', '4'],
+        ],
+        'and read, answer by answer',
+      );
+      ok((await client.exportSubmissions('book-a-tour')).csv.includes('Ada'), 'and exported');
+      equal(await refusal(client.formEmails('book-a-tour')), 404, 'it has no emails to set');
+      equal(
+        (await client.deleteSubmissions('book-a-tour', ['sub_tour'])).ids,
+        ['sub_tour'],
+        'and deleted',
+      );
+      equal((await client.forms()).forms.length, 2, 'with none left, it’s gone from the list');
+      equal(await refusal(client.submissions('book-a-tour')), 404, 'and from the site');
     });
 
     it('refuses someone who only handles forms everything else of the site', async () => {

@@ -284,7 +284,10 @@ export type HoldResponse =
  * changed and exported what.
  */
 
-/** `GET /sites/{site}/forms`: the forms this person may read, in the site's order. */
+/**
+ * `GET /sites/{site}/forms`: the forms this person may read, in the site's
+ * order, then any the site no longer has that still hold submissions.
+ */
 export type CloudForm = {
   name: string;
   title: string;
@@ -293,6 +296,8 @@ export type CloudForm = {
   new: number;
   /** It takes nothing now: a site admin paused it, or the cloud stopped it. */
   paused: boolean;
+  /** The site no longer has it, and it's listed for the submissions it left (`removedForm`). */
+  removed?: true;
 };
 export type CloudFormsResponse = { forms: CloudForm[] };
 
@@ -312,7 +317,7 @@ export type SubmissionsQuery = { status?: SubmissionStatus; search?: string };
 
 /** `GET /sites/{site}/forms/{form}?status=…&search=…&offset=…&limit=…`, newest first. */
 export type SubmissionsResponse = {
-  /** The form as the deployed site asks it. */
+  /** The form as the deployed site asks it, or `removedForm`'s once the site no longer has it. */
   form: FormManifest;
   paused: boolean;
   items: CloudSubmission[];

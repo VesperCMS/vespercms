@@ -114,7 +114,7 @@ function List({
     return (
       <p className="py-3 text-content-muted" role={shown.missing ? undefined : 'alert'}>
         {shown.missing
-          ? 'Submissions show here once the site has been rebuilt with this form.'
+          ? 'Nothing to show. A new form’s submissions show here once the site has been rebuilt with it.'
           : shown.failed}
       </p>
     );

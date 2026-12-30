@@ -111,6 +111,8 @@ export type FormsFixture = {
   kill: (on: boolean) => Promise<void>;
   /** What the site keeps for a form, newest first, once deliveries in flight are done. */
   submissions: (form: string) => Promise<FormSubmission[]>;
+  /** Puts a submission in the site's store, as one sent while the site had a form it no longer has. */
+  keep: (submission: FormSubmission) => Promise<void>;
   /** How many files the site keeps, of every form. */
   files: () => Promise<number>;
   /** Gives someone some forms by name, or takes their forms access away, as a site admin does. */
