@@ -21,6 +21,10 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Controls for the settings that showed as YAML, with the rarely used ones on Details, and a folder for a new page (`DECISIONS.md`, "A field with several kinds of answer is a choice" and "A new entry can go in a folder that's there"). A sidebar group whose items are listed by hand in `astro.config.mjs` still needs its line there.
 - [ ] Jeremy's calls: a page on vespercms.com that shows it; asides (`:::tip`) and Starlight's components as blocks; and click-to-edit, which marks nothing because Starlight reads `astro:content`.
 
+**What else Astro does (Jeremy, 2026-12-30)**
+- [x] Five faults found on small test sites: page transitions, content configs with `astro:env` or aliases, search with `output: 'server'`, Cloudflare's adapter (preview marks and crops), and focal points under a content security policy. Crops still don't show in `astro dev`, or on pages drawn on request, with Cloudflare's adapter.
+- [ ] Jeremy's calls, each needing a design: sites in several languages, content that can't be edited (TOML, CSV, other loaders, pages in `src/pages`), task lists and footnotes, and the field types still shown as YAML.
+
 **Linked items in panes (prototype, 2026-12-29)**
 - [ ] Jeremy tries it, then decides: keep it, change it or drop it. On `claude/project-thread-jh3m51`; how it works is in `DECISIONS.md` ("A linked item opens beside its entry").
 - [ ] If kept: whether the browser's Back button should close the pane first, a per-field switch to turn adding off, and a docs page.

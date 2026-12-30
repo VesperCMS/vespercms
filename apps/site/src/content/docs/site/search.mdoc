@@ -29,6 +29,8 @@ import { Search, SearchHead } from 'vespercms/components';
 - `<Search />` renders a **Search** button that opens a dialog with the field, filters and results.
 - `<SearchHead />` goes in `<head>`. It links the site's `opensearch.xml`, so browsers can offer your search from the address bar. It needs Astro's `site` setting, and renders nothing without it.
 
+Search covers the pages the build makes. A page drawn on request, as every page is with `output: 'server'`, isn't in the index, and the build's log names the ones left out. Add `export const prerender = true` to a page visitors should find.
+
 There's no other step: no command to run and no change to how you deploy. Until a page uses `<Search>`, the build writes no index and no `/search` page, and its log says so.
 
 ## Using the dialog

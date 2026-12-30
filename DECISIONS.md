@@ -126,6 +126,7 @@ What the cloud does with it (the container, its isolation and its cost) is in ve
 - **As it's read, by a proxy, not once:** Astro keeps what `getStaticPaths` returned from one request to the next, so an entry marked for a preview would show its marks to a plain visit. Entries aren't wrapped at all until the first preview is asked for.
 - **A page whose code can't take marked text is drawn again without marks,** and the studio says it can't be clicked. A comparison that goes quietly wrong (`title === 'About'`) isn't caught; that's the main risk, and only in the preview.
 - **How a page knows it's for the preview:** `Sec-Fetch-Dest: iframe` from the same site, passed through the async context, since Astro hides a request's headers and query from prerendered pages.
+- **Where pages are drawn away from the dev server, the page's middleware opens the store itself (2026-12-30).** Cloudflare's adapter draws in workerd, which the dev server's async context can't reach, so nothing was marked. The middleware asks the same headers there, and entries are wrapped from the start.
 - **The marks stop at the last letter, and the page knows it (2026-12-27).** A title's "!" is outside its marks, so Markdown stays Markdown. The page compares texts without those edges (`mark-edges.ts`, shared with the server), and takes them in on the first change, so what's typed replaces the whole text.
 - **In a body, a click means the closest paragraph, heading, list item or table row (2026-12-27),** or else the outermost element inside whatever wraps the body. Markdoc draws every body in one `<article>`, which the first version took for a single block: on wcpl.net every click went to the top.
 - **The form keeps the editing.** Typing on the page itself would need its own validation, undo and accessibility for every kind of field.
@@ -1001,6 +1002,14 @@ The studio needs each of them to render the right control or message. They stay 
 - The API takes only a folder that holds an entry, and grants are asked of the folder chosen.
 - Paths in a new entry are written from the collection's own folder until it's saved, then rewritten for where it lands, as a copy's are. A new child page in a tree had the same need and didn't have it: its pictures pointed one folder too high.
 
+### 2026-12-30: A content config gets what Astro gives it
+
+**Vesper reads `content.config.ts` in a Vite of its own, which now has the site's `vite.resolve.alias`, its `.env` values and `astro:env` (`node/astro-setup.ts`). What's built for the browser gets the aliases and public values only.** A site that used any of them built fine while its studio had no collections, or read the wrong folder without a word (tested on Astro 7.5.5).
+
+- The integration hands over Astro's resolved config. The `vesper` command has none, so it reads `astro.config` first, through the same kind of server.
+- `_vesper/schemas.js` and `_vesper/studio.js` are files anyone can read, so they get `PUBLIC_` names and `astro:env/client`. A config that imports `astro:env/server` gets no browser schemas: the hosted studio checks from the manifest, as it does whenever they can't be built, and the build says why.
+- Known limit: Astro's `--mode` isn't in what an integration is given, so `.env.production` is read in a build and `.env.development` in `astro dev`.
+
 ## Content files
 
 ### 2026-10-17: Saves splice edits into the original text
@@ -1281,6 +1290,21 @@ The component ships as source (`components/Img.astro`, like the `/admin` page) f
 
 **An image chosen in a Markdoc tag's settings (`fields.image()` with no helper) is stored as a path from the site's root, `/src/assets/barn.jpg` (`rootReference` in core), not relative to the entry as frontmatter images are. `<Img>` and `getImg()` resolve a `/src/…` path at build through a lazy `import.meta.glob` over the site's `src/` (`components/root-images.ts`), so the picture goes through Astro's pipeline with its crops; a public file keeps its address and is used as it is. `resolveMediaPath` reads `/src/…` as a path from the root.** Jeremy's call, 2026-11-09 (gap 4). Astro resolves only frontmatter images and Markdoc's own `![]()`, never a tag's attributes; a tag's component doesn't know which entry it's in, so a relative path couldn't be found, and a page move would have had to rewrite paths inside tag attributes, which link rewriting doesn't reach. The lazy glob loads only the images a page shows; the playground's build emitted the same files with it as without.
 
+### 2026-12-30: Crops with Cloudflare's adapter are cut at build, in Node
+
+**The crop step also goes around the image service Cloudflare's adapter builds with (`@astrojs/cloudflare/image-service-binding`), as `vespercms/image-service-cloudflare`.** The adapter replaces Astro's Sharp service, so an editor's crop was ignored.
+
+- The adapter's pages are drawn in workerd, which has no `node:module`, and their images are made afterwards in Node. The step's planning half therefore imports nothing of Node's; it loads it only to cut.
+- Not covered: `astro dev`, and pages drawn on request. Cloudflare's Images binding resizes those from the image's address, and the adapter's endpoint takes no rectangle. They keep the fallback any host's service has.
+- The adapter is an optional peer dependency, so the import finds the site's copy with every package manager.
+
+### 2026-12-30: Under a content security policy, a focal point is two attributes
+
+**With Astro's `security.csp` on, `<Img>` writes `data-vesper-focus-x` and `data-vesper-focus-y` in whole percents, and one stylesheet has a rule for each (`images/focal-css.ts`).** The browser refuses every `style` attribute there, so focal points did nothing. Astro does the same for its own `position`.
+
+- Only with that setting: the style is exact and needs no stylesheet. A policy sent some other way, such as a host's header, isn't something the build can see.
+- Rejected: `'unsafe-hashes'` in the site's policy (it loosens what the site asked for), and CSS `attr()` with a type (not in every browser).
+
 ## Accessibility checks
 
 ### 2026-10-18: One rule set, in core, narrow on purpose
@@ -1463,6 +1487,17 @@ Rejected: waiting before `close()` until no file is empty (Starlight's workaroun
 ### 2026-10-19: Search's words are English, with the site's own for other languages
 
 **`<Search>` ships English words and takes others from `vesper({ search: { strings: { fr: { … } } } })`, keyed by the page's `<html lang>` and filled in one by one.** The design proposed seeding them from Pagefind's MIT-licensed translations where the messages match. That isn't done: Pagefind's translations live inside its bundled interfaces, which aren't shipped, and its messages differ from Vesper's. It's a follow-up if a site asks.
+
+### 2026-12-30: Pages drawn on request aren't searched, and keep `/search`
+
+**A `<Search>` on a page drawn on request counts as using search, found in the server's bundle since the build has no HTML of it. The index holds only pages the build makes, and the log names the rest.** With `output: 'server'` the build took search for unused and removed `/search`, which the button then led to.
+
+- Rejected: indexing such pages from their entries. A page drawn on request may be for signed-in people only, and the index is a public file.
+- An index with no page in it answers "No results": Pagefind itself fails to start on one, which read as broken search.
+
+### 2026-12-30: Search and forms start again for each page `<ClientRouter>` brings
+
+**Both scripts also mount on `astro:page-load`.** With Astro's page transitions a script runs once, and each page arrives after it. What a mounted component adds to the document or the window takes itself off once its element is gone.
 
 ## The cloud
 

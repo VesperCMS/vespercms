@@ -7,6 +7,8 @@ summary: Add Vesper to an Astro site with one command, then open the studio.
 
 You need an Astro 6 or 7 site with its content collections in `src/content.config.ts`. Static output is fine: Vesper needs no adapter and no server.
 
+Your content config can use import aliases, `astro:env` and values from your `.env` files. The hosted studio checks entries with your schemas in the browser, so there it can use only values the site makes public (`PUBLIC_` names and `astro:env/client`). A config that imports `astro:env/server` still works: the hosted studio then checks entries from the site's manifest instead, and the build's log says so.
+
 ## Add Vesper
 
 Run this in your site's folder:
