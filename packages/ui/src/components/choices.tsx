@@ -413,7 +413,7 @@ export function Checkbox({ children, className, ...props }: CheckboxProps) {
           aria-hidden="true"
           className={cx(
             'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border border-border-strong bg-surface',
-            'group-data-[selected]:border-accent group-data-[selected]:bg-accent group-data-[selected]:text-on-accent',
+            'group-data-[selected]:border-accent group-data-[selected]:bg-accent group-data-[selected]:text-surface',
             groupFocus,
           )}
         >
@@ -453,7 +453,7 @@ export function Switch({ children, className, ...props }: SwitchProps) {
           )}
         >
           {/* Forced colours remove fills, so the thumb and the dot take a system colour there. */}
-          <span className="size-4 rounded-full bg-content-muted transition-transform duration-180 ease-out group-data-[selected]:translate-x-4 group-data-[selected]:bg-on-accent forced-colors:bg-[CanvasText]" />
+          <span className="size-4 rounded-full bg-content-muted transition-transform duration-180 ease-out group-data-[selected]:translate-x-4 group-data-[selected]:bg-surface forced-colors:bg-[CanvasText]" />
         </span>
         {children}
         <span aria-hidden="true" className="text-small text-content-muted">

@@ -210,7 +210,9 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Cloud-only features are absent, not disabled, when the studio isn't connected.** No upsell banners (spec §6.9).
 
-**The accent is Pine, and fixed: no picker, setting or config key chooses another.** Choosing an accent is white-label, the higher paid tier, in Phase 9 (DECISIONS.md, 2026-10-18).
+**The accent is Pine, except in a hosted studio with branding, whose colors come only from core's `brandingCss`; never write a brand color anywhere else.** It alone makes every pair readable in light and dark (DECISIONS.md, "A studio can wear its organization's brand").
+
+**Fill with `accent-fill`, and use `accent` for words, lines and ticks; words on `danger` are `on-danger`.** A brand's exact color can be a good button and an unreadable link, so one token can't do both.
 
 **The studio's font is Figtree 400 and 600, self-hosted in `@vespercms/admin`; `/admin` loads no font, script or style from Google or a CDN.** Code, slugs and URLs use the system monospace stack (DECISIONS.md, "The studio self-hosts Figtree"). GitHub mode's user picture loads from GitHub's image host, which that mode already talks to for every read and save (DECISIONS.md, "GitHub mode loads the editor's picture from GitHub").
 

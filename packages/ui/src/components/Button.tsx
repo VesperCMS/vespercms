@@ -16,7 +16,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   // the only thing that glows with the accent: on hover and focus, never at
   // rest (DECISIONS.md, "Four named glows").
   primary: cx(
-    'border-transparent bg-accent text-on-accent data-[hovered]:bg-accent-hover',
+    'border-transparent bg-accent-fill text-on-accent data-[hovered]:bg-accent-fill-hover',
     'data-[hovered]:shadow-glow-accent data-[focus-visible]:shadow-glow-accent',
     // The glow fades in on hover only; on focus it's there at once (see colorTransition).
     // Both timings name their properties: a bare duration animates `all`, and faded the
@@ -30,7 +30,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ),
   quiet: cx('border-transparent text-accent data-[hovered]:bg-accent-subtle', colorTransition),
   danger: cx(
-    'border-transparent bg-danger text-on-accent data-[hovered]:opacity-90',
+    'border-transparent bg-danger text-on-danger data-[hovered]:opacity-90',
     colorTransition,
   ),
 };

@@ -26,16 +26,17 @@ Each component has axe and keyboard tests in `src/components/ui.test.tsx`. `@ves
 @import '@vespercms/ui/tokens.css';
 ```
 
-The values are the Pine direction of Vesper's design system (DECISIONS.md, "Studio design"): warm sand neutrals and a pine-teal accent, fixed for every site. The token file enforces the spec §10.4 design budget:
+The values are the Pine direction of Vesper's design system (DECISIONS.md, "Studio design"): warm sand neutrals and a pine-teal accent. A hosted studio with branding gets other values for the same tokens from core's `brandingCss` ("A studio can wear its organization's brand"). The token file enforces the spec §10.4 design budget:
 
 - **Tailwind's defaults are reset.** The default palette, type scale, font weights, radii, shadows and animations are set to `initial`, so only the declared tokens can be used.
 - **Neutrals:**
   - `surface`, `surface-raised`, `surface-sunken`
   - `border`, `border-strong`
   - `content`, `content-muted`
-  - `on-accent`
+  - `on-accent` (on `accent-fill`) and `on-danger`
 - **Exactly five roles:**
-  - `accent` (plus `accent-hover`)
+  - `accent` (plus `accent-hover`), for words, lines and ticks
+  - `accent-fill` (plus `accent-fill-hover`), for the primary button
   - `accent-subtle`
   - `danger`
   - `focus`

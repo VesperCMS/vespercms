@@ -1,6 +1,7 @@
 import { Button } from '@vespercms/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App } from '../app/App.tsx';
+import { BrandIcon } from '../app/BrandIcon.tsx';
 import { startSignIn as startGitHubSignIn, type GitHubStudioSettings } from '../github/session.ts';
 import type { Account, StudioOptions } from '../types.ts';
 import { formsOnly } from './access.ts';
@@ -213,6 +214,12 @@ export function CloudGate({
   return (
     <div className="afterglow min-h-screen">
       <main id="main" className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-16">
+        {options.branding && (
+          <p className="flex items-center gap-2 text-heading-3">
+            <BrandIcon branding={options.branding} siteName={options.siteName ?? 'Vesper'} />
+            {options.siteName}
+          </p>
+        )}
         <h1 className="text-heading-1 text-content">{titleOf(state)}</h1>
         {state.kind === 'checking' && (
           <p role="status" className="text-content-muted">

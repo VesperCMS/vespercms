@@ -129,7 +129,7 @@ export function FocalPointControl({
           <span
             aria-hidden="true"
             data-focal-marker=""
-            className="pointer-events-none absolute -ml-3 -mt-3 size-6 rounded-full border border-on-accent bg-accent/70"
+            className="pointer-events-none absolute -ml-3 -mt-3 size-6 rounded-full border border-surface bg-accent/70"
             style={{ left: `${String(point.x * 100)}%`, top: `${String(point.y * 100)}%` }}
           />
         </button>

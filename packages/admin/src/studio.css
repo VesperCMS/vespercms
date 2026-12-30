@@ -58,7 +58,7 @@
     border-radius: 9999px 9999px 9999px 0;
     transform: rotate(-45deg);
     background-color: var(--color-accent);
-    border: 2px solid var(--color-on-accent);
+    border: 2px solid var(--color-surface);
     box-shadow: var(--shadow-overlay);
     cursor: grab;
   }
