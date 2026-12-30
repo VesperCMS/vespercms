@@ -31,6 +31,19 @@ There's no sign-up yet: Vesper creates each account, and everyone else joins by 
 
 The site's page and the dashboard's home then show **Open studio**, with the studio's address.
 
+### Change the site's settings
+
+Once the studio opens, a site admin finds the site's settings there, under **Admin**. Beside each is how it stands, such as the live site's address.
+
+- **People:** [who can do what](#people-roles-and-grants).
+- **Email and spam:** the keys [your forms send email and check for spam with](/docs/site/forms/#email-and-spam).
+- **Branding:** [your organization's look](#make-the-studio-your-organizations-own).
+- **Addresses:** the live site, and any preview and development addresses, one on each line. Your forms work at all of them.
+- **Scheduled publishing:** [what happens at a scheduled time](/docs/site/scheduling/#the-cloud-at-the-exact-time-paid).
+- **Repository:** where the site is published to. It's changed on Vesper's own page, because GitHub asks who you are.
+
+Branding and scheduled publishing are saved in the studio. New addresses wait until you confirm them in a small window at `app.vespercms.com`, and a key or a deploy hook is typed only there. A studio runs your site's own code, and this way that code can't read your keys or change where the site is. If the window doesn't open, the studio has a link to it.
+
 ### Signing in
 
 The studio offers two ways in, and they differ in who makes the commit:
@@ -46,14 +59,14 @@ Everyone on your sites sees it, and like most profile pictures, its address open
 
 ### Make the studio your organization's own
 
-A site admin can give a site's studio your organization's look. In the dashboard, open the site and choose **Branding**.
+A site admin can give a site's studio your organization's look, in the studio under **Admin**, then **Branding**.
 
 - **The picture** goes beside the site's name and in the browser's tab. A square one works best, such as your logo's symbol: a PNG, JPEG, WebP or SVG of up to 512 KB. Without one, the studio shows the first letter of the site's name.
 - **Brand color** is one color code, such as `#1a5fb4`. Vesper works out the rest of the studio's colors from it, for light and dark mode, and moves a shade lighter or darker wherever text would be hard to read. If your brand has a color of its own for dark backgrounds, you can add that too.
 - **Backgrounds** are white, and near-black in dark mode; the same with a hint of your color; or Vesper's warm sand.
 - **The top bar** is plain or in your brand color.
 
-The page shows how the studio will look in both modes before you save. Editors see it the next time they open the studio, and the site needs no deploy. Errors, warnings and statuses keep their own colors, so they mean the same in every studio. **Go back to Vesper's look** undoes it all.
+The studio changes as you choose, for you alone until you save. Everyone else sees it the next time they open the studio, and the site needs no deploy. Errors, warnings and statuses keep their own colors, so they mean the same in every studio. **Use Vesper's own look** undoes it all.
 
 ## Drafts, review and publish
 
