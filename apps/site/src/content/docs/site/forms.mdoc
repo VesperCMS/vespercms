@@ -1,6 +1,6 @@
 ---
 title: Forms
-summary: Make a form in the studio or in code, put it on a page, and handle what people send in your site's dashboard. Forms are part of Vesper Cloud.
+summary: Make a form in the studio or in code, put it on a page, and handle what people send in the studio. Forms are part of Vesper Cloud.
 ---
 
 Make a form in the studio, or define it in your code. Either way it's a file in your site's repository. Where its submissions go (who's notified, routing rules, the confirmation email) is kept in Vesper Cloud, so a site admin can change it without a deploy. Forms are part of Vesper Cloud: a built site posts each form to the cloud, which checks it, keeps it and sends its emails.
@@ -75,10 +75,10 @@ Import Zod from `astro/zod`. Each key in `forms` is the form's name, which `<For
 | Option | What it does |
 |---|---|
 | `schema` | A `z.object()` of the form's fields. |
-| `title` | The form's name in the dashboard and in emails. Its key when absent. |
+| `title` | The form's name in the studio and in emails. Its key when absent. |
 | `successMessage` | Shown once the form is sent. "Thanks. Your message was sent." when absent. |
 | `submitLabel` | The button's words. "Send" when absent. |
-| `confirmation` | `{ emailField }` turns on the confirmation email to that field's address. Its words are set in the dashboard. |
+| `confirmation` | `{ emailField }` turns on the confirmation email to that field's address. Its words are set on the form's **Emails** tab in the studio. |
 
 ### Fields
 
@@ -176,49 +176,47 @@ In the hosted studio, each form's **Submissions** tab lists what people sent, ne
 
 Site admins see every form. Someone who only handles forms can sign in to the studio too: they see the forms they were given, and nothing else of the site. A site admin gives them access in the studio, under **Admin**, then **People**.
 
-The dashboard has the same submissions, and everything below.
+A submission past its time is deleted for good. There's no bin.
+
+### Pause a form, or choose how long submissions are kept
+
+A site admin does both from the "…" menu of a form's **Submissions** tab. Each is used at once, without publishing the form.
+
+- **Pause this form…** stops new submissions. The form on your site says it isn't taking any right now, and a note above its submissions says it's paused. **Take submissions again** opens it. What people already sent stays where it is.
+- **Storage and spam…** sets how long submissions are kept, 6 months unless you choose otherwise, and whether Akismet checks this form's. Spam goes after 30 days. A new time is for what's sent from then on: a submission already there keeps the time it had, unless it's marked again.
 
 ## The emails a form sends
 
 A form's **Emails** tab in the studio has both, each with a preview. They need your site's own email key, which a site admin sets [under **Admin**](#email-and-spam). What you save here is used at once, without publishing the form.
 
-- **To your staff:** the addresses that hear about each submission, and rules that send some elsewhere, such as "When **Department** is **Admissions**, email this address instead". The email holds every answer and names any files, without attaching them. Replying to it replies to the person who sent the form.
-- **To the person who sent it:** a confirmation to the address they gave, with your subject and message. The message can repeat back only fields that are safe to echo: by default, a name.
+- **To your staff:** the addresses that hear about each submission, and [rules](#send-some-to-other-people) that send some elsewhere. The email holds every answer and names any files, without attaching them. Replying to it replies to the person who sent the form.
+- **To the person who sent it:** a confirmation to the address they gave, with your subject and message. The message can repeat back only fields that are safe to echo: by default, those whose `autocomplete` is a name. In a form defined in code, mark another with `.meta({ safeToEcho: true })`, or a name field with `false`.
 
 A confirmation can include **a copy of their answers**: never, always, or when they tick a box you choose. It starts at never, because anyone can type someone else's address into a form, so a copy can reach a stranger. A copy carries no working links, and says it came because someone gave that address.
 
 A confirmation goes to one address at most 3 times a day, a site sends at most 50 a day, and none is sent for spam. A site sends at most 200 notifications a day, and the last one says so; submissions still reach the inbox. A site takes at most 600 submissions an hour.
+
+### Send some to other people
+
+A rule looks at one question's answer and says who hears about the submission: "When **Department** is **Admissions**, email this address instead". It compares with *is*, *is not*, *contains*, *is one of*, *is empty* or *is not empty*, depending on the question. A rule can also mark what it catches as spam, and email nobody.
+
+With two rules or more, choose whether only the first that applies is used, or all of them. A submission no rule catches goes to the addresses that hear about each one. If a rule's question is taken off the form, the rule stays on the tab, to be removed.
 
 ## Email and spam
 
 Form emails go out through **your own Resend account**, from your own domain, and spam is checked with **your own Akismet key**. A site admin sets both in the studio, under **Admin**, then **Email and spam**. Each key is typed in a small window at `app.vespercms.com`, never in the studio itself:
 
 - **Resend:** an API key (a sending-only key for one domain is enough), the address to send from, on a domain verified in that Resend account, and a sender name. Saving sends a test email to you.
-- **Akismet:** an API key, checked when you save it. Akismet sees each submission's text, name, email address and IP address, so say so in your site's privacy notice. For each submission Akismet checks, Vesper keeps what Akismet was sent, the IP address included, until the submission is deleted, so that **Spam** and **Not spam** can tell Akismet when it got one wrong. The IP address is never shown in the inbox or its exports. A form can turn Akismet off in its settings.
+- **Akismet:** an API key, checked when you save it. Akismet sees each submission's text, name, email address and IP address, so say so in your site's privacy notice. For each submission Akismet checks, Vesper keeps what Akismet was sent, the IP address included, until the submission is deleted, so that **Spam** and **Not spam** can tell Akismet when it got one wrong. The IP address is never shown in the inbox or its exports. A form can turn Akismet off, under **Storage and spam…** in its "…" menu.
 
 Keys are stored encrypted and never shown again; the studio shows who set each one and when. Without a Resend key, submissions still reach the inbox, but no email is sent. If a key stops working, each submission's page says its emails failed, and the site's admins hear about it from Vesper once a day.
 
-## In the dashboard
+## Test a submission
 
-Each site's **Forms** page lists its forms, how many submissions are new, and whether any is paused.
+**Test a submission**, in the "…" menu of a form's **Submissions** tab, opens the dashboard. It shows which rule would apply to sample answers, and who'd be emailed, and sends nothing.
 
-### Settings
+The dashboard at `app.vespercms.com` has the same submissions and settings as the studio.
 
-A form's **Settings** set what its Emails tab does, and the rest:
-
-- **Who's notified.** Notifications hold every answer, and replying to one replies to the person who sent it.
-- **Routing rules**, as sentences: "When **Department** is **Admissions**, notify **admissions@college.edu**." A rule compares one field with *is*, *is not*, *contains*, *is one of*, *is empty* or *is not empty*. The first rule that matches wins, or every rule that matches, and anything no rule catches goes to who's notified. A rule can also mark what it catches as spam.
-- **The confirmation email,** when the form has an email question to send it to. It can repeat back only fields that are safe to echo: by default, fields whose `autocomplete` is a name. Mark another with `.meta({ safeToEcho: true })`, or a name field with `false`. A confirmation goes to one address at most 3 times a day, a site sends at most 50 a day, and none is sent for spam.
-- **Reply-to** for confirmations, **Pause**, and **how long submissions are kept**: 6 months by default, spam 30 days.
-
-**Test a submission** shows which rule would fire for sample answers, and who'd be notified, sending nothing.
-
-### The inbox
-
-A form's inbox lists its submissions, newest first, as **New**, **Handled** or **Spam**, with search across every answer. Mark them handled or delete them a page at a time, or export what's shown as a spreadsheet (CSV). A file is a link in the spreadsheet, which asks whoever opens it to sign in. A submission's own page shows its answers, what Akismet said, the rule that fired and whether each email was sent, and moves it to **Spam** or back. Where Akismet checked the submission and thought otherwise, that move is reported to Akismet, which learns from it.
-
-A submission past its time is deleted for good. There's no bin.
-
-### Who sees submissions
+## Who sees submissions
 
 Site admins see every form. Anyone else can be given a site's forms, every form or only some, apart from what they edit: a librarian can answer the Ask a Librarian inbox without being able to change pages. Someone with only forms access sees those forms, in the studio and the dashboard, and nothing else. Every read of a submission, every file downloaded, every export and every change is in the site's audit log.

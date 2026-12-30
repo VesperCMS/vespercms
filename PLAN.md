@@ -37,7 +37,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 **Site settings in the studio (Jeremy, 2026-12-30)**
 - [x] Admin, with People, and Vesper's window for what gives access: the studio's half here, the cloud's in vespercms-cloud (`DECISIONS.md`, "Admin is in the studio" and "What gives access is confirmed in Vesper's window"). On production since 2026-12-30.
 - [x] Branding, scheduled publishing, addresses, email and spam keys, and the repository, with Admin's list of its parts (`DECISIONS.md`, "Keys and addresses are set in Vesper's window"). On production since 2026-12-30.
-- [x] What only the dashboard did for forms: pausing one, how long submissions are kept, and the longer email rules (`DECISIONS.md`, "A form is paused, and its storage set, from its menu"). Not deployed yet. Testing a submission is still only in the dashboard, and needs a home before its pages go.
+- [x] What only the dashboard did for forms: pausing one, how long submissions are kept, and the longer email rules (`DECISIONS.md`, "A form is paused, and its storage set, from its menu"). On production since 2026-12-30. Testing a submission is still only in the dashboard, and needs a home before its pages go.
 - [ ] Then the dashboard's pages go, and their links lead to the studio. It keeps signing in, the list of sites, adding one, and a plain setup page per site.
 - [x] The docs, for what is live so far.
 
