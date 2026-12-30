@@ -22,6 +22,8 @@ import { useDrafts } from '../cloud/editor.tsx';
 import { RowPeopleLine, useRowPeople, type RowPeople } from '../cloud/people.tsx';
 import { siteZone } from '../schedule/times.ts';
 import { useLoad } from '../app/load.ts';
+import { useKeepsHistory } from '../history/available.ts';
+import { DeletedList } from '../history/DeletedList.tsx';
 import { hrefFor, navigate } from '../app/router.ts';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { useMediaQuery } from '../app/media.ts';
@@ -74,10 +76,13 @@ const PAGE_TYPE = 'application/x-vesper-page';
 export function PageTree({
   collection,
   currentId = null,
+  deleted = false,
 }: {
   collection: CollectionManifest;
   /** The page open beside the outline, among panes. */
   currentId?: string | null;
+  /** The deleted pages are listed in place of the ones there are. */
+  deleted?: boolean;
 }) {
   const { api, cloud, manifest } = useStudio();
   const { drafts } = useDrafts();
@@ -124,6 +129,7 @@ export function PageTree({
   const byKey = useMemo(() => new Map(flatten(rows).map((row) => [row.id, row])), [rows]);
   const maxDepth = load.state === 'ready' ? load.value.maxDepth : undefined;
   const editable = collection.editable;
+  const keepsHistory = useKeepsHistory() && editable;
   // Fresh rows when the open page changes: the tree reuses a row whose item is the same object.
   const shown = useMemo(
     () => withPeople(withCurrent(matching(rows, needle), currentId), people),
@@ -269,6 +275,7 @@ export function PageTree({
     },
   });
 
+  const allPages = `All ${collection.label.toLowerCase()}`;
   const newPage =
     editable && mayCreateIn(cloud, collection)
       ? hrefFor({ screen: 'new', collection: collection.name })
@@ -310,10 +317,12 @@ export function PageTree({
             onChange={setQuery}
             className="mb-3"
           />
-          <p className="mb-3 px-1 text-small text-content-muted">
-            Each page’s “…” menu adds a page under it or moves it.
-            {keyboard && ' Alt+↑ and Alt+↓ change its order.'}
-          </p>
+          {!deleted && (
+            <p className="mb-3 px-1 text-small text-content-muted">
+              Each page’s “…” menu adds a page under it or moves it.
+              {keyboard && ' Alt+↑ and Alt+↓ change its order.'}
+            </p>
+          )}
         </>
       ) : (
         <div className="mb-6 flex flex-wrap items-end gap-4">
@@ -342,12 +351,40 @@ export function PageTree({
           className="mb-6 w-full max-w-xs"
         />
       )}
+      {(keepsHistory || deleted) && (
+        <div className={cx('-ml-3', pane ? 'mb-1' : '-mt-4 mb-4')}>
+          <Menu
+            label="Show"
+            triggerText={`Show: ${deleted ? 'Deleted' : allPages}`}
+            choice={{
+              title: 'Show',
+              options: [
+                { id: 'list', label: allPages },
+                { id: 'deleted', label: 'Deleted' },
+              ],
+              selected: deleted ? 'deleted' : 'list',
+              onChange: (id) => {
+                navigate({
+                  screen: id === 'deleted' ? 'deleted' : 'list',
+                  collection: collection.name,
+                });
+              },
+            }}
+            items={[]}
+            onAction={() => undefined}
+          />
+        </div>
+      )}
       {problem && (
         <p role="alert" className="mb-4 text-danger">
           {problem}
         </p>
       )}
-      {load.state === 'loading' ? (
+      {deleted ? (
+        <div className={pane ? '-mx-4' : undefined}>
+          <DeletedList collection={collection} query={query} currentId={currentId} />
+        </div>
+      ) : load.state === 'loading' ? (
         <p className="text-small text-content-muted">Loading pages…</p>
       ) : (
         // Among panes the rows run edge to edge, out through the pane's padding and with it inside them.
@@ -412,7 +449,9 @@ export function PageTree({
         {announcement}
       </p>
       <p className="sr-only" role="status">
-        {needle ? `${String(matches)} ${matches === 1 ? 'page matches' : 'pages match'}.` : ''}
+        {needle && !deleted
+          ? `${String(matches)} ${matches === 1 ? 'page matches' : 'pages match'}.`
+          : ''}
       </p>
 
       {moving && (

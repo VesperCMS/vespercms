@@ -35,6 +35,7 @@ import type { Studio } from './context.tsx';
 import { useLoad } from './load.ts';
 import { hrefFor, type Route } from './router.ts';
 import { useKeepFocus } from './keep-focus.ts';
+import { DeletedEntry } from '../history/DeletedEntry.tsx';
 import { HistoryPane } from '../history/HistoryPane.tsx';
 import { BESIDE, closeHistory, sameSubject, useHistory } from '../history/store.ts';
 import { useMediaQuery } from './media.ts';
@@ -677,7 +678,8 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
     route.screen === 'list' ||
     route.screen === 'edit' ||
     route.screen === 'new' ||
-    route.screen === 'copy'
+    route.screen === 'copy' ||
+    route.screen === 'deleted'
   ) {
     const collection = studio.collection(route.collection);
     if (!collection) {
@@ -690,9 +692,10 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
         ),
       ];
     }
-    const currentId = route.screen === 'edit' ? route.id : null;
+    const deleted = route.screen === 'deleted';
+    const currentId = route.screen === 'edit' || deleted ? (route.id ?? null) : null;
     const editor =
-      route.screen === 'list' ? null : (
+      route.screen === 'list' || deleted ? null : (
         <EntryEditor
           key={JSON.stringify(route)}
           collection={collection}
@@ -717,13 +720,17 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
       title: collection.label,
       width: 'list',
       content: tree ? (
-        <PageTree collection={collection} currentId={currentId} />
+        <PageTree collection={collection} currentId={currentId} deleted={deleted} />
       ) : wide ? (
-        <ListPane collection={collection} currentId={currentId} />
+        <ListPane collection={collection} currentId={currentId} deleted={deleted} />
       ) : (
-        <EntryList collection={collection} />
+        <EntryList collection={collection} deleted={deleted} />
       ),
     };
+    if (deleted && currentId !== null) {
+      const view = <DeletedEntry key={currentId} collection={collection} id={currentId} />;
+      return [structure, list, flex('deleted', 'Deleted', view)];
+    }
     return editor
       ? [structure, list, { ...flex('entry', collection.label, editor), form: { depth: 0 } }]
       : [structure, list];

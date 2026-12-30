@@ -99,11 +99,13 @@ import {
 } from '../editor/values.ts';
 import { FormPlaceContext, formScope, useFormPlace, type FormPlace } from '../linked/place.ts';
 import { PastFilesContext } from '../app/file-url.tsx';
+import { useKeepsHistory } from '../history/available.ts';
 import { restored as withVersion } from '../history/compare.ts';
 import {
   BESIDE,
   closeHistory,
   openHistory,
+  sameSubject,
   setNow,
   showVersion,
   useHistory,
@@ -403,6 +405,22 @@ function EntryForm({
   const bringing = useRef<string | null>(null);
   const brought = useRef<string[]>([]);
   const restoredNote = useRef<HTMLParagraphElement>(null);
+  /** It was deleted, and has just been brought back (history/DeletedEntry.tsx). */
+  const returned = useHistory((state) =>
+    depth === 0 &&
+    entryId !== null &&
+    sameSubject(state.returned, { collection: collection.name, id: entryId })
+      ? state.returned
+      : null,
+  );
+  useEffect(() => {
+    if (returned === null) return;
+    // After the screen's own heading has taken focus, so this is what's read out.
+    const timer = setTimeout(() => restoredNote.current?.focus({ preventScroll: true }), 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [returned]);
   /** Each successful save glows Save once (glow-accent). */
   const [savedPulse, setSavedPulse] = useState(0);
 
@@ -2234,6 +2252,18 @@ function EntryForm({
                 </Button>
               </div>
             )}
+            {returned && !comeBack && (!cloud || entryDraft) && (
+              <p
+                ref={restoredNote}
+                tabIndex={-1}
+                className="m-0 rounded-md bg-accent-subtle px-4 py-3 outline-none"
+              >
+                {returnedWords(entryName(collection), returned.day, {
+                  cloud: Boolean(cloud),
+                  publishes,
+                })}
+              </p>
+            )}
             {comeBack && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-accent-subtle px-4 py-2">
                 <p
@@ -2571,24 +2601,17 @@ function behind(place: FormPlace, covered: boolean): FormPlace {
   return found;
 }
 
-/** Whether earlier versions can be read here: not on a computer where the site isn't in git. */
-function useKeepsHistory(): boolean {
-  const { api } = useStudio();
-  const [found, setFound] = useState(false);
-  useEffect(() => {
-    let live = true;
-    api.history?.available().then(
-      (available) => {
-        if (live) setFound(available);
-      },
-      // It's only a menu item: without an answer, it isn't offered.
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [api]);
-  return found;
+/** The same after a deleted entry is brought back. */
+function returnedWords(
+  name: string,
+  day: string,
+  where: { cloud: boolean; publishes: boolean },
+): string {
+  if (where.cloud)
+    return `This ${name} is back as a draft, as it was when it was deleted on ${day}. Read it over, then publish it.`;
+  return where.publishes
+    ? `This ${name} is back. It’s on the site again once the site is next built.`
+    : `This ${name} is back, in its file on this computer.`;
 }
 
 /** What just happened, and what's next, after a version is restored. */

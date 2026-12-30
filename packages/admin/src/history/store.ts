@@ -1,5 +1,6 @@
 import type { EntryVersion } from '@vespercms/core';
 import { useSyncExternalStore } from 'react';
+import { parseRoute } from '../app/router.ts';
 import type { FormState } from '../editor/reconcile.ts';
 
 /*
@@ -32,9 +33,17 @@ export type Now = Subject & {
   saved: FormState;
 };
 
-type State = { open: Subject | null; shown: EntryVersion | null; now: Now | null };
+/** An entry just brought back after it was deleted, for its form to say so. */
+export type Returned = Subject & { day: string };
 
-let state: State = { open: null, shown: null, now: null };
+type State = {
+  open: Subject | null;
+  shown: EntryVersion | null;
+  now: Now | null;
+  returned: Returned | null;
+};
+
+let state: State = { open: null, shown: null, now: null, returned: null };
 const listeners = new Set<() => void>();
 
 function set(change: Partial<State>): void {
@@ -61,6 +70,18 @@ export function showVersion(version: EntryVersion | null): void {
 /** Said by the open entry's form as it changes. */
 export function setNow(now: Now | null): void {
   set({ now });
+}
+
+/** Said until the studio goes somewhere else than the entry that came back. */
+export function setReturned(returned: Returned): void {
+  set({ returned });
+  const moved = () => {
+    const route = parseRoute(window.location.hash);
+    if (route.screen === 'edit' && sameSubject(route, returned)) return;
+    window.removeEventListener('hashchange', moved);
+    if (state.returned === returned) set({ returned: null });
+  };
+  window.addEventListener('hashchange', moved);
 }
 
 export function useHistory<T>(pick: (state: State) => T): T {
