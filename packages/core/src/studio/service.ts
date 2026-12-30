@@ -231,7 +231,9 @@ export class ContentService {
 
   async readEntry(name: string, id: string): Promise<EntryDocument | null> {
     const collection = this.require(name);
-    const entry = await this.locate(collection, id);
+    // A link made from a file's path alone (a draft's, in Changes) doesn't know the entry's own `slug`.
+    const entry =
+      (await this.locate(collection, id)) ?? (await this.locateByPathId(collection, id));
     if (!entry) return null;
     const status: EntryStatus = collection.editable ? entry.status : 'read-only';
     return {
@@ -635,6 +637,20 @@ export class ContentService {
       }
     }
     return (await this.locateAll(collection)).find((entry) => entry.id === id) ?? null;
+  }
+
+  /** The entry whose file would have this ID if it had no `slug` of its own. */
+  private async locateByPathId(
+    collection: CollectionManifest,
+    id: string,
+  ): Promise<Located | null> {
+    const { source } = collection;
+    if (source.loader !== 'glob') return null;
+    const prefix = source.base === '.' ? '' : `${source.base}/`;
+    const file = (await this.globFiles(source)).find(
+      (entry) => defaultEntryId(entry.path.slice(prefix.length)) === id,
+    );
+    return file ? this.readGlobFile(source, file) : null;
   }
 
   private async locateByPath(

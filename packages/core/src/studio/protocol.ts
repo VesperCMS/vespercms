@@ -181,6 +181,8 @@ export type MediaItem = {
   modifiedAt?: string;
   /** Entries whose files mention this path ("Used on"). */
   usedBy: { collection: string; id: string; title: string }[];
+  /** The site's own code may use it (a logo in its header), so the studio never deletes it. */
+  usedBySite?: boolean;
 };
 
 export type UploadResponse =

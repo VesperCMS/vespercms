@@ -151,7 +151,8 @@ export class GitHubStorage implements StorageAdapter {
     const touched = new Set(
       changeSet.changes.flatMap((c) => (c.op === 'move' ? [c.from, c.to] : [c.path])),
     );
-    const carried = [...this.pending]
+    const waiting = [...this.pending];
+    const carried = waiting
       .filter(([path]) => !touched.has(path))
       .map(([path, file]) => ({
         op: 'put' as const,
@@ -186,7 +187,10 @@ export class GitHubStorage implements StorageAdapter {
       const moved = await this.updateRef(commit.sha);
       if (moved === 'ok') {
         this.snapshot = await this.applied(snapshot, changes, blobs, commit.sha, tree.sha);
-        this.pending.clear();
+        // Only what went: an upload chosen while this was publishing waits for the next one.
+        for (const [path, file] of waiting) {
+          if (this.pending.get(path) === file) this.pending.delete(path);
+        }
         return { ok: true, version: commit.sha };
       }
       if (moved !== 'not-fast-forward') return { ok: false, reason: 'rejected', message: moved };

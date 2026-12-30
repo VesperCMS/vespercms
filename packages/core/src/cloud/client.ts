@@ -188,14 +188,19 @@ export class CloudClient {
     });
   }
 
-  /** New tokens from the refresh token. A refusal ends the sign-in. */
+  /**
+   * New tokens from the refresh token. A refusal ends the sign-in, but being
+   * asked to wait doesn't: the cloud limits attempts by address, and one
+   * person's failures must not sign out everyone in their building.
+   */
   async refresh(): Promise<TokenResponse> {
     const refresh = this.tokens?.refresh;
     if (!refresh) throw new CloudError(401, 'invalid_grant', 'Sign in to Vesper again.');
     try {
       return await this.token({ grant_type: 'refresh_token', refresh_token: refresh });
     } catch (error) {
-      if (error instanceof CloudError && error.status >= 400 && error.status < 500) this.end();
+      const refused = error instanceof CloudError && error.status >= 400 && error.status < 500;
+      if (refused && error.status !== 429 && error.status !== 408) this.end();
       throw error;
     }
   }

@@ -509,6 +509,58 @@ export function runCloudContract(
       equal((await admin.reviews()).reviews.length, 0, 'and the review closes');
     });
 
+    it('keeps a review with its drafts as they join, are asked about again, and are published', async () => {
+      const fixture = await create();
+      const { client: contributor } = await signIn(fixture, 'contributor');
+      const { client: admin } = await signIn(fixture, 'admin');
+      const draft = async (name: string) => {
+        const path = `src/content/blog/${name}.md`;
+        await contributor.saveDraft({
+          changes: [encodeChange({ op: 'put', path, bytes: text(`${name}\n`) })],
+          message: { summary: name },
+        });
+        const { drafts } = await contributor.drafts();
+        return drafts.find((d) => d.files.some((f) => f.path === path))?.id ?? '';
+      };
+      const reviews = async () => (await admin.reviews()).reviews.map((r) => [r.id, r.drafts]);
+
+      const first = await draft('first');
+      const second = await draft('second');
+      const review = await contributor.requestReview({ drafts: [second], note: '' });
+      // One save of both files makes one draft of the two, as a move and its links do.
+      await contributor.saveDraft({
+        changes: ['first', 'second'].map((name) =>
+          encodeChange({
+            op: 'put',
+            path: `src/content/blog/${name}.md`,
+            bytes: text(`${name}, both\n`),
+          }),
+        ),
+        message: { summary: 'Both' },
+      });
+      const joined = (await admin.drafts()).drafts[0]?.id ?? '';
+      equal((await admin.drafts()).drafts.length, 1, 'the two are one draft');
+      ok([first, second].includes(joined), 'under the ID one of them had');
+      equal(await reviews(), [[review.id, [joined]]], 'and the review is of that one');
+      equal(
+        (await admin.answerReview(review.id, { action: 'comment', body: 'Reading it' })).state,
+        'open',
+        'so it can still be answered',
+      );
+
+      const third = await draft('third');
+      const again = await contributor.requestReview({ drafts: [joined, third], note: '' });
+      equal(
+        await reviews(),
+        [[again.id, [joined, third]]],
+        'asked again, a draft is in one review',
+      );
+      equal((await admin.publish([joined])).ok, true);
+      equal(await reviews(), [[again.id, [third]]], 'what wasn’t published still waits');
+      await contributor.discardDraft(third);
+      equal(await reviews(), [], 'and a review of nothing is over');
+    });
+
     it('lets viewers read and nothing more', async () => {
       const fixture = await create();
       const { client } = await signIn(fixture, 'viewer');
@@ -676,6 +728,49 @@ export function runCloudContract(
       equal(eventAt((await client.schedule()).events, path), undefined, 'nothing waits');
       await fixture.advance(10 * 60_000);
       equal(await fixture.published(path), null, 'and nothing is published at the time');
+    });
+
+    it('keeps a schedule with its drafts as a save joins them, at the later of two times', async () => {
+      const fixture = await create();
+      await fixture.setSchedule({
+        trigger: null,
+        holdScheduledDrafts: true,
+        publicRepository: false,
+      });
+      const { client } = await signIn(fixture, 'admin');
+      const names = ['gala', 'picnic'];
+      const path = (name: string) => `src/content/events/${name}.md`;
+      const times = [soon(5), soon(20)];
+      for (const [index, name] of names.entries()) {
+        const at = times[index] ?? '';
+        await draftEvent(client, name, at);
+        const { drafts } = await client.drafts();
+        const id = drafts.find((d) => d.files.some((f) => f.path === path(name)))?.id ?? '';
+        equal((await client.hold([id], at)).ok, true);
+      }
+      await client.saveDraft({
+        changes: names.map((name, index) =>
+          encodeChange({
+            op: 'put',
+            path: path(name),
+            bytes: text(eventFile(`${name}, both`, times[index] ?? '')),
+          }),
+        ),
+        message: { summary: 'Both' },
+      });
+      const [draft, ...others] = (await client.drafts()).drafts;
+      equal(others, [], 'the two are one draft');
+      equal(draft?.held?.at, times[1], 'which waits for the later time');
+      equal(
+        (await client.schedule()).events.map((e) => [e.state, e.held?.drafts]),
+        [['held', [draft?.id]]],
+      );
+      await fixture.advance(10 * 60_000);
+      equal(await fixture.published(path('gala')), null, 'nothing goes out before it');
+      await fixture.advance(30 * 60_000);
+      for (const [index, name] of names.entries()) {
+        equal(await fixture.published(path(name)), eventFile(`${name}, both`, times[index] ?? ''));
+      }
     });
 
     it('publishes nothing held whose file changed since, and says why', async () => {

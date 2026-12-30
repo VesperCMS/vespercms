@@ -178,3 +178,23 @@ test('a scheduled entry’s own page says, in dev, that visitors won’t see it 
   await expect(live.locator('h1')).toHaveText('Spring commencement');
   await expect(live.locator('#vesper-schedule-note')).toHaveCount(0);
 });
+
+/* The browser sends a value at each digit of a year (0002, 0020, 0202): each must come back as typed. */
+test('a year typed into a date, or a date and time, that already has one is the year typed', async ({
+  page,
+}) => {
+  const type = async (label: string | RegExp, digits: string) => {
+    const input = page.getByLabel(label).first();
+    await input.focus();
+    for (const digit of digits) await page.keyboard.press(digit);
+    return input;
+  };
+  await page.goto('/admin/#/c/events/e/fall-open-house');
+  await expect(page.getByLabel(/^Starts at/).first()).toHaveValue('2026-10-24T10:00');
+  await expect(await type(/^Starts at/, '10182027')).toHaveValue('2027-10-18T10:00');
+
+  await page.goto('/admin/#/c/blog/e/harbor-at-dawn');
+  await page.getByRole('button', { name: /^Leave|^Discard/ }).click();
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await expect(await type(/^Published at/, '10182027')).toHaveValue('2027-10-18');
+});

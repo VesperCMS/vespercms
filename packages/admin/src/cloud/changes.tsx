@@ -61,6 +61,8 @@ function useWaiting() {
   const toReview = cloud
     ? reviews.filter(
         (review) =>
+          // Asked for changes, it waits for whoever sent it, not for the approver.
+          review.state === 'open' &&
           review.requestedBy.id !== cloud.user.id &&
           review.drafts.every((id) => {
             const draft = drafts.find((d) => d.id === id);
@@ -134,14 +136,16 @@ function placeOf(
   path: string,
   op: 'put' | 'delete',
 ): KnownRoute | null {
+  // What the draft deletes has nothing left to open: of a moved page, only its new place does.
+  if (op === 'delete') return null;
   const form = formOfPath(manifest, path);
-  // A form the draft deletes has nothing left to open.
-  if (form !== null) return op === 'delete' ? null : { screen: 'form', name: form };
+  if (form !== null) return { screen: 'form', name: form };
   const owner = collectionOf(manifest, path);
   if (!owner?.relative) return null;
   return {
     screen: 'edit',
     collection: owner.collection.name,
+    // An entry with its own `slug` is found by this too, and the editor takes its real ID.
     id: defaultEntryId(owner.relative),
   };
 }
@@ -149,7 +153,9 @@ function placeOf(
 type Outcome =
   | { kind: 'published'; commit: string; count: number }
   | { kind: 'requested'; count: number }
+  | { kind: 'asked'; name: string }
   | { kind: 'refused'; text: string }
+  | { kind: 'failed'; text: string }
   | null;
 
 function ChangesDrawer() {
@@ -162,12 +168,15 @@ function ChangesDrawer() {
   const [discarding, setDiscarding] = useState<Draft | null>(null);
   if (!cloud || !changes) return null;
 
-  const publishes = cloud.member.role === 'admin' || cloud.member.role === 'editor';
   // A held draft waits for its time (spec §6.17); it's cancelled or rescheduled from its entry.
-  const actionable = drafts.filter((d) => {
-    const access = cloud.draftAccess(d);
-    return !d.held && (publishes ? access.publish : access.edit && !d.review);
-  });
+  const free = drafts.filter((d) => !d.held);
+  const publishable = free.filter((d) => cloud.draftAccess(d).publish);
+  // An editor whose every draft here needs an approver is offered the review, as a contributor is.
+  const publishes = publishable.length > 0;
+  const inReview = (d: Draft) => reviews.some((r) => r.id === d.review && r.state === 'open');
+  const actionable = publishes
+    ? publishable
+    : free.filter((d) => cloud.draftAccess(d).edit && !inReview(d));
   const zone = siteZone(manifest).zone;
   // Everything actionable starts chosen, until the member changes that.
   const selected = chosen ?? new Set(actionable.map((d) => d.id));
@@ -197,7 +206,7 @@ function ChangesDrawer() {
       }
       setChosen(null);
     } catch (error) {
-      setOutcome({ kind: 'refused', text: error instanceof Error ? error.message : String(error) });
+      setOutcome({ kind: publishes ? 'refused' : 'failed', text: messageOf(error) });
     } finally {
       setBusy(false);
     }
@@ -229,9 +238,14 @@ function ChangesDrawer() {
             for changes.
           </p>
         )}
-        {outcome?.kind === 'refused' && (
+        {outcome?.kind === 'asked' && (
+          <p role="status" className="m-0">
+            Sent to {outcome.name}.
+          </p>
+        )}
+        {(outcome?.kind === 'refused' || outcome?.kind === 'failed') && (
           <p role="alert" className="m-0 rounded-md border border-danger bg-surface-raised p-4">
-            Nothing was published. {outcome.text}
+            {outcome.kind === 'refused' ? `Nothing was published. ${outcome.text}` : outcome.text}
           </p>
         )}
 
@@ -356,7 +370,15 @@ function ChangesDrawer() {
             onPress={() => {
               const draft = discarding;
               setDiscarding(null);
-              if (draft) void cloud.drafts.discard(draft.id);
+              if (draft) {
+                setOutcome(null);
+                cloud.drafts.discard(draft.id).catch((error: unknown) => {
+                  setOutcome({
+                    kind: 'failed',
+                    text: `“${draft.summary}” wasn’t discarded. ${messageOf(error)}`,
+                  });
+                });
+              }
             }}
           >
             Discard draft
@@ -375,14 +397,13 @@ function ReviewItem({
 }: {
   review: Review;
   drafts: readonly Draft[];
-  /** Published, the review closes, so the drawer says what happened. */
+  /** Answered, the review leaves the list, so the drawer says what happened. */
   onOutcome: (outcome: Outcome) => void;
 }) {
   const cloud = useStudio().cloud;
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<string | null>(null);
   if (!cloud) return null;
   const titled = `${review.requestedBy.name} asked ${formatRelative(review.requestedAt)}`;
   const summaries = review.drafts
@@ -401,7 +422,7 @@ function ReviewItem({
         });
       } else onOutcome({ kind: 'refused', text: result.message });
     } catch (error) {
-      onOutcome({ kind: 'refused', text: error instanceof Error ? error.message : String(error) });
+      onOutcome({ kind: 'refused', text: messageOf(error) });
     } finally {
       setBusy(false);
     }
@@ -410,9 +431,10 @@ function ReviewItem({
     setBusy(true);
     try {
       await cloud.drafts.answer(review.id, 'request-changes', text.trim());
-      setOutcome(`Sent to ${review.requestedBy.name}.`);
-      setAsking(false);
-      setText('');
+      onOutcome({ kind: 'asked', name: review.requestedBy.name });
+    } catch (error) {
+      // What they wrote stays in the box, to send again.
+      onOutcome({ kind: 'failed', text: `Your answer wasn’t sent. ${messageOf(error)}` });
     } finally {
       setBusy(false);
     }
@@ -433,11 +455,6 @@ function ReviewItem({
           <span className="font-semibold">{comment.by.name}:</span> {comment.body}
         </p>
       ))}
-      {outcome && (
-        <p role="status" className="m-0 text-small text-content-muted">
-          {outcome}
-        </p>
-      )}
       {asking ? (
         <div className="flex flex-col gap-2">
           <TextArea label="What should change?" value={text} onChange={setText} />
@@ -476,4 +493,8 @@ function ReviewItem({
       )}
     </article>
   );
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

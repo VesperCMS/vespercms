@@ -300,6 +300,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Two people's edits to one entry are put together by `reconcile` (core's `mergeValues`), and unsaved changes are kept and put back only with what they began from (`StartedFrom`); never put a kept copy straight over a newer entry.** "Reload this entry" did that, and the other person's draft was lost with no word (DECISIONS.md, "Two people's edits to one entry are merged by field").
 
+**In the entry editor, ask `unsaved()` whether something isn't saved, and save through `save`, which waits its turn; never keep a flag, and never return early because a save is running.** A draft saves itself while people type, and a press of Publish or the words typed meanwhile were lost (DECISIONS.md, "A save waits for the one under way, and what's unsaved is asked of the form").
+
+**When drafts join, empty, publish or go, move their reviews and holds with core's `reviewsAfter` and `draftsAfter`.** One that names a draft nobody has can be neither published nor answered (DECISIONS.md, "Reviews and schedules follow their drafts").
+
 **Say where the editor is, and read who else is here, only through `LivePeople` (`cloud/live.ts`) and `cloud/people.tsx`, and never make anything wait for it.** It only adds: without the live connection the studio works as before, asking once a minute (DECISIONS.md, "Who's here comes over one live connection").
 
 **Who's here is text beside a picture, outside every label, and only someone arriving is announced.** A field's name must not change as others move about, and a word at every move would drown the editor (spec §10.4).

@@ -34,7 +34,7 @@ export function isoWithOffset(date: Date, minutes: number): string {
   const local = new Date(date.getTime() + minutes * 60_000);
   const ms = local.getUTCMilliseconds();
   return (
-    `${String(local.getUTCFullYear())}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}` +
+    `${pad(local.getUTCFullYear(), 4)}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}` +
     `T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:${pad(local.getUTCSeconds())}` +
     `${ms !== 0 ? `.${pad(ms, 3)}` : ''}${formatOffset(minutes)}`
   );

@@ -1395,6 +1395,21 @@ wcpl.net's 346 events took over a minute to list in the hosted studio. `ContentS
 
 **The studio keeps a cloud sign-in's state, PKCE verifier and route in `localStorage` under that state, for 30 minutes, and takes them out as the callback reads them. Any tab on the site can then finish the sign-in, and a callback whose state no tab began is still refused.** Signing in by email link comes back in the tab the mail client opens, which has its own `sessionStorage`. Kept there, the first real sign-in on vesper-github-test.pages.dev was refused as one that "didn't start here". A script that can read `localStorage` on the site can read `sessionStorage` too, so the verifier is no more exposed; it now waits at most half an hour, which covers a 15-minute sign-in link. GitHub mode keeps its pending sign-in in `sessionStorage`, because GitHub's sign-in never leaves the tab.
 
+### 2026-12-29: A save waits for the one under way, and what's unsaved is asked of the form
+
+**A save asked for while another is under way waits for it, then saves what has changed since. Whether the form holds something unsaved is worked out from the form and the last save at that moment (`unsaved()`), never kept as a flag.** The bug hunt found that a cloud draft saving itself, a second after typing stops, swallowed a press of Publish or Unpublish without a word, and that a flag cleared after each save forgot what was typed meanwhile, so Publish left it out and leaving didn't warn.
+- A save starts from what the last one saved (`base`), kept in a ref, since the one waiting begins before React has drawn the first's result.
+- **A new entry's form hands over to the one at its address.** The first save gives an entry its address, where its form is made anew. What was typed since the save, and what the save or a publish had to say, go with it. Before, both were lost. A publish or a review goes to the address only once it's done, so its answer and its dialog have a form to show in.
+- **Discard draft puts back what's published and nothing else.** The form is set from the published entry in one step. It used to be read as someone else's change, so the studio said "Someone changed Title", or asked which version to keep. An entry that was never published is gone with its draft, so the studio goes back to the list.
+- Drafts already being read when a save lands are read again, and a save takes only the uploads that were waiting when it began: one chosen meanwhile goes with the next.
+- Rejected: turning Publish off while a draft saves (it saves itself every few seconds of typing, so the button would flicker under the pointer); keeping one form across the new entry's change of address (the route's key, the entry's loading and its file all change with it).
+
+### 2026-12-29: Reviews and schedules follow their drafts
+
+**A save that joins drafts keeps one draft's ID, and the reviews and holds that named the others now name that one (core's `draftsAfter` and `reviewsAfter`, in the contract).** They used to name drafts nobody had: the review could be neither answered nor published, and the schedule failed at its time saying its changes were discarded.
+- **A draft is in one review, the one it names.** Asked about again, it leaves the earlier one. Publishing or discarding one of a review's drafts leaves the others waiting: the whole review used to vanish, and nobody was told the rest still needed an answer.
+- **Two held drafts joined into one wait for the later time,** so nothing goes out before the time someone chose for it.
+
 ### 2026-10-21: Review emails open Changes, and an open studio checks for new drafts and reviews
 
 **`#/changes` is Home with the Changes drawer open; closing it goes back to `#/`. The cloud's review emails ("Review the changes") and changes-requested emails ("See your changes") link there, and a sign-in started there comes back there. A studio connected to the cloud asks for drafts and reviews again whenever its tab comes back into view, and once a minute while it's in view, one check at a time.** In the first real review, the email opened the studio's Home with nothing pointing at the review, and the approver's studio, open since before the request, showed no sign of it until reloaded: it asked once on opening, then only after the approver's own actions. A check is three small requests, and the cloud caches the tree by commit. Rejected: a separate review screen (Changes already lists reviews for approvers; DECISIONS.md, "Drafts, reviews and Publish live behind a Changes button") and pushing updates over a socket (a Durable Object could, but a minute's delay is fine for reviews). Outside the cloud, `#/changes` is Home: GitHub and local mode have no drafts or reviews.
@@ -1464,6 +1479,8 @@ Hosts that check authors: Netlify holds a private repository's deploys from auth
 ### 2026-10-20: Token renewals run one tab at a time
 
 **The studio renews its tokens inside a Web Lock named for the project, and first adopts tokens another tab already stored.** Refresh tokens rotate, and a used one coming back ends the whole sign-in, which is what makes a stolen one useless. Two tabs renewing at once would sign each other out.
+
+A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again later (2026-12-29). Those answers say nothing about the token, and one person's failed attempts could otherwise sign out everyone at the same address.
 
 ### 2026-10-20: What a grant shows in the studio
 
@@ -1622,7 +1639,7 @@ Built 2026-10-26 (Phase 4.5's step 3), with these details and differences:
 - **`rebuildEvery`** is a `vesper.config.ts` key now (call 5), since the dialog's line reads it; `vesper deploy init` will print the value (step 4).
 - **The public-repository line** shows in GitHub mode when there's a time to go live: the gate reads the repository's `private` flag from the call that already checks push access. Connected to the cloud, it comes from `GET /schedule` (step 5).
 - **Details** puts the redirect field with the times, and the schedule's summary takes the place of all three fields, where the first of them would be.
-- **The Scheduled view** reschedules and cancels by saving the entry, and in the cloud publishes the draft where the member may; otherwise it says it's a draft. Rows are hidden by the member's grants, as the lists are.
+- **The Scheduled view** reschedules and cancels by saving the entry, and in the cloud publishes the draft where the member may; otherwise it says it's a draft. An entry that already had a draft waiting keeps it as a draft, with its new time, and the view says so (2026-12-29): publishing it would have sent out words someone hadn't finished. Rows are hidden by the member's grants, as the lists are.
 - **In the cloud,** Publish ▾ shows beside Publish, which shows when there's something to publish. Held drafts, the cloud's states and cancelling a publish came with step 5 ("The cloud's schedule in the protocol, the contract and the studio", below).
 - **The words change on their own** once a time passes: the editor, the summary, the dialog and the view read the time once a minute (`useNow`), which also keeps their renders pure.
 - **The dev marker:** the dev `vesper:content` adds each scheduled entry's words, and whether it's outside its window, to what it notes for the page; the middleware puts the note at the top of the page when the page's own entry is outside, and the toolbar app lists the words and turns on its dot.
@@ -2055,6 +2072,8 @@ Rejected: the dot only while busy, before the words (the pill would jump sideway
 **An empty `date` or `datetime-local` field in the studio (the Schedule dialog's times, and the date and date-time widgets) is drawn blank until it's clicked or a key is pressed in it, and blank again when it's left with nothing in it. `useBlankWhenEmpty` (`widgets/blank-date.ts`) sets `data-blank`, and `studio.css` hides `::-webkit-datetime-edit` under it. Tab, Shift, Escape, Enter and the modifier keys pass through without showing it, and a date typed partway (`validity.badInput`) stays in sight.**
 
 Why: Jeremy saw a default time in Schedule's "Comes down" and asked for it to be blank. Nothing sets one: Safari on macOS draws today's date and time, greyed, in an empty date field, and it reads as a time already chosen (WebKit bug 233215). The dialog focuses that field as it opens, so focus alone mustn't show it. Chrome and Edge lose their "mm/dd/yyyy" with it; the label says what goes there, and the parts appear as soon as someone types. Firefox draws neither and is unchanged. Checked in Chromium, and by unit tests; not yet in Safari itself.
+
+A date and time keeps the text as typed for as long as the value is the same instant (2026-12-29). Typing 2027 passes through the years 2, 20 and 202, and `Date.UTC` reads 2 as 1902, so the field was rewritten under the typist and ended on 1907.
 
 Rejected: React Aria's own date field (a larger change that replaces the phone's native picker), and hiding the ghost in Safari only by its user agent.
 

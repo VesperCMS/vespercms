@@ -94,6 +94,37 @@ describe('LocalStorage', () => {
     expect(readFileSync(join(root, 'src', 'content', 'a.md'), 'utf8')).toBe('a');
   });
 
+  it('lists the site while files in it are being saved and deleted', async () => {
+    const root = siteWith(
+      Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`c/${String(i)}.md`, 'x'])),
+    );
+    const store = new LocalStorage(root);
+    const done = new AbortController();
+    const saves = (async () => {
+      for (let i = 0; !done.signal.aborted; i++) {
+        await store.commit({
+          changes: [
+            { op: 'put', path: 'c/0.md', bytes: new TextEncoder().encode(String(i)) },
+            i % 2
+              ? { op: 'delete', path: 'c/1.md' }
+              : { op: 'put', path: 'c/1.md', bytes: new TextEncoder().encode('y') },
+          ],
+          message: { summary: 'Save' },
+        });
+      }
+    })();
+    try {
+      for (let i = 0; i < 200; i++) {
+        const paths = (await store.list({ prefix: 'c/' })).map((entry) => entry.path);
+        expect(paths.length).toBeGreaterThanOrEqual(38);
+        expect(paths.filter((path) => !path.endsWith('.md'))).toEqual([]);
+      }
+    } finally {
+      done.abort();
+      await saves;
+    }
+  });
+
   it('writes bytes exactly, CRLF and all', async () => {
     const root = siteWith({});
     const store = new LocalStorage(root);

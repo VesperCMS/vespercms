@@ -40,10 +40,21 @@ function parts(instant: Date, zone: string): Record<string, number> {
   return out;
 }
 
+/**
+ * `Date.UTC`, which reads a year under 100 as one of the 1900s. A year being
+ * typed passes through them: "2027" is year 2, then 20, then 202.
+ */
+function utc(year: number, month: number, day: number, h: number, m: number, s = 0): number {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  date.setUTCHours(h, m, s);
+  return date.getTime();
+}
+
 /** The zone's offset from UTC at that instant, in minutes east. */
 export function offsetMinutes(instant: Date, zone: string): number {
   const p = parts(instant, zone);
-  const asUtc = Date.UTC(
+  const asUtc = utc(
     p.year ?? 1970,
     (p.month ?? 1) - 1,
     p.day ?? 1,
@@ -54,12 +65,12 @@ export function offsetMinutes(instant: Date, zone: string): number {
   return Math.round((asUtc - Math.floor(instant.getTime() / 1000) * 1000) / 60_000);
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
 /** `YYYY-MM-DDTHH:mm` in the zone, for a datetime-local input. */
 export function wallTime(instant: Date, zone: string): string {
   const p = parts(instant, zone);
-  return `${String(p.year)}-${pad(p.month ?? 1)}-${pad(p.day ?? 1)}T${pad(p.hour ?? 0)}:${pad(p.minute ?? 0)}`;
+  return `${pad(p.year ?? 1970, 4)}-${pad(p.month ?? 1)}-${pad(p.day ?? 1)}T${pad(p.hour ?? 0)}:${pad(p.minute ?? 0)}`;
 }
 
 /**
@@ -71,7 +82,7 @@ function instantsOf(wall: string, zone: string): { exact: number[]; candidates: 
   const match = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(wall);
   if (!match) return { exact: [], candidates: [] };
   const [, y, mo, d, h, mi] = match.map(Number) as [number, number, number, number, number, number];
-  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const guess = utc(y, mo - 1, d, h, mi);
   const offsets = new Set([
     offsetMinutes(new Date(guess - DAY), zone),
     offsetMinutes(new Date(guess + DAY), zone),

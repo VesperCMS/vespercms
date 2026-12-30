@@ -83,4 +83,15 @@ describe('writeJson', () => {
       reason: 'duplicate-keys',
     });
   });
+
+  it('removes any item of a list, and only its own text', () => {
+    const line = '{ "tags": ["a", "b",  "c" ] }';
+    expect(edit(line, (v) => (v.tags = ['a', 'b']))).toBe('{ "tags": ["a", "b" ] }');
+    expect(edit(line, (v) => (v.tags = ['b', 'c']))).toBe('{ "tags": ["b",  "c" ] }');
+    expect(edit(line, (v) => (v.tags = []))).toBe('{ "tags": [] }');
+    expect(edit('{\r\n  "t": [\r\n    1,\r\n    2\r\n  ]\r\n}', (v) => (v.t = [1]))).toBe(
+      '{\r\n  "t": [\r\n    1\r\n  ]\r\n}',
+    );
+    expect(writeJson('[{"id":"a"},{"id":"b"}]', [{ id: 'a' }]).text).toBe('[{"id":"a"}]');
+  });
 });

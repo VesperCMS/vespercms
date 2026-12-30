@@ -84,7 +84,11 @@ export function Redirects() {
     if (!current) return 'The redirects haven’t loaded yet.';
     const result = await api.saveRedirects({ version: current.version, redirects });
     if (!result.ok) {
-      if (result.reason === 'conflict') reload();
+      if (result.reason === 'conflict') {
+        // What this screen saved last is old too, so the list is the one read again.
+        setDoc(null);
+        reload();
+      }
       return result.message;
     }
     const { ok: _ok, ...next } = result;
@@ -216,15 +220,20 @@ export function Redirects() {
           onSave={async (next) => {
             const from = normalizeFrom(next.from);
             const list = [...current.redirects];
+            // Found by its address: the list may have been read again since the dialog opened.
+            const index =
+              editing.index === null ? null : indexOf(list, editing.from, editing.index);
+            if (index === -1)
+              return `Someone removed the redirect from ${editing.from}. Close this to see the current list.`;
             const value = {
-              ...(editing.index !== null ? (list[editing.index] as object) : {}),
+              ...(index !== null ? (list[index] as object) : {}),
               from,
               to: next.to.trim(),
               status: next.permanent ? 301 : 302,
               ...(editing.index === null ? { reason: 'manual', at: today() } : {}),
             };
-            if (editing.index === null) list.push(value);
-            else list[editing.index] = value;
+            if (index === null) list.push(value);
+            else list[index] = value;
             const problem = await save(
               list,
               editing.index === null
@@ -261,7 +270,8 @@ export function Redirects() {
             <Button
               variant="danger"
               onPress={() => {
-                const list = current.redirects.filter((_, i) => i !== deleting.index);
+                const index = indexOf(current.redirects, deleting.from, deleting.index);
+                const list = current.redirects.filter((_, i) => i !== index);
                 void save(list, `Deleted the redirect from ${deleting.from}.`).then((problem) => {
                   if (problem) setNotice({ kind: 'error', text: problem });
                   setDeleting(null);
@@ -502,6 +512,12 @@ function toRows(list: unknown[]): Row[] {
       },
     ];
   });
+}
+
+/** Where a redirect is now: at its place when that still holds it, else wherever its address is, else -1. */
+function indexOf(list: readonly unknown[], from: string, place: number): number {
+  const isIt = (item: unknown) => (item as { from?: unknown } | undefined)?.from === from;
+  return isIt(list[place]) ? place : list.findIndex(isIt);
 }
 
 function isPermanent(status: number): boolean {

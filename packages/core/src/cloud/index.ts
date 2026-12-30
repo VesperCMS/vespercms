@@ -28,6 +28,8 @@ export {
 } from './dpop.ts';
 export {
   clearDrafts,
+  draftsAfter,
+  reviewsAfter,
   discardDraft,
   draftForWire,
   emptyDraftState,
