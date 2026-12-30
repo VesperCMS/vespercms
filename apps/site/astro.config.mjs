@@ -13,7 +13,7 @@ export default defineConfig({
   // mode. The project ID is an identifier from the dashboard, not a secret.
   integrations: [
     markdoc(),
-    vesper({ siteName: 'Vesper', cloud: { project: 'site_3hfhzj0qma9p27ygk422' } }),
+    vesper({ siteName: 'Vesper', a11y: true, cloud: { project: 'site_3hfhzj0qma9p27ygk422' } }),
   ],
   // Resolve workspace Vesper packages to source, like the playground.
   vite: sourceConditions(),

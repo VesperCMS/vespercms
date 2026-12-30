@@ -67,8 +67,10 @@ export const openBrowserSocket: OpenLiveSocket = (url, protocols) =>
     });
   });
 
+/** Who saved a change: a draft's `updatedBy`. */
+type By = { id: string; name: string };
 /** A field someone else's save changed, with their whole name. */
-type Recent = { path: string; field: string; name: string };
+type Recent = { path: string; field: string; by: By };
 
 export class LivePeople {
   private readonly client: CloudClient;
@@ -136,8 +138,8 @@ export class LivePeople {
   }
 
   /** Someone's save changed these fields of an open entry: each says so for a while. */
-  changed(path: string, fields: readonly string[], name: string): void {
-    const added = fields.map((field) => ({ path, field, name }));
+  changed(path: string, fields: readonly string[], by: By): void {
+    const added = fields.map((field) => ({ path, field, by }));
     const same = (one: Recent) => one.path === path && fields.includes(one.field);
     this.recent = [...this.recent.filter((one) => !same(one)), ...added];
     this.emit();

@@ -2,7 +2,7 @@
 
 The Vesper integration for Astro.
 
-The integration serves the studio at `/admin` and local mode's API in `astro dev`, reads the site's Markdoc config and declared MDX components for the body editor, handles URLs, page trees and redirects, renders images with their focal points and crops, checks every built page's accessibility structure, builds the site's search, draws its forms, and publishes what the hosted studio needs to edit the deployed site. Its `vesper` command writes instructions for coding agents from the site's schema.
+The integration serves the studio at `/admin` and local mode's API in `astro dev`, reads the site's Markdoc config and declared MDX components for the body editor, handles URLs, page trees and redirects, renders images with their focal points and crops, can check every built page's accessibility structure, builds the site's search, draws its forms, and publishes what the hosted studio needs to edit the deployed site. Its `vesper` command writes instructions for coding agents from the site's schema.
 
 ## The integration
 
@@ -21,13 +21,13 @@ Zero config. It:
 - at build, cleans `vesper.redirects.yaml` and hands it to Astro, and writes the host's own redirect rules when it has them (see below).
 - when the site uses Astro's own Sharp image service, wraps it so each image's stored crop is cut before Astro resizes it (see "Images" below). The build log says so.
 - writes `dist/_vesper/manifest.json` after `astro build`, which is how the hosted studio and the cloud learn the schema.
-- after `astro build`, checks every page's accessibility structure and writes `.vesper/a11y-report.json` beside `dist/` (see "Accessibility checks at build" below).
+- after `astro build`, when `vesper({ a11y: true })` asks for it, checks every page's accessibility structure and writes `.vesper/a11y-report.json` beside `dist/` (see "Accessibility checks at build" below).
 - after `astro build`, when a page uses `<Search>`, indexes the site with Pagefind into `dist/_vesper/search/`, and injects a plain `/search` page unless the site has its own. With no `<Search>` in the site's own pages, the build writes no index and leaves the injected page out (see "Site search" below).
 
 | Option | Default | |
 |---|---|---|
 | `siteName` | the host of Astro's `site`, then the package name | Shown in the studio's top bar and page titles. |
-| `a11y` | `{}` | Accessibility checks at build. `{ failBuildOn: 'error' }` (or `'warning'`) fails the build on an issue at that level; `false` turns the check off. |
+| `a11y` | `false` | Accessibility checks at build. `true` turns them on; `{ failBuildOn: 'error' }` (or `'warning'`) does too, and fails the build on an issue at that level. |
 | `cloud` | off | The site's project in Vesper, for its forms: `{ project }`, or `true` to read `VESPER_PROJECT`. |
 | `search` | `{}` | Site search. `filters` and `sort` name each collection's fields, `exclude` leaves pages out by URL, `noJsLink` and `noJsFallback` decide what `/search` offers without JavaScript, `strings` gives other languages' words. `false` turns search off. |
 | `imageService` | `true` | `false` leaves Astro's image service alone. `<Img>` then uses Astro's own server crop for each ratio, with the focal point as `object-position`, and manual crops aren't applied. |
@@ -265,12 +265,12 @@ mdx: {
 
 ## Accessibility checks at build (spec §6.18, layer 2)
 
-After every `astro build`, each built page is loaded into jsdom (no browser) and axe-core runs only its structure rules: language, page title, landmarks, heading order, image alt, form labels, names on links and buttons, duplicate IDs, basic ARIA, list and table structure. Colour contrast and other visual rules need a rendered page and aren't checked here. Astro's redirect pages and the studio's shell are skipped.
+Off by default; `vesper({ a11y: true })` turns it on. The studio's checks don't depend on it. After each `astro build`, every built page is loaded into jsdom (no browser) and axe-core runs only its structure rules: language, page title, landmarks, heading order, image alt, form labels, names on links and buttons, duplicate IDs, basic ARIA, list and table structure. Colour contrast and other visual rules need a rendered page and aren't checked here. Astro's redirect pages and the studio's shell are skipped.
 
 - **The report** is `.vesper/a11y-report.json` in the project, never in `dist/`, so it's never deployed. The integration writes `.vesper/.gitignore` so it stays out of git. Each page with issues lists them in plain words, with axe's impact as `error` or `warning`, the element, and a link to axe's explanation.
 - **Page to entry.** A page is traced to the entry that produced it through its collection's `url` in vesper.config.ts, the URLs the studio uses, with the entry's file and its studio link ("fix in studio"). Pages without one (listings, the 404 page, collections with no `url`) have `entry: null`.
 - **Failing the build** is off by default. `vesper({ a11y: { failBuildOn: 'error' } })` fails it after the report is written.
-- It adds about a tenth of a second a page, plus a few seconds to load jsdom. `vesper({ a11y: false })` turns it off.
+- **A page is checked again only when its HTML changed.** The results are kept in Astro's cache folder (`node_modules/.astro/vesper/a11y.json`), and a new version of Vesper, axe-core or jsdom starts afresh. A page that is checked takes about a tenth of a second, with up to four checked at once, plus a few seconds to load jsdom.
 
 Automated checks find some problems, not all. The report says so, and nothing replaces testing with a keyboard and a screen reader (D19).
 

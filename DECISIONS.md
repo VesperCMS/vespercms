@@ -744,6 +744,8 @@ Built 2026-10-25. `aria-required` is on the controls the studio draws itself (te
 
 The cloud's contract changes first, one change at a time with History's and Phase 4.5's. Account settings stay in the dashboard, so the studio never uploads a picture. Built here 2026-10-25: `CloudUser.avatar`, the contract's check that a picture comes from the API's own origin and loads without a token, the fake cloud serving one, and the studio showing it. Storing and serving pictures, and the dashboard's upload, are vespercms-cloud's to build; until then the cloud's members get initials.
 
+Built in the cloud 2026-12-30, at Jeremy's request ("We need profile pics"). The user menu gained **Your account**, which opens that page of the dashboard: without it, nobody in the studio would find where to add a picture. "Changed this just now" beside a field shows the person's picture too, taken from the live connection, since a draft names its author without one. GitHub's picture isn't stored for anyone yet, because the cloud has no sign-in with GitHub: people sign in by email.
+
 Rejected:
 - Gravatar, which would send a hash of the person's email address from `/admin` to a third party.
 - Initials only in the cloud.
@@ -1258,8 +1260,30 @@ Without the shim, jsdom's page-level rules (`landmark-one-main`, `page-has-headi
 - The rule list is pinned by a snapshot test: a rule joins only once its result without layout is checked. Contrast, `link-in-text-block`, `target-size` and `scrollable-region-focusable` need a rendered page (once layer 3's, which was dropped on 2026-10-26).
 - axe's impact maps to `error` (critical, serious) or `warning` (moderate, minor), which is what `failBuildOn` compares against.
 - Astro's redirect pages fail four landmark and language rules by their template, and `/admin` fails landmark rules before its script runs; both are skipped and counted, as the e2e gate skips them.
-- The check runs at every build, as the spec has it; only failing is off by default. It adds about a tenth of a second a page plus loading jsdom, and `vesper({ a11y: false })` turns it off.
-- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default.
+- The check runs at every build, as the spec has it; only failing is off by default. It adds about a tenth of a second a page plus loading jsdom (since 2026-12-30 only for pages that changed, below), and `vesper({ a11y: false })` turns it off.
+- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default. Off by default since 2026-12-30 (below).
+
+### 2026-12-30: The build's accessibility check is off unless a site turns it on
+
+**`vesper({ a11y: true })`, or an object with its options, turns on the check at build. Without it no page is checked and no report is written, and one from an earlier build is removed. The studio's notes don't depend on it.** Jeremy asked on December 30, 2026 what the reports at build were for, and chose the setting. It amends the call of 2026-10-19.
+
+- **Little read it.** On a host, the report is lost with the build machine and one line of the log remains. It was to feed the cloud's accessibility history, dropped on 2026-10-26.
+- **It cost most of the build:** 70 of 91 seconds on wcpl.net's 503 pages, for every edit. Off, that site builds in about 23 with nothing kept between builds.
+- **What's given up:** the studio sees only what editors write, so a mistake in a site's templates goes unnoticed where nobody turns the check on.
+- **The playground and vespercms.com keep it on,** since the tests read their reports.
+
+Rejected: removing the check, which finds template mistakes nothing else in Vesper does.
+
+### 2026-12-30: The build checks again only pages that changed
+
+**Each page's issues are kept in Astro's cache folder (`vesper/a11y.json`) under a hash of its address and HTML, and a page is checked only when the hash is new. Thirty or more such pages are shared between up to four threads.** Jeremy asked on December 30, 2026 whether Astro's incremental builds would make sites build faster. On a copy of wcpl.net (503 pages, 4 cores), drawing the pages took 2.5 of the build's 91 seconds and this check took 70. In a trial, with one event edited, 3 pages were checked and the build took 24 seconds; with nothing kept, four threads took it to 54.
+
+- **The report is the same.** It lists every page's issues, kept or new, and `failBuildOn` counts them all. Only the build log says how many pages were unchanged.
+- **Vesper's version, the engine's and the rules' words are part of what's kept,** so an update checks every page once.
+- **It's only ever a saving.** With no cache folder, or one that can't be read or written, every page is checked. A page whose thread fails is checked again outside it.
+- **Four threads at most:** each loads its own jsdom and axe-core.
+
+Rejected for now: Astro's `experimental.incrementalBuild`. A one-event edit saved about half a second, because Astro draws pages quickly. With the key its docs suggest, the entry's digest, a new alert or a menu change left nearly every page out of date, and renaming a venue about 90. It also reuses nothing on a Vesper site as it stands: the build's instant is part of `vesper:content`, so every page's code looks changed. Revisit if a site's pages become slow to draw.
 
 ### 2026-10-18: Built pages are traced to entries by URL
 
@@ -2201,9 +2225,26 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - **What's typed finds names first,** and what blocks do only when no name has it. Enter takes the first, and "/you" chose Form ("your visitors") over YouTube video.
 - **A described menu item's name is all it shows,** so speech control and axe's Label in Name check read it as sighted people do.
 
+### 2026-12-30: A block shows its pictures
+
+**A tag's or component's block in the writing view shows the pictures in its settings: the first setting that holds a picture, or a list of them. `preview` in `vesper.config.ts` names another setting, or is `false` for none. Asked for by Jeremy (2026-12-30), who saw "Sized picture" on wcpl.net's pages and had to open Settings to learn which picture it was.**
+- **It works with nothing configured,** because a site already says which settings are pictures (`fields.image()`). The studio works it out, not the manifest, so a site on an older Vesper has it as soon as the hosted studio does.
+- **A text setting is shown only when `preview` names it.** An address in a `String` could be anything, and guessing would ask for files that aren't pictures.
+- **Pictures are whole and small** (160px high, or 80px in a list, six at most, then "and 3 more"), not at the tag's own width or position: the block says what's there, and Preview shows how the page looks.
+- **A picture's name is its alt text; one without has none there.** The block is already named, and accessibility notes about alt text stay where they were.
+
+Rejected: a site's own component drawn in the block. The studio would have to load and run each site's Astro components, which Preview already does.
+
 ### 2026-12-30: View it, and newest media first
 
 **After one page is published, the line about the build offers "View it" once the build is live, and never before: the old page would look like a failed publish. Media lists the newest files first.** A file's date is its last publish where the cloud knows it, or its time on disk; otherwise the `YYYY/MM` folder it's in, then its name. Both from the interface review of 2026-12-29, approved by Jeremy.
+
+### 2026-12-30: Every field has the same fill
+
+**Everything an editor types in or chooses from is filled with `surface-raised`: inputs, text areas, lists, checkboxes, radio buttons and the text editors' frames. It's white in light, and a step lighter than the page in dark.** Inputs had been `surface-sunken` and the body's frame `surface-raised`, so one form showed two kinds of box, and Jeremy asked whether that was weird.
+- Raised, not sunken: a grey box reads as one that's turned off, and `surface-sunken` is also what a hovered row, a table's header and a chip in the text use, so a sunken body would have hidden its own chips and its toolbar's hover.
+- The boundary is still `border-strong`, at 3:1 or more on every surface, so nothing depends on seeing the fill. In a branded studio's light theme the page is white too, and the border alone marks a field.
+- A switch's track stays sunken: it's a groove, not a box to fill in.
 
 ## Vesper's own site
 

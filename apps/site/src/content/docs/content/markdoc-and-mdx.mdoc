@@ -100,6 +100,7 @@ markdoc: {
 - `description` is help text for the tag, and shows under its name in the Insert menu.
 - `group` is a heading to list it under in the Insert menu, such as `'Pictures and video'`, and `inside` names the tag it's a part of, so a column is offered only inside columns.
 - `summary` names the attribute whose value shows in the block's header, as in "Callout · Warning".
+- `preview` names the attribute whose picture the block shows. You rarely need it: a block shows the picture, or up to six of a list of pictures, from the first attribute that uses `fields.image()`. Name another attribute to show that one, including a `String` that holds a picture's address, or use `false` to show none.
 - Each attribute can have a `label`, a `description`, `labels` for its `matches` values, and a `widget` to choose its control by name. A widget applies as it would to a schema field of the attribute's type: a `String` attribute can take `textarea`, `url`, `color` or a custom widget. `Object` and `Array` attributes are edited as YAML, so a widget such as `geo` doesn't apply to them; naming one warns in the terminal and keeps the YAML field.
 - An `Array` or `Object` attribute can also have a `schema`: a Zod schema for what's inside, written as for a content field, such as `z.array(z.object({ question: z.string(), answer: z.string() }))`. Markdoc can't describe what's inside a list, so this gives it real controls: each item a row, as lists of objects are in the form. Markdoc's own rules still decide what saves.
 - A picture or another entry can go in a tag's settings too. In `vesper.config.ts` there's no `image` helper and no `reference()`, so use `fields.image()` with no helper and `fields.reference('collection')`. The studio offers the image picker, with uploads, and a list of the collection's entries. An image is stored as a path from your site's root, `/src/assets/barn.jpg`, and an entry as its ID:
@@ -253,7 +254,7 @@ Check the deadline for your program.
 
 - `children: true` makes the component a frame whose content stays editable. Without it, the component is a card.
 - `inline: true` puts it inside a line of text instead.
-- `label`, `description` and `summary` work as they do for Markdoc tags. Props get the same controls as frontmatter fields, so `fields.*` helpers and `.meta()` hints work there too.
+- `label`, `description`, `summary` and `preview` work as they do for Markdoc tags. Props get the same controls as frontmatter fields, so `fields.*` helpers and `.meta()` hints work there too.
 - The studio checks props with your own schema, in every mode. The schema loads the first time an MDX body needs it.
 - A prop that holds code, such as a function, or a spread of props, is shown read only and kept byte for byte. A component with a spread isn't checked.
 - Undeclared components, expressions, imports and exports are kept as written.

@@ -112,7 +112,7 @@ export function ColorWidget({
             onChange(event.target.value);
           }}
           disabled={disabled}
-          className="size-10 cursor-pointer rounded-md border border-border-strong bg-surface p-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus focus-visible:ring-6 focus-visible:ring-(color:--glow-focus)"
+          className="size-10 cursor-pointer rounded-md border border-border-strong bg-surface-raised p-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus focus-visible:ring-6 focus-visible:ring-(color:--glow-focus)"
         />
       )}
     </div>

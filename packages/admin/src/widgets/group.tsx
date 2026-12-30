@@ -24,6 +24,7 @@ import { idScope, useEditor } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
 import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
 import { fieldId, keyOf, pathKey, type ValuePath } from '../editor/values.ts';
+import { isImageField } from './image-field.ts';
 import { PicturesPicker } from '../media/PicturesPicker.tsx';
 import type { WidgetProps } from '../types.ts';
 import { DragHandle, LandingLine, landingIn, type Landing } from './row-drag.tsx';
@@ -64,20 +65,16 @@ const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slic
 
 const NAME_KEYS = ['title', 'name', 'label', 'heading', 'text'];
 
-function isImageItem(item: FieldModel | undefined): boolean {
-  return item?.kind === 'image' || item?.widget === 'image' || item?.inferredWidget === 'image';
-}
-
 /**
  * The picture each item starts with, in a list of captioned pictures: the
  * item's first field, the only image among them, and one it can't do without.
  * An item then has nothing to say before it has its picture.
  */
 function leadPicture(item: FieldModel | undefined): FieldModel | undefined {
-  if (item?.kind !== 'object' || isImageItem(item)) return undefined;
+  if (item?.kind !== 'object' || isImageField(item)) return undefined;
   const shown = (item.children ?? []).filter((child) => !child.hidden);
   const [first] = shown;
-  return first?.required && isImageItem(first) && shown.filter(isImageItem).length === 1
+  return first?.required && isImageField(first) && shown.filter(isImageField).length === 1
     ? first
     : undefined;
 }
@@ -155,7 +152,7 @@ export function itemSummary(
   const fallback = { name: `${capital(itemNames(list).one)} ${String(index + 1)}`, key: undefined };
   if (typeof value === 'string')
     return value.trim() ? { name: plain(value), key: undefined } : fallback;
-  if (isImageItem(list.children?.[0])) {
+  if (isImageField(list.children?.[0])) {
     const alt = isPlainObject(value) && typeof value.alt === 'string' ? value.alt.trim() : '';
     const src = imageSource(value);
     if (alt) return { name: alt, key: 'alt' };
@@ -278,15 +275,15 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
   const item = field.children?.[0];
   const names = itemNames(field);
   const kinds = item?.kind === 'union' ? (item.variants ?? []) : null;
-  const asRows = item?.kind === 'object' || kinds !== null || isImageItem(item);
+  const asRows = item?.kind === 'object' || kinds !== null || isImageField(item);
   // A site's own widget for the item decides itself what an item holds, so it starts empty.
   const own = (one: FieldModel | undefined) => Boolean(one?.widget && widgets[one.widget]);
   const lead = leadPicture(item);
-  const pictures = !own(item) && (lead ? !own(lead) : isImageItem(item));
+  const pictures = !own(item) && (lead ? !own(lead) : isImageField(item));
   /** An item's picture, for its row. */
   const pictureOf = (entry: DataValue): string | null => {
     if (lead) return imageSource(isPlainObject(entry) ? (entry[keyOf(lead)] ?? null) : null);
-    return isImageItem(item) ? imageSource(entry) : null;
+    return isImageField(item) ? imageSource(entry) : null;
   };
   // "Gallery" has no plural of its own, and "Added 3 gallery" would say the wrong thing.
   const several = names.many === names.one ? { one: 'image', many: 'images' } : names;

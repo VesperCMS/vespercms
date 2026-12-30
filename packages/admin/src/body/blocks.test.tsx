@@ -2,7 +2,7 @@
 import type { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EntryDocument, FieldModel, SaveRequest } from '@vespercms/core';
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dragFrom, layOutLists, rowTop } from '../test/drag.ts';
@@ -582,6 +582,78 @@ describe('Markdoc tags in the writing view', () => {
       expect(api.saveEntry).toHaveBeenCalled();
     });
     expect(savedBody(api)).toBe(`${BODY.replace('$product.name', '$product.tier')}\n`);
+  });
+});
+
+describe('a block’s pictures', () => {
+  const GALLERY = (count: number) =>
+    `{% pictures items=[${Array.from({ length: count }, (_, i) => `{image: {src: "/src/assets/p${String(i)}.jpg", alt: "Picture ${String(i)}"}}`).join(', ')}] /%}`;
+
+  function open(body: string, preview?: string | false) {
+    const markdoc = playgroundManifest.markdoc;
+    if (!markdoc) throw new Error('no tags');
+    const entry = { ...doc, body: `\n${body}\n` };
+    const api = fakeApi({ documents: { [`docs/${doc.id}`]: entry }, partials: PARTIALS });
+    renderStudio(`#/c/docs/e/${doc.id}`, {
+      api,
+      manifest: {
+        ...playgroundManifest,
+        markdoc: {
+          ...markdoc,
+          tags: markdoc.tags.map((tag) => (preview === undefined ? tag : { ...tag, preview })),
+        },
+      },
+    });
+    return api;
+  }
+
+  it('show in the block with nothing configured, by their alt text', async () => {
+    const api = open(GALLERY(2));
+    await editorOf();
+    const block = screen.getByRole('group', { name: 'Picture gallery' });
+    expect(await within(block).findByRole('img', { name: 'Picture 0' })).toBeInTheDocument();
+    expect(within(block).getByRole('img', { name: 'Picture 1' })).toBeInTheDocument();
+    expect(api.fileUrl).toHaveBeenCalledWith('src/assets/p0.jpg');
+    await expectNoViolations();
+  });
+
+  it('stop at six, and say how many more there are', async () => {
+    open(GALLERY(8));
+    await editorOf();
+    const block = screen.getByRole('group', { name: 'Picture gallery' });
+    await waitFor(() => {
+      expect(within(block).getAllByRole('img')).toHaveLength(6);
+    });
+    expect(within(block).getByText('and 2 more')).toBeInTheDocument();
+  });
+
+  it('a file that can’t be shown is named', async () => {
+    open('{% pictures items=[{image: {src: "/src/assets/gone.jpg"}}] /%}');
+    await editorOf();
+    const block = screen.getByRole('group', { name: 'Picture gallery' });
+    await waitFor(() => {
+      expect(block.querySelector('img')).not.toBeNull();
+    });
+    const img = block.querySelector('img');
+    if (img) fireEvent.error(img);
+    expect(within(block).getByText('Image: gone.jpg')).toBeInTheDocument();
+  });
+
+  it('are left out where the site says `preview: false`', async () => {
+    open(GALLERY(1), false);
+    await editorOf();
+    const block = screen.getByRole('group', { name: 'Picture gallery' });
+    expect(within(block).queryByText(/Image:/)).not.toBeInTheDocument();
+    expect(block.querySelector('img')).toBeNull();
+  });
+
+  it('come from a text setting, in a frame too, when the site’s `preview` names it', async () => {
+    open('{% callout title="/photos/barn.jpg" %}\nWords.\n{% /callout %}', 'title');
+    await editorOf();
+    const block = screen.getByRole('group', { name: 'Callout · Note' });
+    await waitFor(() => {
+      expect(block.querySelector('img')).not.toBeNull();
+    });
   });
 });
 

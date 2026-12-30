@@ -11,6 +11,7 @@ import { useFileUrl } from '../app/file-url.tsx';
 import { fallbackLabel } from './catalog.ts';
 import { chipInfo, tagValues } from './chips.ts';
 import { sourceLabel } from './document.ts';
+import { picturesOf, type BlockPicture } from './pictures.ts';
 import { summaryOf, useBlockIssues, useBodyUi } from './ui.ts';
 
 /*
@@ -63,10 +64,9 @@ export function ContainerView({ node, getPos, selected, editor }: ReactNodeViewP
   const close = String(node.attrs.close);
   const kind = ui.catalog.find(syntax, name);
   const label = kind?.label ?? fallbackLabel(syntax, name);
+  const { values } = tagValues(syntax, open);
   const summary =
-    kind?.builtin === 'if'
-      ? `shown when ${conditionOf(open)}`
-      : summaryOf(kind, tagValues(syntax, open).values);
+    kind?.builtin === 'if' ? `shown when ${conditionOf(open)}` : summaryOf(kind, values);
   // The attributes only: what's inside is checked as part of the whole body.
   const issues = useBlockIssues(syntax === 'mdx' ? `${open}\n\n${close}` : `${open}\n${close}`);
   // Tab from inside this frame reaches its Settings button, and no other frame's.
@@ -97,6 +97,7 @@ export function ContainerView({ node, getPos, selected, editor }: ReactNodeViewP
         </p>
         <SettingsButton label={label} getPos={getPos} inTabOrder={inside} />
       </div>
+      <Pictures pictures={picturesOf(kind, values)} />
       <NodeViewContent className="vesper-container-content" />
       <div contentEditable={false}>
         <Issues id={issuesId} issues={issues} />
@@ -142,12 +143,13 @@ export function CardView({ node, getPos, selected }: ReactNodeViewProps) {
   const source = String(node.attrs.source);
   const kind = ui.catalog.find(syntax, name);
   const label = kind?.label ?? fallbackLabel(syntax, name);
+  const { values } = tagValues(syntax, source);
   const summary =
     kind?.builtin === 'else'
       ? conditionOf(source)
       : kind?.builtin === 'if'
         ? ''
-        : summaryOf(kind, tagValues(syntax, source).values);
+        : summaryOf(kind, values);
   const issues = useBlockIssues(source);
   return (
     <NodeViewWrapper
@@ -169,6 +171,7 @@ export function CardView({ node, getPos, selected }: ReactNodeViewProps) {
         </p>
         <SettingsButton label={label} getPos={getPos} inTabOrder={false} />
       </div>
+      <Pictures pictures={picturesOf(kind, values)} />
       <Issues id={issuesId} issues={issues} />
     </NodeViewWrapper>
   );
@@ -229,29 +232,70 @@ export function InlineView({ node, selected }: ReactNodeViewProps) {
  * as a field's is. One that can't be shown is named, never left invisible.
  */
 export function ImageView({ node, selected }: ReactNodeViewProps) {
-  const ui = useBodyUi();
-  const src = String(node.attrs.src ?? '');
   const alt = String(node.attrs.alt ?? '').trim();
+  return (
+    <NodeViewWrapper as="span" className={cx('inline-block rounded-sm', selected && SELECTED)}>
+      <Picture src={String(node.attrs.src ?? '')} name={alt} alt={alt || 'Decorative image'} />
+    </NodeViewWrapper>
+  );
+}
+
+function Picture({
+  src,
+  name,
+  alt,
+  className,
+}: {
+  src: string;
+  /** What it's called when it can't be shown; its file's name when empty. */
+  name: string;
+  alt: string;
+  className?: string;
+}) {
+  const ui = useBodyUi();
   const path = resolveMediaPath(src, ui.entryPath);
   const fileUrl = useFileUrl(path);
   const url = path ? fileUrl : /^(?:https?:)?\/\//i.test(src) ? src : '';
   const [failed, setFailed] = useState<string | null>(null);
+  return url && failed !== url ? (
+    <img
+      src={url}
+      alt={alt}
+      className={className}
+      onError={() => {
+        setFailed(url);
+      }}
+    />
+  ) : (
+    <span className="rounded-sm border border-border-strong bg-surface-sunken px-1 py-0.5 text-small">
+      {`Image: ${name || (src.split('/').at(-1) ?? src)}`}
+    </span>
+  );
+}
+
+/** More than this and a gallery would push the text around it off the screen. */
+const MOST_PICTURES = 6;
+
+/** The pictures in a block's settings, whole: a crop would hide what the editor chose. */
+function Pictures({ pictures }: { pictures: readonly BlockPicture[] }) {
+  if (pictures.length === 0) return null;
+  const more = pictures.length - MOST_PICTURES;
   return (
-    <NodeViewWrapper as="span" className={cx('inline-block rounded-sm', selected && SELECTED)}>
-      {url && failed !== url ? (
-        <img
-          src={url}
-          alt={alt || 'Decorative image'}
-          onError={() => {
-            setFailed(url);
-          }}
+    <div contentEditable={false} className="my-2 flex flex-wrap items-center gap-2">
+      {pictures.slice(0, MOST_PICTURES).map(({ src, alt }, index) => (
+        <Picture
+          key={`${String(index)}${src}`}
+          src={src}
+          name={alt}
+          alt={alt}
+          className={cx(
+            'max-w-full rounded-sm object-contain',
+            pictures.length === 1 ? 'max-h-40' : 'max-h-20',
+          )}
         />
-      ) : (
-        <span className="rounded-sm border border-border-strong bg-surface-sunken px-1 py-0.5 text-small">
-          {alt ? `Image: ${alt}` : `Image: ${src.split('/').at(-1) ?? src}`}
-        </span>
-      )}
-    </NodeViewWrapper>
+      ))}
+      {more > 0 && <p className="text-small text-content-muted">and {more} more</p>}
+    </div>
   );
 }
 
