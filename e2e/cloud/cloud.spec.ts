@@ -360,6 +360,30 @@ test('two people on one entry: edits to different fields are both kept', async (
   await cal.context().close();
 });
 
+test('Publish never sends words the publisher hasn’t seen', async ({ page: ada, browser }) => {
+  await withoutLive(ada);
+  await signIn(ada, 'u_admin', '#/c/blog/e/welcome');
+  await expect(ada.getByRole('textbox', { name: 'Title' })).toBeVisible();
+  await ada.getByRole('textbox', { name: 'Title' }).fill('Welcome, seen by Ada');
+  await expect(ada.getByText(/^(Draft saved|Saved) /)).toBeVisible();
+
+  const cal = await (await browser.newContext()).newPage();
+  await withoutLive(cal);
+  await signIn(cal, 'u_contributor', '#/c/blog/e/welcome');
+  await cal.getByRole('textbox', { name: 'Summary' }).fill('Cal’s late words.');
+  await expect(cal.getByText(/^(Draft saved|Saved) /)).toBeVisible();
+
+  const commits = github.log().length;
+  await ada.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(ada.getByText(/changed this entry just now\. Look it over/)).toBeVisible();
+  expect(github.log()).toHaveLength(commits);
+  // Now Ada sees them, and the next press publishes.
+  await expect(ada.getByRole('textbox', { name: 'Summary' })).toHaveValue('Cal’s late words.');
+  const published = await publishedAs(ada, 'src/content/blog/welcome.md');
+  expect(published).toContain('Cal’s late words.');
+  await cal.context().close();
+});
+
 test('two people on one field: the second chooses, and a reload asks again', async ({
   page: ada,
   browser,

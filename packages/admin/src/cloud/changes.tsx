@@ -1,6 +1,22 @@
-import { scheduleTime, type Draft, type Manifest, type Review } from '@vespercms/core';
+import {
+  scheduleTime,
+  type Draft,
+  type Manifest,
+  type PublishResponse,
+  type Review,
+  type SeenDrafts,
+} from '@vespercms/core';
 import { Button, Checkbox, Dialog, Drawer, Link, TextArea } from '@vespercms/ui';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useStudio } from '../app/context.tsx';
 import { formatCount, formatRelative } from '../app/format.ts';
 import { placeOf } from '../app/file-names.ts';
@@ -163,7 +179,20 @@ function ChangesDrawer() {
   const [busy, setBusy] = useState(false);
   const [discarding, setDiscarding] = useState<Draft | null>(null);
   const page = usePublishedPage(outcome?.kind === 'published' ? outcome.entry : null);
+  // Each draft as it was when the drawer first showed it. The list follows what
+  // others save, and a change landing under someone's pointer mustn't go out unread.
+  const seen = useRef<SeenDrafts>({});
+  const open = changes?.open ?? false;
+  useEffect(() => {
+    seen.current = open && cloud ? { ...cloud.drafts.contents(), ...seen.current } : {};
+  }, [open, drafts, cloud]);
   if (!cloud || !changes) return null;
+  const publishSeen = async (ids: readonly string[]) => {
+    const result = await cloud.drafts.publish(ids, seen.current);
+    // Told what changed, they decide on what's there now.
+    if (!result.ok && result.reason === 'changed') seen.current = cloud.drafts.contents();
+    return result;
+  };
 
   // A held draft waits for its time (spec §6.17); it's cancelled or rescheduled from its entry.
   // One that isn't finished can't go anywhere until its fields are right.
@@ -186,7 +215,7 @@ function ChangesDrawer() {
     setOutcome(null);
     try {
       if (publishes) {
-        const result = await cloud.drafts.publish(picked.map((d) => d.id));
+        const result = await publishSeen(picked.map((d) => d.id));
         if (result.ok)
           setOutcome({
             kind: 'published',
@@ -258,7 +287,13 @@ function ChangesDrawer() {
               Waiting for your review
             </h3>
             {toReview.map((review) => (
-              <ReviewItem key={review.id} review={review} drafts={drafts} onOutcome={setOutcome} />
+              <ReviewItem
+                key={review.id}
+                review={review}
+                drafts={drafts}
+                onPublish={publishSeen}
+                onOutcome={setOutcome}
+              />
             ))}
           </section>
         )}
@@ -397,10 +432,13 @@ function ChangesDrawer() {
 function ReviewItem({
   review,
   drafts,
+  onPublish,
   onOutcome,
 }: {
   review: Review;
   drafts: readonly Draft[];
+  /** Publishes these drafts as the drawer showed them. */
+  onPublish: (drafts: readonly string[]) => Promise<PublishResponse>;
   /** Answered, the review leaves the list, so the drawer says what happened. */
   onOutcome: (outcome: Outcome) => void;
 }) {
@@ -416,7 +454,7 @@ function ReviewItem({
   const publish = async () => {
     setBusy(true);
     try {
-      const result = await cloud.drafts.publish(review.drafts);
+      const result = await onPublish(review.drafts);
       if (result.ok)
         onOutcome({
           kind: 'published',

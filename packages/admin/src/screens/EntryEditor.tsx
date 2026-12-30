@@ -1259,6 +1259,18 @@ function EntryForm({
       tell({ kind: 'nothing', text: 'There’s nothing new to publish.' });
       return;
     }
+    // Someone else's save since this form last took one in: it comes into the
+    // form once this ends, and goes out only after it's been here to read.
+    // Asked by the entry: several share one file in a `file()` collection.
+    const { id: at, version: shown } = base.current;
+    const latest = at ? await api.readEntry(collection.name, at).catch(() => null) : null;
+    if (latest && latest.version !== shown) {
+      tell({
+        kind: 'refused',
+        text: `${draft.updatedBy.name} changed this entry just now. Look it over, then publish.`,
+      });
+      return;
+    }
     const ids = [...new Set([draft.id, ...(along ?? [])])];
     // A site that holds scheduled drafts keeps this one until its time (spec §6.17).
     const until = holdUntil(cloud.drafts.get().schedule, timesOf(collection, sent).publishAt);

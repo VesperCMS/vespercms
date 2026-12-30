@@ -175,13 +175,20 @@ export type SaveDraftResponse =
   | { ok: false; reason: 'rejected'; message: string }
   | { ok: false; reason: 'forbidden'; path: string; message: string };
 
+/**
+ * What drafts held when whoever sends them last saw them: `draftContents` by
+ * draft ID. One that has changed since is refused with `changed`, so nobody
+ * publishes words they haven't seen. A draft it doesn't name isn't checked.
+ */
+export type SeenDrafts = Record<string, string>;
+
 /** `POST /sites/{site}/publish`: drafts committed as one commit. */
-export type PublishRequest = { drafts: string[] };
+export type PublishRequest = { drafts: string[]; seen?: SeenDrafts };
 
 export type PublishResponse =
   | { ok: true; commit: string }
   | { ok: false; reason: 'conflict'; conflicts: Conflict[] }
-  | { ok: false; reason: 'forbidden' | 'rejected'; message: string };
+  | { ok: false; reason: 'forbidden' | 'rejected' | 'changed'; message: string };
 
 /**
  * `GET /sites/{site}/published`: the files published through the cloud, each
@@ -269,11 +276,11 @@ export type ScheduleResponse = {
  * them as Publish does, crediting whoever held them. The same grants and
  * checks as Publish apply now, and again at the time.
  */
-export type HoldRequest = { drafts: string[]; at: string };
+export type HoldRequest = { drafts: string[]; at: string; seen?: SeenDrafts };
 
 export type HoldResponse =
   | { ok: true; version: string; event: CloudScheduledEvent }
-  | { ok: false; reason: 'forbidden' | 'rejected'; message: string };
+  | { ok: false; reason: 'forbidden' | 'rejected' | 'changed'; message: string };
 
 /**
  * A site's submissions (spec §6.13), for whoever has access to its forms:
