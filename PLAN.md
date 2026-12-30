@@ -25,6 +25,10 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] After the next prerelease: wcpl.net's `listDate`, from its `src/lib/next-date.ts`.
 - [x] The review's other eight ideas, approved by Jeremy and built 2026-12-30: a start page, Insert descriptions, unfinished drafts, search across everything, "View it" after a publish, groups in the sidebar, newest media first, and a studio button in the dashboard.
 
+**History and restore (Jeremy, 2026-12-30)**
+- [x] The studio's half, in every mode: an entry's history, restoring a version, deleted entries, and the same for forms made in the studio.
+- [ ] The cloud's half, in vespercms-cloud: its API answers `/history` and `/removed`. The hosted studio shows History once both are deployed.
+
 **Branding (Jeremy, 2026-12-30)**
 - [x] The studio's half: colors from one brand color, the picture, the top bar (`DECISIONS.md`, "A studio can wear its organization's brand").
 - [x] The cloud's half, in vespercms-cloud: the Branding page, and serving it. Live since 2026-12-30, and in the docs (Publishing, "Make the studio your organization's own").
@@ -683,6 +687,8 @@ What the code and content showed, checked 2026-10-21:
 - **T4. Inserting a new table** from Insert and "/". (a) Yes, a compact pipe table. Recommended. (b) Edit existing tables only.
 
 ### 2. History for an entry
+
+**Built 2026-12-30**, to a clickable design Jeremy approved that day, which changed four things below: a pane beside the entry instead of a drawer (and not in the address), what each field says now, deleted entries, and forms made in the studio. What was built and why is in `DECISIONS.md` ("History comes from git in every mode"); the text below is the October design.
 
 **Seen.** Spec §7.4 says history "comes from git", and §10.3 puts it in the editor's "…" menu, but nothing shows who changed an entry or when, and nothing brings an earlier version back. On vespercms.com every docs change is a cloud publish, so its history exists only on GitHub, out of an editor's reach. PLAN.md's Phase 4 defaults said history waits for its own step after Phase 4.5.
 

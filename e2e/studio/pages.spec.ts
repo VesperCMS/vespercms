@@ -62,7 +62,7 @@ async function expectAccessible(page: Page) {
 }
 
 /** Presses Tab until `target` has focus: the keyboard's own way there. */
-async function tabTo(page: Page, target: Locator, max = 20) {
+async function tabTo(page: Page, target: Locator, max = 30) {
   for (let i = 0; i < max; i++) {
     if (await target.evaluate((element) => element === document.activeElement)) return;
     await page.keyboard.press('Tab');

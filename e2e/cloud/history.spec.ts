@@ -45,9 +45,12 @@ async function signIn(page: Page, person: string, route: string): Promise<void> 
 test('restoring a version makes a draft, which Undo takes back and Publish sends out', async ({
   page,
 }) => {
+  // The tests before this one may have published the event too.
   const original = text(EVENT);
   await signIn(page, 'u_admin', '#/c/events/e/spring-commencement');
   const summary = page.getByRole('textbox', { name: 'Summary' });
+  await expect(summary).toBeVisible();
+  const words = await summary.inputValue();
   await summary.fill('Moved to the gym.');
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect.poll(() => text(EVENT)).toContain('Moved to the gym.');
@@ -56,26 +59,25 @@ test('restoring a version makes a draft, which Undo takes back and Publish sends
   await page.getByRole('button', { name: 'More actions for Spring commencement' }).click();
   await page.getByRole('menuitem', { name: 'History' }).click();
   const pane = page.getByRole('region', { name: 'History' });
-  await expect(pane.getByRole('listitem')).toHaveCount(2);
   await expect(pane.getByRole('listitem').first()).toContainText('Ada Admin · On the site now');
   await expect(pane.getByRole('listitem').first()).toContainText('Changed Summary');
-  const first = pane.getByRole('listitem').last().getByRole('button');
-  await first.click();
+  await pane.getByRole('listitem').nth(1).getByRole('button').click();
   await expect(page.getByText('Now: Moved to the gym.')).toBeVisible();
   await axe(page);
 
   await page.getByRole('button', { name: 'Restore this version' }).click();
   await expect(page.getByText(/^This is the version of .*, as a draft\./)).toBeFocused();
-  await expect(summary).toHaveValue('Graduation for the class of 2027.');
-  await expect(page.getByText(/^Live with unpublished edits/)).toBeVisible();
-  await expect(pane.getByRole('listitem')).toHaveCount(3);
+  await expect(summary).toHaveValue(words);
+  await expect(page.getByText(/with unpublished edits/)).toBeVisible();
+  await expect(pane.getByRole('listitem').first()).toContainText('Not published yet');
   await axe(page);
   expect(text(EVENT)).toBe(changed);
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(summary).toHaveValue('Moved to the gym.');
+  await expect(pane.getByRole('listitem').first()).toContainText('On the site now');
 
-  await pane.getByRole('listitem').last().getByRole('button').click();
+  await pane.getByRole('listitem').nth(1).getByRole('button').click();
   await page.getByRole('button', { name: 'Restore this version' }).click();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect.poll(() => text(EVENT)).toBe(original);
@@ -98,7 +100,8 @@ test('a deleted event comes back as a draft', async ({ page }) => {
 
   await page.goto(`${STUDIO}/#/c/events/deleted`);
   await page.getByRole('link', { name: /^Spring commencement/ }).click();
-  await expect(page.getByText(/as it was when Ada Admin deleted it/)).toBeVisible();
+  // Whoever's drafts went out in the same publish is named too.
+  await expect(page.getByText(/as it was when Ada Admin.* deleted it/)).toBeVisible();
   await axe(page);
   await page.getByRole('button', { name: 'Restore this event' }).click();
   await expect(page.getByText(/^This event is back as a draft/)).toBeFocused();

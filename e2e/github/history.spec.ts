@@ -15,21 +15,23 @@ const EVENT = 'src/content/events/spring-commencement.md';
 const text = () => new TextDecoder().decode(github.files()[EVENT]);
 
 test('an earlier version is restored as unsaved changes, and published', async ({ page }) => {
-  const original = text();
   await page.goto(`${STUDIO}/#/c/events/e/spring-commencement`);
   await page.getByRole('button', { name: 'Sign in with GitHub' }).click();
   const summary = page.getByRole('textbox', { name: 'Summary' });
+  await expect(summary).toBeVisible();
+  const original = text();
+  const words = await summary.inputValue();
   await summary.fill('Moved to the gym.');
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect.poll(text).toContain('Moved to the gym.');
   await page.getByRole('button', { name: 'More actions for Spring commencement' }).click();
   await page.getByRole('menuitem', { name: 'History' }).click();
   const pane = page.getByRole('region', { name: 'History' });
-  await expect(pane.getByRole('listitem')).toHaveCount(2);
-  await pane.getByRole('listitem').last().getByRole('button').click();
+  // The tests before this one may have published the event too.
+  await pane.getByRole('listitem').nth(1).getByRole('button').click();
   await page.getByRole('button', { name: 'Restore this version' }).click();
   await expect(page.getByText(/Read it over, then publish it\.$/)).toBeFocused();
-  await expect(summary).toHaveValue('Graduation for the class of 2027.');
+  await expect(summary).toHaveValue(words);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect.poll(text).toBe(original);
 });
