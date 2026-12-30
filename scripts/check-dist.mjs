@@ -34,6 +34,13 @@ for (const dir of readdirSync(join(rootPath, 'packages'))) {
       ['--input-type=module', '-e', `await import(${JSON.stringify(specifier)});`],
       { cwd: rootPath, env, encoding: 'utf8' },
     );
+    // An entry for an adapter only some sites have gets as far as asking for
+    // it. Any other failure, in the entry's own code included, still counts.
+    const missing = /Cannot find package '([^']+)'/.exec(result.stderr)?.[1];
+    if (missing && pkg.peerDependenciesMeta?.[missing]?.optional) {
+      console.log(`check-dist: ${specifier} needs ${missing}, which isn't installed here.`);
+      continue;
+    }
     checked++;
     if (result.status !== 0) failures.push(`${specifier}\n${result.stderr.trim()}`);
   }

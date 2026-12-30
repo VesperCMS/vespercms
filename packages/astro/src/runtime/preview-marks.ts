@@ -27,6 +27,8 @@ export type PreviewStore = {
 type Shared = {
   /** A preview has been asked for since the server started. Until then, entries pass through untouched. */
   active: boolean;
+  /** This process's dev server opens the store for each preview (vite-plugin.ts). False in a runtime of its own. */
+  opened: boolean;
   storage: AsyncLocalStorage<PreviewStore>;
 };
 
@@ -35,6 +37,7 @@ const KEY = Symbol.for('vesper.preview');
 const registry = globalThis as typeof globalThis & { [KEY]?: Shared };
 export const preview: Shared = (registry[KEY] ??= {
   active: false,
+  opened: false,
   storage: new AsyncLocalStorage<PreviewStore>(),
 });
 

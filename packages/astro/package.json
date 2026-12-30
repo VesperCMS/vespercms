@@ -20,7 +20,7 @@
   "bin": {
     "vesper": "./dist/node/cli.js"
   },
-  "//exports": "@vesper/source points workspace tooling at TypeScript source; everyone else gets dist/. \".\" is the integration (astro add); ./node is Node-only (config loading, manifest, local storage). ./forms is defineForm for src/forms.config.ts. ./components is <Img> and getImg(), <Search> and <Form>, shipped as source for the site's Astro to compile, like pages/; ./images is their planning. ./image-service is the crop step around Astro's Sharp image service, registered by the integration (spec §6.6.5).",
+  "//exports": "@vesper/source points workspace tooling at TypeScript source; everyone else gets dist/. \".\" is the integration (astro add); ./node is Node-only (config loading, manifest, local storage). ./forms is defineForm for src/forms.config.ts. ./components is <Img> and getImg(), <Search> and <Form>, shipped as source for the site's Astro to compile, like pages/; ./images is their planning. ./image-service is the crop step around Astro's Sharp image service, registered by the integration (spec §6.6.5), and ./image-service-cloudflare the same around the one Cloudflare's adapter builds with.",
   "exports": {
     ".": {
       "@vesper/source": "./src/integration/index.ts",
@@ -65,6 +65,11 @@
       "@vesper/source": "./src/images/service.ts",
       "types": "./dist/images/service.d.ts",
       "default": "./dist/images/service.js"
+    },
+    "./image-service-cloudflare": {
+      "@vesper/source": "./src/images/service-cloudflare.ts",
+      "types": "./dist/images/service-cloudflare.d.ts",
+      "default": "./dist/images/service-cloudflare.js"
     }
   },
   "//files": "pages/ holds the injected /admin page and components/ the <Img> component; src/ and dist/ both resolve pages at ../../pages.",
@@ -90,8 +95,9 @@
     "jsdom": "^30.1.3",
     "pagefind": "^1.5.2"
   },
-  "//peerDependencies": "The site's own Astro: schemas, loaders and Zod must come from the same copy the site builds with (spec §6.3). React is the studio's, shared with the site's custom widgets (spec §6.3.3). sharp is the copy Astro's own image service already loads; the crop step needs it too, and optional because a site without Astro's Sharp service never loads the crop step. lucide resolves the icons collections name in vesper.config.ts, at build; optional because a site that names none needn't install it.",
+  "//peerDependencies": "The site's own Astro: schemas, loaders and Zod must come from the same copy the site builds with (spec §6.3). React is the studio's, shared with the site's custom widgets (spec §6.3.3). sharp is the copy Astro's own image service already loads; the crop step needs it too, and optional because a site without Astro's Sharp service never loads the crop step. lucide resolves the icons collections name in vesper.config.ts, at build; optional because a site that names none needn't install it. @astrojs/cloudflare is named, optional, so ./image-service-cloudflare finds the site's copy with every package manager.",
   "peerDependencies": {
+    "@astrojs/cloudflare": "*",
     "astro": "^6.0.0 || ^7.0.0",
     "lucide": ">=1.0.0",
     "react": "^19.0.0",
@@ -103,6 +109,9 @@
     "@tailwindcss/vite": "^4.3.3"
   },
   "peerDependenciesMeta": {
+    "@astrojs/cloudflare": {
+      "optional": true
+    },
     "sharp": {
       "optional": true
     },

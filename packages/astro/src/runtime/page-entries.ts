@@ -1,8 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { MiddlewareNext } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { overlayUrl, studioOrigin } from 'virtual:vesper/page';
 import { dropMarks, marksToComments } from './preview-html.ts';
-import { preview, type PreviewStore } from './preview-marks.ts';
+import { newPreviewStore, preview, type PreviewStore } from './preview-marks.ts';
 
 /*
  * Dev only: which entries does this page read? (spec §6.10.) The
@@ -48,8 +49,30 @@ const registry = globalThis as typeof globalThis & {
 };
 const storage = (registry[KEY] ??= new AsyncLocalStorage<Map<string, PageEntry>>());
 
-export const onRequest = defineMiddleware(async (context, next) => {
+/*
+ * Cloudflare's adapter draws pages in workerd, where the dev server's store
+ * can't reach, so the store is opened here, by the same rule. Entries are
+ * wrapped from the start there, since nothing says when a preview begins.
+ */
+if (!preview.opened) preview.active = true;
+
+function openedHere(request: Request): PreviewStore | undefined {
+  if (preview.opened) return undefined;
+  // Only read here: Astro warns about a prerendered page that reads its headers.
+  const { headers } = request;
+  const framed =
+    headers.get('sec-fetch-dest') === 'iframe' &&
+    (studioOrigin !== null || headers.get('sec-fetch-site') === 'same-origin');
+  return framed ? newPreviewStore() : undefined;
+}
+
+export const onRequest = defineMiddleware((context, next) => {
   if (context.request.method !== 'GET') return next();
+  const store = openedHere(context.request);
+  return store ? preview.storage.run(store, () => drawPage(next)) : drawPage(next);
+});
+
+async function drawPage(next: MiddlewareNext): Promise<Response> {
   const forPreview = preview.storage.getStore();
   const entries = new Map<string, PageEntry>();
   // Rendering streams, so the page is read inside the store's context too.
@@ -86,7 +109,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const headers = new Headers(result.response.headers);
   headers.delete('content-length');
   return new Response(html, { status: result.response.status, headers });
-});
+}
 
 function previewScript(store: PreviewStore): string {
   const data = JSON.stringify({
