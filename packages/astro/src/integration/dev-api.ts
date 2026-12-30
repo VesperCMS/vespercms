@@ -146,6 +146,18 @@ export function createDevApi(options: DevApiOptions): Handler {
       if (!known) send(res, 404, { message: `There's no collection called "${collection}".` });
       else
         send(res, 200, await service.removedEntries(collection, query.get('cursor') ?? undefined));
+    } else if (route === 'history/form' && method === 'GET') {
+      const name = query.get('name') ?? '';
+      const found = await forms().history(name, query.get('cursor') ?? undefined);
+      if (found) send(res, 200, found);
+      else send(res, 404, { message: `There's no form called "${name}".` });
+    } else if (route === 'history/removed-forms' && method === 'GET') {
+      send(res, 200, await forms().removed(query.get('cursor') ?? undefined));
+    } else if (route === 'history/restore-form' && method === 'POST') {
+      const result = await forms().restore(
+        (await readJson(req)) as { name: string; commit: string },
+      );
+      send(res, statusOf(result), result);
     } else if (route === 'history/restore' && method === 'POST') {
       const result = await service.restoreEntry((await readJson(req)) as RestoreEntryRequest);
       send(res, statusOf(result), result);

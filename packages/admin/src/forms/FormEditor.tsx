@@ -4,6 +4,7 @@ import {
   type FormDocument,
   type FormManifest,
   type FormUse,
+  type FormVersion,
 } from '@vespercms/core';
 import {
   answerRequired,
@@ -53,6 +54,17 @@ import {
   type CloudNotice,
 } from '../screens/EntryEditor.tsx';
 import { StateWords, isNewInDraft } from '../screens/status.tsx';
+import { useKeepsHistory } from '../history/available.ts';
+import { FormVersionView } from '../history/FormVersionView.tsx';
+import {
+  BESIDE,
+  openHistory,
+  sameSubject,
+  setNow,
+  showVersion,
+  useHistory,
+} from '../history/store.ts';
+import { restoredWords, returnedWords, versionDay } from '../history/words.ts';
 import { FORMS, buildsForms } from './access.ts';
 import { Emails } from './Emails.tsx';
 import { MailWithMode, PreviewWithMode } from './FormPreview.tsx';
@@ -212,6 +224,31 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   const [retries, setRetries] = useState(0);
   const [restored, setRestored] = useState(false);
   const [savedPulse, setSavedPulse] = useState(0);
+  // Earlier versions (DECISIONS.md, "History comes from git in every mode").
+  const keepsHistory = useKeepsHistory();
+  const past = useHistory(
+    (state) => name !== null && state.open?.collection === FORMS && state.open.id === name,
+  );
+  const shown = useHistory((state) => (past ? state.shown : null));
+  const chosen = shown && 'file' in shown ? shown : null;
+  const besideHistory = useMediaQuery(BESIDE) && pane !== null;
+  const returned = useHistory((state) =>
+    sameSubject(state.returned, { collection: FORMS, id: name ?? '' }) ? state.returned : null,
+  );
+  /** The version put into the builder, and what it took the place of, until it's published or undone. */
+  const [comeBack, setComeBack] = useState<{
+    day: string;
+    before: Form;
+    replaced: boolean;
+  } | null>(null);
+  const restoredNote = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (returned === null) return;
+    const timer = setTimeout(() => restoredNote.current?.focus({ preventScroll: true }), 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [returned]);
   const [confirming, setConfirming] = useState<'delete' | 'discard' | 'discard-draft' | null>(null);
 
   if (wasUnpublished !== unpublished) {
@@ -289,6 +326,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
           setVersion(result.version);
           savedFile.current = formFileData(file);
           latest.current = { ...latest.current, version: result.version };
+          if (!cloud) setComeBack(null);
           // What was typed while it saved is still unsaved.
           dirtyRef.current = !deepEqual(formFileData(latest.current.file), savedFile.current);
           setRefusals(0);
@@ -463,6 +501,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       const result = await cloud.drafts.publish([waiting.id]);
       if (result.ok) {
         setCloudNotice({ kind: 'published', commit: result.commit });
+        setComeBack(null);
         entriesChanged(FORMS);
       } else if (result.reason === 'conflict') {
         const conflict = result.conflicts.find((c) => c.path === at) ?? result.conflicts[0];
@@ -487,6 +526,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   };
   const discardChanges = () => {
     setConfirming(null);
+    setComeBack(null);
     forget();
     if (isNew) {
       navigate({ screen: 'forms' }, { replace: true });
@@ -497,6 +537,40 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
     setNotice(null);
     setRefusals(0);
   };
+  /** An earlier version goes into the builder, as changes to be read over and published. */
+  const restoreVersion = (from: FormVersion) => {
+    setComeBack({
+      day: versionDay(from.at),
+      before: form,
+      replaced: dirty || draft !== undefined,
+    });
+    // A question that's in both is the same one, so what's open and what answers are stored under stay with it.
+    setForm(fromFile(from.file));
+    setOpen(null);
+    setTab('questions');
+    showVersion(null);
+    setTimeout(() => restoredNote.current?.focus({ preventScroll: true }), 0);
+  };
+  const undoRestore = () => {
+    if (!comeBack) return;
+    setForm(comeBack.before);
+    setComeBack(null);
+    focusWhenShown(TITLE_ID);
+  };
+  const live = Boolean(cloud) && !unpublished;
+  const waiting = cloud ? ((draft ?? dirty) ? 'Draft' : null) : dirty ? 'Unsaved changes' : null;
+  useEffect(() => {
+    if (!past || name === null) return;
+    setNow({
+      collection: FORMS,
+      id: name,
+      title,
+      unpublished: waiting === null ? null : { word: waiting, rest: 'Not published yet' },
+      live,
+      version,
+      saved: readFormFile(saved),
+    });
+  }, [past, name, title, waiting, live, version, saved]);
   const discardDraft = async () => {
     setConfirming(null);
     if (!cloud || !draft) return;
@@ -594,6 +668,9 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
               },
             ]
           : []),
+        ...(keepsHistory && name !== null && !past
+          ? [{ id: 'history', label: 'History', icon: 'history' as const }]
+          : []),
         ...(!isNew
           ? [{ id: 'delete', label: 'Delete…', icon: 'delete' as const, isDanger: true }]
           : []),
@@ -677,26 +754,32 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
           </Button>
         )}
         {menuItems.length > 0 && (
-          <Menu
-            label={`More actions for ${title}`}
-            items={menuItems}
-            onAction={(action) => {
-              if (
-                store &&
-                cloud &&
-                name !== null &&
-                runInboxMenu(action, {
-                  store,
-                  dashboardUrl: cloud.dashboardUrl,
-                  form: name,
-                  title,
-                  onProblem: setExportProblem,
-                })
-              )
-                return;
-              setConfirming(action as 'delete' | 'discard' | 'discard-draft');
-            }}
-          />
+          <span data-builder-actions="" className="contents">
+            <Menu
+              label={`More actions for ${title}`}
+              items={menuItems}
+              onAction={(action) => {
+                if (action === 'history' && name !== null) {
+                  openHistory({ collection: FORMS, id: name });
+                  return;
+                }
+                if (
+                  store &&
+                  cloud &&
+                  name !== null &&
+                  runInboxMenu(action, {
+                    store,
+                    dashboardUrl: cloud.dashboardUrl,
+                    form: name,
+                    title,
+                    onProblem: setExportProblem,
+                  })
+                )
+                  return;
+                setConfirming(action as 'delete' | 'discard' | 'discard-draft');
+              }}
+            />
+          </span>
         )}
       </div>
     </div>
@@ -855,9 +938,49 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       : [{ id: 'preview', label: 'Preview', children: <PreviewWithMode state={preview} /> }]),
   ];
 
+  if (chosen && name !== null)
+    return (
+      <FormVersionView
+        name={name}
+        version={chosen}
+        title={title}
+        now={file}
+        beside={besideHistory}
+        onRestore={
+          editable && !stuck
+            ? () => {
+                restoreVersion(chosen);
+              }
+            : undefined
+        }
+      />
+    );
   return (
     <Screen title={title} hideTitle bar={bar} column>
       <div className="mx-auto flex max-w-editor flex-col gap-6">
+        {returned && !comeBack && (!cloud || draft) && (
+          <p
+            ref={restoredNote}
+            tabIndex={-1}
+            className="m-0 rounded-md bg-accent-subtle px-4 py-3 outline-none"
+          >
+            {returnedWords('form', returned.day, { cloud: Boolean(cloud), publishes: false })}
+          </p>
+        )}
+        {comeBack && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-accent-subtle px-4 py-2">
+            <p
+              ref={restoredNote}
+              tabIndex={-1}
+              className="m-0 min-w-0 flex-1 basis-64 outline-none"
+            >
+              {restoredWords(comeBack, { cloud: Boolean(cloud), publishes: false })}
+            </p>
+            <Button variant="quiet" className="-mx-3" onPress={undoRestore}>
+              Undo
+            </Button>
+          </div>
+        )}
         {notice?.kind === 'conflict' && (
           <div role="alert" className="rounded-md border border-danger bg-surface-raised p-4">
             <p className="mb-3">{notice.text}</p>
@@ -971,7 +1094,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
             <p className="mb-6">
               {cloud
                 ? 'This deletes the form in a draft. It leaves the site when the draft is published, and people can’t send it any more. What they’ve sent stays in Forms until you delete it. If a developer put it on a page in the site’s code, ask them to take it off first.'
-                : `${deleteWords({ api, cloud }, 'the form’s file')} If a page in the site’s code shows it, take it off that page too.`}
+                : `${deleteWords({ api, cloud }, 'the form’s file', keepsHistory)} If a page in the site’s code shows it, take it off that page too.`}
             </p>
             <div className="flex flex-wrap justify-end gap-3">
               <Button

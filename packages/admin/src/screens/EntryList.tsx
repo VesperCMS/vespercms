@@ -5,7 +5,7 @@ import { useStudio } from '../app/context.tsx';
 import { useLoad } from '../app/load.ts';
 import { hrefFor, navigate } from '../app/router.ts';
 import { useKeepsHistory } from '../history/available.ts';
-import { DeletedList } from '../history/DeletedList.tsx';
+import { DeletedEntries } from '../history/DeletedList.tsx';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { Screen } from '../app/Screen.tsx';
 import { entryShownTo, mayCreateIn } from '../cloud/access.ts';
@@ -110,7 +110,7 @@ export function EntryList({
         />
       </div>
       {deleted ? (
-        <DeletedList collection={collection} query={query} currentId={null} />
+        <DeletedEntries collection={collection} query={query} currentId={null} />
       ) : load.state === 'loading' || (load.state === 'ready' && !list.ready) ? (
         <p className="text-small text-content-muted">Loading…</p>
       ) : list.rows.length === 0 ? (

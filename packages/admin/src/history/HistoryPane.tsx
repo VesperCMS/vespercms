@@ -1,4 +1,4 @@
-import { deepEqual, type EntryVersion } from '@vespercms/core';
+import { deepEqual } from '@vespercms/core';
 import { Button, cx } from '@vespercms/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
@@ -6,13 +6,15 @@ import { formatCount } from '../app/format.ts';
 import { PaneContext, type PaneInfo } from '../app/pane-context.ts';
 import { PaneFrame, Screen } from '../app/Screen.tsx';
 import { formStateOf } from '../editor/reconcile.ts';
-import { changeWords, peopleWords, versionTime } from './words.ts';
+import { FORMS } from '../forms/access.ts';
+import { changeWords, formChangeWords, peopleWords, versionTime } from './words.ts';
 import {
   HISTORY_FROM,
   closeHistory,
   sameSubject,
   showVersion,
   useHistory,
+  type AnyVersion,
   type Subject,
 } from './store.ts';
 
@@ -43,11 +45,12 @@ export function HistoryPane({
   beside: boolean;
 }) {
   const { api, cloud, collection: find } = useStudio();
-  const collection = find(subject.collection);
+  const isForm = subject.collection === FORMS;
+  const collection = isForm ? undefined : find(subject.collection);
   const shown = useHistory((state) => state.shown);
   const now = useHistory((state) => (sameSubject(state.now, subject) ? state.now : null));
   const heading = useRef<HTMLHeadingElement>(null);
-  const [list, setList] = useState<{ versions: EntryVersion[]; next?: string } | null>(null);
+  const [list, setList] = useState<{ versions: AnyVersion[]; next?: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [older, setOlder] = useState(false);
 
@@ -60,7 +63,7 @@ export function HistoryPane({
   useEffect(() => {
     if (!history) return;
     let live = true;
-    history.versions(name, id).then(
+    (isForm ? history.formVersions(id) : history.versions(name, id)).then(
       (value) => {
         if (!live) return;
         setList(value);
@@ -73,12 +76,14 @@ export function HistoryPane({
     return () => {
       live = false;
     };
-  }, [history, name, id, read]);
+  }, [history, isForm, name, id, read]);
   const more = async () => {
     if (!history || !list?.next || older) return;
     setOlder(true);
     try {
-      const page = await history.versions(name, id, list.next);
+      const page = await (isForm
+        ? history.formVersions(id, list.next)
+        : history.versions(name, id, list.next));
       setList({
         versions: [...list.versions, ...page.versions],
         ...(page.next ? { next: page.next } : {}),
@@ -104,7 +109,7 @@ export function HistoryPane({
     now &&
     !cloud &&
     !api.publishesOnSave() &&
-    !deepEqual(formStateOf(latest.entry), now.saved)
+    !deepEqual('file' in latest ? latest.file : formStateOf(latest.entry), now.saved)
       ? { word: 'Saved', rest: 'On this computer, not in a version yet' }
       : null);
   const rows = versions.map((version, index) => ({
@@ -118,13 +123,18 @@ export function HistoryPane({
     ]
       .filter(Boolean)
       .join(' · '),
-    what: collection ? changeWords(collection, version) : '',
+    what:
+      'file' in version
+        ? formChangeWords(version)
+        : collection
+          ? changeWords(collection, version)
+          : '',
   }));
   const count = list?.next
     ? `Latest ${String(versions.length)}`
     : formatCount(versions.length, 'version', 'versions');
 
-  const row = (key: string, version: EntryVersion | null, title: string, lines: string[]) => {
+  const row = (key: string, version: AnyVersion | null, title: string, lines: string[]) => {
     const current = (shown?.commit ?? null) === (version?.commit ?? null);
     return (
       <li key={key}>
@@ -200,7 +210,9 @@ export function HistoryPane({
           bar={
             <div className="flex min-w-0 flex-1 items-center">
               <Button variant="quiet" icon="back" className="-ml-3 min-w-0" onPress={close}>
-                <span className="truncate">{now?.title ?? 'Back to the entry'}</span>
+                <span className="truncate">
+                  {now?.title ?? (isForm ? 'Back to the form' : 'Back to the entry')}
+                </span>
               </Button>
             </div>
           }

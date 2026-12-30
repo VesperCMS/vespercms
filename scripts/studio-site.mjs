@@ -44,6 +44,12 @@ location: main-campus
 
 Bring a bag.
 `;
+const PAST_FORM = `title: Summer survey
+questions:
+  - name: favorite
+    label: What did you like best?
+    kind: textarea
+`;
 const SKIP = new Set(['node_modules', 'dist', '.astro', '.vesper']);
 
 rmSync(target, { recursive: true, force: true });
@@ -57,14 +63,18 @@ console.log(`studio-site: copied the playground to ${target}`);
 
 /**
  * A repository of its own, with a past: one post had other words and a
- * picture that's gone since, and one event was deleted. The files end up as
+ * picture that's gone since, a form another name, and an event and a form
+ * were deleted. The files end up as
  * the playground has them, so the other tests see no difference.
  */
 function makeHistory() {
   const post = join(target, 'src/content/blog/notes-from-the-field.md');
   const old = join(target, 'src/assets/blog/field-notebook.jpg');
   const sale = join(target, 'src/content/events/book-sale.md');
+  const form = join(target, 'src/forms/borrow.yaml');
+  const survey = join(target, 'src/forms/summer-survey.yaml');
   const now = readFileSync(post, 'utf8');
+  const formNow = readFileSync(form, 'utf8');
   const git = (/** @type {string[]} */ args, env = {}) =>
     execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args], {
       cwd: target,
@@ -92,11 +102,18 @@ function makeHistory() {
   cpSync(join(target, 'src/assets/blog/harbor-at-dawn.jpg'), old);
   writeFileSync(post, PAST_POST);
   writeFileSync(sale, PAST_EVENT);
+  writeFileSync(
+    form,
+    formNow.replace('title: Borrow from another library', 'title: Borrow a book'),
+  );
+  writeFileSync(survey, PAST_FORM);
   commit('Dana Wells', '2026-10-01T12:00:00Z', 'Add the first posts');
   rmSync(old);
   writeFileSync(post, now);
+  writeFileSync(form, formNow);
   commit('Sam Ortiz', '2026-10-12T12:00:00Z', 'Rewrite the field notes');
   rmSync(sale);
+  rmSync(survey);
   commit('Sam Ortiz', '2026-10-20T12:00:00Z', 'Delete the book sale');
 }
 

@@ -1,9 +1,10 @@
-import type { RemovedEntry } from '@vespercms/core';
+import type { RemovedEntry, RemovedForm } from '@vespercms/core';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { StudioApi } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
 import { onEntriesChanged } from '../app/entries-changed.ts';
 import { entryShownTo } from '../cloud/access.ts';
+import { FORMS } from '../forms/access.ts';
 
 /*
  * A collection's deleted entries, read once for the list and for the one
@@ -14,13 +15,15 @@ import { entryShownTo } from '../cloud/access.ts';
 /** Stretches read for one press, before saying nothing was found so far. */
 const STRETCHES = 5;
 
-type Removed = {
-  entries: RemovedEntry[];
+type Removed<T = RemovedEntry | RemovedForm> = {
+  entries: T[];
   /** Where to go on from, or null at the site's beginning. */
   next: string | null;
   state: 'idle' | 'reading' | 'ready' | 'failed';
   message: string;
 };
+
+type Page = { entries: (RemovedEntry | RemovedForm)[]; next?: string };
 
 const EMPTY: Removed = { entries: [], next: null, state: 'idle', message: '' };
 
@@ -69,7 +72,9 @@ class RemovedStore {
     this.set({ state: 'reading' });
     try {
       for (let i = 0; i < STRETCHES; i++) {
-        const page = await history.removed(this.collection, next);
+        const page: Page = await (this.collection === FORMS
+          ? history.removedForms(next).then(({ forms, ...rest }) => ({ ...rest, entries: forms }))
+          : history.removed(this.collection, next));
         if (round !== this.round) return;
         const known = new Set(entries.map((entry) => entry.path + '\n' + entry.id));
         const found = page.entries.filter((entry) => !known.has(entry.path + '\n' + entry.id));
@@ -107,11 +112,15 @@ function storeOf(api: StudioApi, collection: string): RemovedStore {
   return store;
 }
 
-/** The collection's deleted entries that this person may open, the latest first. */
+type Found<T> = Omit<Removed<T>, 'next'> & { more: (() => void) | null };
+
+/** The site's deleted forms, or a collection's deleted entries that this person may open, the latest first. */
+export function useRemoved(collection: typeof FORMS, wanted?: string): Found<RemovedForm>;
+export function useRemoved(collection: string, wanted?: string): Found<RemovedEntry>;
 export function useRemoved(
   collection: string,
   wanted?: string,
-): Omit<Removed, 'next'> & { more: (() => void) | null } {
+): Found<RemovedEntry> | Found<RemovedForm> {
   const { api, cloud } = useStudio();
   const store = storeOf(api, collection);
   const value = useSyncExternalStore(store.subscribe, () => store.value);
@@ -130,7 +139,8 @@ export function useRemoved(
   );
   const more = useCallback(() => void store.read(), [store]);
   return {
-    entries,
+    // One store reads one kind.
+    entries: entries as RemovedEntry[],
     state: value.state,
     message: value.message,
     more: value.next === null ? null : more,

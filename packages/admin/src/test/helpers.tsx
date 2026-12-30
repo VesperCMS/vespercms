@@ -16,7 +16,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import axe from 'axe-core';
 import { expect, vi, type Mock } from 'vitest';
 import snapshot from '../../../astro/test/__snapshots__/playground.manifest.json' with { type: 'json' };
-import type { StudioApi } from '../app/api.ts';
+import type { HistoryApi, StudioApi } from '../app/api.ts';
 import { App } from '../app/App.tsx';
 import type { StudioOptions } from '../types.ts';
 
@@ -55,6 +55,19 @@ export type FakeData = {
   /** Local mode's git user, for the user menu. */
   person?: string;
 };
+
+/** Earlier versions, none unless a test says so. */
+export const fakeHistory = (some: Partial<HistoryApi> = {}): HistoryApi => ({
+  available: () => Promise.resolve(true),
+  versions: () => Promise.resolve({ versions: [] }),
+  removed: () => Promise.resolve({ entries: [] }),
+  restore: () => Promise.reject(new Error('Not set up in this test.')),
+  formVersions: () => Promise.resolve({ versions: [] }),
+  removedForms: () => Promise.resolve({ forms: [] }),
+  restoreForm: () => Promise.reject(new Error('Not set up in this test.')),
+  fileUrl: (path, commit) => Promise.resolve(`/past/${commit}/${path}`),
+  ...some,
+});
 
 /** An in-memory StudioApi. Every method is a `vi.fn`, so tests can assert on calls. */
 export function fakeApi(data: FakeData = {}): {

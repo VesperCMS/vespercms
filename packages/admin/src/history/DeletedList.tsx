@@ -1,4 +1,4 @@
-import type { CollectionManifest } from '@vespercms/core';
+import type { CollectionManifest, RemovedEntry } from '@vespercms/core';
 import { Button, cx } from '@vespercms/ui';
 import { usePane } from '../app/pane-context.ts';
 import { hrefFor } from '../app/router.ts';
@@ -7,21 +7,27 @@ import { useRemoved } from './removed.ts';
 import { peopleWords, versionDay } from './words.ts';
 
 /**
- * A collection's deleted entries, in place of its list while Show says
- * Deleted (DECISIONS.md, "History comes from git in every mode"). Each opens
+ * A collection's deleted entries, or the site's deleted forms, in place of
+ * the list while Show says Deleted (DECISIONS.md, "History comes from git in every mode"). Each opens
  * as it was, to be read and brought back.
  */
 export function DeletedList({
-  collection,
-  query,
+  removed: { entries, state, message, more },
+  what,
+  hrefOf,
+  query = '',
   currentId,
 }: {
-  collection: CollectionManifest;
-  query: string;
+  removed: Pick<ReturnType<typeof useRemoved>, 'state' | 'message' | 'more'> & {
+    entries: readonly Pick<RemovedEntry, 'id' | 'path' | 'title' | 'at' | 'by'>[];
+  };
+  /** "events", as in "No events have been deleted." */
+  what: string;
+  hrefOf: (id: string) => string;
+  query?: string;
   currentId: string | null;
 }) {
   const pane = usePane();
-  const { entries, state, message, more } = useRemoved(collection.name);
   const needles = plain(query).split(/\s+/).filter(Boolean);
   const rows = entries.filter((entry) => {
     const words = plain(`${entry.title} ${entry.id}`);
@@ -29,7 +35,6 @@ export function DeletedList({
   });
   const reading = state === 'idle' || state === 'reading';
   const inset = pane ? 'px-4' : '';
-  const what = collection.label.toLowerCase();
   return (
     <>
       {state === 'failed' && (
@@ -47,11 +52,7 @@ export function DeletedList({
             return (
               <li key={`${entry.path}\n${entry.id}`}>
                 <a
-                  href={hrefFor({
-                    screen: 'deleted',
-                    collection: collection.name,
-                    id: entry.id,
-                  })}
+                  href={hrefOf(entry.id)}
                   aria-current={current ? 'page' : undefined}
                   className={cx(
                     'flex flex-col text-content no-underline',
@@ -105,5 +106,27 @@ export function DeletedList({
         </div>
       )}
     </>
+  );
+}
+
+/** The same for a collection. */
+export function DeletedEntries({
+  collection,
+  query,
+  currentId,
+}: {
+  collection: CollectionManifest;
+  query: string;
+  currentId: string | null;
+}) {
+  const removed = useRemoved(collection.name);
+  return (
+    <DeletedList
+      removed={removed}
+      what={collection.label.toLowerCase()}
+      hrefOf={(id) => hrefFor({ screen: 'deleted', collection: collection.name, id })}
+      query={query}
+      currentId={currentId}
+    />
   );
 }

@@ -3,7 +3,7 @@ import { encodeValue, type EntryDocument, type EntryVersion } from '@vespercms/c
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expectNoViolations, fakeApi, renderStudio } from '../test/helpers.tsx';
+import { expectNoViolations, fakeApi, fakeHistory, renderStudio } from '../test/helpers.tsx';
 import { closeHistory } from './store.ts';
 
 /* An entry's earlier versions beside it, and restoring one (DECISIONS.md, "History comes from git in every mode"). */
@@ -76,13 +76,7 @@ function open({ wide = true, available = true } = {}) {
   const versions = vi.fn(() => Promise.resolve({ versions: structuredClone(VERSIONS) }));
   const api = {
     ...fakeApi({ documents: { 'blog/harbor': NOW } }),
-    history: {
-      available: () => Promise.resolve(available),
-      versions,
-      removed: () => Promise.resolve({ entries: [] }),
-      restore: vi.fn(),
-      fileUrl: (path: string, commit: string) => Promise.resolve(`/past/${commit}/${path}`),
-    },
+    history: fakeHistory({ available: () => Promise.resolve(available), versions }),
   };
   renderStudio('#/c/blog/e/harbor', { api });
   return { api, versions, user: userEvent.setup() };

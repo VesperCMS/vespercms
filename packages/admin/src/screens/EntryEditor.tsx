@@ -111,7 +111,7 @@ import {
   useHistory,
 } from '../history/store.ts';
 import { VersionView } from '../history/VersionView.tsx';
-import { versionDay } from '../history/words.ts';
+import { restoredWords, returnedWords, versionDay } from '../history/words.ts';
 import {
   closeLinked,
   formTitle as formTitleAt,
@@ -392,7 +392,9 @@ function EntryForm({
   const keepsHistory = useKeepsHistory();
   const subject = useHistory((state) => state.open);
   const past = depth === 0 && subject?.collection === collection.name && subject.id === entryId;
-  const pastVersion = useHistory((state) => (past ? state.shown : null));
+  const pastVersion = useHistory((state) =>
+    past && state.shown && 'entry' in state.shown ? state.shown : null,
+  );
   const besideHistory = useMediaQuery(BESIDE) && pane !== null;
   /** The version put into this form, and what it took the place of, until it's published or undone. */
   const [comeBack, setComeBack] = useState<{
@@ -2441,7 +2443,7 @@ function EntryForm({
         isOpen={confirmDelete}
         onOpenChange={setConfirmDelete}
       >
-        <p className="mb-6">{deleteWords({ api, cloud }, doc?.path ?? 'the file')}</p>
+        <p className="mb-6">{deleteWords({ api, cloud }, doc?.path ?? 'the file', keepsHistory)}</p>
         <div className="flex flex-wrap justify-end gap-3">
           <Button
             onPress={() => {
@@ -2599,29 +2601,6 @@ function behind(place: FormPlace, covered: boolean): FormPlace {
   const found = covering.get(place) ?? { ...place, covered: true };
   covering.set(place, found);
   return found;
-}
-
-/** The same after a deleted entry is brought back. */
-function returnedWords(
-  name: string,
-  day: string,
-  where: { cloud: boolean; publishes: boolean },
-): string {
-  if (where.cloud)
-    return `This ${name} is back as a draft, as it was when it was deleted on ${day}. Read it over, then publish it.`;
-  return where.publishes
-    ? `This ${name} is back. It’s on the site again once the site is next built.`
-    : `This ${name} is back, in its file on this computer.`;
-}
-
-/** What just happened, and what's next, after a version is restored. */
-function restoredWords(
-  { day, replaced }: { day: string; replaced: boolean },
-  where: { cloud: boolean; publishes: boolean },
-): string {
-  if (where.cloud)
-    return `This is the version of ${day}, as a draft. ${replaced ? 'It replaced the draft you had. ' : ''}Read it over, then publish it.`;
-  return `This is the version of ${day}. ${replaced ? 'It replaced your unsaved changes. ' : ''}Read it over, then ${where.publishes ? 'publish' : 'save'} it.`;
 }
 
 /** A link the clipboard refused, focused and selected so the shortcut copies it at once. */

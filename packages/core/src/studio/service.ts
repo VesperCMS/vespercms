@@ -1220,7 +1220,8 @@ const SHARED_PAGES = 5;
 const SHARED_WANTED = 10;
 
 /** `<commit>:<path>`: where a page of history goes on, or undefined for the start. */
-function cursorOf(cursor: string | undefined): { commit: string; path: string } | undefined {
+/** Where a page of history goes on from. */
+export function cursorOf(cursor: string | undefined): { commit: string; path: string } | undefined {
   const colon = cursor?.indexOf(':') ?? -1;
   if (cursor === undefined || colon === -1) return undefined;
   const commit = cursor.slice(0, colon);

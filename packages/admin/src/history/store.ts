@@ -1,6 +1,7 @@
-import type { EntryVersion } from '@vespercms/core';
+import type { EntryVersion, FormFile, FormVersion } from '@vespercms/core';
 import { useSyncExternalStore } from 'react';
 import { parseRoute } from '../app/router.ts';
+import { FORMS } from '../forms/access.ts';
 import type { FormState } from '../editor/reconcile.ts';
 
 /*
@@ -15,10 +16,14 @@ import type { FormState } from '../editor/reconcile.ts';
 export const BESIDE = '(min-width: 58rem)';
 
 /** The menu button that opens the history, which gets focus back when it closes. */
-export const HISTORY_FROM = '[data-form="0"] [data-more-actions] button';
+export const HISTORY_FROM =
+  '[data-form="0"] [data-more-actions] button, [data-builder-actions] button';
 
-/** What has a history: an entry of a collection. */
+/** What has a history: an entry of a collection, or a form by its name in `FORMS`. */
 export type Subject = { collection: string; id: string };
+
+/** A version of an entry, or of a form. */
+export type AnyVersion = EntryVersion | FormVersion;
 
 /** What the pane needs to know of the open entry as it is now. */
 export type Now = Subject & {
@@ -30,7 +35,7 @@ export type Now = Subject & {
   /** The entry's own version, as it was last read or saved. */
   version: string | null;
   /** And what it held then. */
-  saved: FormState;
+  saved: FormState | FormFile;
 };
 
 /** An entry just brought back after it was deleted, for its form to say so. */
@@ -38,7 +43,7 @@ export type Returned = Subject & { day: string };
 
 type State = {
   open: Subject | null;
-  shown: EntryVersion | null;
+  shown: AnyVersion | null;
   now: Now | null;
   returned: Returned | null;
 };
@@ -63,7 +68,7 @@ export function closeHistory(): void {
 }
 
 /** Shows a version in the entry's form, or the entry as it is now (null). */
-export function showVersion(version: EntryVersion | null): void {
+export function showVersion(version: AnyVersion | null): void {
   set({ shown: version });
 }
 
@@ -78,6 +83,8 @@ export function setReturned(returned: Returned): void {
   const moved = () => {
     const route = parseRoute(window.location.hash);
     if (route.screen === 'edit' && sameSubject(route, returned)) return;
+    if (route.screen === 'form' && returned.collection === FORMS && route.name === returned.id)
+      return;
     window.removeEventListener('hashchange', moved);
     if (state.returned === returned) set({ returned: null });
   };

@@ -36,6 +36,7 @@ import { useLoad } from './load.ts';
 import { hrefFor, type Route } from './router.ts';
 import { useKeepFocus } from './keep-focus.ts';
 import { DeletedEntry } from '../history/DeletedEntry.tsx';
+import { DeletedForm } from '../history/FormVersionView.tsx';
 import { HistoryPane } from '../history/HistoryPane.tsx';
 import { BESIDE, closeHistory, sameSubject, useHistory } from '../history/store.ts';
 import { useMediaQuery } from './media.ts';
@@ -264,7 +265,12 @@ export function PaneShell({
   // chosen in it is shown by the entry's own form (screens/EntryEditor.tsx).
   const subject = useHistory((state) => state.open);
   const choosing = useHistory((state) => state.shown === null);
-  const here = route.screen === 'edit' ? { collection: route.collection, id: route.id } : null;
+  const here =
+    route.screen === 'edit'
+      ? { collection: route.collection, id: route.id }
+      : route.screen === 'form'
+        ? { collection: FORMS, id: route.name }
+        : null;
   const past = subject !== null && sameSubject(subject, here) && !shared ? subject : null;
   const beside = useMediaQuery(BESIDE) && wide;
   const listing = past !== null && (beside || choosing);
@@ -279,7 +285,7 @@ export function PaneShell({
   const previewing =
     roomy && on && studio.preview === true && route.screen === 'edit' && !shared && past === null;
   // A form's preview is always beside it where there's room: it needs no page of the site.
-  const formPreview = useHasFormPreview() && roomy && !inbox;
+  const formPreview = useHasFormPreview() && roomy && !inbox && past === null;
   // Room for the submission the list opens, where the two fit.
   const toRead = wide && inbox && route.screen === 'form' && room >= 2 * WIDTH.flex + 2 * STRIP;
   const fold = previewing
@@ -523,7 +529,7 @@ const paneFailed = (again: () => void) => (
 const historyFailed = (again: () => void) => (
   <div className="flex w-88 shrink-0 items-center justify-center p-6">
     <div role="alert" className="flex flex-col items-start gap-4">
-      <p>The history stopped working. The entry is as you left it.</p>
+      <p>The history stopped working. What’s open beside it is as you left it.</p>
       <Button onPress={again}>Open the history again</Button>
       <Button variant="quiet" onPress={closeHistory}>
         Close it
@@ -748,9 +754,29 @@ function formPanes(route: Route, studio: Studio): PaneSpec[] | null {
     kind: 'list',
     title: 'Forms',
     width: 'list',
-    content: <FormsPane current={name} />,
+    content: (
+      <FormsPane
+        current={route.screen === 'forms-deleted' ? (route.name ?? null) : name}
+        deleted={route.screen === 'forms-deleted'}
+      />
+    ),
   };
   if (route.screen === 'forms') return [list];
+  if (route.screen === 'forms-deleted') {
+    if (!buildsForms(studio)) return null;
+    const gone = route.name;
+    return gone === undefined
+      ? [list]
+      : [
+          list,
+          {
+            id: 'deleted',
+            title: 'Deleted',
+            width: 'flex',
+            content: <DeletedForm key={gone} name={gone} />,
+          },
+        ];
+  }
   if (route.screen === 'submission' && !studio.cloud?.submissions) return null;
   if (name === null && !(route.screen === 'form-new' && buildsForms(studio))) return null;
   const found = studio.manifest.forms.find((form) => form.name === name);
@@ -785,6 +811,7 @@ function hereOf(route: Route): string | null {
     route.screen === 'forms' ||
     route.screen === 'form' ||
     route.screen === 'form-new' ||
+    route.screen === 'forms-deleted' ||
     route.screen === 'submission'
   )
     return 'forms';

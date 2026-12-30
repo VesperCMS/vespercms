@@ -13,7 +13,7 @@ import type { StudioApi } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
 import { entriesRewritten, onEntriesChanged } from '../app/entries-changed.ts';
 import { useKeepsHistory } from '../history/available.ts';
-import { DeletedList } from '../history/DeletedList.tsx';
+import { DeletedEntries } from '../history/DeletedList.tsx';
 import { hasUnsavedChanges, hrefFor, navigate } from '../app/router.ts';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { PaneFrame, useLeadHeading } from '../app/Screen.tsx';
@@ -323,7 +323,7 @@ export function ListPane({
     >
       <div className="pt-2 pb-3">
         {deleted ? (
-          <DeletedList collection={collection} query={query} currentId={currentId} />
+          <DeletedEntries collection={collection} query={query} currentId={currentId} />
         ) : failed && !entries ? (
           <p role="alert" className="px-4 text-small text-danger">
             Couldn’t load {collection.label.toLowerCase()}.

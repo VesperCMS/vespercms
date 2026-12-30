@@ -5,6 +5,7 @@ import type {
   EntryHistory,
   EntrySummary,
   FormDocument,
+  FormHistory,
   FormSummary,
   MediaItem,
   MoveRequest,
@@ -14,6 +15,7 @@ import type {
   PageTree,
   RedirectsDocument,
   RemovedEntries,
+  RemovedForms,
   ReorderEntryRequest,
   ReorderEntryResult,
   ReorderRequest,
@@ -103,6 +105,10 @@ export interface HistoryApi {
   /** A collection's deleted entries, the latest first. */
   removed(collection: string, cursor?: string): Promise<RemovedEntries>;
   restore(request: RestoreEntryRequest): Promise<SaveResponse>;
+  /** The same for the forms made in the studio. */
+  formVersions(name: string, cursor?: string): Promise<FormHistory>;
+  removedForms(cursor?: string): Promise<RemovedForms>;
+  restoreForm(request: { name: string; commit: string }): Promise<SaveFormResult>;
   /** A URL for a file, as a version of the site had it if it's gone since. */
   fileUrl(path: string, commit: string): Promise<string>;
 }
@@ -213,6 +219,11 @@ export function createLocalApi(base: string, fetcher: typeof fetch = fetch): Stu
         call(`/history/removed${query({ collection, ...(cursor ? { cursor } : {}) })}`),
       restore: (request) =>
         call('/history/restore', { method: 'POST', body: JSON.stringify(request) }),
+      formVersions: (name, cursor) =>
+        call(`/history/form${query({ name, ...(cursor ? { cursor } : {}) })}`),
+      removedForms: (cursor) => call(`/history/removed-forms${cursor ? query({ cursor }) : ''}`),
+      restoreForm: (request) =>
+        call('/history/restore-form', { method: 'POST', body: JSON.stringify(request) }),
       fileUrl: (path, commit) => Promise.resolve(`${root}/file${query({ path, commit })}`),
     },
   };

@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HistoryApi } from '../app/api.ts';
-import { expectNoViolations, fakeApi, renderStudio } from '../test/helpers.tsx';
+import { expectNoViolations, fakeApi, fakeHistory, renderStudio } from '../test/helpers.tsx';
 
 /* A collection's deleted entries, and bringing one back (DECISIONS.md, "History comes from git in every mode"). */
 
@@ -51,9 +51,7 @@ function open(hash: string, { wide = true, history = {} } = {}) {
   );
   const api = {
     ...fakeApi({ documents: { 'blog/book-sale': doc } }),
-    history: {
-      available: () => Promise.resolve(true),
-      versions: () => Promise.resolve({ versions: [] }),
+    history: fakeHistory({
       // The first stretch of the site's history holds none.
       removed: vi.fn<HistoryApi['removed']>((_collection, cursor) =>
         Promise.resolve(
@@ -63,9 +61,8 @@ function open(hash: string, { wide = true, history = {} } = {}) {
         ),
       ),
       restore,
-      fileUrl: (path: string) => Promise.resolve(path),
       ...history,
-    },
+    }),
   };
   renderStudio(hash, { api });
   return { api, restore, user: userEvent.setup() };

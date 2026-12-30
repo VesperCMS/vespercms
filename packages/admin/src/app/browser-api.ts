@@ -197,6 +197,14 @@ export function createBrowserApi(options: BrowserApiOptions): StudioApi {
       removed: (collection, cursor) =>
         call(async () => (await services()).content.removedEntries(collection, cursor)),
       restore: (request) => call(async () => (await services()).content.restoreEntry(request)),
+      formVersions: (name, cursor) =>
+        call(async () => {
+          const found = await (await services()).forms.history(name, cursor);
+          if (!found) throw new ApiError(404, 'That form wasn’t found.');
+          return found;
+        }),
+      removedForms: (cursor) => call(async () => (await services()).forms.removed(cursor)),
+      restoreForm: (request) => call(async () => (await services()).forms.restore(request)),
       fileUrl: (path, commit) =>
         call(async () =>
           urlOf((await storage.read(path)) ?? (await storage.readAt?.(path, commit)), path),

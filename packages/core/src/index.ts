@@ -394,11 +394,16 @@ export * from './forms/index.ts';
 export { formDiagnostics } from './forms/diagnostics.ts';
 export {
   FormService,
+  formDifferences,
   offersForms,
   type DeleteFormResult,
   type FormDocument,
+  type FormHistory,
   type FormSummary,
   type FormUse,
+  type FormVersion,
+  type RemovedForm,
+  type RemovedForms,
   type SaveFormRequest,
   type SaveFormResult,
 } from './studio/forms.ts';

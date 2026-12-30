@@ -23,7 +23,7 @@ import { RowPeopleLine, useRowPeople, type RowPeople } from '../cloud/people.tsx
 import { siteZone } from '../schedule/times.ts';
 import { useLoad } from '../app/load.ts';
 import { useKeepsHistory } from '../history/available.ts';
-import { DeletedList } from '../history/DeletedList.tsx';
+import { DeletedEntries } from '../history/DeletedList.tsx';
 import { hrefFor, navigate } from '../app/router.ts';
 import { collectionIcon } from '../app/collection-icon.ts';
 import { useMediaQuery } from '../app/media.ts';
@@ -382,7 +382,7 @@ export function PageTree({
       )}
       {deleted ? (
         <div className={pane ? '-mx-4' : undefined}>
-          <DeletedList collection={collection} query={query} currentId={currentId} />
+          <DeletedEntries collection={collection} query={query} currentId={currentId} />
         </div>
       ) : load.state === 'loading' ? (
         <p className="text-small text-content-muted">Loading pages…</p>
@@ -628,6 +628,7 @@ function DeleteDialog({
   onDeleted: () => void;
 }) {
   const { api, cloud } = useStudio();
+  const keepsHistory = useKeepsHistory();
   const [problem, setProblem] = useState<string | null>(null);
   const remove = async () => {
     try {
@@ -649,7 +650,7 @@ function DeleteDialog({
       }}
     >
       <p>
-        {deleteWords({ api, cloud }, row.file ?? 'the page')}
+        {deleteWords({ api, cloud }, row.file ?? 'the page', keepsHistory)}
         {under > 0
           ? ` The ${String(under)} ${under === 1 ? 'page' : 'pages'} under it ${under === 1 ? 'stays' : 'stay'}, in a folder with no section page.`
           : ''}

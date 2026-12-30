@@ -19,6 +19,7 @@ export type Route =
   | { screen: 'redirects' }
   /** The site's forms, for the people who may build them (forms/access.ts). */
   | { screen: 'forms' }
+  | { screen: 'forms-deleted'; name?: string }
   | { screen: 'form'; name: string }
   | { screen: 'form-new' }
   /** One of the things people sent with a form, beside the form's list of them. */
@@ -46,6 +47,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'forms') {
     if (parts.length === 1) return { screen: 'forms' };
     if (parts[1] === 'new' && parts.length === 2) return { screen: 'form-new' };
+    if (parts[1] === 'deleted' && parts.length <= 3)
+      return { screen: 'forms-deleted', ...(parts[2] === undefined ? {} : { name: parts[2] }) };
     if (parts[1] === 'f' && parts[2] !== undefined && parts.length === 3)
       return { screen: 'form', name: parts[2] };
     if (parts[1] === 'f' && parts[2] !== undefined && parts[3] === 's' && parts.length === 5)
@@ -87,6 +90,8 @@ export function hrefFor(route: KnownRoute): string {
       return '#/redirects';
     case 'forms':
       return '#/forms';
+    case 'forms-deleted':
+      return `#/forms/deleted${route.name === undefined ? '' : `/${enc(route.name)}`}`;
     case 'form':
       return `#/forms/f/${enc(route.name)}`;
     case 'form-new':

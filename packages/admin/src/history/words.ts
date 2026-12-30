@@ -1,4 +1,4 @@
-import type { CollectionManifest, EntryVersion, VersionAuthor } from '@vespercms/core';
+import type { CollectionManifest, EntryVersion, FormVersion, VersionAuthor } from '@vespercms/core';
 import { listed } from '../editor/ClashNotice.tsx';
 import { labelOf, placeKeys } from './compare.ts';
 
@@ -53,7 +53,38 @@ export function changeWords(
   return `${parts.join('. ')}${version.studio ? '' : ', outside the studio'}`;
 }
 
+/** The same for a form's version. */
+export function formChangeWords(version: FormVersion, now: Date = new Date()): string {
+  if (version.first) return 'First version';
+  if (version.restores) return `Restored the version of ${versionDay(version.restores.at, now)}`;
+  const what = version.changed.length > 0 ? `Changed ${listed(version.changed)}` : 'Small changes';
+  return `${what}${version.studio ? '' : ', outside the studio'}`;
+}
+
 function isDraft(version: EntryVersion): boolean {
   const { data } = version.entry;
   return typeof data === 'object' && data !== null && 'draft' in data && data.draft === true;
+}
+
+/** What just happened, and what's next, after a version is restored. */
+export function restoredWords(
+  { day, replaced }: { day: string; replaced: boolean },
+  where: { cloud: boolean; publishes: boolean },
+): string {
+  if (where.cloud)
+    return `This is the version of ${day}, as a draft. ${replaced ? 'It replaced the draft you had. ' : ''}Read it over, then publish it.`;
+  return `This is the version of ${day}. ${replaced ? 'It replaced your unsaved changes. ' : ''}Read it over, then ${where.publishes ? 'publish' : 'save'} it.`;
+}
+
+/** The same after a deleted entry is brought back. */
+export function returnedWords(
+  name: string,
+  day: string,
+  where: { cloud: boolean; publishes: boolean },
+): string {
+  if (where.cloud)
+    return `This ${name} is back as a draft, as it was when it was deleted on ${day}. Read it over, then publish it.`;
+  return where.publishes
+    ? `This ${name} is back. It’s on the site again once the site is next built.`
+    : `This ${name} is back, in its file on this computer.`;
 }

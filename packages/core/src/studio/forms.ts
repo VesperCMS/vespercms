@@ -1,5 +1,5 @@
 import { readDataFile, writeDataFile } from '../files/data-file.ts';
-import { isPlainObject, type DataValue } from '../files/equal.ts';
+import { deepEqual, isPlainObject, type DataValue } from '../files/equal.ts';
 import { SerializationError } from '../files/errors.ts';
 import type { FieldModel } from '../field-model.ts';
 import { formLeaves, formTitle } from '../forms/fields.ts';
@@ -16,9 +16,9 @@ import {
 import type { Manifest } from '../manifest/types.ts';
 import { childrenFor } from '../schema/variants.ts';
 import { gitBlobSha } from '../storage/git-blob-sha.ts';
-import type { FileChange, StorageAdapter, StoredFile } from '../storage/types.ts';
+import type { FileChange, StorageAdapter, StoredFile, VersionAuthor } from '../storage/types.ts';
 import type { FieldIssue } from './protocol.ts';
-import { newFileBytes, titleOf, type ContentService } from './service.ts';
+import { cursorOf, newFileBytes, titleOf, type ContentService } from './service.ts';
 
 /*
  * The studio's forms over any storage adapter (DECISIONS.md, "A form made in
@@ -66,6 +66,35 @@ export type DeleteFormResult =
   | { ok: true }
   | { ok: false; reason: 'used'; usedBy: FormUse[] }
   | { ok: false; reason: 'conflict' | 'error'; message: string };
+
+/** A form as it was published at one time (`EntryVersion`, for a form). */
+export type FormVersion = {
+  commit: string;
+  at: string;
+  by: VersionAuthor[];
+  summary: string;
+  studio: boolean;
+  file: FormFile;
+  /** What differs from the version before, in the builder's words: "Form name", “Phone number”. */
+  changed: string[];
+  first: boolean;
+  restores?: { commit: string; at: string };
+};
+
+export type FormHistory = { versions: FormVersion[]; next?: string };
+
+/** A form that was deleted, as it last was. Its `id` is its name. */
+export type RemovedForm = {
+  id: string;
+  path: string;
+  title: string;
+  commit: string;
+  at: string;
+  by: VersionAuthor[];
+  file: FormFile;
+};
+
+export type RemovedForms = { forms: RemovedForm[]; next?: string };
 
 const CHANGED =
   'This form changed since you opened it. Copy your edits somewhere safe, then reload to see the new version.';
@@ -193,6 +222,104 @@ export class FormService {
       : { ok: false, reason: 'error', message: result.message };
   }
 
+  /**
+   * A form's versions, newest first, a page at a time, or null without the
+   * form. The oldest of a page waits for the next, as an entry's does.
+   */
+  async history(name: string, cursor?: string): Promise<FormHistory | null> {
+    const current = formPath(this.manifest, name);
+    if (current === null || formOfPath(this.manifest, current) !== name) return null;
+    const { storage } = this;
+    if (!storage.history || !storage.readAt) return { versions: [] };
+    const start = cursorOf(cursor);
+    const page = await storage.history(start?.path ?? current, start ? { from: start.commit } : {});
+    if (page.versions.length === 0) return null;
+    const found = await Promise.all(
+      page.versions.map(async (version) => {
+        const read = readForm((await storage.readAt?.(version.path, version.commit)) ?? null);
+        return { version, file: read.ok ? read.file : null };
+      }),
+    );
+    const versions = found.flatMap(({ version, file }, i): FormVersion[] => {
+      const before = found[i + 1];
+      // A version the builder can't read is a developer's half-way state: nothing to show or restore.
+      if ((!before && page.more) || !file) return [];
+      const same = found.find(
+        (other, at) => at > i + 1 && other.file && deepEqual(other.file, file),
+      )?.version;
+      const { commit, at, by, summary, studio } = version;
+      return [
+        {
+          commit,
+          at,
+          by,
+          summary,
+          studio,
+          file,
+          changed: before?.file ? formDifferences(before.file, file) : [],
+          first: !before,
+          ...(same && !deepEqual(before?.file, file)
+            ? { restores: { commit: same.commit, at: same.at } }
+            : {}),
+        },
+      ];
+    });
+    const last = page.versions.at(-1);
+    return {
+      versions,
+      ...(page.more && last ? { next: `${last.commit}:${last.path}` } : {}),
+    };
+  }
+
+  /** The forms that were deleted, the latest first, without any that are back. */
+  async removed(cursor?: string): Promise<RemovedForms> {
+    const folder = this.manifest.site.formsFolder;
+    const { storage } = this;
+    if (folder === undefined || !storage.removed || !storage.readAt) return { forms: [] };
+    const [{ files, next }, now] = await Promise.all([
+      storage.removed(`${folder}/`, cursor === undefined ? {} : { from: cursor }),
+      this.files(),
+    ]);
+    const names = new Set([...now, ...this.inCode()].map((form) => form.name));
+    const gone = files.flatMap((file) => {
+      const name = formOfPath(this.manifest, file.path);
+      if (name === null || names.has(name)) return [];
+      names.add(name);
+      return [{ ...file, name }];
+    });
+    const forms = await Promise.all(
+      gone.map(async ({ name, path, commit, at, by }): Promise<RemovedForm[]> => {
+        const read = readForm((await storage.readAt?.(path, commit)) ?? null);
+        if (!read.ok) return [];
+        const { file } = read;
+        return [{ id: name, path, title: file.title.trim() || name, commit, at, by, file }];
+      }),
+    );
+    return { forms: forms.flat(), ...(next ? { next } : {}) };
+  }
+
+  /** Brings a deleted form back to its own file, under the name its answers are stored by. */
+  async restore({ name, commit }: { name: string; commit: string }): Promise<SaveFormResult> {
+    const path = formPath(this.manifest, name);
+    if (path === null || formOfPath(this.manifest, path) !== name)
+      return { ok: false, reason: 'error', message: NO_FOLDER };
+    const stored = (await this.storage.readAt?.(path, commit)) ?? null;
+    const read = readForm(stored);
+    if (!stored || !read.ok)
+      return { ok: false, reason: 'error', message: 'That version can’t be found any more.' };
+    if (this.inCode().some((form) => form.name === name) || (await this.storage.read(path)))
+      return {
+        ok: false,
+        reason: 'conflict',
+        message: 'Another form has its name now, so it wasn’t restored.',
+      };
+    return this.put(
+      name,
+      { op: 'put', path, bytes: stored.bytes, expectedVersion: null },
+      `Restore the form “${read.file.title.trim() || name}”`,
+    );
+  }
+
   /** The entries that show a form: a tag or component in the body, or a field that chooses it. */
   async usedBy(name: string): Promise<FormUse[]> {
     const inBody = bodyTest(this.manifest, name);
@@ -248,6 +375,23 @@ export class FormService {
         }
       : { ok: false, reason: 'error', message: result.message };
   }
+}
+
+/** What differs between two versions of a form: its own settings, then each question, by its words. */
+export function formDifferences(before: FormFile, after: FormFile): string[] {
+  const found: string[] = [];
+  if (before.title !== after.title) found.push('Form name');
+  const was = new Map(before.questions.map((one) => [one.name, one]));
+  const is = new Map(after.questions.map((one) => [one.name, one]));
+  for (const one of [...after.questions, ...before.questions.filter((q) => !is.has(q.name))])
+    if (!deepEqual(was.get(one.name), is.get(one.name))) found.push(`“${one.label}”`);
+  const order = (from: FormFile, other: ReadonlyMap<string, unknown>) =>
+    from.questions.map((one) => one.name).filter((name) => other.has(name));
+  if (!deepEqual(order(before, is), order(after, was))) found.push('Order of questions');
+  if (before.successMessage !== after.successMessage) found.push('Message after sending');
+  if (before.submitLabel !== after.submitLabel) found.push('Button text');
+  if (!deepEqual(before.confirmation, after.confirmation)) found.push('Confirmation email');
+  return found;
 }
 
 function readForm(stored: StoredFile | null): { ok: true; file: FormFile } | { ok: false } {
