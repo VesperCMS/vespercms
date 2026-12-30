@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import {
   deepEqual,
+  editAsideOpening,
   editJsxTag,
   editMarkdocTag,
   markdocTagLayout,
@@ -10,6 +11,7 @@ import {
   type DataObject,
   type DataValue,
   type FieldModel,
+  type TagSyntax,
 } from '@vespercms/core';
 import { Button, Dialog, Select, TextArea, TextField } from '@vespercms/ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -174,7 +176,7 @@ function describe(target: Target, ui: ReturnType<typeof useBodyUi>): View {
     };
   }
   if (target.type === 'vesperCard') {
-    const syntax = target.attrs.syntax as 'markdoc' | 'mdx';
+    const syntax = target.attrs.syntax as TagSyntax;
     const name = attrText(target.attrs.name);
     const kind = ui.catalog.find(syntax, name);
     if (kind && !kind.builtin)
@@ -204,7 +206,7 @@ function describe(target: Target, ui: ReturnType<typeof useBodyUi>): View {
 
 /** A node's tag text split as opening, the rest, and how to put a new opening back. */
 function partsOf(target: Target): {
-  syntax: 'markdoc' | 'mdx';
+  syntax: TagSyntax;
   open: string;
   rest: string;
   inner?: string;
@@ -221,7 +223,7 @@ function partsOf(target: Target): {
       close: info.close ?? '',
     };
   }
-  const syntax = target.attrs.syntax as 'markdoc' | 'mdx';
+  const syntax = target.attrs.syntax as TagSyntax;
   if (target.type === 'vesperCard') {
     const source = attrText(target.attrs.source);
     const end =
@@ -245,6 +247,9 @@ function applyOpening(editor: Editor, target: Target, open: string): void {
     setAttrs(editor, target, { source: open + parts.rest });
   } else setAttrs(editor, target, { open });
 }
+
+/** How one setting changes in a block's opening, by how it's written. */
+const EDITS = { markdoc: editMarkdocTag, mdx: editJsxTag, aside: editAsideOpening } as const;
 
 type Unreadable = NonNullable<EditorState['unreadable']>;
 
@@ -312,11 +317,13 @@ function TagForm({
       // A value set back to its default is left out of the tag (house style).
       const next =
         field?.default !== undefined && deepEqual(value, field.default) ? undefined : value;
-      const edit = parts.syntax === 'markdoc' ? editMarkdocTag : editJsxTag;
+      const edit = EDITS[parts.syntax];
       const edited = edit(parts.open, [[key, next]], kind.order);
       if (edited === null) {
         setProblem(
-          'This tag is written in a way the form can’t change. Edit it as Markdoc instead.',
+          parts.syntax === 'aside'
+            ? 'That can’t be written in a title here, so it isn’t in the box.'
+            : 'This tag is written in a way the form can’t change. Edit it as Markdoc instead.',
         );
         return;
       }

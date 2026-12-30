@@ -30,7 +30,7 @@ export function parseBody(
     blocks:
       format === 'mdoc'
         ? markdocBlocks(body, options.markdoc)
-        : mdastBlocks(body, format === 'mdx'),
+        : mdastBlocks(body, format === 'mdx', options.asides),
   };
 }
 

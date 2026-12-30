@@ -9,6 +9,8 @@ import {
   type BodyItem,
   type MarkdocParseOptions,
   type ParsedBody,
+  longestAsideFence,
+  widenAside,
   type TableEdit,
   type TableValue,
 } from '@vespercms/core';
@@ -34,6 +36,8 @@ export type BodyContext = {
   catalog: Catalog;
   containers: ContainerTypes;
   markdoc?: MarkdocParseOptions;
+  /** Whether `:::note` boxes are blocks here. */
+  asides?: boolean;
 };
 
 export type BodyDocument = {
@@ -44,11 +48,10 @@ export type BodyDocument = {
 
 /** Builds the editor document for a body. */
 export function buildDocument(body: string, context: BodyContext): BodyDocument {
-  const parsed = parseBody(
-    body,
-    context.format,
-    context.markdoc ? { markdoc: context.markdoc } : {},
-  );
+  const parsed = parseBody(body, context.format, {
+    ...(context.markdoc ? { markdoc: context.markdoc } : {}),
+    ...(context.asides ? { asides: true } : {}),
+  });
   const content = nodesOf(parsed.text, parsed.blocks, null, '', context, null);
   return {
     parsed,
@@ -300,6 +303,27 @@ function chipSplice(
   return dedent(text, found.indent);
 }
 
+/**
+ * The longest line of colons inside an aside, which has to have more: an
+ * aside inside it, or a line someone typed, would otherwise close it early.
+ */
+function longestFenceIn(nodes: readonly JSONContent[] | undefined, context: ItemsContext): number {
+  let longest = 0;
+  for (const node of nodes ?? []) {
+    if (typeof node.attrs?.open === 'string') {
+      const inside = longestFenceIn(node.content, context);
+      const own = /^:*/.exec(node.attrs.open)?.[0].length ?? 0;
+      longest = Math.max(longest, own > 0 ? Math.max(own, inside + 1) : inside);
+    } else if (node.type !== 'vesperTable') {
+      longest = Math.max(
+        longest,
+        longestAsideFence(nodeText(node, context.markdown), context.format === 'mdx'),
+      );
+    }
+  }
+  return longest;
+}
+
 function itemsOf(
   nodes: readonly JSONContent[] | undefined,
   parent: string | null,
@@ -311,19 +335,27 @@ function itemsOf(
     const path = node.attrs?.vesperBlock as unknown;
     const index = childIndex(path, parent);
     if (isContainer(node, context.containers)) {
-      const open = String(node.attrs?.open ?? '');
+      const wrote = {
+        open: String(node.attrs?.open ?? ''),
+        close: String(node.attrs?.close ?? ''),
+      };
+      const { open, close } =
+        node.attrs?.syntax === 'aside'
+          ? widenAside(wrote.open, wrote.close, longestFenceIn(node.content, context))
+          : wrote;
       if (index !== null && typeof path === 'string') {
         const before = initial.get(path);
         const children = itemsOf(node.content, path, initial, context);
         items.push({
           replaces: index,
           ...(before !== JSON.stringify({ open }) ? { open } : {}),
+          ...(close !== wrote.close ? { close } : {}),
           children,
         });
       } else {
         items.push({
           open,
-          close: String(node.attrs?.close ?? ''),
+          close,
           children: itemsOf(node.content, null, initial, context),
         });
       }
@@ -406,6 +438,7 @@ export function sourceLabel(blockType: string): string {
     footnoteDefinition: 'Footnote',
     table: 'Table',
     tag: 'Markdoc tag',
+    containerDirective: 'Box',
     unparsed: 'Body that couldn’t be read',
   };
   return labels[blockType] ?? 'Formatted text';

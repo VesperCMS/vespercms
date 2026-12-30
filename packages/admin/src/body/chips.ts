@@ -1,4 +1,10 @@
-import { jsxTagLayout, markdocTags, type InlineChip } from '@vespercms/core';
+import {
+  jsxTagLayout,
+  markdocTags,
+  readAsideOpening,
+  type InlineChip,
+  type TagSyntax,
+} from '@vespercms/core';
 
 /*
  * Inline chips (an inline tag, a variable, an annotation, inline JSX) inside
@@ -58,7 +64,7 @@ export type TagValues = {
 };
 
 /** A tag's attributes, read from its opening (Markdoc) or its opening or whole element (MDX). */
-export function tagValues(syntax: 'markdoc' | 'mdx', text: string): TagValues {
+export function tagValues(syntax: TagSyntax, text: string): TagValues {
   const values: Record<string, unknown> = {};
   const code: Record<string, string> = {};
   if (syntax === 'markdoc') {
@@ -67,6 +73,15 @@ export function tagValues(syntax: 'markdoc' | 'mdx', text: string): TagValues {
       if (attribute.type !== 'attribute' || attribute.name === 'primary') continue;
       if (isMarkdocCode(attribute.value)) code[attribute.name] = describeCode(attribute.value);
       else values[attribute.name] = attribute.value;
+    }
+    return { values, code };
+  }
+  if (syntax === 'aside') {
+    const opening = readAsideOpening(text);
+    if (opening) {
+      values.type = opening.type;
+      if (opening.title) values.title = opening.title;
+      if (opening.attributes) code.Attributes = opening.attributes;
     }
     return { values, code };
   }
@@ -93,7 +108,7 @@ function describeCode(value: unknown): string {
 }
 
 export type ChipInfo = {
-  syntax: 'markdoc' | 'mdx';
+  syntax: TagSyntax;
   kind: InlineChip['kind'];
   name?: string;
   /** For tags and components: the opening, the content between, and the closing. */

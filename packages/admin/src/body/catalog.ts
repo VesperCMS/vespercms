@@ -1,4 +1,7 @@
 import {
+  ASIDE_CLOSING,
+  ASIDE_KINDS,
+  asideOpening,
   humanize,
   jsxClosing,
   jsxOpening,
@@ -7,6 +10,7 @@ import {
   type BodyFormat,
   type FieldModel,
   type Manifest,
+  type TagSyntax,
 } from '@vespercms/core';
 
 /*
@@ -20,7 +24,7 @@ export type BlockShape = 'container' | 'card' | 'inline';
 export type BlockKind = {
   /** `markdoc:callout`, `mdx:Callout`. */
   key: string;
-  syntax: 'markdoc' | 'mdx';
+  syntax: TagSyntax;
   name: string;
   label: string;
   summary?: string;
@@ -51,7 +55,7 @@ export type Catalog = {
   format: BodyFormat;
   kinds: Map<string, BlockKind>;
   /** The kind for a tag or component name in this body's syntax. */
-  find: (syntax: 'markdoc' | 'mdx', name: string) => BlockKind | undefined;
+  find: (syntax: TagSyntax, name: string) => BlockKind | undefined;
 };
 
 const PARTIAL_FIELD: FieldModel = {
@@ -62,7 +66,51 @@ const PARTIAL_FIELD: FieldModel = {
   description: 'The file with the shared text. It’s shown here as part of this page.',
 };
 
-export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
+/** Starlight's note and tip boxes. One block with a kind, so a note can become a warning. */
+const ASIDE: BlockKind = {
+  key: 'aside:aside',
+  syntax: 'aside',
+  name: 'aside',
+  label: 'Note or tip',
+  description: 'A box beside the main text: a note, a tip, a caution or a danger.',
+  block: 'container',
+  inline: false,
+  selfClosing: false,
+  fields: [
+    {
+      path: ['type'],
+      kind: 'enum',
+      required: true,
+      label: 'Kind',
+      constraints: { options: ASIDE_KINDS.map((value) => ({ value, label: humanize(value) })) },
+      widget: 'radio',
+    },
+    {
+      path: ['title'],
+      kind: 'string',
+      required: false,
+      label: 'Title',
+      description: 'Left empty, the box is headed by its kind.',
+      widget: 'text',
+    },
+  ],
+  order: ['type', 'title'],
+};
+
+/** What heads a block: its name and what it's about, or an aside's kind and title. */
+export function headingOf(
+  kind: BlockKind | undefined,
+  syntax: TagSyntax,
+  name: string,
+  values: Readonly<Record<string, unknown>>,
+): { label: string; summary?: string } {
+  if (syntax !== 'aside') return { label: kind?.label ?? fallbackLabel(syntax, name) };
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return { label: humanize(text(values.type) || name), summary: text(values.title) };
+}
+
+/** `asides`: the collection's bodies may hold `:::note` boxes (`CollectionManifest.asides`). */
+export function catalogOf(manifest: Manifest, format: BodyFormat, asides = false): Catalog {
   const kinds = new Map<string, BlockKind>();
   if (format === 'mdoc') {
     for (const tag of manifest.markdoc?.tags ?? []) {
@@ -131,6 +179,7 @@ export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
       builtin: 'else',
     });
   }
+  if (asides && format !== 'mdoc') kinds.set(ASIDE.key, ASIDE);
   if (format === 'mdx') {
     for (const component of manifest.mdx?.components ?? []) {
       kinds.set(`mdx:${component.name}`, {
@@ -193,6 +242,10 @@ export function newTagText(
   shape: BlockShape,
   inner = '',
 ): { open: string; close: string; whole: string } {
+  if (kind.syntax === 'aside') {
+    const open = asideOpening(attributes);
+    return { open, close: ASIDE_CLOSING, whole: open };
+  }
   const pairs = kind.order.map((name) => [name, attributes[name]] as const);
   const selfClosing = shape === 'card' || (shape === 'inline' && kind.selfClosing);
   if (kind.syntax === 'markdoc') {
@@ -206,6 +259,6 @@ export function newTagText(
 }
 
 /** A friendly name for a tag nobody described: the humanized name, or the component's own. */
-export function fallbackLabel(syntax: 'markdoc' | 'mdx', name: string): string {
+export function fallbackLabel(syntax: TagSyntax, name: string): string {
   return syntax === 'mdx' ? name : humanize(name);
 }

@@ -1,3 +1,4 @@
+import { plainDepth } from './plain-blocks.ts';
 import type { Editor, JSONContent } from '@tiptap/core';
 import { Fragment } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state';
@@ -169,12 +170,15 @@ export function placementAt(
     const index = $to.index();
     return $to.parent.canReplaceWith(index, index, type) ? kind.block : null;
   }
+  // In a list or a quote, a block goes after the whole of it (plain-blocks.ts).
+  const whole = plainDepth($from);
   // An empty line (or one holding only the "/" being typed) takes a block; a line of text, a chip.
-  const emptyLine = block.type.name === 'paragraph' && /^\/?[^\s]*$/.test(block.textContent);
+  const emptyLine =
+    whole === null && block.type.name === 'paragraph' && /^\/?[^\s]*$/.test(block.textContent);
   // Asked of the schema directly: inserting through ProseMirror would make
   // a block "fit" by splitting the frame it's in, which isn't what fits here.
   const fitsBlock = (shape: BlockShape) => {
-    const depth = $from.depth - 1;
+    const depth = (whole ?? $from.depth) - 1;
     if (depth < 0) return false;
     const node = state.schema.nodeFromJSON(newNode(kind, shape, containers));
     const parent = $from.node(depth);
@@ -208,7 +212,14 @@ export function insertBlock(
   if (range) chain = chain.deleteRange(range);
   const { selection } = editor.state;
   // Beside a selected block, never in place of it (`placementAt`).
-  const after = !range && !selection.$from.parent.isTextblock ? selection.to : null;
+  const { $from } = selection;
+  const whole = shape === 'inline' ? null : plainDepth($from);
+  const after =
+    whole !== null
+      ? $from.after(whole) - (range ? range.to - range.from : 0)
+      : !range && !$from.parent.isTextblock
+        ? selection.to
+        : null;
   const before = after ?? (range ? range.from : selection.from);
   chain = after === null ? chain.insertContent(node) : chain.insertContentAt(after, node);
   if (!chain.run()) return null;
