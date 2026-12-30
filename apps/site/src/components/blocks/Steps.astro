@@ -1,0 +1,42 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import { inlineMarkdown } from '../../lib/inline-markdown.ts';
+import Panel from '../Panel.astro';
+import Shot from '../Shot.astro';
+import SectionHead from './SectionHead.astro';
+
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'steps' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+}
+
+const { block, id } = Astro.props;
+---
+
+<section class="section" aria-labelledby={id}>
+  <SectionHead id={id} heading={block.heading} intro={block.intro} />
+  <ol class="steps">
+    {block.steps.map((step) => (
+      <li class="step">
+        <div class="step-text">
+          <h3>{step.title}</h3>
+          <p set:html={inlineMarkdown(step.body)} />
+        </div>
+        {(step.panel ?? step.image) && (
+          <div class="step-shown">
+            {step.panel && <Panel {...step.panel} />}
+            {step.image && (
+              <Shot
+                image={step.image}
+                dark={step.imageDark}
+                sizes="(min-width: 64rem) 36rem, calc(100vw - 3rem)"
+              />
+            )}
+          </div>
+        )}
+      </li>
+    ))}
+  </ol>
+</section>

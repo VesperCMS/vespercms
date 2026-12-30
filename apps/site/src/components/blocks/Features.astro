@@ -1,0 +1,103 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import { inlineMarkdown } from '../../lib/inline-markdown.ts';
+import Icon from '../Icon.astro';
+import Panel from '../Panel.astro';
+import Shot from '../Shot.astro';
+import SectionHead from './SectionHead.astro';
+
+// The layout follows the content: with a picture or a panel it's a row beside
+// it, points with pictures are cards with the picture on top, and the rest
+// are cards with an icon.
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'features' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+  /** The picture goes on the left, so rows alternate. */
+  flip: boolean;
+}
+
+const { block, id, flip } = Astro.props;
+const { heading, intro, image, imageDark, panel, points } = block;
+const row = image !== undefined || panel !== undefined;
+const cards = points.filter((point) => point.image);
+const plain = points.filter((point) => !point.image);
+---
+
+{row ? (
+  <section class:list={['section', 'feature', flip && 'feature-flip']} aria-labelledby={id}>
+    <div class="feature-text">
+      <h2 id={id}>{heading}</h2>
+      {intro && <p class="section-intro" set:html={inlineMarkdown(intro)} />}
+      {points.length > 0 && (
+        <ul class="feature-points">
+          {points.map((point) => (
+            <li>
+              {point.icon && (
+                <span class="point-icon">
+                  <Icon name={point.icon} />
+                </span>
+              )}
+              <div>
+                <h3>{point.title}</h3>
+                <p set:html={inlineMarkdown(point.body)} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+    {image ? (
+      <Shot
+        image={image}
+        dark={imageDark}
+        sizes="(min-width: 64rem) 40rem, calc(100vw - 3rem)"
+        class="feature-shot"
+      />
+    ) : (
+      panel && <Panel {...panel} class="feature-shot" />
+    )}
+  </section>
+) : (
+  <section class="section" aria-labelledby={id}>
+    <SectionHead id={id} heading={heading} intro={intro} />
+    {cards.length > 0 && (
+      <ul class="showcase">
+        {cards.map((point) => (
+          <li class="showcase-card">
+            {point.image && (
+              <Shot
+                image={point.image}
+                dark={point.imageDark}
+                sizes="(min-width: 48rem) 34rem, calc(100vw - 3rem)"
+              />
+            )}
+            <div class="showcase-text">
+              <h3>
+                {point.icon && <Icon name={point.icon} class="inline-icon" />}
+                {point.title}
+              </h3>
+              <p set:html={inlineMarkdown(point.body)} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    )}
+    {plain.length > 0 && (
+      <ul class="points">
+        {plain.map((point) => (
+          <li class="point">
+            {point.icon && (
+              <span class="point-icon">
+                <Icon name={point.icon} />
+              </span>
+            )}
+            <h3>{point.title}</h3>
+            <p set:html={inlineMarkdown(point.body)} />
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+)}

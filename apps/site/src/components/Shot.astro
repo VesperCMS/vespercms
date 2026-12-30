@@ -6,10 +6,10 @@ import type { CollectionEntry } from 'vesper:content';
 // A screenshot in a frame, as both themes have it: the dark picture replaces
 // the light one wherever the site is dark (site.css), and the hidden one is
 // lazy, so it's never fetched. Both carry the light picture's alt text.
-type Section = CollectionEntry<'pages'>['data']['sections'][number];
+type Hero = NonNullable<CollectionEntry<'pages'>['data']['hero']>;
 
 interface Props {
-  image: NonNullable<Section['image']>;
+  image: NonNullable<Hero['image']>;
   dark?: ImageMetadata | undefined;
   sizes: string;
   class?: string;

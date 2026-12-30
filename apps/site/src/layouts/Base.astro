@@ -15,7 +15,7 @@ interface Props {
 const { title, description, seo } = Astro.props;
 const settings = await getSingleton('settings');
 if (!settings) throw new Error('src/content/settings/site.yaml is missing');
-const { tagline, nav, repository } = settings.data;
+const { tagline, nav, footer, repository } = settings.data;
 const current = Astro.url.pathname;
 ---
 
@@ -79,6 +79,24 @@ const current = Astro.url.pathname;
       <slot />
     </main>
     <footer class="site-footer">
+      {footer.length > 0 && (
+        <nav class="site-footer-links" aria-label="Footer">
+          {footer.map((group) => (
+            <div>
+              <h2>{group.heading}</h2>
+              <ul>
+                {group.links.map((item) => (
+                  <li>
+                    <a href={item.href} aria-current={current === item.href ? 'page' : undefined}>
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      )}
       <div class="site-footer-inner">
         <p>{tagline}</p>
         <p>

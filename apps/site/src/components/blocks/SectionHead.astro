@@ -1,0 +1,16 @@
+---
+import { inlineMarkdown } from '../../lib/inline-markdown.ts';
+
+interface Props {
+  id: string;
+  heading: string;
+  intro?: string | undefined;
+}
+
+const { id, heading, intro } = Astro.props;
+---
+
+<div class="section-head">
+  <h2 id={id}>{heading}</h2>
+  {intro && <p class="section-intro" set:html={inlineMarkdown(intro)} />}
+</div>
