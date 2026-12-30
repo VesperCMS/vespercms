@@ -732,7 +732,7 @@ describe('ContentService: unfinished drafts', () => {
   async function opened(service: ContentService, collection: string, id: string) {
     const doc = await service.readEntry(collection, id);
     if (!doc) throw new Error(`No ${id}.`);
-    return { version: doc.version, data: doc.data };
+    return { version: doc.version, data: doc.data as Record<string, unknown> };
   }
   const path = 'src/content/blog/harbor-at-dawn.md';
 
