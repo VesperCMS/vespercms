@@ -87,6 +87,8 @@ export type Account = {
   signOutLabel: string;
   /** The cloud's dashboard, for "Open dashboard". */
   dashboardUrl?: string;
+  /** The person's own page in the dashboard, where they change their picture. */
+  accountUrl?: string;
   /**
    * GitHub mode: the repository is public, so a change scheduled there can
    * be read before it goes live (spec §6.17). The Schedule dialog says so.
