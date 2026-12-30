@@ -357,11 +357,11 @@ Editors sign in with GitHub, where each publish is a commit of their own, or wit
 
 **Hosts that check commit authors.** On private repositories, Vercel builds only commits by team members and Netlify holds unknown authors for approval. Add your editors and Vesper's app there, or build with GitHub Actions or Cloudflare Pages.
 
-**The project ID.** A built site needs `vesper({ cloud: { project: 'site_…' } })` only for its forms, which post to Vesper. It's an identifier from the site's settings in the dashboard, not a secret, and `VESPER_PROJECT` works too. `app` and `api` (or `VESPER_CLOUD_APP` and `VESPER_CLOUD_API`) are for staging and tests, always both.
+**The project ID.** A built site needs `vesper({ cloud: { project: 'site_…' } })` only for its forms, which post to Vesper. It's the `site_…` part of the address of the site's setup page at `app.vespercms.com`, an identifier and not a secret, and `VESPER_PROJECT` works too. `app` and `api` (or `VESPER_CLOUD_APP` and `VESPER_CLOUD_API`) are for staging and tests, always both.
 
 ## Forms (spec §6.13, `vespercms/forms`)
 
-A form's fields are code, in `src/forms.config.ts`, or a file a site admin made on the studio's Forms screen, `src/forms/<name>.yaml`; where its submissions go (who's notified, routing rules, the confirmation email) is set in the site's dashboard. Forms are part of Vesper Cloud.
+A form's fields are code, in `src/forms.config.ts`, or a file a site admin made on the studio's Forms screen, `src/forms/<name>.yaml`; where its submissions go (who's notified, routing rules, the confirmation email) is set in the site's hosted studio. Forms are part of Vesper Cloud.
 
 ```ts
 // src/forms.config.ts

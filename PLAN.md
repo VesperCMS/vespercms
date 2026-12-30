@@ -38,9 +38,9 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Admin, with People, and Vesper's window for what gives access: the studio's half here, the cloud's in vespercms-cloud (`DECISIONS.md`, "Admin is in the studio" and "What gives access is confirmed in Vesper's window"). On production since 2026-12-30.
 - [x] Branding, scheduled publishing, addresses, email and spam keys, and the repository, with Admin's list of its parts (`DECISIONS.md`, "Keys and addresses are set in Vesper's window"). On production since 2026-12-30.
 - [x] What only the dashboard did for forms: pausing one, how long submissions are kept, and the longer email rules (`DECISIONS.md`, "A form is paused, and its storage set, from its menu"). On production since 2026-12-30.
-- [x] A home for the last two things only the dashboard had: testing a form's rules, and recent scheduled changes (`DECISIONS.md`, "What was left in the dashboard has a place in the studio"). Not deployed yet.
-- [ ] Then the dashboard's pages go, and their links lead to the studio. It keeps signing in, the list of sites, adding one, and a plain setup page per site.
-- [x] The docs, for what is live so far.
+- [x] A home for the last two things only the dashboard had: testing a form's rules, and recent scheduled changes (`DECISIONS.md`, "What was left in the dashboard has a place in the studio"). On production since 2026-12-30.
+- [x] The dashboard's pages are gone, and their links lead to the studio. It keeps signing in, the list of sites, adding one, and a plain setup page per site. On production since 2026-12-30.
+- [x] The docs.
 
 **Finish Phase 4.5**
 - [ ] The free tier's real-world check ("Tests, mapped to Done when", 2). `jeremybise/vesper-github-test` is the playground on Cloudflare Pages from Phase 3, older than scheduling, with GitHub Actions off. Bring it up to `main` without the playground's `VESPER_BUILD_TIME` line, sign in in GitHub mode rather than the cloud (whose trigger would fire at the exact time instead), turn Actions on, and run `vesper deploy init --target hook --rebuild-every 15 --url https://vesper-github-test.pages.dev` (the playground has no `site`, and a scheduled run reads the live `schedule.json`). Jeremy adds a Pages deploy hook as the `VESPER_BUILD_HOOK` secret. A post scheduled in the studio must be live after the first run past its time.

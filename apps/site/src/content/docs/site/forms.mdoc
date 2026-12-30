@@ -157,7 +157,7 @@ Vesper checks the form's markup, but no automated check finds everything: try yo
 
 ## Connect it to the cloud
 
-A form posts to the cloud only in a site built with its project ID:
+A form posts to the cloud only in a site built with its project ID, the `site_…` part of its setup page's address. A site admin opens that page with **Setup** beside the site at `app.vespercms.com`:
 
 ```js
 // astro.config.mjs
@@ -202,6 +202,8 @@ A rule looks at one question's answer and says who hears about the submission: "
 
 With two rules or more, choose whether only the first that applies is used, or all of them. A submission no rule catches goes to the addresses that hear about each one. If a rule's question is taken off the form, the rule stays on the tab, to be removed.
 
+**Test the rules…**, under the rules, asks for sample answers to the questions they use. It says which rule would apply and who'd be emailed, and sends nothing. It tests the rules as they are on the tab, so you can try a change before you save it.
+
 ## Email and spam
 
 Form emails go out through **your own Resend account**, from your own domain, and spam is checked with **your own Akismet key**. A site admin sets both in the studio, under **Admin**, then **Email and spam**. Each key is typed in a small window at `app.vespercms.com`, never in the studio itself:
@@ -211,12 +213,6 @@ Form emails go out through **your own Resend account**, from your own domain, an
 
 Keys are stored encrypted and never shown again; the studio shows who set each one and when. Without a Resend key, submissions still reach the inbox, but no email is sent. If a key stops working, each submission's page says its emails failed, and the site's admins hear about it from Vesper once a day.
 
-## Test a submission
-
-**Test a submission**, in the "…" menu of a form's **Submissions** tab, opens the dashboard. It shows which rule would apply to sample answers, and who'd be emailed, and sends nothing.
-
-The dashboard at `app.vespercms.com` has the same submissions and settings as the studio.
-
 ## Who sees submissions
 
-Site admins see every form. Anyone else can be given a site's forms, every form or only some, apart from what they edit: a librarian can answer the Ask a Librarian inbox without being able to change pages. Someone with only forms access sees those forms, in the studio and the dashboard, and nothing else. Every read of a submission, every file downloaded, every export and every change is in the site's audit log.
+Site admins see every form. Anyone else can be given a site's forms, every form or only some, apart from what they edit: a librarian can answer the Ask a Librarian inbox without being able to change pages. Someone with only forms access sees those forms in the studio, and nothing else. Every read of a submission, every file downloaded, every export and every change is in the site's audit log.
