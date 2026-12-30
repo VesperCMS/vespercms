@@ -34,20 +34,25 @@ import {
   LIVE_TICKET_MS,
   MAX_SUBMISSIONS,
   SUBMISSIONS_PAGE,
+  CONFIRM_MS,
   changeAccess,
   clearDrafts,
   draftsAfter,
   reviewsAfter,
   collectionOf,
   decodeChange,
+  describeAccess,
   discardDraft,
   draftForWire,
   emptyDraftState,
+  givesMore,
+  grantChoices,
   lastPublished,
   unfinishedReason,
   peopleFor,
   changedSince,
   mayRead,
+  readAccess,
   readOverlay,
   settingsRefusal,
   publishChangeSet,
@@ -155,6 +160,9 @@ export function createCloudFake(options) {
       /** Rebuilds asked of the host or the workflow, with the time each was for. */
       rebuilds: [],
     },
+    /** Invitations waiting, and changes to people that wait to be confirmed in Vesper's window. */
+    invites: [],
+    changes: new Map(),
     /** Forms (spec §6.13, §7.6): settings by form, the site's own keys, and what was kept and sent. */
     forms: {
       settings: {},
@@ -870,6 +878,147 @@ export function createCloudFake(options) {
     });
   }
 
+  // People ------------------------------------------------------------------------
+
+  const accessOf = (p) => ({
+    role: p.role ?? 'forms',
+    grants: p.role === 'editor' || p.role === 'contributor' ? (p.grants ?? null) : null,
+    forms: p.role !== 'admin' && p.forms?.length ? p.forms : null,
+  });
+  /** Ends someone's sign-ins, as a change to their access does. */
+  const endSignIns = (id) => {
+    for (const held of [state.access, state.refresh])
+      for (const [key, value] of held) if (value.person === id) held.delete(key);
+  };
+  const setAccess = (id, access) => {
+    const p = people.find((one) => one.id === id);
+    if (!p) return;
+    delete p.role;
+    if (access.role !== 'forms') p.role = access.role;
+    p.grants = access.grants;
+    p.forms = access.forms;
+    endSignIns(id);
+  };
+  /** Keeps a change until the person who asked confirms it. Only their last one waits. */
+  const askToConfirm = (p, change) => {
+    for (const one of state.changes.values())
+      if (one.by === p.id && one.state === 'waiting') one.state = 'cancelled';
+    const id = `chg_${token()}`;
+    state.changes.set(id, { ...change, by: p.id, state: 'waiting', until: now() + CONFIRM_MS });
+    return { ok: true, confirm: { id, url: `${base}/app/sites/${site.id}/confirm/${id}` } };
+  };
+  const stateOf = (change) =>
+    change.state === 'waiting' && change.until <= now() ? 'expired' : change.state;
+
+  /** `/sites/{site}/people…`: for its admins alone. */
+  async function peopleRequest(request, rest, p) {
+    const method = request.method;
+    const invalid = (message) => error(request, 400, 'invalid_request', message);
+    if (p.role !== 'admin')
+      return error(request, 403, 'forbidden', 'Only a site admin can see and change people here.');
+    const parts = rest.split('/').slice(2).map(decodeURIComponent);
+    if (parts.length === 0 && method === 'GET') {
+      return json(request, 200, {
+        people: people
+          .filter((one) => one.role || one.forms?.length)
+          .map((one) => ({
+            id: one.id,
+            name: one.name,
+            email: one.email,
+            access: accessOf(one),
+            ...(one.id === p.id ? { you: true } : {}),
+          })),
+        accountAdmins: [],
+        invites: state.invites,
+        choices: grantChoices(manifest, await published.list()),
+        forms: (manifest.forms ?? []).map((form) => ({ name: form.name, title: formTitle(form) })),
+      });
+    }
+    if (parts.length === 0 && method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const email = String(body?.email ?? '')
+        .trim()
+        .toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        return invalid('Enter an email address, like name@example.edu.');
+      const read = readAccess(body?.access);
+      if (!read.ok) return invalid(read.message);
+      return json(request, 200, askToConfirm(p, { kind: 'invite', email, access: read.access }));
+    }
+    if (parts[0] === 'invites' && method === 'DELETE') {
+      const at = state.invites.findIndex((one) => one.id === parts[1]);
+      if (at === -1) return error(request, 404, 'not_found', 'This invitation is gone.');
+      state.invites.splice(at, 1);
+      return json(request, 200, { ok: true });
+    }
+    if (parts[0] === 'changes') {
+      const change = state.changes.get(parts[1]);
+      if (!change || change.by !== p.id)
+        return error(request, 404, 'not_found', 'This change is gone.');
+      if (method === 'DELETE' && stateOf(change) === 'waiting') change.state = 'cancelled';
+      return json(request, 200, { state: stateOf(change) });
+    }
+    const them = person(parts[0]);
+    if (!them || parts.length !== 1)
+      return error(request, 404, 'not_found', 'They aren’t on this site.');
+    if (them.id === p.id) return invalid('You can’t change your own access. Ask another admin.');
+    if (method === 'DELETE') {
+      people.splice(people.indexOf(them), 1);
+      endSignIns(them.id);
+      return json(request, 200, { ok: true });
+    }
+    if (method !== 'PUT') return error(request, 404, 'not_found', 'Not found.');
+    const read = readAccess((await request.json().catch(() => null))?.access);
+    if (!read.ok) return invalid(read.message);
+    if (givesMore(accessOf(them), read.access))
+      return json(
+        request,
+        200,
+        askToConfirm(p, { kind: 'access', person: them.id, access: read.access }),
+      );
+    setAccess(them.id, read.access);
+    return json(request, 200, { ok: true });
+  }
+
+  /** Vesper's window for a change that gives access: the app's page, plainly drawn. */
+  async function confirmPage(request, id) {
+    const change = state.changes.get(id);
+    const page = (status, title, body) =>
+      new Response(
+        `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
+        { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+      );
+    if (!change || change.by !== state.signedIn) return page(404, 'There’s nothing to confirm', '');
+    if (request.method === 'POST' && stateOf(change) === 'waiting') {
+      const form = new URLSearchParams(await request.text());
+      if (form.get('action') !== 'confirm') change.state = 'cancelled';
+      else {
+        change.state = 'done';
+        if (change.kind === 'access') setAccess(change.person, change.access);
+        else {
+          state.invites.push({
+            id: `inv_${token()}`,
+            email: change.email,
+            access: change.access,
+            expiresAt: new Date(now() + 7 * DAY).toISOString(),
+          });
+          state.emails.push({ to: change.email, subject: `Join ${site.name}`, url: `${base}/app` });
+        }
+      }
+      return page(200, change.state === 'done' ? 'Done' : 'Cancelled', '');
+    }
+    if (stateOf(change) !== 'waiting') return page(410, 'There’s nothing to confirm', '');
+    const words = describeAccess(change.access, manifest);
+    const them = change.kind === 'invite' ? change.email : person(change.person)?.name;
+    return page(
+      200,
+      change.kind === 'invite' ? `Invite ${them}?` : `Give ${them} more access?`,
+      `<p>Role: ${words.role}</p><p>Can change: ${words.change.join('; ')}</p>` +
+        `<form method="post"><button name="action" value="confirm">${change.kind === 'invite' ? 'Send invitation' : 'Give access'}</button>` +
+        `<button name="action" value="cancel">Cancel</button></form>`,
+    );
+  }
+
   async function siteRequest(request, url, rest) {
     const who = await authenticate(request);
     if (who.response) return who.response;
@@ -888,6 +1037,7 @@ export function createCloudFake(options) {
         'You can handle this site’s forms, and nothing else.',
       );
 
+    if (rest === '/people' || rest.startsWith('/people/')) return peopleRequest(request, rest, p);
     if (rest === '/live' && method === 'POST') {
       const ticket = token();
       state.tickets.set(ticket, {
@@ -1399,6 +1549,8 @@ export function createCloudFake(options) {
     state.log.push(`${request.method} ${url.pathname}${url.search}`);
     const path = url.pathname;
     if (path === '/app/authorize' && request.method === 'GET') return authorize(request, url);
+    const confirm = /^\/app\/sites\/([\w-]+)\/confirm\/([\w-]+)$/.exec(path);
+    if (confirm && confirm[1] === site.id) return confirmPage(request, confirm[2]);
     if (!path.startsWith('/api/')) return new Response('Not found.', { status: 404 });
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors(request) });

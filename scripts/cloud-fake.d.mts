@@ -7,12 +7,14 @@ import type {
   DeployStatus,
   DraftState,
   Grant,
+  FormsAccess,
   GitHubStorage,
   LiveSocket,
   Manifest,
   Review,
   ScheduledEventState,
   ScheduleTrigger,
+  SiteInvite,
   SiteRole,
   SubmissionResponse,
 } from '@vespercms/core';
@@ -27,7 +29,7 @@ export type CloudPerson = {
   role?: SiteRole;
   grants?: Grant[] | null;
   /** The forms whose submissions they may read. A site admin reads them all. */
-  forms?: string[] | null;
+  forms?: FormsAccess | null;
   /** Serve a picture for them, as the cloud does for someone who has one. */
   picture?: boolean;
 };
@@ -40,6 +42,7 @@ export type CloudFakeState = {
   reviews: Review[];
   deploys: Map<string, DeployStatus>;
   preview: boolean;
+  invites: SiteInvite[];
   emails: { to: string; subject: string; url: string }[];
   log: string[];
   schedule: {

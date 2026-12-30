@@ -40,6 +40,8 @@ export type Option = {
   label: string;
   /** Decorative content before the label, such as a colour swatch. Hidden from assistive tech. */
   prefix?: ReactNode;
+  /** A radio button's second line: what choosing it means. */
+  hint?: string;
 };
 
 /**
@@ -499,11 +501,17 @@ export function RadioGroup({
       >
         {options.map((option) => (
           <RadioField key={option.value} value={option.value}>
-            <RadioButton className="group inline-flex items-center gap-2 text-body text-content">
+            <RadioButton
+              className={cx(
+                'group inline-flex gap-2 text-body text-content',
+                option.hint === undefined ? 'items-center' : 'items-start',
+              )}
+            >
               <span
                 aria-hidden="true"
                 className={cx(
                   'flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface-raised',
+                  option.hint !== undefined && 'mt-0.5',
                   'group-data-[selected]:border-accent',
                   groupFocus,
                 )}
@@ -511,7 +519,14 @@ export function RadioGroup({
                 <span className="hidden size-2.5 rounded-full bg-accent group-data-[selected]:block forced-colors:bg-[CanvasText]" />
               </span>
               {option.prefix && <span aria-hidden="true">{option.prefix}</span>}
-              {option.label}
+              {option.hint === undefined ? (
+                option.label
+              ) : (
+                <span>
+                  {option.label}
+                  <span className="block text-small text-content-muted">{option.hint}</span>
+                </span>
+              )}
             </RadioButton>
           </RadioField>
         ))}
