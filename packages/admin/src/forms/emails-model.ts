@@ -13,26 +13,37 @@ import {
   uploadLimits,
   type FormEmails,
   type FormRule,
+  type FormRuleOperator,
+  type FormSettings,
+  type FormTemplate,
   type UploadedFile,
 } from '@vespercms/core/forms';
 
 /*
  * A form's emails as the Emails tab edits them: text as it's typed, and a
- * rule as its question, its choice and an address. A rule that says more
- * than that, set in the dashboard, is kept whole and only shown.
+ * rule as its question, what its answer is compared with, and an address. A
+ * rule about a question that's gone is kept whole and only shown.
  */
 
 export type RuleDraft = {
   id: string;
   field: string;
+  op: FormRuleOperator;
   value: string;
+  /** The answers of "is one of", for a question with choices. */
+  values: string[];
   to: string;
-  /** A rule this tab has no words for. */
+  /** Marks what it catches as spam, and emails nobody. */
+  spam: boolean;
+  /** A confirmation of its own, which only a rule from elsewhere has. */
+  confirmation?: FormTemplate | null;
+  /** A rule about a question the form no longer asks. */
   kept?: FormRule;
 };
 
 export type EmailsDraft = {
   notify: string;
+  match: FormSettings['match'];
   rules: RuleDraft[];
   /** The email question the confirmation goes to, or none. */
   confirmTo: string | null;
@@ -53,9 +64,38 @@ const asked = (form: FormManifest, ...kinds: string[]): Choice[] =>
 
 export const emailQuestions = (form: FormManifest) => asked(form, 'email');
 export const tickBoxes = (form: FormManifest) => asked(form, 'checkbox');
-/** What a rule can be about: the questions with a set of answers. */
-export const choiceQuestions = (form: FormManifest) =>
-  asked(form, 'radio', 'select', 'checkboxes', 'checkbox');
+/** What a rule can be about: any question. */
+export const ruleQuestions = (form: FormManifest): Choice[] =>
+  formLeaves(form.fields).map((field) => ({ value: fieldName(field), label: field.label }));
+
+/** How a rule can compare a question's answer, the likeliest first. */
+export function operatorsFor(form: FormManifest, name: string): FormRuleOperator[] {
+  const field = formField(form, name);
+  const control = field && formControl(field);
+  if (control === 'checkbox') return ['is'];
+  if (control === 'upload') return ['is-not-empty', 'is-empty'];
+  const choices = answersOf(form, name).length > 0;
+  return choices
+    ? ['is', 'is-not', 'is-one-of', 'is-not-empty', 'is-empty']
+    : ['contains', 'is', 'is-not', 'is-one-of', 'is-not-empty', 'is-empty'];
+}
+
+/** Whether a comparison needs something to compare with. */
+export const comparesWith = (op: FormRuleOperator): boolean =>
+  op !== 'is-empty' && op !== 'is-not-empty';
+
+/** A rule asking about another question: the address stays, and what it's compared with starts again. */
+export function ruleAbout(
+  form: FormManifest,
+  field: string,
+): Pick<RuleDraft, 'field' | 'op' | 'value' | 'values'> {
+  return {
+    field,
+    op: operatorsFor(form, field)[0] ?? 'is',
+    value: answersOf(form, field)[0]?.value ?? '',
+    values: [],
+  };
+}
 
 export function answersOf(form: FormManifest, name: string): Choice[] {
   const field = formField(form, name);
@@ -68,24 +108,25 @@ export function answersOf(form: FormManifest, name: string): Choice[] {
   return choicesOf(field);
 }
 
-const plain = (rule: FormRule, form: FormManifest): boolean =>
-  rule.when.op === 'is' &&
-  typeof rule.when.value === 'string' &&
-  rule.spam !== true &&
-  rule.confirmation === undefined &&
-  // One about a question that's gone is shown as it was, to be removed.
-  choiceQuestions(form).some((one) => one.value === rule.when.field);
-
 export function draftOf(emails: FormEmails, form: FormManifest): EmailsDraft {
   return {
     notify: emails.notify.join(', '),
-    rules: emails.rules.map((rule) => ({
-      id: rule.id,
-      field: rule.when.field,
-      value: typeof rule.when.value === 'string' ? rule.when.value : '',
-      to: (rule.notify ?? []).join(', '),
-      ...(plain(rule, form) ? {} : { kept: rule }),
-    })),
+    match: emails.match ?? 'first',
+    rules: emails.rules.map((rule) => {
+      const { field, op, value } = rule.when;
+      const values = Array.isArray(value) ? value : value ? [value] : [];
+      return {
+        id: rule.id,
+        field,
+        op,
+        value: values.join(', '),
+        values,
+        to: (rule.notify ?? []).join(', '),
+        spam: rule.spam === true,
+        ...(rule.confirmation !== undefined ? { confirmation: rule.confirmation } : {}),
+        ...(ruleQuestions(form).some((one) => one.value === field) ? {} : { kept: rule }),
+      };
+    }),
     // With no words yet none is sent, whatever question the form names for it.
     confirmTo: emails.confirmation ? confirmationRecipient(form, emails) : null,
     subject: emails.confirmation?.subject ?? '',
@@ -100,15 +141,13 @@ export function draftOf(emails: FormEmails, form: FormManifest): EmailsDraft {
   };
 }
 
-export function emailsOf(draft: EmailsDraft): FormEmails {
+export function emailsOf(draft: EmailsDraft, form: FormManifest): FormEmails {
   const { subject, body, copy } = draft;
   const words = subject.trim() !== '' || body.trim() !== '';
   return {
     notify: addressesIn(draft.notify),
-    rules: draft.rules.map(
-      ({ id, field, value, to, kept }) =>
-        kept ?? { id, when: { field, op: 'is', value }, notify: addressesIn(to) },
-    ),
+    match: draft.match,
+    rules: draft.rules.map((rule) => rule.kept ?? ruleOf(rule, form)),
     confirmTo: draft.confirmTo,
     ...(words ? { confirmation: { subject: subject.trim(), body: body.trim() } } : {}),
     ...(copy.when === 'never'
@@ -118,13 +157,29 @@ export function emailsOf(draft: EmailsDraft): FormEmails {
   };
 }
 
+function ruleOf(rule: RuleDraft, form: FormManifest): FormRule {
+  const { id, field, op, spam, confirmation } = rule;
+  const several = answersOf(form, field).length > 0 ? rule.values : addressesIn(rule.value);
+  return {
+    id,
+    when: {
+      field,
+      op,
+      ...(comparesWith(op) ? { value: op === 'is-one-of' ? several : rule.value.trim() } : {}),
+    },
+    ...(spam ? { spam } : { notify: addressesIn(rule.to) }),
+    ...(confirmation !== undefined ? { confirmation } : {}),
+  };
+}
+
 let rules = 0;
-/** A rule about the first question with choices; null when the form has none. */
+/** A rule about the first question with choices, else the first there is; null when the form asks nothing. */
 export function newRule(form: FormManifest): RuleDraft | null {
-  const field = choiceQuestions(form)[0]?.value;
-  if (field === undefined) return null;
+  const questions = ruleQuestions(form);
+  const first = questions.find((one) => answersOf(form, one.value).length > 0) ?? questions[0];
+  if (first === undefined) return null;
   const id = `rule-${Date.now().toString(36)}-${String(++rules)}`;
-  return { id, field, value: answersOf(form, field)[0]?.value ?? '', to: '' };
+  return { id, ...ruleAbout(form, first.value), to: '', spam: false };
 }
 
 /** The first words of a confirmation, so turning one on is never an empty page. */
@@ -141,7 +196,9 @@ export function problemField(problem: string, draft: EmailsDraft): string {
   const rule = /^Rule (\d+)/.exec(problem);
   if (rule) {
     const one = draft.rules[Number(rule[1]) - 1];
-    return one ? ruleId(one.id, one.kept ? 'remove' : 'to') : 'emails-add-rule';
+    if (!one) return 'emails-add-rule';
+    if (one.kept) return ruleId(one.id, 'remove');
+    return ruleId(one.id, problem.includes('needs a value') ? 'value' : 'to');
   }
   if (problem.startsWith('Who’s notified')) return 'emails-notify';
   if (problem.startsWith('Reply-to')) return 'emails-reply-to';

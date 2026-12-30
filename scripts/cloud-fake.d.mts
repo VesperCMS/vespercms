@@ -73,8 +73,6 @@ export type CloudFakeState = {
   };
   forms: {
     settings: Record<string, FormSettings>;
-    /** Which save each form's emails are, once the studio has saved them. */
-    versions: Map<string, string>;
     /** Files people sent, by ID. */
     files: Map<string, { name: string; type: string; bytes: Uint8Array }>;
     submissions: (CloudSubmission & Pick<SubmissionResponse, 'deliveries'> & { fired: string[] })[];

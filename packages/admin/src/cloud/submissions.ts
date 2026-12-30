@@ -4,6 +4,8 @@ import {
   type CloudForm,
   type CloudSubmission,
   type FormEmailsResponse,
+  type FormStorage,
+  type FormStorageResponse,
   type FormsAccess,
   type SaveFormEmailsRequest,
   type SaveFormEmailsResponse,
@@ -123,6 +125,22 @@ export class SubmissionsStore {
 
   saveEmails(form: string, request: SaveFormEmailsRequest): Promise<SaveFormEmailsResponse> {
     return this.ask(this.client.saveFormEmails(form, request));
+  }
+
+  /** How long a form keeps what people send, and whether Akismet checks it, for a site's admins. */
+  storage(form: string): Promise<FormStorageResponse> {
+    return this.ask(this.client.formStorage(form));
+  }
+
+  saveStorage(form: string, storage: FormStorage): Promise<FormStorageResponse> {
+    return this.ask(this.client.saveFormStorage(form, storage));
+  }
+
+  /** Pauses a form or lets it take submissions again, and says whether it takes none now. */
+  async pause(form: string, paused: boolean): Promise<boolean> {
+    const answer = await this.ask(this.client.pauseForm(form, paused));
+    await this.refresh();
+    return answer.paused;
   }
 
   /** Marks submissions, and says how many changed. */

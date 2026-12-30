@@ -85,6 +85,8 @@ import {
   confirmationRecipient,
   filesIn,
   formEmails,
+  formStorage,
+  withStorage,
   formPage,
   formTitle,
   hasUploads,
@@ -183,8 +185,6 @@ export function createCloudFake(options) {
       /** Files people sent, by ID, and the links made to download them. */
       files: new Map(),
       links: new Map(),
-      /** Which save each form's emails are, once the studio has saved them. */
-      versions: new Map(),
       keys: { resend: false, akismet: false },
       /** When each key was last set, which is how the studio tells a new one. */
       keysSetAt: { resend: '', akismet: '' },
@@ -731,6 +731,13 @@ export function createCloudFake(options) {
   /** Where the dashboard hands out a file, to someone signed in: what a spreadsheet links to. */
   const fileAddress = (form, submission, file) =>
     `${base}/app/sites/${site.id}/forms/${form}/${submission}/files/${file}`;
+  /** Which emails a form has now: other settings don't count, and none set is null. */
+  const emailsVersion = (settings) => {
+    const say = JSON.stringify(formEmails(settings));
+    return say === JSON.stringify(formEmails(DEFAULT_FORM_SETTINGS))
+      ? null
+      : createHash('sha256').update(say).digest('hex').slice(0, 24);
+  };
   const formPaused = (name) => state.forms.killed || state.forms.settings[name]?.paused === true;
 
   /** The site's submissions, for people with access to its forms, read again on every request. */
@@ -770,12 +777,41 @@ export function createCloudFake(options) {
       return error(request, 404, 'not_found', 'Not found.');
     if (!readsForm(access, name)) return refused();
     const form = all.find((one) => one.name === name);
-    if (!form || (last === 'settings' && gone.includes(name)))
+    const settled = last === 'settings' || last === 'storage' || last === 'pause';
+    if (!form || (settled && gone.includes(name)))
       return error(request, 404, 'not_found', 'This site has no such form.');
+    if (settled && p.role !== 'admin') return refused();
+    const current = state.forms.settings[name] ?? DEFAULT_FORM_SETTINGS;
+    if (last === 'storage') {
+      if (method === 'POST') {
+        const body = await request.json().catch(() => null);
+        const next = withStorage(current, {
+          retentionDays: body?.retentionDays,
+          akismet: body?.akismet !== false,
+        });
+        if (!next)
+          return error(
+            request,
+            400,
+            'invalid_request',
+            'Choose how long to keep them from the list.',
+          );
+        state.forms.settings[name] = next;
+      }
+      return json(request, 200, {
+        ...formStorage(state.forms.settings[name] ?? DEFAULT_FORM_SETTINGS),
+        spamKey: state.forms.keys.akismet,
+      });
+    }
+    if (last === 'pause' && method === 'POST') {
+      const body = await request.json().catch(() => null);
+      if (typeof body?.paused !== 'boolean')
+        return error(request, 400, 'invalid_request', 'Say whether to pause it.');
+      state.forms.settings[name] = { ...current, paused: body.paused };
+      return json(request, 200, { paused: formPaused(name) });
+    }
     if (last === 'settings') {
-      if (p.role !== 'admin') return refused();
-      const current = state.forms.settings[name] ?? DEFAULT_FORM_SETTINGS;
-      const version = state.forms.versions.get(name) ?? null;
+      const version = emailsVersion(current);
       if (method === 'GET')
         return json(request, 200, {
           form,
@@ -795,11 +831,10 @@ export function createCloudFake(options) {
       if (!checked.ok)
         return json(request, 200, { ok: false, reason: 'invalid', problems: checked.problems });
       state.forms.settings[name] = { ...checked.settings, paused: current.paused };
-      state.forms.versions.set(name, `${new Date(now()).toISOString()}#${token()}`);
       return json(request, 200, {
         ok: true,
         emails: formEmails(checked.settings),
-        version: state.forms.versions.get(name),
+        version: emailsVersion(checked.settings),
       });
     }
     const wire = ({
@@ -1781,7 +1816,6 @@ export function createCloudFake(options) {
     forms: {
       configure: async (form, settings) => {
         state.forms.settings[form] = settings;
-        state.forms.versions.delete(form);
       },
       keys: async (keys) => {
         state.forms.keys = { ...keys };

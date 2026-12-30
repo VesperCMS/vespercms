@@ -83,7 +83,7 @@ export function useFormEmails(name: string | null): FormEmailsState {
   };
   const save = useCallback(async () => {
     if (!store || name === null || !read || !draft || saving) return;
-    const emails = emailsOf(draft);
+    const emails = emailsOf(draft, read.form);
     // The cloud checks them again: this says what's wrong without the trip.
     const checked = checkFormSettings(
       withEmails({ notify: [], match: 'first', rules: [] }, emails),
