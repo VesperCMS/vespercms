@@ -235,6 +235,35 @@ describe('the Scheduled view', () => {
   });
 });
 
+describe('the Scheduled view, when an answer never comes', () => {
+  const cancel = async (user: ReturnType<typeof setup>['user']) => {
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Actions for Nursing information session, coming down',
+      }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel' }));
+  };
+
+  it('says the entry couldn’t be read', async () => {
+    const { api, user } = setup('#/scheduled');
+    api.readEntry.mockRejectedValue(new Error('Vesper can’t be reached.'));
+    await cancel(user);
+    expect(await screen.findByText('Vesper can’t be reached.')).toBeInTheDocument();
+  });
+
+  it('says the change couldn’t be saved', async () => {
+    const { api, user } = setup('#/scheduled');
+    api.saveEntry.mockRejectedValue(new Error('Vesper can’t be reached.'));
+    await cancel(user);
+    expect(
+      await screen.findByText(
+        'Couldn’t save the change to “Nursing information session”. Vesper can’t be reached.',
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('Publish ▾ and the Schedule dialog', () => {
   it('offers Schedule… and going live now for an entry waiting to go live', async () => {
     const { api, user } = setup('#/c/events/e/harvest-concert');
