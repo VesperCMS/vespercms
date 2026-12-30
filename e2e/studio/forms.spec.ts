@@ -51,6 +51,8 @@ const preview = (page: Page) =>
 test('makes a form by keyboard, offers it to pages, and passes axe on the way', async ({
   page,
 }) => {
+  // Four axe runs and a reload take half the usual limit on a quiet machine.
+  test.slow();
   await page.goto('/admin/#/');
   await page.getByRole('link', { name: 'Forms', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Forms' })).toBeFocused();
@@ -92,16 +94,10 @@ test('makes a form by keyboard, offers it to pages, and passes axe on the way', 
   await expect(page.getByRole('link', { name: /^Ask a librarian/ })).toBeVisible();
 
   // On the way out the studio reads the site's forms again, so Insert offers the new one.
+  // Waited for as an event: a question put to the page while it reloads is an error.
+  const reloaded = page.waitForEvent('load');
   await page.getByRole('link', { name: 'Docs' }).click();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)
-            ?.type,
-      ),
-    )
-    .toBe('reload');
+  await reloaded;
   await page.goto('/admin/#/c/docs/e/guides%2Fwriting-callouts');
   const body = page.getByRole('textbox', { name: 'Body' });
   await body.focus();
