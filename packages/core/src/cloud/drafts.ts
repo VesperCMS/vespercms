@@ -9,7 +9,7 @@ import type {
   StorageEntry,
   StoredFile,
 } from '../storage/types.ts';
-import type { Draft, DraftFile } from './protocol.ts';
+import type { Draft, DraftFile, Review } from './protocol.ts';
 
 /*
  * Cloud drafts (spec §7.4, D13): changes saved to the cloud, never committed
@@ -86,7 +86,12 @@ export async function readOverlay(
 type Pending = { path: string; bytes: Uint8Array | null };
 
 export type SaveResult =
-  | { ok: true; draft: StoredDraft | null }
+  | {
+      ok: true;
+      draft: StoredDraft | null;
+      /** Drafts this save ended: joined into `draft`, or emptied. What named them follows with `draftsAfter`. */
+      gone: string[];
+    }
   | { ok: false; reason: 'conflict'; conflicts: Conflict[] }
   | { ok: false; reason: 'rejected'; message: string };
 
@@ -205,7 +210,46 @@ export async function saveDraft(
   const others = state.drafts.filter((d) => !joining.includes(d));
   state.drafts = target.files.length > 0 ? [...others, target] : others;
   state.version += 1;
-  return { ok: true, draft: target.files.length > 0 ? target : null };
+  const kept = target.files.length > 0 ? target : null;
+  return {
+    ok: true,
+    draft: kept,
+    gone: joining.map((d) => d.id).filter((id) => id !== kept?.id),
+  };
+}
+
+/**
+ * The drafts a review or a schedule names, once some are gone: the ones that
+ * were joined into `into` become it, once, and the rest leave. Without this
+ * they'd name drafts nobody has, and could be neither published nor answered.
+ */
+export function draftsAfter(
+  ids: readonly string[],
+  gone: readonly string[],
+  into: string | null = null,
+): string[] {
+  const left = ids.flatMap((id) => (gone.includes(id) ? (into === null ? [] : [into]) : [id]));
+  return [...new Set(left)];
+}
+
+/**
+ * Reviews once some drafts are gone, or asked about again. A draft is in one
+ * review, the one it names, and a review of none is over; the others in a
+ * review whose draft was published still wait for their answer.
+ */
+export function reviewsAfter(
+  reviews: readonly Review[],
+  state: DraftState,
+  gone: readonly string[] = [],
+  into: string | null = null,
+): Review[] {
+  const names = new Map(state.drafts.map((draft) => [draft.id, draft.review]));
+  return reviews
+    .map((review) => ({
+      ...review,
+      drafts: draftsAfter(review.drafts, gone, into).filter((id) => names.get(id) === review.id),
+    }))
+    .filter((review) => review.drafts.length > 0);
 }
 
 /** Drops a draft. Its uploads go with it. */

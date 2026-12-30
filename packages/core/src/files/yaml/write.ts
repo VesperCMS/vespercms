@@ -100,7 +100,7 @@ function writePatches(
     return { text: spliced, changed: true, reformatted: false };
   }
 
-  const rerendered = documentFallback(raw, patches, style);
+  const rerendered = documentFallback(raw, patches, style, expect);
   if (readsBackAs(rerendered, next, expect))
     return { text: rerendered, changed: true, reformatted: true };
   throw new SerializationError(
@@ -522,6 +522,10 @@ class Splicer {
 
   /** Text after `key:` for a block map value: ` scalar\n`, ` []\n`, or `\n` plus an indented block. */
   private valueSuffix(value: DataValue, keyIndent: number): string {
+    if (hasLines(value)) {
+      const text = renderYaml({ x: value }, this.style, false).slice('x:'.length);
+      return indentLines(text, keyIndent, false);
+    }
     if (isScalarValue(value)) return ` ${this.scalarText(value, false)}\n`;
     if (Array.isArray(value) && value.length === 0) return ' []\n';
     if (isPlainObject(value) && Object.keys(value).length === 0) return ' {}\n';
@@ -532,6 +536,10 @@ class Splicer {
 
   /** Text after `- ` for a block sequence item: the first line inline, the rest indented. */
   private itemText(value: DataValue, contentColumn: number): string {
+    if (hasLines(value)) {
+      const text = renderYaml([value], this.style, false).slice('- '.length);
+      return indentLines(text, contentColumn - 2, false);
+    }
     if (isScalarValue(value)) return `${this.scalarText(value, false)}\n`;
     if (Array.isArray(value) && value.length === 0) return '[]\n';
     if (isPlainObject(value) && Object.keys(value).length === 0) return '{}\n';
@@ -544,6 +552,9 @@ class Splicer {
   }
 
   private scalarText(value: DataValue, inFlow: boolean): string {
+    // Quoted on one line, with its breaks escaped: a scalar token made from
+    // nothing doesn't know how far to indent the lines after its first.
+    if (typeof value === 'string' && value.includes('\n')) return JSON.stringify(value);
     const rendered = renderScalar(value, null, { inFlow, style: this.style });
     return CST.stringify(
       CST.createScalarToken(rendered.text, { indent: 0, inFlow, type: rendered.type, end: [] }),
@@ -622,6 +633,16 @@ function isScalarValue(value: DataValue): boolean {
   return value === null || value instanceof Date || typeof value !== 'object';
 }
 
+/**
+ * Text to write as a block, its lines as they read. Text that ends in blank
+ * lines isn't: a file's own ending decides how many of those a block keeps.
+ */
+function hasLines(value: DataValue): value is string {
+  return (
+    typeof value === 'string' && /\S/.test(value) && /\n/.test(value) && !/\n\s*\n$/.test(value)
+  );
+}
+
 /** Indents every line after the first (or every line) by `width`, leaving blank lines blank. */
 function indentLines(text: string, width: number, includeFirst: boolean): string {
   const pad = ' '.repeat(width);
@@ -636,7 +657,12 @@ function indentLines(text: string, width: number, includeFirst: boolean): string
  * the whole block. Values are exact; formatting may change, which is why the
  * result is flagged `reformatted`.
  */
-function documentFallback(raw: string, patches: readonly Patch[], style: YamlStyle): string {
+function documentFallback(
+  raw: string,
+  patches: readonly Patch[],
+  style: YamlStyle,
+  expect: 'map' | 'any',
+): string {
   const doc: Document = parseDocument(raw, { ...ASTRO_YAML_OPTIONS });
   // Expand aliases into copies first. Patching an anchored node would
   // otherwise change every alias too, or leave aliases pointing at nothing.
@@ -673,7 +699,9 @@ function documentFallback(raw: string, patches: readonly Patch[], style: YamlSty
     flowCollectionPadding: style.flowPadding,
   });
   const leading = /^(\r?\n)*/.exec(raw)?.[0] ?? '';
-  const body = doc.contents === null || rendered.trim() === '{}' ? '' : rendered;
+  // Emptied frontmatter is an empty block, but an empty data file would read as nothing at all.
+  const body =
+    doc.contents === null || (rendered.trim() === '{}' && expect === 'map') ? '' : rendered;
   const text = withLineEnding(leading + body, lineEndings(raw).dominant);
   return raw.endsWith('\n') || text === '' ? text : text.replace(/\r?\n$/, '');
 }

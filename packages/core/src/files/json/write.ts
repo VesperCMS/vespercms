@@ -107,6 +107,25 @@ function blockAppend(
   return [{ offset: last.offset + last.length, length: 0, content: `,${eol}${before}${item}` }];
 }
 
+/**
+ * Removing a list's item, and only its own text: jsonc-parser takes the last
+ * item of a one-line list away one character short (`[1, 2, 3]` became
+ * `[1, 23]`), and lays the rest out over several lines.
+ */
+function removeItem(text: string, path: (string | number)[]): Edit[] | null {
+  const index = path.at(-1);
+  const tree = parseTree(text);
+  const array = tree && findNodeAtLocation(tree, path.slice(0, -1));
+  if (array?.type !== 'array' || typeof index !== 'number') return null;
+  const items = array.children ?? [];
+  const [previous, item, next] = [items[index - 1], items[index], items[index + 1]];
+  if (!item) return null;
+  if (next) return [{ offset: item.offset, length: next.offset - item.offset, content: '' }];
+  if (!previous) return [{ offset: array.offset, length: array.length, content: '[]' }];
+  const end = previous.offset + previous.length;
+  return [{ offset: end, length: item.offset + item.length - end, content: '' }];
+}
+
 /** One-line JSON, with `{ "a": 1, "b": 2 }` spacing or `{"a":1,"b":2}`. */
 function inlineJson(value: DataValue, spaced: boolean): string {
   if (Array.isArray(value)) {
@@ -162,7 +181,10 @@ function applyJsonPatches(text: string, patches: readonly Patch[]): string | nul
         ? (inlineAppend(out, path, patch.value) ??
           blockAppend(out, path, patch.value, formattingOptions) ??
           modify(out, [...path, -1], patch.value, { formattingOptions, isArrayInsertion: true }))
-        : modify(out, path, patch.op === 'delete' ? undefined : patch.value, { formattingOptions });
+        : ((patch.op === 'delete' ? removeItem(out, path) : null) ??
+          modify(out, path, patch.op === 'delete' ? undefined : patch.value, {
+            formattingOptions,
+          }));
     out = applyEdits(out, edits);
   }
   for (const patch of patches) {

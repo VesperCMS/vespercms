@@ -391,4 +391,28 @@ describe('writeYaml: whole files', () => {
   it('refuses to write a source-only block', () => {
     expect(() => writeYaml('\na: [unclosed\n', { a: 1 })).toThrow(SerializationError);
   });
+
+  it('writes text of several lines into a new or changed field without touching the rest', () => {
+    const raw = "\ntitle:   'x'    # kept\ntags: [a,   b]\nitems:\n  - a: 1\n";
+    expect(edit(raw, (v) => (v.alt = 'One.\n\nTwo.')).text).toBe(
+      `${raw}alt: |-\n  One.\n\n  Two.\n`,
+    );
+    expect(edit(raw, (v) => (v.tags = 'One.\nTwo.\n')).text).toBe(
+      raw.replace('[a,   b]', '|\n  One.\n  Two.'),
+    );
+    expect(edit(raw, (v) => (v.items = [{ a: 1, b: 'One.\nTwo.' }])).text).toBe(
+      `${raw}    b: |-\n      One.\n      Two.\n`,
+    );
+    const list = '\nlist:\n- "a"  # kept\n';
+    expect(edit(list, (v) => (v.list = ['a', ' One.\nTwo.'])).text).toBe(
+      `${list}- |2-\n   One.\n  Two.\n`,
+    );
+    // The blank lines at the end of a block depend on what follows it, so this is quoted.
+    expect(edit(raw, (v) => (v.alt = 'One.\n\n')).text).toBe(`${raw}alt: "One.\\n\\n"\n`);
+  });
+
+  it('leaves an empty set of values in a data file whose every field was cleared', () => {
+    const cleared = edit('title: x\n', (v) => delete v.title, 'any');
+    expect(readYaml(cleared.text, 'any').value).toEqual({});
+  });
 });

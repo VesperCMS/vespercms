@@ -25,6 +25,7 @@ describe('parseRoute and hrefFor', () => {
   it('treats an empty hash as home and unknown paths as not found', () => {
     expect(parseRoute('')).toEqual({ screen: 'home' });
     expect(parseRoute('#')).toEqual({ screen: 'home' });
+    expect(parseRoute('#/c/blog/e/100%')).toEqual({ screen: 'not-found', path: '/c/blog/e/100%' });
     expect(parseRoute('#/nope')).toEqual({ screen: 'not-found', path: '/nope' });
     expect(parseRoute('#/c/blog/e')).toEqual({ screen: 'not-found', path: '/c/blog/e' });
   });

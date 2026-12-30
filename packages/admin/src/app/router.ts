@@ -31,7 +31,13 @@ export type KnownRoute = Exclude<Route, { screen: 'not-found' }>;
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
-  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    // A link cut short, or typed by hand, can hold a `%` that decodes to nothing.
+    return { screen: 'not-found', path };
+  }
   if (parts.length === 0) return { screen: 'home' };
   if (parts[0] === 'media' && parts.length === 1) return { screen: 'media' };
   if (parts[0] === 'redirects' && parts.length === 1) return { screen: 'redirects' };

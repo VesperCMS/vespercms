@@ -255,7 +255,10 @@ export function DateTimeWidget({
     value instanceof Date ? value : typeof value === 'string' && value ? new Date(value) : null;
   const valid = instant !== null && !Number.isNaN(instant.getTime());
   const name = zoneName(zone, valid ? instant : new Date());
-  const wall = valid ? wallTime(instant, zone) : '';
+  // What was typed stays as typed while the value is still the one it made: given a
+  // different text partway through a year, the browser starts the year again.
+  const [typed, setTyped] = useState<{ text: string; at: number } | null>(null);
+  const wall = !valid ? '' : typed?.at === instant.getTime() ? typed.text : wallTime(instant, zone);
   const blank = useBlankWhenEmpty(wall);
   return (
     <>
@@ -271,6 +274,7 @@ export function DateTimeWidget({
           }
           const next = fromWallTime(event.target.value, zone);
           if (!next) return;
+          setTyped({ text: event.target.value, at: next.getTime() });
           // A quoted string stays a string, with the offset written out.
           onChange(typeof value === 'string' ? isoWithOffset(next, offsetOf(next) ?? 0) : next);
         }}

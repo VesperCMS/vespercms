@@ -159,9 +159,9 @@ describe('cloud drafts', () => {
 
   it('drop a file drafted back to what’s published, and a draft with nothing left', async () => {
     const { state, save } = await setup();
-    await save([{ op: 'put', path: 'src/content/blog/a.md', bytes: bytes('A2\n') }]);
+    const first = await save([{ op: 'put', path: 'src/content/blog/a.md', bytes: bytes('A2\n') }]);
     const back = await save([{ op: 'put', path: 'src/content/blog/a.md', bytes: bytes('A\n') }]);
-    expect(back).toEqual({ ok: true, draft: null });
+    expect(back).toEqual({ ok: true, draft: null, gone: [first.ok ? first.draft?.id : ''] });
     expect(state.drafts).toEqual([]);
     await save([
       { op: 'put', path: 'src/content/blog/new.md', bytes: bytes('N\n'), expectedVersion: null },
