@@ -1,6 +1,33 @@
 tagline: Vesper is a content editor for Astro sites. This site is edited with it.
 nav:
+  - label: Why static
+    href: /why-static/
+  - label: Build with AI
+    href: /build-with-ai/
   - label: Docs
     href: /docs/
-  - label: Install
-    href: /docs/getting-started/install/
+footer:
+  - heading: Vesper
+    links:
+      - label: Why static
+        href: /why-static/
+      - label: Build with AI
+        href: /build-with-ai/
+  - heading: Who it's for
+    links:
+      - label: Developers
+        href: /developers/
+      - label: Agencies
+        href: /agencies/
+      - label: Content teams
+        href: /content-teams/
+  - heading: Docs
+    links:
+      - label: Install
+        href: /docs/getting-started/install/
+      - label: Publishing
+        href: /docs/getting-started/publishing/
+      - label: Forms
+        href: /docs/site/forms/
+      - label: AI coding agents
+        href: /docs/agents/

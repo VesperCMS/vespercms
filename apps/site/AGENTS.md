@@ -67,17 +67,88 @@ Markdown (`.md`) files in `src/content/pages/`, matching `**/[^_]*.md`. Fields g
   - `actions`: a list of objects (at most 2 items) with the fields below. Default `[]`. The first is the main button; the second sits beside it.
     - `label`: text. Required.
     - `href`: text. Required. A path on this site, like /docs/, or a full address.
-- `sections`: a list of objects with the fields below. Default `[]`.
-  - `heading`: text. Required.
-  - `intro`: Markdown on one line (bold, italic, code and links). Optional.
   - `image`: an image (see Images). Optional. A screenshot or picture, shown in the light theme.
   - `imageDark` (Image, dark theme): an image path, relative to the entry’s file. Optional. The same picture in the dark theme. It shares the alt text above.
-  - `points`: a list of objects with the fields below. Default `[]`.
-    - `title`: text. Required.
-    - `body`: Markdown on one line (bold, italic, code and links). Required.
-    - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `rocket`, `search`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Optional.
+  - `inset`: an image (see Images). Optional. A small picture, laid over the corner of the first.
+  - `insetDark` (Inset, dark theme): an image path, relative to the entry’s file. Optional. The same small picture in the dark theme. It shares its alt text.
+- `sections`: a list of objects of the kinds below, each named by its `type`. Default `[]`.
+  - `type: features`: Points with icons, or a row beside a picture.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
     - `image`: an image (see Images). Optional. A screenshot or picture, shown in the light theme.
     - `imageDark` (Image, dark theme): an image path, relative to the entry’s file. Optional. The same picture in the dark theme. It shares the alt text above.
+    - `panel`: an object with the fields below. Optional. Code or a message, in place of a picture.
+      - `kind`: one of `code`, `diff` (What changed (+ and −)), `prompt` (A message to an AI agent). Default `"code"`.
+      - `title`: text. Optional. Shown above it, such as a file’s name.
+      - `text`: text. Required.
+    - `points`: a list of objects with the fields below. Default `[]`.
+      - `title`: text. Required.
+      - `body`: Markdown on one line (bold, italic, code and links). Required.
+      - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Optional.
+      - `image`: an image (see Images). Optional. A screenshot or picture, shown in the light theme.
+      - `imageDark` (Image, dark theme): an image path, relative to the entry’s file. Optional. The same picture in the dark theme. It shares the alt text above.
+  - `type: answers` (Problems and answers): What’s hard, and what Vesper does.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
+    - `items`: a list of objects with the fields below. Required.
+      - `problem`: text. Required. As someone would say it.
+      - `answer`: Markdown on one line (bold, italic, code and links). Required.
+      - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Optional.
+  - `type: cards` (Cards with links): Large pictures that lead to other pages.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
+    - `items`: a list of objects with the fields below. Required.
+      - `title`: text. Required.
+      - `body`: Markdown on one line (bold, italic, code and links). Required.
+      - `link`: an object with the fields below. Required.
+        - `label`: text. Required.
+        - `href`: text. Required. A path on this site, like /docs/, or a full address.
+      - `image`: an image (see Images). Optional. A screenshot or picture, shown in the light theme.
+      - `imageDark` (Image, dark theme): an image path, relative to the entry’s file. Optional. The same picture in the dark theme. It shares the alt text above.
+      - `inset`: an image (see Images). Optional. A small picture, laid over the corner of the first.
+      - `insetDark` (Inset, dark theme): an image path, relative to the entry’s file. Optional. The same small picture in the dark theme. It shares its alt text.
+  - `type: journey`: A diagram: steps from left to right, in lanes.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
+    - `lanes`: a list of objects with the fields below. Required.
+      - `title`: text. Required.
+      - `summary`: text. Optional.
+      - `highlight`: `true` or `false`. Default `false`. Drawn in green.
+      - `steps`: a list of objects with the fields below. Required.
+        - `title`: text. Required.
+        - `detail`: text. Required.
+        - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Required.
+      - `note`: Markdown on one line (bold, italic, code and links). Optional.
+  - `type: figures`: Numbers, each with its source.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
+    - `items`: a list of objects with the fields below. Required.
+      - `figure`: text. Required.
+      - `label`: text. Required.
+      - `source`: an object with the fields below. Required. Where the number comes from.
+        - `label`: text. Required.
+        - `href`: text. Required. A path on this site, like /docs/, or a full address.
+  - `type: comparison`: A table with two columns.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
+    - `them` (First column): text. Required.
+    - `us` (Second column): text. Required.
+    - `rows`: a list of objects with the fields below. Required.
+      - `topic`: text. Required.
+      - `them`: text. Required.
+      - `us`: text. Required.
+  - `type: steps`: Numbered steps, each with code or a picture.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
+    - `steps`: a list of objects with the fields below. Required.
+      - `title`: text. Required.
+      - `body`: Markdown on one line (bold, italic, code and links). Required.
+      - `panel`: an object with the fields below. Optional.
+        - `kind`: one of `code`, `diff` (What changed (+ and −)), `prompt` (A message to an AI agent). Default `"code"`.
+        - `title`: text. Optional. Shown above it, such as a file’s name.
+        - `text`: text. Required.
+      - `image`: an image (see Images). Optional. A screenshot or picture, shown in the light theme.
+      - `imageDark` (Image, dark theme): an image path, relative to the entry’s file. Optional. The same picture in the dark theme. It shares the alt text above.
 - `closing`: an object with the fields below. Optional. The last word, after the sections.
   - `heading`: text. Required.
   - `lead`: Markdown on one line (bold, italic, code and links). Optional.
@@ -109,5 +180,10 @@ One entry: a single YAML file in `src/content/settings/`, matching `site.yaml`. 
 - `nav` (Header links): a list of objects with the fields below. Default `[]`.
   - `label`: text. Required.
   - `href`: text. Required. A path on this site, like /docs/, or a full address.
+- `footer` (Footer links): a list of objects with the fields below. Default `[]`.
+  - `heading`: text. Required.
+  - `links`: a list of objects with the fields below. Required.
+    - `label`: text. Required.
+    - `href`: text. Required. A path on this site, like /docs/, or a full address.
 - `repository`: a full URL. Optional. The source on GitHub, linked from the footer when set.
 <!-- vesper:agents:end -->

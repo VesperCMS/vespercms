@@ -1,0 +1,53 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import SectionHead from './SectionHead.astro';
+
+// A real table. On a phone each row becomes a small card, and every answer
+// carries its column's name (site.css), so nothing scrolls sideways.
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'comparison' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+}
+
+const { block, id } = Astro.props;
+---
+
+<section class="section" aria-labelledby={id}>
+  <SectionHead id={id} heading={block.heading} intro={block.intro} />
+  <table class="comparison" aria-labelledby={id} role="table">
+    <thead role="rowgroup">
+      <tr role="row">
+        <td role="cell" />
+        <th scope="col" role="columnheader">
+          {block.them}
+        </th>
+        <th scope="col" role="columnheader">
+          {block.us}
+        </th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      {block.rows.map((row) => (
+        <tr role="row">
+          <th scope="row" role="rowheader">
+            {row.topic}
+          </th>
+          <td role="cell">
+            <span class="comparison-name" aria-hidden="true">
+              {block.them}
+            </span>
+            {row.them}
+          </td>
+          <td role="cell">
+            <span class="comparison-name" aria-hidden="true">
+              {block.us}
+            </span>
+            {row.us}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</section>

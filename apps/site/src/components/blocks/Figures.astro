@@ -1,0 +1,28 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import SectionHead from './SectionHead.astro';
+
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'figures' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+}
+
+const { block, id } = Astro.props;
+---
+
+<section class="section" aria-labelledby={id}>
+  <SectionHead id={id} heading={block.heading} intro={block.intro} />
+  <ul class="figures">
+    {block.items.map((item) => (
+      <li>
+        <p class="figure">{item.figure}</p>
+        <p class="figure-label">{item.label}</p>
+        <p class="figure-source">
+          Source: <a href={item.source.href}>{item.source.label}</a>
+        </p>
+      </li>
+    ))}
+  </ul>
+</section>

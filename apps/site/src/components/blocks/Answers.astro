@@ -1,0 +1,33 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import { inlineMarkdown } from '../../lib/inline-markdown.ts';
+import Icon from '../Icon.astro';
+import SectionHead from './SectionHead.astro';
+
+// What's hard, in the words of someone who has it, and what Vesper does.
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'answers' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+}
+
+const { block, id } = Astro.props;
+---
+
+<section class="section" aria-labelledby={id}>
+  <SectionHead id={id} heading={block.heading} intro={block.intro} />
+  <ul class="answers">
+    {block.items.map((item) => (
+      <li class="answer">
+        {item.icon && (
+          <span class="point-icon">
+            <Icon name={item.icon} />
+          </span>
+        )}
+        <h3>{item.problem}</h3>
+        <p set:html={inlineMarkdown(item.answer)} />
+      </li>
+    ))}
+  </ul>
+</section>

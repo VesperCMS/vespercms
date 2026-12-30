@@ -1,0 +1,32 @@
+---
+import type { ImageMetadata } from 'astro';
+import type { CollectionEntry } from 'vesper:content';
+import Shot from './Shot.astro';
+
+// A screenshot running off the edge of a tinted panel, with a smaller one laid
+// over its corner. Pictures only: what they show is said in their alt text.
+type Picture = NonNullable<NonNullable<CollectionEntry<'pages'>['data']['hero']>['image']>;
+
+interface Props {
+  image: Picture;
+  imageDark?: ImageMetadata | undefined;
+  inset?: Picture | undefined;
+  insetDark?: ImageMetadata | undefined;
+  sizes: string;
+  class?: string;
+}
+
+const { image, imageDark, inset, insetDark, sizes, class: className } = Astro.props;
+---
+
+<div class:list={['composite', className]}>
+  <Shot image={image} dark={imageDark} sizes={sizes} class="composite-main" />
+  {inset && (
+    <Shot
+      image={inset}
+      dark={insetDark}
+      sizes="(min-width: 64rem) 20rem, 60vw"
+      class="composite-inset"
+    />
+  )}
+</div>
