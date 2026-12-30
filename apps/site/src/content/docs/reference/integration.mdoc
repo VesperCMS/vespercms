@@ -29,11 +29,13 @@ export default defineConfig({
 |---|---|---|
 | `siteName` | The host of Astro's `site`, else your package's name | The site's name in the studio's top bar and page titles, and on the search page. |
 | `imageService` | `true` | Wraps Astro's Sharp image service, when your site uses it, so the crops editors set are cut before Astro resizes each image. `false` leaves Astro's service alone; `<Img>` then uses Astro's own crop for each ratio, and manual crops aren't applied. |
-| `a11y` | `{}` | The [accessibility check](/docs/site/accessibility/) at build. `false` turns it off. |
+| `a11y` | `false` | The [accessibility check](/docs/site/accessibility/) at build. `true` turns it on, and so does an object with its options. |
 | `search` | `{}` | [Site search](/docs/site/search/). `false` turns it off: no index and no `/search` page. |
 | `cloud` | Off | The site's project in Vesper, for its [forms](/docs/site/forms/). |
 
 ### a11y
+
+`true` turns the check on. An object does too:
 
 | Key | Default | What it does |
 |---|---|---|
@@ -103,6 +105,7 @@ export default defineConfig({
 |---|---|
 | `collections` | How the studio presents each collection, and where its entries live. |
 | `images` | The aspect ratios your site crops to, and the upload size limit. |
+| `seo` | The site's name for the end of every page's title: `{ siteName: 'City Library', separator: ' · ' }`. See [Search engines](/docs/site/seo/). |
 | `a11y` | The rules that block a save, and the colours your site draws text on. |
 | `redirects` | Hosts to write native redirect rules for. |
 | `timeZone` | The site's time zone. |
@@ -240,6 +243,7 @@ markdoc: {
 | `group` | A heading in the Insert menu, such as `'Pictures and video'`. |
 | `inside` | The tag, or a list of tags, this one is a part of, as a column is of columns. Insert then offers it only inside them. |
 | `summary` | The attribute whose value the block's header shows: "Callout · Warning". |
+| `preview` | The attribute whose picture, or list of pictures, the block shows, or `false` for none. Without it, the first attribute that uses `fields.image()`. |
 | `attributes` | Per attribute: `label`, `description`, `labels` for each value, and `widget`, such as `'color'`. |
 
 ### mdx
@@ -267,6 +271,7 @@ export default defineConfig({
 | `group` | None | A heading in the Insert menu, such as `'Pictures and video'`. |
 | `inside` | None | The component, or a list of components, this one is a part of: Insert offers it only inside them. |
 | `summary` | None | The prop the block's header shows. |
+| `preview` | The first picture prop | The prop whose picture, or list of pictures, the block shows, or `false` for none. |
 | `children` | `false` | `true` shows a frame whose content stays editable. |
 | `inline` | `false` | `true` inserts the component inside a line of text. |
 | `props` | None | A Zod object schema for its props. Saves check props with it, as your site does. |

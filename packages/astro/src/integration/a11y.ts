@@ -1,9 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, relative, resolve, sep } from 'node:path';
-import vm from 'node:vm';
 import {
-  BUILD_RULES,
   BUILD_RULE_IDS,
   ContentService,
   PageService,
@@ -13,6 +10,8 @@ import {
 } from '@vespercms/core';
 import type { SiteModel } from '../node/manifest.ts';
 import { LocalStorage } from '../node/storage-local.ts';
+import { engineName, type A11yIssue } from './a11y-page.ts';
+import { checkPages } from './a11y-pages.ts';
 
 /*
  * Accessibility checks at build (spec §6.18, layer 2). Every built page is
@@ -23,27 +22,13 @@ import { LocalStorage } from '../node/storage-local.ts';
  *
  * jsdom was measured against Chromium on the playground's build: the same
  * violations on every page (DECISIONS.md, "The build checks with axe-core
- * in jsdom"). It never runs the page's own scripts ('outside-only').
+ * in jsdom"). It never runs the page's own scripts ('outside-only'). A page
+ * whose HTML is the one an earlier build checked keeps that result.
  */
 
 export type A11yBuildOptions = {
   /** Fail the build on an issue at this level or above. Off by default. */
   failBuildOn?: 'error' | 'warning' | false;
-};
-
-export type A11yIssue = {
-  /** axe-core's rule ID. */
-  rule: string;
-  /** `error` for axe's critical and serious impacts, `warning` for moderate and minor. */
-  level: 'error' | 'warning';
-  message: string;
-  why: string;
-  /** axe-core's own explanation of the rule. */
-  help: string;
-  /** A CSS selector for the element. */
-  target: string;
-  /** The element's opening HTML, shortened. */
-  html: string;
 };
 
 export type A11yPageEntry = {
@@ -110,73 +95,6 @@ export function skipReason(_file: string, html: string): 'redirect' | null {
   return /<meta\s+http-equiv=["']?refresh/i.test(html) ? 'redirect' : null;
 }
 
-type AxeNode = { target: unknown[]; html: string };
-type AxeViolation = { id: string; impact?: string | null; helpUrl: string; nodes: AxeNode[] };
-/** What axe-core adds to a page's window once its script has run there. */
-type AxeRunner = {
-  run: (context: unknown, options: object) => Promise<{ violations: AxeViolation[] }>;
-};
-
-/** Runs the build rules over one page's HTML. */
-type PageChecker = (html: string, url: string) => Promise<AxeViolation[]>;
-
-async function pageChecker(): Promise<{ check: PageChecker; engine: string }> {
-  const require = createRequire(import.meta.url);
-  const { JSDOM, VirtualConsole } = await import('jsdom');
-  const axePath = require.resolve('axe-core/axe.min.js');
-  const axeVersion = (
-    JSON.parse(readFileSync(join(axePath, '..', 'package.json'), 'utf8')) as { version: string }
-  ).version;
-  const jsdomVersion = (
-    JSON.parse(readFileSync(require.resolve('jsdom/package.json'), 'utf8')) as { version: string }
-  ).version;
-  // Compiled once, run in each page's own context.
-  const axe = new vm.Script(readFileSync(axePath, 'utf8'), { filename: 'axe.min.js' });
-  return {
-    engine: `axe-core ${axeVersion} in jsdom ${jsdomVersion}`,
-    check: async (html, url) => {
-      const dom = new JSDOM(html, {
-        url,
-        runScripts: 'outside-only',
-        virtualConsole: new VirtualConsole(),
-      });
-      const window = dom.window as typeof dom.window & { axe: AxeRunner };
-      // jsdom has no layout. The page-level rules (one main landmark, one h1)
-      // call these, and without them axe reports an error instead of a result.
-      window.document.elementFromPoint = () => null;
-      window.document.elementsFromPoint = () => [];
-      try {
-        axe.runInContext(dom.getInternalVMContext());
-        const result = await window.axe.run(window.document, {
-          runOnly: { type: 'rule', values: [...BUILD_RULE_IDS] },
-          resultTypes: ['violations'],
-        });
-        return result.violations;
-      } finally {
-        window.close();
-      }
-    },
-  };
-}
-
-/** The issues axe found, in the studio's words. */
-export function issuesOf(violations: readonly AxeViolation[]): A11yIssue[] {
-  return violations.flatMap((violation) => {
-    const rule = BUILD_RULES[violation.id];
-    const level =
-      violation.impact === 'critical' || violation.impact === 'serious' ? 'error' : 'warning';
-    return violation.nodes.map((node) => ({
-      rule: violation.id,
-      level,
-      message: rule?.message ?? violation.id,
-      why: rule?.why ?? '',
-      help: violation.helpUrl.replace(/\?application=.*$/, ''),
-      target: node.target.map(String).join(' '),
-      html: node.html.length > 200 ? `${node.html.slice(0, 199)}…` : node.html,
-    }));
-  });
-}
-
 /** Each entry's page by URL key, with what the report says about it. */
 async function entriesByKey(
   root: string,
@@ -207,6 +125,8 @@ export type CheckBuildResult = {
   report: A11yReport;
   written: string | null;
   failed: string | null;
+  /** Pages whose HTML hadn't changed since the build before, so its result was kept. */
+  unchanged: number;
 };
 
 /**
@@ -220,21 +140,25 @@ export async function checkBuild(options: {
   settings: UrlSettings;
   routes: () => StaticRoutes;
   a11y: A11yBuildOptions;
+  /** Astro's cache folder, where the results are kept between builds. */
+  cacheDir: string;
 }): Promise<CheckBuildResult> {
   const { root, dist, model, settings } = options;
   const entries = await entriesByKey(root, model, options.routes, settings.base);
-  const { check, engine } = await pageChecker();
   const skipped = { redirects: 0 };
   const pages: A11yPage[] = [];
-  let checked = 0;
+  const toCheck: (BuiltPage & { html: string })[] = [];
   for (const page of builtPages(dist, settings.base)) {
     const html = readFileSync(join(dist, page.file), 'utf8');
     const skip = skipReason(page.file, html);
     if (skip === 'redirect') skipped.redirects++;
-    if (skip) continue;
-    checked++;
-    const issues = issuesOf(await check(html, `http://localhost${page.url}`));
-    if (issues.length === 0) continue;
+    else toCheck.push({ ...page, html });
+  }
+  const engine = engineName();
+  const { issues: found, unchanged } = await checkPages(toCheck, engine, options.cacheDir);
+  toCheck.forEach((page, i) => {
+    const issues = found[i] ?? [];
+    if (issues.length === 0) return;
     const key = urlKey(page.url, settings);
     pages.push({
       url: page.url,
@@ -242,13 +166,13 @@ export async function checkBuild(options: {
       entry: (key === null ? undefined : entries.get(key)) ?? null,
       issues,
     });
-  }
+  });
   const all = pages.flatMap((p) => p.issues);
   const report: A11yReport = {
     version: 1,
     generator: 'vespercms',
     note: 'Automated checks find some problems, not all. Colour contrast and other visual checks need a rendered page, and nothing replaces testing with a keyboard and a screen reader.',
-    checked: { pages: checked, skipped, engine, rules: [...BUILD_RULE_IDS] },
+    checked: { pages: toCheck.length, skipped, engine, rules: [...BUILD_RULE_IDS] },
     summary: {
       errors: all.filter((i) => i.level === 'error').length,
       warnings: all.filter((i) => i.level === 'warning').length,
@@ -267,6 +191,7 @@ export async function checkBuild(options: {
   return {
     report,
     written,
+    unchanged,
     failed:
       failing > 0
         ? `Accessibility: ${String(failing)} ${failBuildOn === 'error' ? 'errors' : 'issues'} at build, and vesper({ a11y: { failBuildOn: '${String(failBuildOn)}' } }) fails the build on them. See ${REPORT_PATH}.`
@@ -293,7 +218,7 @@ export function writeReport(root: string, dist: string, report: A11yReport): str
 
 /** One line for the build log. */
 export function summaryLine(result: CheckBuildResult): string {
-  const { report, written } = result;
+  const { report, written, unchanged } = result;
   const { errors, warnings, pages } = report.summary;
   const found =
     errors + warnings === 0
@@ -303,5 +228,6 @@ export function summaryLine(result: CheckBuildResult): string {
     ? `Report: ${written}`
     : 'No report written: the output folder contains .vesper/.';
   const checked = report.checked.pages;
-  return `Accessibility: checked ${String(checked)} ${checked === 1 ? 'page' : 'pages'}, ${found}. ${where}`;
+  const kept = unchanged > 0 ? ` (${String(unchanged)} unchanged since the last build)` : '';
+  return `Accessibility: checked ${String(checked)} ${checked === 1 ? 'page' : 'pages'}${kept}, ${found}. ${where}`;
 }

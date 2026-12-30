@@ -33,6 +33,7 @@ import type { SiteModelCache } from './site-model.ts';
  * - `virtual:vesper/preview-overlay` is the script a page in the studio's
  *   preview runs (spec §6.12).
  * - `virtual:vesper/images` gives `<Img>` the site's aspect ratios (spec §6.6.3).
+ * - `virtual:vesper/seo` gives `<Seo>` the site's name for titles.
  */
 
 export type StudioPluginOptions = {
@@ -93,12 +94,13 @@ const MANIFEST = 'virtual:vesper/manifest';
 const WIDGETS = 'virtual:vesper/widgets';
 const PAGE = 'virtual:vesper/page';
 const IMAGES = 'virtual:vesper/images';
+const SEO = 'virtual:vesper/seo';
 const OVERLAY = 'virtual:vesper/preview-overlay';
 const FORMS = 'virtual:vesper/forms';
 const CONTENT = 'vesper:content';
 /** Told to the studio when a form's file changes, so it reads the site's forms again once it can. */
 const FORMS_EVENT = 'vesper:forms-changed';
-const IDS = new Set([STUDIO, MANIFEST, WIDGETS, PAGE, IMAGES, OVERLAY, CONTENT]);
+const IDS = new Set([STUDIO, MANIFEST, WIDGETS, PAGE, IMAGES, SEO, OVERLAY, CONTENT]);
 
 const toPosix = (path: string) => path.split('\\').join('/');
 
@@ -244,6 +246,10 @@ export function studioPlugin(options: StudioPluginOptions): Plugin {
       if (name === IMAGES) {
         const { manifest } = await options.cache.get();
         return `export const ratios = ${JSON.stringify(manifest.site.images?.ratios ?? siteRatios())};`;
+      }
+      if (name === SEO) {
+        const { manifest } = await options.cache.get();
+        return `export const seo = ${JSON.stringify(manifest.site.seo ?? {})};`;
       }
       if (name === PAGE) {
         return [

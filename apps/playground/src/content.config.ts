@@ -31,6 +31,8 @@ const blog = defineCollection({
       draft: z.boolean().default(false),
       // Site search's switch (spec §6.19): the studio shows it in Details.
       hideFromSearch: fields.hideFromSearch(),
+      // The SEO tab: a search title, description and share image, with a preview.
+      seo: fields.seo(image),
       // Deliberately unmappable: the editor shows a raw YAML field for unions (spec §6.2).
       series: z
         .union([z.string(), z.object({ name: z.string(), part: z.number().int().positive() })])

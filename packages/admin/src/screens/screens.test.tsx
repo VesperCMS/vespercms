@@ -382,11 +382,12 @@ describe('the entry editor', () => {
     await user.type(summary, ' Kept.');
     const content = screen.getByRole('tab', { name: 'Content' });
     content.focus();
-    await user.keyboard('{ArrowRight}');
+    // Past SEO, which the collection has too.
+    await user.keyboard('{ArrowRight}{ArrowRight}');
     expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByRole('combobox', { name: /^Tags/ })).toBeInTheDocument();
     await expectNoViolations();
-    await user.keyboard('{ArrowLeft}');
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
     expect(screen.getByRole('textbox', { name: 'Summary' })).toHaveValue(
       'The fishing fleet leaves before sunrise. Kept.',
     );

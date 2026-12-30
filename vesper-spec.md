@@ -420,7 +420,7 @@ markdoc: {
 },
 ```
 
-Hints cover: label, help text, the summary attribute, value labels, a `widget` per attribute (so `color` and `geo` work inside tags too), and a Zod `schema` for an `Array` or `Object` attribute, as MDX components' `props` have (decided October 25, 2026).
+Hints cover: label, help text, the summary attribute, the attribute whose pictures the block shows (`preview`, decided December 30, 2026), value labels, a `widget` per attribute (so `color` and `geo` work inside tags too), and a Zod `schema` for an `Array` or `Object` attribute, as MDX components' `props` have (decided October 25, 2026).
 
 **Validation**
 - Run `Markdoc.validate()` against the site's real config as the editor types (debounced).
@@ -983,6 +983,7 @@ PDFs aren't checked: a PDF's accessibility is its author's, and Vesper only stor
 - **Optional:** a site setting `a11y.blockPublishOn: ['missing-alt', …]`. A blocking rule disables Publish, with the reason in text and a link to the field.
 
 **Layer 2: At build** (free, every host)
+- Off by default since December 30, 2026; `vesper({ a11y: true })` turns it on (Jeremy's call).
 - In `astro:build:done`, the integration checks the generated HTML with no browser, using axe-core in a lightweight DOM. It covers only structure-level rules:
   - `lang`, page `title`, landmarks
   - heading order and image `alt`
@@ -990,7 +991,7 @@ PDFs aren't checked: a PDF's accessibility is its author's, and Vesper only stor
   - duplicate IDs and basic ARIA misuse
 - Color contrast and visual rules are **not** checked here: they need a rendered page.
 - Output goes to `.vesper/a11y-report.json`, **outside `dist/`**, so it is never deployed.
-- `vesper({ a11y: { failBuildOn: 'error' } })` can fail the build. The default is off.
+- `vesper({ a11y: { failBuildOn: 'error' } })` turns it on and can fail the build. Failing is off by default.
 - Each issue is mapped back to the content entry that produced the page where possible (page-to-entry mapping, §6.10), so reports can link to "fix in studio."
 
 **Not adopted: cloud history and full scans** (decided October 26, 2026). A paid third layer was planned as Phase 8.5: build reports uploaded with `VESPER_BUILD_TOKEN` for history and trends, scheduled rendered scans of the live site (contrast as rendered), CSV and summary exports, and an agency cross-site view. It's on the "Considered, not adopted" list (§13), so it isn't built unless Jeremy asks.

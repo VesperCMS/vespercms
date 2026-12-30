@@ -413,6 +413,14 @@ test('a gallery’s captioned pictures are added several at once', async ({ page
   await alts.nth(1).fill('A field');
   await settings.getByRole('button', { name: 'Done' }).press('Enter');
   await expect(settings).toBeHidden();
+  // The block shows them, with nothing configured.
+  const shown = page
+    .getByRole('group', { name: 'Picture gallery' })
+    .getByRole('img', { name: 'A harbor' });
+  await expect
+    .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expectAccessible(page);
   await page.keyboard.press(keys.save);
   await expect.poll(() => read(DOC)).not.toBe(before);
   const after = read(DOC);

@@ -607,6 +607,52 @@ describe('buildManifest: editor tabs', () => {
   });
 });
 
+describe('buildManifest: the SEO tab', () => {
+  const build = async (config: ManifestInput['config']) =>
+    buildManifest({
+      site: { srcDir: 'src' },
+      collections: [
+        {
+          name: 'blog',
+          loader: { kind: 'glob', base: './src/content/blog', pattern: '**/*.md', customId: false },
+          schema: z.object({
+            title: z.string(),
+            seo: z
+              .object({ title: z.string().optional(), noindex: z.boolean().default(false) })
+              .meta({ widget: 'seo', placement: 'seo' }),
+          }),
+        },
+      ] as ManifestInput['collections'],
+      config,
+    });
+
+  it('comes with the field, with nothing to declare', async () => {
+    const manifest = await build({});
+    expect(manifest.diagnostics).toEqual([]);
+    expect(manifest.collections[0]?.presentation.tabs).toEqual([{ id: 'seo', label: 'SEO' }]);
+    expect(manifest.collections[0]?.fields?.[1]).toMatchObject({ widget: 'seo', placement: 'seo' });
+  });
+
+  it('keeps the site’s own name and place for it, and goes when the field is placed elsewhere', async () => {
+    const own = await build({
+      collections: { blog: { tabs: { seo: 'Search engines', more: 'More' } } },
+    });
+    expect(own.collections[0]?.presentation.tabs).toEqual([
+      { id: 'seo', label: 'Search engines' },
+      { id: 'more', label: 'More' },
+    ]);
+    const moved = await build({ collections: { blog: { placement: { seo: 'details' } } } });
+    expect(moved.collections[0]?.presentation.tabs).toBeUndefined();
+  });
+
+  it('carries the site’s name for titles, and nothing when there’s none', async () => {
+    expect((await build({ seo: { siteName: ' City Library ' } })).site.seo).toEqual({
+      siteName: 'City Library',
+    });
+    expect((await build({ seo: { separator: ' · ' } })).site.seo).toBeUndefined();
+  });
+});
+
 describe('buildManifest: hide from site search', () => {
   const pages = (schema: z.ZodType) => ({
     name: 'pages',

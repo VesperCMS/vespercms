@@ -414,7 +414,7 @@ export function Checkbox({ children, className, ...props }: CheckboxProps) {
         <span
           aria-hidden="true"
           className={cx(
-            'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border border-border-strong bg-surface',
+            'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border border-border-strong bg-surface-raised',
             'group-data-[selected]:border-accent group-data-[selected]:bg-accent group-data-[selected]:text-surface',
             groupFocus,
           )}
@@ -510,7 +510,7 @@ export function RadioGroup({
               <span
                 aria-hidden="true"
                 className={cx(
-                  'flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface',
+                  'flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface-raised',
                   option.hint !== undefined && 'mt-0.5',
                   'group-data-[selected]:border-accent',
                   groupFocus,
