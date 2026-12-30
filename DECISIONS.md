@@ -2205,6 +2205,13 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 
 **After one page is published, the line about the build offers "View it" once the build is live, and never before: the old page would look like a failed publish. Media lists the newest files first.** A file's date is its last publish where the cloud knows it, or its time on disk; otherwise the `YYYY/MM` folder it's in, then its name. Both from the interface review of 2026-12-29, approved by Jeremy.
 
+### 2026-12-30: Every field has the same fill
+
+**Everything an editor types in or chooses from is filled with `surface-raised`: inputs, text areas, lists, checkboxes, radio buttons and the text editors' frames. It's white in light, and a step lighter than the page in dark.** Inputs had been `surface-sunken` and the body's frame `surface-raised`, so one form showed two kinds of box, and Jeremy asked whether that was weird.
+- Raised, not sunken: a grey box reads as one that's turned off, and `surface-sunken` is also what a hovered row, a table's header and a chip in the text use, so a sunken body would have hidden its own chips and its toolbar's hover.
+- The boundary is still `border-strong`, at 3:1 or more on every surface, so nothing depends on seeing the fill. In a branded studio's light theme the page is white too, and the border alone marks a field.
+- A switch's track stays sunken: it's a groove, not a box to fill in.
+
 ## Vesper's own site
 
 ### 2026-10-21: vespercms.com is a plain Astro site edited with Vesper, not Starlight
