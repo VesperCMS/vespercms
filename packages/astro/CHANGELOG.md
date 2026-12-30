@@ -1,5 +1,26 @@
 # vespercms
 
+## 0.1.0-next.11
+
+### Minor Changes
+
+- f5b8da9: A Markdoc tag's or MDX component's block in the editor shows the pictures in its settings. `preview` in `vesper.config.ts` names the setting to show, or `false` for none.
+- 02aa745: The build's accessibility check is off unless a site turns it on with `vesper({ a11y: true })`, or with its options, so builds are much quicker. Where it's on, it checks a page again only when its HTML changed, and several pages at once. The studio's accessibility notes are unchanged.
+
+### Patch Changes
+
+- Updated dependencies [f5b8da9]
+- Updated dependencies [1e8a9d8]
+- Updated dependencies [f539cd4]
+- Updated dependencies [515270a]
+- Updated dependencies [f539cd4]
+- Updated dependencies [4e47ad8]
+- Updated dependencies [99edc62]
+- Updated dependencies [f539cd4]
+- Updated dependencies [3bf57ac]
+  - @vespercms/core@0.1.0-next.11
+  - @vespercms/admin@0.1.0-next.11
+
 ## 0.1.0-next.10
 
 ### Patch Changes
