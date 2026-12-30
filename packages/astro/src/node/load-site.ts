@@ -540,6 +540,24 @@ async function loadCollections(
 /** Of the file types Starlight's docsLoader() takes, those Vesper edits: not `.mdown`, `.mkdn`, `.mkd` or `.mdwn`. */
 const STARLIGHT_DOCS = ['md', 'mdx', 'markdown'];
 
+/** Starlight's settings that most pages never touch. Its `docsSchema()` can't say so itself. */
+const STARLIGHT_DETAILS = Object.fromEntries(
+  [
+    'sidebar',
+    'template',
+    'hero',
+    'banner',
+    'tableOfContents',
+    'prev',
+    'next',
+    'lastUpdated',
+    'editUrl',
+    'pagefind',
+    'draft',
+    'head',
+  ].map((key) => [key, 'details']),
+);
+
 type LoaderSite = { root: string; srcDir: string; markdoc: boolean };
 
 function loaderInfo(loader: unknown, site: LoaderSite): LoaderInfo {
@@ -576,7 +594,7 @@ function loaderInfo(loader: unknown, site: LoaderSite): LoaderInfo {
       pattern: `**/[^_]*.{${extensions.join(',')}}`,
       customId: typeof mark.options?.generateId === 'function',
       // Starlight's own route serves every page at its id.
-      ...(docs ? { url: '/:path' } : {}),
+      ...(docs ? { defaults: { url: '/:path', placement: STARLIGHT_DETAILS } } : {}),
     };
   }
   return typeof marked.name === 'string' ? { kind: 'other', name: marked.name } : { kind: 'other' };

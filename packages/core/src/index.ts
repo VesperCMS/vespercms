@@ -7,6 +7,7 @@ export type {
   FieldKind,
   FieldModel,
   FieldOption,
+  FieldChoice,
   FieldVariant,
 } from './field-model.ts';
 export { conditionMet } from './field-model.ts';
@@ -32,7 +33,7 @@ export {
   type ZodLike,
 } from './schema/walk.ts';
 export { humanize } from './schema/humanize.ts';
-export { childrenFor, fieldChildren, variantFor } from './schema/variants.ts';
+export { childrenFor, choiceFor, fieldChildren, variantFor } from './schema/variants.ts';
 
 /**
  * Version of the manifest format (spec §6.2). Bump on any breaking change to

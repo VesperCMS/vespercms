@@ -1,4 +1,10 @@
-import type { Diagnostic, FieldConstraints, FieldModel, FieldVariant } from '../field-model.ts';
+import type {
+  Diagnostic,
+  FieldChoice,
+  FieldConstraints,
+  FieldModel,
+  FieldVariant,
+} from '../field-model.ts';
 import { humanize } from './humanize.ts';
 
 /*
@@ -317,7 +323,15 @@ function buildField(
       return arrayField(field, def, path, childContext);
     case 'object':
       return objectField(field, def, path, childContext);
-    case 'pipe':
+    case 'pipe': {
+      // A union that's then transformed (Starlight's sidebar badge): the file holds what goes in.
+      const inner = isZodLike(def.in) ? def.in : null;
+      if (inner?._zod.def.type === 'union') {
+        const choices = choicesOf(inner._zod.def, path, childContext);
+        if (choices) return withChoices(field, choices);
+      }
+      return { ...field, kind: 'unknown', unknownReason: 'transform' };
+    }
     case 'transform':
       return { ...field, kind: 'unknown', unknownReason: 'transform' };
     default:
@@ -491,7 +505,92 @@ function unionField(
       `${where} is a union of objects told apart by "${shared}". Write it as z.discriminatedUnion('${shared}', [...]) to edit it as kinds in the studio; as it is, it's edited as raw YAML.`,
     );
   }
+  const choices = shared === null ? choicesOf(def, path, context) : null;
+  if (choices) return withChoices(field, choices);
   return { ...field, kind: 'unknown', unknownReason: 'union' };
+}
+
+/** With one kind of answer there's nothing to choose: the field is that kind. */
+function withChoices(field: FieldModel, choices: FieldChoice[]): FieldModel {
+  const [only] = choices;
+  if (choices.length === 1 && only?.field) {
+    return { ...only.field, ...field, kind: only.field.kind };
+  }
+  return { ...field, kind: 'unknown', unknownReason: 'union', choices };
+}
+
+const CHOICE_LABELS: Partial<Record<FieldModel['kind'], string>> = {
+  string: 'Text',
+  number: 'Number',
+  date: 'Date',
+  enum: 'One of a list',
+};
+
+/**
+ * A union's options as kinds of answer, or null where the value alone can't
+ * say which it is: two texts that mean different things stay one text, and
+ * objects need a key of their own each. Lists, records and nested unions
+ * have no short name to offer, so a union with one stays raw.
+ */
+function choicesOf(def: ZodDef, path: string[], context: WalkContext): FieldChoice[] | null {
+  const options = Array.isArray(def.options) ? (def.options as unknown[]) : [];
+  const choices: FieldChoice[] = [];
+  const texts: FieldModel[] = [];
+  const objects: { index: number; field: FieldModel }[] = [];
+  const add = (choice: FieldChoice) => {
+    if (!choices.some((one) => one.value === choice.value)) choices.push(choice);
+  };
+  for (const [index, option] of options.entries()) {
+    if (!isZodLike(option)) return null;
+    let read = option;
+    const outer = peel(option, context.seen).core._zod.def;
+    // An option's own transform: again, the file holds what goes in.
+    if (outer.type === 'pipe' && isZodLike(outer.in)) read = outer.in;
+    const inner = peel(read, context.seen).core._zod.def;
+    const literals = inner.type === 'literal' && Array.isArray(inner.values) ? inner.values : [];
+    if (literals.length > 0 && literals.every((value) => typeof value === 'boolean')) {
+      for (const value of literals)
+        add(value ? { value: 'yes', label: 'Yes' } : { value: 'no', label: 'No' });
+      continue;
+    }
+    // Its problems aren't the site's to fix: what can't be offered stays raw.
+    const field = walkField(read, path, { ...context, diagnostics: [] });
+    if (field.kind === 'boolean') {
+      add({ value: 'yes', label: 'Yes' });
+      add({ value: 'no', label: 'No' });
+    } else if (field.kind === 'string' || field.kind === 'enum') {
+      texts.push(field);
+      add({ value: 'string', label: '' });
+    } else if (field.kind === 'number' || field.kind === 'date') {
+      add({ value: field.kind, label: CHOICE_LABELS[field.kind] ?? '', field });
+    } else if (field.kind === 'object') {
+      objects.push({ index, field });
+      add({ value: `object-${String(index)}`, label: 'Custom', field });
+    } else return null;
+  }
+  const text = choices.find((choice) => choice.value === 'string');
+  const [only] = texts;
+  if (text && only) {
+    const field: FieldModel =
+      texts.length === 1 ? only : { path, kind: 'string', required: false, label: only.label };
+    text.field = field;
+    text.label =
+      field.format === 'url' ? 'Web address' : (CHOICE_LABELS[field.kind] ?? field.label);
+  }
+  if (objects.length > 1) {
+    const required = objects.map(({ field }) => (field.children ?? []).filter((c) => c.required));
+    for (const [i, { index }] of objects.entries()) {
+      const others = new Set(
+        required.flatMap((fields, j) => (i === j ? [] : fields.map((f) => f.path.at(-1)))),
+      );
+      const own = (required[i] ?? []).filter((f) => !others.has(f.path.at(-1)));
+      const choice = choices.find((one) => one.value === `object-${String(index)}`);
+      if (own.length === 0 || !choice) return null;
+      choice.keys = own.map((f) => f.path.at(-1) ?? '');
+      choice.label = own.map((f, n) => (n === 0 ? f.label : f.label.toLowerCase())).join(' and ');
+    }
+  }
+  return choices.length > 0 ? choices : null;
 }
 
 /** An object schema's shape, or null when the (peeled) schema isn't an object. */

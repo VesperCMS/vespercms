@@ -107,9 +107,11 @@ export function NumberWidget({
   );
 }
 
+/** A value the file leaves out shows as the schema's default, which is what the site reads. */
 export function SwitchWidget({
   value,
   onChange,
+  field,
   id,
   describedBy,
   invalid,
@@ -118,7 +120,7 @@ export function SwitchWidget({
   return (
     <Switch
       id={id}
-      isSelected={value === true}
+      isSelected={(value ?? field.default) === true}
       onChange={onChange}
       isDisabled={disabled}
       isInvalid={invalid}

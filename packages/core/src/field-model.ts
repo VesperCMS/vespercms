@@ -73,6 +73,22 @@ export type FieldVariant = {
   children: FieldModel[];
 };
 
+/**
+ * One of the ways a field can be answered, when its schema is a union told
+ * apart by what kind of value it holds: `z.union([z.boolean(), z.string()])`
+ * is Yes, No and Text (DECISIONS.md, "A field with several kinds of answer
+ * is a choice").
+ */
+export type FieldChoice = {
+  /** `yes`, `no`, a kind (`string`, `date`…), or `object-0` for an object, by its place in the union. */
+  value: string;
+  label: string;
+  /** What the answer is edited with. Yes and No have none: choosing is answering. */
+  field?: FieldModel;
+  /** Objects, where the union has several: the keys only this one requires. */
+  keys?: string[];
+};
+
 export type FieldConstraints = {
   min?: number;
   max?: number;
@@ -123,6 +139,8 @@ export type FieldModel = {
   inferredWidget?: string;
   /** For `kind: 'unknown'`: why the field is shown as raw YAML (a Zod type name, or `transform`). */
   unknownReason?: string;
+  /** For `kind: 'unknown'`: the kinds of answer a union takes, when a control can offer them. */
+  choices?: FieldChoice[];
   /** Objects: what happens to keys the schema doesn't list. */
   extraKeys?: 'strip' | 'passthrough' | 'strict';
   hidden?: boolean;

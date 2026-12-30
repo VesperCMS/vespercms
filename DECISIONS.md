@@ -981,6 +981,25 @@ The studio needs each of them to render the right control or message. They stay 
 - Rejected: telling people to write `glob()` instead. A stock site should work as it is.
 - `.mdoc` counts only where the site has Markdoc, as in Starlight. `.mdown`, `.mkdn`, `.mkd` and `.mdwn` are left out: Vesper doesn't edit them.
 - A collection whose loader Vesper can't read now says so where its list would be, never that it's empty.
+- Starlight's settings that most pages never touch (`sidebar`, `hero`, `editUrl` and so on) are on Details, since its `docsSchema()` can't say so. A site's own `placement`, in vesper.config.ts or on the field, comes first.
+
+### 2026-12-30: A field with several kinds of answer is a choice
+
+**A union whose value alone says which option it is (`z.union([z.boolean(), z.url()])`) is edited with a chooser of its kinds, "Yes", "No", "Web address", and then that kind's own control. The manifest keeps the field `unknown`, with `choices` beside it.** Starlight's schema has seven of these, and each was a box of raw YAML above the page's text; the playground's `series` was one too.
+- The kinds are Yes, No, text, number, date and object. Several objects each need a required key no other has, which also names them ("Dark and light"). Several texts are one text, and where that leaves only one kind the field is simply that kind.
+- A list, a record or a nested union among the options leaves the field raw: there's no short, true name to offer. So does a union of objects that share a literal key, which still gets its hint to become `z.discriminatedUnion`.
+- A union that's then transformed is read by what goes in, since that's what the file holds.
+- A kind chosen and left empty writes nothing. With a schema default, the default shows as chosen and there's no "Not set", as elsewhere. A switch whose key is left out now shows its default too: it showed Off where the site read On.
+- A value of no kind on offer is edited as YAML, and stays so until the form is opened again, so the control doesn't change under someone's typing.
+- Rejected: a new field kind. Every reader of the manifest would have had to learn it, and `unknown` is still true of one that hasn't.
+
+### 2026-12-30: A new entry can go in a folder that's there
+
+**In a flat `glob()` collection whose entries already sit in folders, a new entry's form asks for its folder: "Top level", or one that holds an entry. A copy starts in its original's.** Every new page was saved at the top of the collection, where Starlight's sidebar, built from folders, doesn't show it.
+- It isn't asked where something else decides: a tree puts a page under its parent, and `newEntryPath` is the site saying where. It doesn't make folders; a new one is the site's structure, not one page's.
+- An entry kept as `post/index.md` is in the folder above, so its own folder isn't offered.
+- The API takes only a folder that holds an entry, and grants are asked of the folder chosen.
+- Paths in a new entry are written from the collection's own folder until it's saved, then rewritten for where it lands, as a copy's are. A new child page in a tree had the same need and didn't have it: its pictures pointed one folder too high.
 
 ## Content files
 

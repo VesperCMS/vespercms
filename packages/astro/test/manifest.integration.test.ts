@@ -107,7 +107,11 @@ describe('playground manifest (Phase 1: every collection produces a correct mani
     expect(field(blog, 'series')).toMatchObject({
       kind: 'unknown',
       unknownReason: 'union',
-      widget: 'raw',
+      widget: 'choice',
+      choices: [
+        { value: 'string', label: 'Text' },
+        { value: 'object-1', label: 'Custom' },
+      ],
     });
   });
 
@@ -333,6 +337,11 @@ describe('edge cases never crash and are explained', () => {
       },
       presentation: { url: '/:path' },
     });
+    const docs = collection(manifest, 'docs');
+    expect(field(docs, 'editUrl')).toMatchObject({ widget: 'choice', placement: 'details' });
+    // What the site says of its own field comes first.
+    expect(field(docs, 'pagefind').placement).toBe('main');
+    expect(field(docs, 'title').placement).toBeUndefined();
     expect(collection(manifest, 'renamed').source).toMatchObject({ generateId: 'custom' });
     const i18n = collection(manifest, 'i18n');
     expect(i18n).toMatchObject({

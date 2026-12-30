@@ -28,7 +28,8 @@ describe('inferWidget (spec §6.3 step 3)', () => {
     [z.array(z.enum(['a'])), 'multiselect'],
     [z.array(z.object({ a: z.string() })), 'repeater'],
     [z.object({ a: z.string() }), 'group'],
-    [z.union([z.string(), z.number()]), 'raw'],
+    [z.union([z.string(), z.number()]), 'choice'],
+    [z.union([z.string(), z.array(z.string())]), 'raw'],
   ])('%# → %s', (schema, widget) => {
     expect(only({ x: schema }).field.widget).toBe(widget);
   });

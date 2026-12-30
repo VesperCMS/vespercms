@@ -20,6 +20,7 @@ Every field in a collection's schema becomes a control in the studio's editor. T
 | `z.array(z.object({ ... }))` | A list of items, each a row named by its content that opens in place. Drag a row by its handle to move it, open or closed. Each row's "…" menu moves, duplicates and removes it; Alt+↑ and Alt+↓ on a row move it too. A list of images has the same rows, with a thumbnail, and adds several at once: see [Images](/docs/content/images/#lists-of-images). |
 | `z.discriminatedUnion('type', [ ... ])` | A choice of kind, then that kind's fields. See [Blocks](#blocks). |
 | `z.array(z.discriminatedUnion('type', [ ... ]))` | Blocks: a list whose items are different kinds. See [Blocks](#blocks). |
+| `z.union([z.boolean(), z.url()])` | A choice of the kinds of answer, here Yes, No and Web address, then that kind's own control. See [Several kinds of answer](#several-kinds-of-answer). |
 | `reference('authors')` | A searchable list of that collection's entries. The file stores the entry's ID. |
 | `z.array(reference('posts'))` | An ordered list of entries, with Move up, Move down and Remove |
 | `image()` | An image picker. See [Images](/docs/content/images/). |
@@ -43,12 +44,18 @@ An editor who picks an event's venue may find it isn't there yet. A reference fi
 
 Either way the item's whole form opens in a pane beside the entry, headed by what it is, such as "New venue", and saying what it's for. On a narrow screen it takes the screen, with a way back to the entry. A new item has one button, "Add this venue": it saves the item as an entry of its own (in the cloud it publishes it, for whoever may publish), picks it in the field and closes the pane. Until then the entry beside it has no Publish.
 
+## Several kinds of answer
+
+A union of different types is a choice between them, when the value alone says which one it is. `z.union([z.string(), z.object({ name: z.string(), part: z.number() })])` offers Text and Custom, and Custom shows the object's fields. The options can be true or false, text, a number, a date and objects. With several objects, each needs a required key that the others don't have, and is named by it.
+
+A default shows as chosen. An optional field without one can be Not set, which leaves it out of the file.
+
 ## Raw YAML fields
 
 When Vesper has no control for a type, it shows the value as a small YAML text box marked "Edited as YAML", instead of hiding it or guessing. That happens for:
 
-- unions of different types, such as `z.union([z.string(), z.object({ ... })])`. A union of objects told apart by one key gets a control when it's written as `z.discriminatedUnion`: see [Blocks](#blocks)
-- `.transform()` and `z.preprocess()`: the file holds something other than what the site reads, so editing the parsed value would write the wrong thing back
+- unions with a list, a record or another union among their options, or with objects that no key of their own tells apart. A union of objects told apart by one key gets a control when it's written as `z.discriminatedUnion`: see [Blocks](#blocks)
+- `.transform()`, except on a union, and `z.preprocess()`: the file holds something other than what the site reads, so editing the parsed value would write the wrong thing back
 - records, tuples, `z.any()`, recursive schemas, and literals that aren't strings
 - a schema that isn't a `z.object()` at the top level, whose whole frontmatter is then edited as YAML
 

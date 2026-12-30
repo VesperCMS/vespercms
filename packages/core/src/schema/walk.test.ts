@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { conditionMet, type FieldModel } from '../field-model.ts';
-import { childrenFor, fieldChildren, variantFor } from './variants.ts';
+import { childrenFor, choiceFor, fieldChildren, variantFor } from './variants.ts';
 import { IMAGE_MARKER, VESPER_META_KEY, walkSchema } from './walk.ts';
 
 /** Astro's `reference()` as written in astro/dist/content/runtime.js (Astro 7). */
@@ -290,6 +290,72 @@ describe('walkSchema: unmappable parts fall back to the raw field (Phase 1 crite
     );
     expect(walk.fields?.[0]?.widgetOptions).toBeUndefined();
     expect(walk.diagnostics[0]?.code).toBe('meta-not-serializable');
+  });
+});
+
+describe('walkSchema: a union of different kinds of answer is a choice', () => {
+  const kinds = (schema: z.ZodType) =>
+    field(schema).choices?.map(({ value, label }) => [value, label]);
+
+  it('names each kind, and Yes and No apart', () => {
+    expect(kinds(z.union([z.url(), z.boolean()]).optional())).toEqual([
+      ['string', 'Web address'],
+      ['yes', 'Yes'],
+      ['no', 'No'],
+    ]);
+    expect(kinds(z.union([z.literal(false), z.date(), z.number()]))).toEqual([
+      ['no', 'No'],
+      ['date', 'Date'],
+      ['number', 'Number'],
+    ]);
+  });
+
+  it('reads through a transform to what the file holds', () => {
+    const badge = z
+      .union([z.string(), z.object({ text: z.string() })])
+      .transform((value) => (typeof value === 'string' ? { text: value } : value));
+    expect(kinds(badge)).toEqual([
+      ['string', 'Text'],
+      ['object-1', 'Custom'],
+    ]);
+  });
+
+  it('is plain text where every kind is text, keeping the field’s own label and help', () => {
+    const icon = field(
+      z
+        .union([z.enum(['star']), z.string()])
+        .optional()
+        .meta({ label: 'Picture', description: 'x' }),
+    );
+    expect(icon).toMatchObject({
+      kind: 'string',
+      required: false,
+      label: 'Picture',
+      description: 'x',
+      path: ['x'],
+    });
+    expect(icon.choices).toBeUndefined();
+    expect(icon.unknownReason).toBeUndefined();
+  });
+
+  it('tells objects apart by a key only one requires, and matches a value to its kind', () => {
+    const image = field(
+      z.union([
+        z.object({ alt: z.string().optional(), file: z.string() }),
+        z.object({ alt: z.string().optional(), dark: z.string(), light: z.string() }),
+      ]),
+    );
+    expect(image.choices?.map((c) => c.label)).toEqual(['File', 'Dark and light']);
+    expect(choiceFor(image, { dark: 'a.png' })?.label).toBe('Dark and light');
+    expect(choiceFor(image, { alt: 'Only this' })).toBeUndefined();
+    expect(choiceFor(image, 'a.png')).toBeUndefined();
+    expect(childrenFor(image, { file: 'a.png' }).map((c) => c.label)).toEqual(['Alt', 'File']);
+  });
+
+  it('stays raw where the value can’t say which kind it is, or a kind has no control', () => {
+    const a = z.object({ a: z.string() });
+    expect(kinds(z.union([a, z.object({ a: z.string(), b: z.string() })]))).toBeUndefined();
+    expect(kinds(z.union([z.string(), z.array(z.string())]))).toBeUndefined();
   });
 });
 
