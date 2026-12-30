@@ -558,6 +558,8 @@ export function ListChoices({
 /** The words when a list is empty: none at all, or none that match. */
 export function emptyText(collection: CollectionManifest, total: number, filter: Filter): string {
   const name = entryName(collection);
+  if (total === 0 && collection.readOnlyReason === 'custom-loader')
+    return `Vesper can’t show ${collection.label.toLowerCase()}. A developer set up how the site loads them, and Vesper can’t tell where they’re kept.`;
   if (total === 0)
     return name === 'entry' ? 'No entries yet.' : `No ${collection.label.toLowerCase()} yet.`;
   return filter === 'upcoming' ? 'Nothing upcoming matches.' : 'Nothing matches.';

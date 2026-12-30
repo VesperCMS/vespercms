@@ -49,9 +49,13 @@ import type {
  */
 export type IconSet = (name: string) => IconNode | undefined;
 
-/** How a collection's entries are loaded, as Vesper's config loader observed it. */
+/**
+ * How a collection's entries are loaded, as Vesper's config loader observed
+ * it. `url` is where the loader's own framework puts each entry's page, for a
+ * site whose vesper.config.ts doesn't say.
+ */
 export type LoaderInfo =
-  | { kind: 'glob'; base: string; pattern: string | string[]; customId: boolean }
+  | { kind: 'glob'; base: string; pattern: string | string[]; customId: boolean; url?: string }
   | { kind: 'file'; path: string; customParser: boolean }
   | { kind: 'other'; name?: string };
 
@@ -588,12 +592,17 @@ function listed(items: string[]): string {
 
 function buildCollection(
   input: CollectionInput,
-  config: CollectionConfig,
+  configured: CollectionConfig,
   widgets: Record<string, WidgetDefinition>,
   diagnostics: Diagnostic[],
   icons: IconSet | null,
   forms: readonly FormChoice[],
 ): CollectionManifest {
+  const loaderUrl = input.loader.kind === 'glob' ? input.loader.url : undefined;
+  const config =
+    configured.url === undefined && loaderUrl !== undefined
+      ? { ...configured, url: loaderUrl }
+      : configured;
   const source = sourceOf(input.loader);
   const formats =
     source.loader === 'glob' ? source.formats : source.loader === 'file' ? [source.format] : [];

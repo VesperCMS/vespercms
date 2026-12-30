@@ -318,6 +318,31 @@ describe('edge cases never crash and are explained', () => {
     expect(manifest.markdoc).toBeUndefined();
   });
 
+  it('edits Starlight’s docs and translations, whose loaders are glob() underneath', async () => {
+    const manifest = await generateManifest({ root: join(fixtures, 'starlight-site') });
+    expect(manifest.diagnostics).toEqual([]);
+    expect(collection(manifest, 'docs')).toMatchObject({
+      editable: true,
+      entryKind: 'content',
+      source: {
+        loader: 'glob',
+        base: 'src/content/docs',
+        generateId: 'default',
+        // A new page is a .md file. No .mdoc: the site has no Markdoc.
+        formats: ['md', 'mdx', 'markdown'],
+      },
+      presentation: { url: '/:path' },
+    });
+    expect(collection(manifest, 'renamed').source).toMatchObject({ generateId: 'custom' });
+    const i18n = collection(manifest, 'i18n');
+    expect(i18n).toMatchObject({
+      editable: true,
+      entryKind: 'data',
+      source: { base: 'src/content/i18n', formats: ['json', 'yaml', 'yml'] },
+    });
+    expect(i18n.presentation.url).toBeUndefined();
+  });
+
   it('reports a content config that imports a runtime-only module', async () => {
     const manifest = await generateManifest({ root: join(fixtures, 'broken-site') });
     expect(manifest.collections).toEqual([]);

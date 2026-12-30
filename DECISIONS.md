@@ -973,6 +973,15 @@ The studio needs each of them to render the right control or message. They stay 
 
 **A Markdoc tag's `schema` hint in vesper.config.ts can hold a picture and another entry. vesper.config.ts has no `image` helper (only a collection's schema function gets one), and importing `astro:content` there breaks the studio's browser build, so `fields.image()` called with no helper marks `src` with Vesper's image marker and `widgetOptions.path: 'root'`, and `fields.reference(collection)` is a string with a reference marker the walker reads. Astro's own `image()` and `reference()` stay the way in content.config.ts, where Astro checks them.** Gaps 3 and 4 from washcofair.com (a gallery's photos, a sponsor block's sponsors). How such an image is stored: "A tag's image is a path from the site's root", under Images.
 
+### 2026-12-30: Starlight's docs are edited like any `glob()` collection
+
+**Vesper stands in for `@astrojs/starlight/loaders` while it reads a site's content config, as it does for `astro/loaders`, and describes `docsLoader()` and `i18nLoader()` as the `glob()` they are: `src/content/docs` and `src/content/i18n`, with Starlight's patterns. `docsLoader()` also says where its pages are (`/:path`), which a `url` in vesper.config.ts overrides.** On a new Starlight site (0.43, Astro 7.5) with `vespercms@next` added as the docs say, the studio said "No docs yet." of a site with three pages: both loaders make their `glob()` only when Astro runs them, so Vesper saw a loader it didn't know. The route check now also counts a page an integration brought, since Starlight's own route draws every page; it warned that none could.
+
+- Rejected: running the loader to see what it asks `glob()` for. It needs Astro's loader context, and its import of `astro/loaders` is outside the reach of Vesper's stand-in.
+- Rejected: telling people to write `glob()` instead. A stock site should work as it is.
+- `.mdoc` counts only where the site has Markdoc, as in Starlight. `.mdown`, `.mkdn`, `.mkd` and `.mdwn` are left out: Vesper doesn't edit them.
+- A collection whose loader Vesper can't read now says so where its list would be, never that it's empty.
+
 ## Content files
 
 ### 2026-10-17: Saves splice edits into the original text
@@ -1075,6 +1084,10 @@ Built 2026-10-25. Two of Jazzy's nine FAQs write each question over several line
 ### 2026-11-09: A line break is written as a backslash
 
 **Every hard break the writing view writes, in the body and in Markdown fields, is `\` and a newline (`LineBreak`, `body/hard-break.ts`), never Tiptap's two trailing spaces, and a break at the very end of a block is dropped. Markdown, MDX and Markdoc all read a backslash line as a break.** Two breaks in a row as spaces left a line of nothing but spaces, which Markdown reads as a blank line: the paragraph came back as two, so the writing view kept it as "Formatted text, kept as written", and a save from the editor split it (gap 8, washcofair.com's ticket prices). A break at a block's end shows nothing, and as a backslash it would read back as a literal `\`. Rejected: a backslash only for the second of two breaks, which would mix two spellings in one file; trailing spaces also don't survive editors that trim them.
+
+### 2026-12-30: Typing in a wrapped paragraph keeps its newlines
+
+**`LineBreak` gives ProseMirror a `domParser` that reads typed text with its newlines (`KeepNewlines`).** Tiptap marks its hard break as `linebreakReplacement`, and ProseMirror then reads a newline in a paragraph as a hard break whenever it reads a change back from the page. One key in a paragraph wrapped at 80 columns, as most docs are, wrote a `\` at the end of a line, and the site showed a break nobody typed. Rejected: turning `linebreakReplacement` off, which unwraps the line on the first key and loses the breaks when a paragraph becomes a code block or back. Pasting reads through `parseSlice`, which is unchanged.
 
 ### 2026-11-09: Links to other sites open in a new tab, site-wide
 

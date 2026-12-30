@@ -255,7 +255,7 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A `date`, `datetime-local` or `time` input takes `useBlankWhenEmpty` (`widgets/blank-date.ts`).** Safari draws today's date in an empty one, and editors read it as a time already chosen (DECISIONS.md, "An empty date field is blank until it's used").
 
-**A Markdown editor's hard break is `LineBreak` (`body/hard-break.ts`) with StarterKit's `hardBreak: false`, and its text goes through `dropEndBreaks` before it's saved.** Two breaks written as Tiptap's trailing spaces read back as two paragraphs (DECISIONS.md, "A line break is written as a backslash").
+**A Markdown editor's hard break is `LineBreak` (`body/hard-break.ts`) with StarterKit's `hardBreak: false`, and its text goes through `dropEndBreaks` before it's saved.** Two breaks written as Tiptap's trailing spaces read back as two paragraphs, and without `LineBreak`'s parser a key typed in a wrapped paragraph adds a break (DECISIONS.md, "A line break is written as a backslash" and "Typing in a wrapped paragraph keeps its newlines").
 
 **Decide whether a conditional field shows with core's `conditionMet`, in `Field`, never in a widget of its own.** Every place a field is drawn then agrees, and the field keeps its value while hidden (DECISIONS.md, "Fields can show only when a sibling has a value").
 
