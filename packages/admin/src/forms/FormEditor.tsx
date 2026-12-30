@@ -84,7 +84,7 @@ import { Inbox } from './Inbox.tsx';
 import { inboxMenu, runInboxMenu, useSubmissions, waitingWords } from './inbox-list.ts';
 import { useFormEmails, type FormEmailsState } from './use-emails.ts';
 import { Questions, questionId, type QuestionIssues } from './Questions.tsx';
-import { Paused, useFormTools, type FormTools } from './tools.tsx';
+import { PAUSED_WORDS, Paused, useFormTools, type FormTools } from './tools.tsx';
 import { setFormPreview, setFormTab, useFormTab, type FormPreviewState } from './store.ts';
 
 /*
@@ -1286,6 +1286,9 @@ function InboxOnly({ name, note = null }: { name: string; note?: string | null }
     <Screen title={title} hideTitle={pane !== null} bar={bar} column>
       <div className="mx-auto flex max-w-editor flex-col gap-6">
         {gone && <p className="m-0 text-content-muted">{gone}</p>}
+        {!counted?.removed && counted?.paused && (
+          <p className="m-0 text-content-muted">{PAUSED_WORDS}</p>
+        )}
         {store && <Inbox form={name} current={openIn()} problem={problem} />}
       </div>
     </Screen>

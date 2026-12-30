@@ -280,6 +280,13 @@ describe('what people sent', () => {
     expect(cloud.state.forms.settings.contact?.paused).toBe(false);
   });
 
+  it('says so to someone who only handles the form, who can’t start it again', async () => {
+    cloud.state.forms.settings.contact = { notify: [], match: 'first', rules: [], paused: true };
+    await open('u_desk', '#/forms/f/contact');
+    expect(await screen.findByText(/^Paused\. The form says/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Take submissions again' })).toBeNull();
+  });
+
   it('keeps submissions as long as a site admin says', async () => {
     const user = userEvent.setup();
     await open('u_admin', '#/forms/f/contact');

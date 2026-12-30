@@ -24,6 +24,8 @@ export type FormTools = {
   dialogs: ReactNode;
 };
 
+export const PAUSED_WORDS = 'Paused. The form says it isn’t taking submissions right now.';
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function useFormTools(name: string | null, title: string): FormTools {
@@ -112,9 +114,7 @@ export function Paused({ tools }: { tools: FormTools }) {
     <>
       {paused && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border-strong bg-surface-raised px-4 py-3">
-          <p className="m-0 min-w-0 flex-1 basis-64">
-            Paused. The form says it isn’t taking submissions right now.
-          </p>
+          <p className="m-0 min-w-0 flex-1 basis-64">{PAUSED_WORDS}</p>
           <Button
             onPress={() => {
               pressed.current = true;
