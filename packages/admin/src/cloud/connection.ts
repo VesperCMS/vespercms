@@ -30,6 +30,7 @@ import { LivePeople, type OpenLiveSocket } from './live.ts';
 import type { CloudSettings } from './session.ts';
 import { CloudStorage } from './storage.ts';
 import { SitePeople } from './site-people.ts';
+import { SettingsStore } from './site-settings.ts';
 import { SubmissionsStore } from './submissions.ts';
 
 /*
@@ -55,6 +56,8 @@ export type CloudConnection = {
   submissions?: SubmissionsStore;
   /** Who's on the site; absent for anyone but its admins. */
   people?: SitePeople;
+  /** The site's settings; absent for anyone but its admins. */
+  settings?: SettingsStore;
   /** What the member may do to a file. */
   access: (path: string) => { edit: boolean; publish: boolean };
   /** What the member may do with a whole draft: the API refuses the same (spec §7.5). */
@@ -351,6 +354,9 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     mapError: (error) => cloudApiError(error, options.onExpired),
   });
   const member = options.member;
+  const mapError = (error: unknown) => cloudApiError(error, options.onExpired);
+  const settings =
+    member.role === 'admin' ? new SettingsStore(options.client, mapError) : undefined;
   const app = options.settings.app.replace(/\/+$/, '');
   const connection: CloudConnection = {
     user: options.user,
@@ -364,16 +370,13 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     live,
     ...(options.forms
       ? {
-          submissions: new SubmissionsStore(options.client, options.forms, (error) =>
-            cloudApiError(error, options.onExpired),
-          ),
+          submissions: new SubmissionsStore(options.client, options.forms, mapError),
         }
       : {}),
-    ...(member.role === 'admin'
+    ...(settings
       ? {
-          people: new SitePeople(options.client, (error) =>
-            cloudApiError(error, options.onExpired),
-          ),
+          settings,
+          people: new SitePeople(options.client, mapError, () => void settings.refresh()),
         }
       : {}),
     access: (path) => fileAccess(member, options.manifest, path),

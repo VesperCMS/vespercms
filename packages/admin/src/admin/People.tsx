@@ -10,6 +10,7 @@ import type { SitePeople } from '../cloud/site-people.ts';
 import { NotFound } from '../screens/NotFound.tsx';
 import { summaryOf } from './access-form.ts';
 import { PersonForm } from './PersonForm.tsx';
+import { ToAdmin } from './settings.tsx';
 
 /*
  * Admin → People: who's on the site and what they may do, the invitations
@@ -98,7 +99,12 @@ function PeopleList({
     // One screen at a time, the top bar is the studio's menus, so the button is in the page.
     <Screen title="People" {...(pane ? { bar: invite } : {})}>
       <div className="max-w-2xl">
-        {!pane && <div className="mb-6">{invite}</div>}
+        {!pane && (
+          <div className="mb-6 flex flex-col items-start gap-6">
+            <ToAdmin />
+            {invite}
+          </div>
+        )}
         <p role="status" className={said ? 'mb-6' : undefined}>
           {said}
         </p>

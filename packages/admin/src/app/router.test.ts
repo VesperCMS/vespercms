@@ -29,7 +29,9 @@ describe('parseRoute and hrefFor', () => {
     expect(parseRoute('')).toEqual({ screen: 'home' });
     expect(parseRoute('#')).toEqual({ screen: 'home' });
     expect(parseRoute('#/c/blog/e/100%')).toEqual({ screen: 'not-found', path: '/c/blog/e/100%' });
-    expect(parseRoute('#/admin')).toEqual({ screen: 'people' });
+    expect(parseRoute('#/admin')).toEqual({ screen: 'admin' });
+    expect(parseRoute('#/admin/branding')).toEqual({ screen: 'setting', name: 'branding' });
+    expect(parseRoute('#/admin/nope')).toMatchObject({ screen: 'not-found' });
     expect(parseRoute('#/nope')).toEqual({ screen: 'not-found', path: '/nope' });
     expect(parseRoute('#/c/blog/e')).toEqual({ screen: 'not-found', path: '/c/blog/e' });
   });

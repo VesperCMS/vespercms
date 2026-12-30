@@ -34,6 +34,7 @@ import { collectionIcon } from './collection-icon.ts';
 import { hrefFor, navigate, parseRoute } from './router.ts';
 import { usePane } from './pane-context.ts';
 import { UserMenu } from './UserMenu.tsx';
+import { useBranding } from './brand.ts';
 import { useFormPlace } from '../linked/place.ts';
 import { SiteSearch } from '../screens/SiteSearch.tsx';
 
@@ -318,7 +319,8 @@ export function StudioHeader({
   bar?: ReactNode;
   headerRef?: Ref<HTMLElement>;
 }) {
-  const { siteName, cloud, branding } = useStudio();
+  const { siteName, cloud } = useStudio();
+  const branding = useBranding();
   // Someone who only handles forms has no menus, which leaves room for the name.
   const crowded = menus !== undefined && !formsOnly(cloud);
   return (
@@ -456,7 +458,7 @@ function SiteMenus() {
           if (id === 'media') navigate({ screen: 'media' });
           if (id === 'forms') navigate({ screen: 'forms' });
           if (id === 'redirects') navigate({ screen: 'redirects' });
-          if (id === 'admin') navigate({ screen: 'people' });
+          if (id === 'admin') navigate({ screen: 'admin' });
           if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
         }}
       />

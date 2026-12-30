@@ -21,7 +21,9 @@ export type Route =
   | { screen: 'form-new' }
   /** One of the things people sent with a form, beside the form's list of them. */
   | { screen: 'submission'; form: string; id: string }
-  /** Admin: the site's people, for its admins (admin/access.ts). */
+  /** Admin, for the site's admins (admin/access.ts): what's in it, its people, and one of its settings. */
+  | { screen: 'admin' }
+  | { screen: 'setting'; name: SettingName }
   | { screen: 'people' }
   | { screen: 'person'; id: string }
   | { screen: 'person-new' }
@@ -30,6 +32,10 @@ export type Route =
   /** Home with the cloud's Changes open: review emails link here. Home alone elsewhere. */
   | { screen: 'changes' }
   | { screen: 'not-found'; path: string };
+
+/** The parts of Admin besides People, as they're in the address. */
+export const SETTINGS = ['email', 'branding', 'addresses', 'schedule', 'repository'] as const;
+export type SettingName = (typeof SETTINGS)[number];
 
 export type KnownRoute = Exclude<Route, { screen: 'not-found' }>;
 
@@ -54,13 +60,14 @@ export function parseRoute(hash: string): Route {
       return { screen: 'submission', form: parts[2], id: parts[4] ?? '' };
   }
   if (parts[0] === 'admin') {
-    // Its only part so far, so Admin opens on it.
-    if (parts.length === 1 || (parts[1] === 'people' && parts.length === 2))
-      return { screen: 'people' };
+    if (parts.length === 1) return { screen: 'admin' };
+    if (parts[1] === 'people' && parts.length === 2) return { screen: 'people' };
     if (parts[1] === 'people' && parts[2] === 'invite' && parts.length === 3)
       return { screen: 'person-new' };
     if (parts[1] === 'people' && parts[2] === 'p' && parts[3] !== undefined && parts.length === 4)
       return { screen: 'person', id: parts[3] };
+    const setting = SETTINGS.find((name) => name === parts[1]);
+    if (setting && parts.length === 2) return { screen: 'setting', name: setting };
   }
   if (parts[0] === 'scheduled' && parts.length === 1) return { screen: 'scheduled' };
   if (parts[0] === 'changes' && parts.length === 1) return { screen: 'changes' };
@@ -98,6 +105,10 @@ export function hrefFor(route: KnownRoute): string {
       return '#/forms/new';
     case 'submission':
       return `#/forms/f/${enc(route.form)}/s/${enc(route.id)}`;
+    case 'admin':
+      return '#/admin';
+    case 'setting':
+      return `#/admin/${route.name}`;
     case 'people':
       return '#/admin/people';
     case 'person':
