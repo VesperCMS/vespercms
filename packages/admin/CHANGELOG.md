@@ -1,5 +1,22 @@
 # @vespercms/admin
 
+## 0.1.0-next.13
+
+### Patch Changes
+
+- eef511a: A block inserted with the cursor in a list or a quote goes after it. It used to go inside, and was lost with its text when the entry was saved. After closing a new box's settings, what's typed goes in the box instead of replacing it.
+- 4b81919: A new entry can go in one of its collection's folders, and a copy starts in its original's. Pictures added to a new child page before it's first saved point at the right files.
+- 7b91fb7: A field that takes several kinds of answer, such as yes, no or a web address, has controls instead of raw YAML, and Starlight's rarely used settings are on Details. A switch left out of a file shows its schema's default.
+- 81c37ea: Starlight's asides (`:::note`, `:::tip`, `:::caution` and `:::danger`) are blocks in the body editor, with a kind and a title, and can be inserted.
+- 7e0862d: A Starlight site's docs and translations can be edited as they are, with Starlight's own `docsLoader()` and `i18nLoader()`. Before, the studio said there were none. A collection Vesper can't read now says so instead.
+- a116c5f: Typing in a paragraph that's wrapped over several lines in its file no longer adds a line break to it.
+- Updated dependencies [eef511a]
+- Updated dependencies [4b81919]
+- Updated dependencies [7b91fb7]
+- Updated dependencies [81c37ea]
+- Updated dependencies [7e0862d]
+  - @vespercms/core@0.1.0-next.13
+
 ## 0.1.0-next.12
 
 ### Minor Changes
