@@ -341,7 +341,7 @@ export function CropDialog({
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 className={cx(
-                  'absolute cursor-move border border-on-accent outline-offset-0',
+                  'absolute cursor-move border border-surface outline-offset-0',
                   focusRing,
                 )}
                 style={{
@@ -357,7 +357,7 @@ export function CropDialog({
                     key={corner}
                     aria-hidden="true"
                     data-corner={corner}
-                    className={cx('absolute size-3 border border-content bg-on-accent', className)}
+                    className={cx('absolute size-3 border border-content bg-surface', className)}
                   />
                 ))}
               </div>

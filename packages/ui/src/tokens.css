@@ -11,7 +11,7 @@
  *   `shadow-lg` simply don't exist. A screen can only use what is declared
  *   below.
  * - Beyond neutrals there are five colour roles: accent and accent-subtle
- *   (each with its hover state), danger, focus and warning. Two status hues
+ *   (each with its hover state, and accent with its fill), danger, focus and warning. Two status hues
  *   join them only in a `StatusPill`'s word, live and scheduled, each with its
  *   subtle fill; the word still says it (DECISIONS.md, "Status words have
  *   colour", 2026-10-29).
@@ -43,16 +43,23 @@
 
   /*
    * The one accent: the primary action, links, quiet buttons, the current
-   * location. Pine, and fixed: choosing another is white-label (DECISIONS.md).
+   * location. Pine, unless the studio wears its organization's brand: core's
+   * `brandingCss` then writes these over (DECISIONS.md, "A studio can wear its
+   * organization's brand"). `accent` is what's read (links, marks);
+   * `accent-fill` is the primary button's. In Pine they're one colour, but a
+   * yellow brand's button is its yellow, and its links a shade dark enough to read.
    * Hover is a state of the accent, not a sixth role.
    */
   --color-accent: light-dark(oklch(48% 0.072 185), oklch(78% 0.1 185));
   --color-accent-hover: light-dark(oklch(42% 0.072 185), oklch(84% 0.075 185));
+  --color-accent-fill: light-dark(oklch(48% 0.072 185), oklch(78% 0.1 185));
+  --color-accent-fill-hover: light-dark(oklch(42% 0.072 185), oklch(84% 0.075 185));
   --color-accent-subtle: light-dark(oklch(95% 0.025 185), oklch(31% 0.045 185));
   /* The selected row, hovered: a step toward the accent, never back to a neutral. */
   --color-accent-subtle-hover: light-dark(oklch(92.5% 0.035 185), oklch(35% 0.055 185));
 
   --color-danger: light-dark(oklch(51% 0.18 27), oklch(72% 0.15 27));
+  --color-on-danger: light-dark(oklch(99% 0.004 185), oklch(19% 0.03 185));
   --color-focus: light-dark(oklch(52% 0.14 250), oklch(75% 0.12 250));
   --color-warning: light-dark(oklch(62% 0.13 70), oklch(80% 0.13 78));
 
