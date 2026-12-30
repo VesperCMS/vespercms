@@ -58,6 +58,10 @@ export async function renameWithRetry(
  */
 export class LocalStorage implements StorageAdapter {
   readonly kind = 'local' as const;
+  /** Set where the site is in a git repository (git-history.ts). */
+  declare history?: StorageAdapter['history'];
+  declare readAt?: StorageAdapter['readAt'];
+  declare removed?: StorageAdapter['removed'];
   private readonly root: string;
   private readonly session = randomUUID();
   private commitCount = 0;

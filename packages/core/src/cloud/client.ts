@@ -9,9 +9,11 @@ import type {
   CloudStudioSettings,
   DeployStatus,
   DraftsResponse,
+  HistoryResponse,
   HoldResponse,
   PreviewResponse,
   PublishResponse,
+  RemovedResponse,
   Review,
   ReviewAnswer,
   ReviewRequest,
@@ -32,6 +34,7 @@ import type {
   SubmissionsResponse,
   TokenResponse,
   TreeResponse,
+  VersionResponse,
 } from './protocol.ts';
 
 /*
@@ -281,6 +284,23 @@ export class CloudClient {
   }
   blobs(versions: readonly string[]): Promise<BlobsResponse> {
     return this.site('POST', '/blobs', { versions });
+  }
+  /** A file's published versions, newest first. */
+  history(path: string, from?: string): Promise<HistoryResponse> {
+    return this.site('GET', `/history${queryOf({ path, from })}`);
+  }
+  /** A file as one of the site's versions has it, or null. */
+  async version(path: string, commit: string): Promise<VersionResponse | null> {
+    try {
+      return await this.site('GET', `/history/${encodeURIComponent(commit)}${queryOf({ path })}`);
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 404) return null;
+      throw error;
+    }
+  }
+  /** Files deleted under a folder, the latest first. */
+  removed(prefix: string, from?: string): Promise<RemovedResponse> {
+    return this.site('GET', `/removed${queryOf({ prefix, from })}`);
   }
   drafts(): Promise<DraftsResponse> {
     return this.site('GET', '/drafts');

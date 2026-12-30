@@ -1,12 +1,15 @@
 import type { CloudForm, FormSummary } from '@vespercms/core';
 import { formPath } from '@vespercms/core/forms';
-import { ButtonLink, cx } from '@vespercms/ui';
+import { ButtonLink, Menu, cx } from '@vespercms/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { onEntriesChanged } from '../app/entries-changed.ts';
 import { formatCount } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
-import { hrefFor } from '../app/router.ts';
+import { useKeepsHistory } from '../history/available.ts';
+import { DeletedList } from '../history/DeletedList.tsx';
+import { useRemoved } from '../history/removed.ts';
+import { hrefFor, navigate } from '../app/router.ts';
 import { PaneFrame, Screen, useLeadHeading } from '../app/Screen.tsx';
 import { usePane } from '../app/pane-context.ts';
 import { useDrafts } from '../cloud/editor.tsx';
@@ -20,24 +23,56 @@ import { countWords, useSubmissions } from './inbox-list.ts';
  * opens, or a screen of its own on a phone.
  */
 
-export function FormsPane({ current }: { current: string | null }) {
+export function FormsPane({
+  current,
+  deleted = false,
+}: {
+  current: string | null;
+  /** The deleted forms are listed in place of the ones there are. */
+  deleted?: boolean;
+}) {
   const studio = useStudio();
   const { manifest } = studio;
   const pane = usePane();
   const heading = useRef<HTMLHeadingElement>(null);
   const builds = buildsForms(studio);
+  const keepsHistory = useKeepsHistory() && builds;
   const makes = builds && manifest.site.formsFolder !== undefined;
   const add = makes && (
     <ButtonLink variant="quiet" icon="add" href={hrefFor({ screen: 'form-new' })}>
       New form
     </ButtonLink>
   );
+  const show = (keepsHistory || deleted) && (
+    <Menu
+      label="Show"
+      triggerText={`Show: ${deleted ? 'Deleted' : 'All forms'}`}
+      choice={{
+        title: 'Show',
+        options: [
+          { id: 'all', label: 'All forms' },
+          { id: 'deleted', label: 'Deleted' },
+        ],
+        selected: deleted ? 'deleted' : 'all',
+        onChange: (id) => {
+          navigate({ screen: id === 'deleted' ? 'forms-deleted' : 'forms' });
+        },
+      }}
+      items={[]}
+      onAction={() => undefined}
+    />
+  );
   if (!pane) {
     return (
       <Screen title="Forms" icon={{ name: 'forms' }}>
         <div className="flex flex-col items-start gap-4">
           {add}
-          {builds ? (
+          {show && <div className="-ml-3">{show}</div>}
+          {deleted ? (
+            <div className="w-full">
+              <DeletedForms current={current} />
+            </div>
+          ) : builds ? (
             <FormList current={current} className="w-full" />
           ) : (
             <HandledForms current={current} className="w-full" />
@@ -49,12 +84,27 @@ export function FormsPane({ current }: { current: string | null }) {
   return (
     <PaneFrame title="Forms" headingRef={heading} icon={{ name: 'forms' }} actions={add}>
       <Lead heading={heading} />
-      {builds ? (
+      {show && <div className="px-1 pt-1">{show}</div>}
+      {deleted ? (
+        <DeletedForms current={current} />
+      ) : builds ? (
         <FormList current={current} className="py-3" />
       ) : (
         <HandledForms current={current} className="py-3" />
       )}
     </PaneFrame>
+  );
+}
+
+function DeletedForms({ current }: { current: string | null }) {
+  const removed = useRemoved(FORMS);
+  return (
+    <DeletedList
+      removed={removed}
+      what="forms"
+      hrefOf={(name) => hrefFor({ screen: 'forms-deleted', name })}
+      currentId={current}
+    />
   );
 }
 

@@ -1,9 +1,31 @@
 import { gitBlobSha } from './git-blob-sha.ts';
 import { normalizePath } from './paths.ts';
 import { validateChangeSet } from './validate.ts';
-import type { ChangeSet, CommitResult, StorageAdapter, StorageEntry, StoredFile } from './types.ts';
+import { commitMessage } from './github.ts';
+import { VERSIONS_PAGE, madeBy } from './versions.ts';
+import type {
+  ChangeSet,
+  CommitResult,
+  FileVersion,
+  HistoryPage,
+  RemovedFile,
+  RemovedPage,
+  StorageAdapter,
+  StorageEntry,
+  StoredFile,
+} from './types.ts';
 
 type Stored = { bytes: Uint8Array; version: string };
+
+/** The store as one commit left it. */
+type State = {
+  commit: string;
+  at: string;
+  message: string;
+  files: Map<string, Stored>;
+  /** Where moved files were before, by where they went. */
+  moved: Map<string, string>;
+};
 
 const encoder = new TextEncoder();
 
@@ -18,6 +40,8 @@ export class MemoryStorage implements StorageAdapter {
   readonly commits: ChangeSet[] = [];
   private readonly files = new Map<string, Stored>();
   private version = '';
+  /** Every state so far, oldest first, for `history`. */
+  private readonly states: State[] = [];
 
   /** Builds a store from `{ path: contents }`. Strings are stored as UTF-8. */
   static async create(initial: Record<string, string | Uint8Array> = {}): Promise<MemoryStorage> {
@@ -27,6 +51,7 @@ export class MemoryStorage implements StorageAdapter {
       store.files.set(normalizePath(path), { bytes, version: await gitBlobSha(bytes) });
     }
     store.version = await store.treeVersion();
+    await store.keep('Start\n', new Map());
     return store;
   }
 
@@ -79,7 +104,83 @@ export class MemoryStorage implements StorageAdapter {
     for (const [path, file] of next) this.files.set(path, file);
     this.version = await this.treeVersion();
     this.commits.push(changeSet);
+    await this.keep(
+      commitMessage(changeSet),
+      new Map(checked.changes.flatMap((c) => (c.op === 'move' ? [[c.to, c.from]] : []))),
+    );
     return { ok: true, version: this.version };
+  }
+
+  /** Keeps the store as it is now. The first is of 2026's first noon, and each after it a day later. */
+  private async keep(message: string, moved: Map<string, string>): Promise<void> {
+    const count = this.states.length;
+    this.states.push({
+      commit: await gitBlobSha(encoder.encode(`${String(count)} ${this.version}`)),
+      at: new Date(Date.UTC(2026, 0, 1 + count, 12)).toISOString(),
+      message,
+      files: new Map(this.files),
+      moved,
+    });
+  }
+
+  history(path: string, options: { from?: string; limit?: number } = {}): Promise<HistoryPage> {
+    const limit = options.limit ?? VERSIONS_PAGE;
+    let name = normalizePath(path);
+    const versions: FileVersion[] = [];
+    for (let i = this.stateAt(options.from); i >= 0; i--) {
+      const state = this.states[i] as State;
+      const file = state.files.get(name);
+      const from = state.moved.get(name);
+      if (
+        file &&
+        (from !== undefined || this.states[i - 1]?.files.get(name)?.version !== file.version)
+      ) {
+        if (versions.length === limit) return Promise.resolve({ versions, more: true });
+        versions.push({
+          commit: state.commit,
+          path: name,
+          version: file.version,
+          at: state.at,
+          ...madeBy(state.message, 'Test'),
+        });
+      }
+      name = from ?? name;
+    }
+    return Promise.resolve({ versions, more: false });
+  }
+
+  readAt(path: string, commit: string): Promise<StoredFile | null> {
+    const normalized = normalizePath(path);
+    const file = this.states.find((state) => state.commit === commit)?.files.get(normalized);
+    return Promise.resolve(
+      file ? { path: normalized, bytes: file.bytes.slice(), version: file.version } : null,
+    );
+  }
+
+  removed(prefix: string, options: { from?: string } = {}): Promise<RemovedPage> {
+    const files: RemovedFile[] = [];
+    for (let i = this.stateAt(options.from); i > 0; i--) {
+      const state = this.states[i] as State;
+      const before = this.states[i - 1] as State;
+      const moved = new Set(state.moved.values());
+      for (const [path, file] of before.files) {
+        if (!path.startsWith(prefix) || state.files.has(path) || moved.has(path)) continue;
+        files.push({
+          path,
+          commit: before.commit,
+          version: file.version,
+          at: state.at,
+          by: madeBy(state.message, 'Test').by,
+        });
+      }
+    }
+    return Promise.resolve({ files });
+  }
+
+  private stateAt(commit: string | undefined): number {
+    return commit === undefined
+      ? this.states.length - 1
+      : this.states.findIndex((state) => state.commit === commit);
   }
 
   private async treeVersion(): Promise<string> {

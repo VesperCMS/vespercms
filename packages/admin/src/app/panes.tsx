@@ -37,6 +37,10 @@ import type { Studio } from './context.tsx';
 import { useLoad } from './load.ts';
 import { hrefFor, type Route } from './router.ts';
 import { useKeepFocus } from './keep-focus.ts';
+import { DeletedEntry } from '../history/DeletedEntry.tsx';
+import { DeletedForm } from '../history/FormVersionView.tsx';
+import { HistoryPane } from '../history/HistoryPane.tsx';
+import { BESIDE, closeHistory, sameSubject, useHistory } from '../history/store.ts';
 import { useMediaQuery } from './media.ts';
 import { PaneContext, usePane, type PaneInfo } from './pane-context.ts';
 import { PreviewPane } from '../preview/PreviewPane.tsx';
@@ -259,12 +263,31 @@ export function PaneShell({
         focusWhenShown(closed.from);
       }, 0);
   }, [items]);
+  // An entry's history goes beside it, or in its place where there's no room for both. A version
+  // chosen in it is shown by the entry's own form (screens/EntryEditor.tsx).
+  const subject = useHistory((state) => state.open);
+  const choosing = useHistory((state) => state.shown === null);
+  const here =
+    route.screen === 'edit'
+      ? { collection: route.collection, id: route.id }
+      : route.screen === 'form'
+        ? { collection: FORMS, id: route.name }
+        : null;
+  const past = subject !== null && sameSubject(subject, here) && !shared ? subject : null;
+  const beside = useMediaQuery(BESIDE) && wide;
+  const listing = past !== null && (beside || choosing);
+  const instead = listing && !beside;
+  const left = subject !== null && !sameSubject(subject, here);
+  useEffect(() => {
+    if (left) closeHistory();
+  }, [left]);
   // The preview takes the lists' place while it's on: the form and the page (spec §10.3).
   const on = usePreview((state) => state.on);
   const roomy = useMediaQuery(PREVIEW) && wide;
-  const previewing = roomy && on && studio.preview === true && route.screen === 'edit' && !shared;
+  const previewing =
+    roomy && on && studio.preview === true && route.screen === 'edit' && !shared && past === null;
   // A form's preview is always beside it where there's room: it needs no page of the site.
-  const formPreview = useHasFormPreview() && roomy && !inbox;
+  const formPreview = useHasFormPreview() && roomy && !inbox && past === null;
   // Room for the submission the list opens, where the two fit.
   const toRead = wide && inbox && route.screen === 'form' && room >= 2 * WIDTH.flex + 2 * STRIP;
   const fold = previewing
@@ -276,7 +299,14 @@ export function PaneShell({
       : wide
         ? folded(
             shownPanes,
-            room - (formPreview ? FORM_PREVIEW : toRead ? WIDTH.flex : 0),
+            room -
+              (listing && beside
+                ? WIDTH.list
+                : formPreview
+                  ? FORM_PREVIEW
+                  : toRead
+                    ? WIDTH.flex
+                    : 0),
             collapsed,
             keep,
           )
@@ -347,6 +377,8 @@ export function PaneShell({
           if (pane.form) {
             const { depth, item } = pane.form;
             const covered = fold.has(pane.id);
+            // The history has its place: nothing to go back to but the history's own way out.
+            const away = covered || (instead && deepest);
             return (
               <Fragment key={pane.id}>
                 {covered && wide && (
@@ -363,9 +395,9 @@ export function PaneShell({
                 <div
                   data-pane={pane.id}
                   data-form={depth}
-                  hidden={covered}
+                  hidden={away}
                   className={
-                    wide && !covered
+                    wide && !away
                       ? cx(
                           'flex min-h-0 flex-col',
                           paneEdge,
@@ -374,7 +406,7 @@ export function PaneShell({
                       : undefined
                   }
                 >
-                  <FormPlaceContext.Provider value={placeOf(depth, item, shared, deepest, covered)}>
+                  <FormPlaceContext.Provider value={placeOf(depth, item, shared, deepest, away)}>
                     <PaneContext.Provider value={info}>
                       <Boundary place={routeKey} fallback={paneFailed}>
                         {pane.content}
@@ -425,6 +457,11 @@ export function PaneShell({
             </Fragment>
           );
         })}
+        {listing && (
+          <Boundary place={routeKey} fallback={historyFailed}>
+            <HistoryPane subject={past} wide={wide} beside={beside} />
+          </Boundary>
+        )}
         {previewing && (
           <Boundary place={routeKey} fallback={previewFailed}>
             <PreviewPane />
@@ -489,6 +526,18 @@ const paneFailed = (again: () => void) => (
       <Button onPress={again}>Open it again</Button>
     </div>
   </Screen>
+);
+
+const historyFailed = (again: () => void) => (
+  <div className="flex w-88 shrink-0 items-center justify-center p-6">
+    <div role="alert" className="flex flex-col items-start gap-4">
+      <p>The history stopped working. What’s open beside it is as you left it.</p>
+      <Button onPress={again}>Open the history again</Button>
+      <Button variant="quiet" onPress={closeHistory}>
+        Close it
+      </Button>
+    </div>
+  </div>
 );
 
 const previewFailed = (again: () => void) => (
@@ -644,7 +693,8 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
     route.screen === 'list' ||
     route.screen === 'edit' ||
     route.screen === 'new' ||
-    route.screen === 'copy'
+    route.screen === 'copy' ||
+    route.screen === 'deleted'
   ) {
     const collection = studio.collection(route.collection);
     if (!collection) {
@@ -657,9 +707,10 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
         ),
       ];
     }
-    const currentId = route.screen === 'edit' ? route.id : null;
+    const deleted = route.screen === 'deleted';
+    const currentId = route.screen === 'edit' || deleted ? (route.id ?? null) : null;
     const editor =
-      route.screen === 'list' ? null : (
+      route.screen === 'list' || deleted ? null : (
         <EntryEditor
           key={JSON.stringify(route)}
           collection={collection}
@@ -684,13 +735,17 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
       title: collection.label,
       width: 'list',
       content: tree ? (
-        <PageTree collection={collection} currentId={currentId} />
+        <PageTree collection={collection} currentId={currentId} deleted={deleted} />
       ) : wide ? (
-        <ListPane collection={collection} currentId={currentId} />
+        <ListPane collection={collection} currentId={currentId} deleted={deleted} />
       ) : (
-        <EntryList collection={collection} />
+        <EntryList collection={collection} deleted={deleted} />
       ),
     };
+    if (deleted && currentId !== null) {
+      const view = <DeletedEntry key={currentId} collection={collection} id={currentId} />;
+      return [structure, list, flex('deleted', 'Deleted', view)];
+    }
     return editor
       ? [structure, list, { ...flex('entry', collection.label, editor), form: { depth: 0 } }]
       : [structure, list];
@@ -708,9 +763,29 @@ function formPanes(route: Route, studio: Studio): PaneSpec[] | null {
     kind: 'list',
     title: 'Forms',
     width: 'list',
-    content: <FormsPane current={name} />,
+    content: (
+      <FormsPane
+        current={route.screen === 'forms-deleted' ? (route.name ?? null) : name}
+        deleted={route.screen === 'forms-deleted'}
+      />
+    ),
   };
   if (route.screen === 'forms') return [list];
+  if (route.screen === 'forms-deleted') {
+    if (!buildsForms(studio)) return null;
+    const gone = route.name;
+    return gone === undefined
+      ? [list]
+      : [
+          list,
+          {
+            id: 'deleted',
+            title: 'Deleted',
+            width: 'flex',
+            content: <DeletedForm key={gone} name={gone} />,
+          },
+        ];
+  }
   if (route.screen === 'submission' && !studio.cloud?.submissions) return null;
   if (name === null && !(route.screen === 'form-new' && buildsForms(studio))) return null;
   const found = studio.manifest.forms.find((form) => form.name === name);
@@ -747,6 +822,7 @@ function hereOf(route: Route): string | null {
     route.screen === 'forms' ||
     route.screen === 'form' ||
     route.screen === 'form-new' ||
+    route.screen === 'forms-deleted' ||
     route.screen === 'submission'
   )
     return 'forms';

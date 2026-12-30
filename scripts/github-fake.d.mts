@@ -27,6 +27,7 @@ export type GitHubFake = {
   handle: (request: Request) => Promise<Response>;
   fetch: typeof fetch;
   head: () => string | null;
+  reset: (commit: string) => void;
   commitFiles: (
     files: Record<string, string | Uint8Array | null>,
     message?: string,

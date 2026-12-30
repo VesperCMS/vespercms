@@ -21,7 +21,57 @@ export interface StorageAdapter {
    * not an overwrite.
    */
   commit(changeSet: ChangeSet): Promise<CommitResult>;
+  /*
+   * What was there before. Only where there's history to read: local mode
+   * has it when the site is in a git repository. A studio without these
+   * three offers no History.
+   */
+  /** A file's versions, newest first, followed across moves. `from` is a commit to start at, included. */
+  history?(path: string, options?: { from?: string; limit?: number }): Promise<HistoryPage>;
+  /** The file as a commit of the site's history has it, or null. */
+  readAt?(path: string, commit: string): Promise<StoredFile | null>;
+  /** Files deleted under a folder, the latest first. `from` is where the page before said to go on. */
+  removed?(prefix: string, options?: { from?: string }): Promise<RemovedPage>;
 }
+
+/** Someone who made a version. Names only: an email address never leaves the storage. */
+export type VersionAuthor = { name: string; id?: string };
+
+/** A file as one commit left it. */
+export type FileVersion = {
+  commit: string;
+  /** The file's path at that time: a move changes it. */
+  path: string;
+  /** The git blob SHA of its bytes. */
+  version: string;
+  /** ISO 8601. */
+  at: string;
+  /** Whoever published it first, then anyone else whose work was in it. */
+  by: VersionAuthor[];
+  /** The commit message's first line. */
+  summary: string;
+  /** Made in the studio, rather than by someone working on the site's files. */
+  studio: boolean;
+};
+
+export type HistoryPage = {
+  versions: FileVersion[];
+  /** Whether there are older ones than the last here. */
+  more: boolean;
+};
+
+/** A deleted file, as it last was. */
+export type RemovedFile = {
+  path: string;
+  /** The last commit that had it, to read it from. */
+  commit: string;
+  version: string;
+  /** When it was deleted, and by whom. */
+  at: string;
+  by: VersionAuthor[];
+};
+
+export type RemovedPage = { files: RemovedFile[]; next?: string };
 
 export type StorageEntry = {
   path: string;

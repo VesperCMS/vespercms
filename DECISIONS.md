@@ -839,6 +839,30 @@ Spec §13.12 ("Product decisions from the spec", above) turned down conditional 
 
 **A list's `summary` may name several item fields, `['date', 'start', 'title']`, joined with " · ", leaving out empty ones; the hint is read from the list or its item object. A row shows a calendar date as "Mon, Sep 14", a time of day as the editor's clock reads it, and a select by its label, both in its name and in the muted words after it, so a schedule row with no title of its own no longer reads "4:00 PM" and nothing else. A name built from several fields has no muted words after it.** Gap 7 from washcofair.com, where Gates Open's six rows read "4:00 PM" three times.
 
+### 2026-12-30: History comes from git in every mode
+
+Jeremy approved the clickable design the same day ("yes, love it"). It keeps PLAN.md's October design ("History for an entry", calls H1 to H3) but for four things: a pane beside the entry instead of a drawer, what each field says now under it, deleted entries, and forms made in the studio.
+
+**An entry's versions are the commits that changed its file, read from git by whichever storage the studio runs on. Nothing is stored beside them, so the history reaches back to before the site used Vesper, and a version is what was published: a draft isn't one.**
+- **Reading.** `StorageAdapter` has optional `history`, `readAt` and `removed`, which `runStorageContract` tests for every adapter that has them. Local mode runs `git log` and `git show` (no shell), and has no History outside a repository. GitHub's REST list doesn't give a file's blob, so GitHub mode and the cloud use one GraphQL `history(path:)` with each commit's `file(path:)`; REST's `GET /commits/{sha}` only follows a move, which GraphQL doesn't report, and finds deleted files. A commit asked for by ID is checked to be on the branch (`compare`), or anyone's fork could be read through the site.
+- **The cloud** answers `/history`, `/history/{commit}` and `/removed` through core's `readHistory`, `readVersion` and `readRemoved`, so the fake and the real one allow the same: what `mayRead` allows, and nothing else. `POST /blobs` isn't widened to every blob in the repository.
+- **Who** is the commit's author, or for a cloud publish the people in its trailers. Drafts published together are one commit, so each of its entries names everyone in it. Naming one draft's authors would need the trailers to say whose was whose.
+- **"Restored the version of December 12"** is worked out by comparing contents, not from a trailer: it's then also true of a restore made with git, and a version that was changed before it was published isn't called one.
+
+**A restore changes what an entry says, never where it is.** Its address (`slug`, and the file's own path), its place in a list (`orderBy`), its times and, where the collection has one, `draft` stay as they are now, and aren't counted as differences (`placeKeys`). Restoring old words must not take a page down, move it or publish it a second time.
+
+**A restore is an edit like any other.** It's unsaved changes in local and GitHub mode, a draft in the cloud, with Undo in the notice; it goes through the usual splice, checks and publish gate. The next save carries `restoredFrom`, and pictures the version used that are gone come back in the same change set; `brought` lists them, so Undo takes them away again. Rejected: restoring straight to the site, which skips the reading over, and refusing a version whose picture is gone (October's design), which leaves an editor stuck.
+
+**A version is shown in the entry's own form, all its fields on one page rather than behind tabs,** so nothing that differs is out of sight. Its text isn't dimmed, though its fields are disabled: it's there to be read, and dimmed text fails contrast. Each field that differs says so with what it says now, in words, with no colour.
+
+**The pane takes the preview's place while it's open, and isn't in the address.** Two extra panes beside a form leave no room for the form. At 58rem and wider the list stays beside the version, with focus kept in it so the arrow from one version to the next is one Tab; narrower, each takes the screen in turn and its heading takes focus.
+
+**Deleted entries are the last choice in the list's Show menu, and have an address** (`#/c/<collection>/deleted/<id>`), since a deleted entry has no other place to be. Finding them means reading every commit that removed something, so the list goes back a stretch at a time and offers "Look further back". In GitHub mode, where there are no drafts, a restore publishes at once and the notice says so. Outside the cloud, one the schema refuses now is refused with the fields named; the cloud keeps it as an unfinished draft. A singleton has no list, so nothing of it is listed.
+
+**A form's history is in the builder's "…" menu, for people who build forms,** and not on Submissions, whose menu is the inbox's. A version is shown as its preview, with the parts that differ named. A restored form keeps its file's name and its questions' names, so stored answers stay with their questions.
+
+**Removing something from history for good stays a job for the repository.** It rewrites history for every copy of it, which a button must not do. The docs say so, because text removed from a page can still be read in its history.
+
 ## Schema introspection
 
 ### 2026-10-17: Walk the Zod schema; don't build the manifest from Astro's JSON Schemas

@@ -242,6 +242,80 @@ export function createGitHubFake(options) {
       });
   }
 
+  const isCommit = (sha) => {
+    try {
+      return text(['cat-file', '-t', sha]) === 'commit';
+    } catch {
+      return false;
+    }
+  };
+
+  /** A path's blob or tree in a commit, or null. */
+  function oidAt(commit, path) {
+    try {
+      return text(['rev-parse', '--verify', '--quiet', `${commit}:${path}`]);
+    } catch {
+      return null;
+    }
+  }
+
+  /** GraphQL's `history(path:)` from a commit back: like GitHub's, it doesn't follow a move. */
+  function historyOf({ commit, path, first, after }, withDeletions) {
+    if (!isCommit(commit)) return { object: null };
+    const skip = after ? Number(after) : 0;
+    const records = text([
+      'log',
+      `--skip=${String(skip)}`,
+      `--max-count=${String(first + 1)}`,
+      '--format=%H%x00%an%x00%cI%x00%B%x01',
+      commit,
+      ...(path ? ['--', path] : []),
+    ])
+      .split('\x01')
+      .map((record) => record.trim())
+      .filter(Boolean);
+    const nodes = records.slice(0, first).map((record) => {
+      const [oid, name, date, message] = record.split('\x00');
+      const file = withDeletions ? null : oidAt(oid, path);
+      return {
+        oid,
+        message,
+        committedDate: new Date(date).toISOString(),
+        author: { name, user: null },
+        ...(withDeletions
+          ? {
+              deletions: Number(
+                /(\d+) deletion/.exec(text(['show', '--shortstat', '--format=', oid]))?.[1] ?? 0,
+              ),
+            }
+          : { file: file ? { oid: file } : null }),
+      };
+    });
+    const hasNextPage = records.length > first;
+    return {
+      object: {
+        history: {
+          nodes,
+          pageInfo: { hasNextPage, endCursor: nodes.length > 0 ? String(skip + first) : null },
+        },
+      },
+    };
+  }
+
+  /** GraphQL's `file(path:)` of several commits, each under its alias. */
+  function filesAt(query, variables) {
+    return Object.fromEntries(
+      [
+        ...query.matchAll(
+          /(\w+): object\(oid: "([0-9a-f]{40})"\) \{ \.\.\. on Commit \{ file\(path: \$(\w+)\)/g,
+        ),
+      ].map(([, alias, commit, name]) => {
+        const oid = isCommit(commit) ? oidAt(commit, variables[name]) : null;
+        return [alias, { file: oid ? { oid } : null }];
+      }),
+    );
+  }
+
   function json(status, body, headers = {}) {
     return new Response(JSON.stringify(body), {
       status,
@@ -325,7 +399,14 @@ export function createGitHubFake(options) {
       return json(200, { login, name: 'Test Editor', avatar_url: avatar });
     }
     if (path === '/graphql' && request.method === 'POST') {
-      const { query } = await request.json();
+      const { query, variables } = await request.json();
+      if (query.includes('query History(') || query.includes('query FilesAt(')) {
+        if (!state.installed) return json(200, { data: { repository: null } });
+        const answer = query.includes('query History(')
+          ? historyOf(variables, query.includes('deletions'))
+          : filesAt(query, variables);
+        return json(200, { data: { repository: answer } });
+      }
       const objects = [...query.matchAll(/(\w+): object\(oid: "([0-9a-f]{40})"\)/g)];
       const bytes = readBlobs(objects.map(([, , oid]) => oid));
       const repository = {};
@@ -367,6 +448,45 @@ export function createGitHubFake(options) {
     if ((found = /^\/git\/commits\/([0-9a-f]{40})$/.exec(rest)) && request.method === 'GET') {
       const tree = text(['rev-parse', `${found[1]}^{tree}`]);
       return json(200, { sha: found[1], tree: { sha: tree } });
+    }
+    if ((found = /^\/commits\/([0-9a-f]{40})$/.exec(rest)) && request.method === 'GET') {
+      if (!isCommit(found[1])) return json(422, { message: 'No commit found for SHA' });
+      const perPage = Number(url.searchParams.get('per_page') ?? 30);
+      const page = Number(url.searchParams.get('page') ?? 1);
+      const names = { A: 'added', D: 'removed', M: 'modified', R: 'renamed' };
+      const files = text(['show', '--format=', '--name-status', '-M', '--root', found[1]])
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => {
+          const [status, from, to] = line.split('\t');
+          return {
+            filename: to ?? from,
+            status: names[status[0]] ?? 'changed',
+            ...(to ? { previous_filename: from } : {}),
+          };
+        });
+      const parents = text(['show', '-s', '--format=%P', found[1]]).split(' ').filter(Boolean);
+      return json(200, {
+        sha: found[1],
+        parents: parents.map((sha) => ({ sha })),
+        files: files.slice((page - 1) * perPage, page * perPage),
+      });
+    }
+    if (
+      (found = /^\/compare\/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$/.exec(rest)) &&
+      request.method === 'GET'
+    ) {
+      if (!isCommit(found[1]) || !isCommit(found[2])) return json(404, { message: 'Not Found' });
+      const base = text(['merge-base', found[1], found[2]]);
+      const status =
+        found[1] === found[2]
+          ? 'identical'
+          : base === found[1]
+            ? 'ahead'
+            : base === found[2]
+              ? 'behind'
+              : 'diverged';
+      return json(200, { status });
     }
     if ((found = /^\/git\/trees\/([0-9a-f]{40})$/.exec(rest)) && request.method === 'GET') {
       const recursive = url.searchParams.get('recursive') === '1';
@@ -472,6 +592,8 @@ export function createGitHubFake(options) {
     /** A `fetch` that answers from this fake, for tests in one process. */
     fetch: (input, init) => handle(input instanceof Request ? input : new Request(input, init)),
     head,
+    /** Puts the branch back at a commit, as a forced push would. */
+    reset: (commit) => git(['update-ref', `refs/heads/${branch}`, commit]),
     commitFiles,
     seedFolder,
     files,

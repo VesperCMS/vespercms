@@ -6,6 +6,7 @@ import type { WidgetProps } from '../types.ts';
 import { builtinWidget } from '../widgets/registry.ts';
 import { FieldPeople } from '../cloud/people.tsx';
 import { FieldNotes } from '../a11y/FieldNotes.tsx';
+import { NowLine } from '../history/NowLine.tsx';
 import { idScope, useEditor, useEntryValues } from './context.tsx';
 import { fieldId, getIn, pathKey, type ValuePath } from './values.ts';
 import { widgetDates } from './widget-dates.ts';
@@ -135,7 +136,9 @@ const FieldBody = memo(function FieldBody({
   const helpId = field.description ? `${id}-help` : undefined;
   const errorId = errors.length > 0 ? `${id}-error` : undefined;
   const notesId = notes.length > 0 ? `${id}-a11y` : undefined;
-  const describedBy = [helpId, errorId, notesId].filter(Boolean).join(' ') || undefined;
+  const now = editor.version?.now;
+  const nowId = now?.has(pathKey(path)) ? `${id}-now` : undefined;
+  const describedBy = [helpId, errorId, notesId, nowId].filter(Boolean).join(' ') || undefined;
 
   const props: WidgetProps & { path: ValuePath } = {
     value: current,
@@ -188,9 +191,12 @@ const FieldBody = memo(function FieldBody({
   ) : null;
   // Someone else in this field: said on the entry's own top-level fields.
   const people =
-    path.length === 1 && !editor.idPrefix ? (
+    path.length === 1 && !editor.idPrefix && !editor.version ? (
       <FieldPeople path={editor.entryPath} field={String(path[0])} />
     ) : null;
+  const nowLine = nowId ? (
+    <NowLine id={nowId} field={field} value={now?.get(pathKey(path))} />
+  ) : null;
   const noteList = notesId ? <FieldNotes id={notesId} notes={notes} /> : null;
 
   if (!Custom && builtin.group) {
@@ -235,6 +241,7 @@ const FieldBody = memo(function FieldBody({
         {people}
         {help}
         {control}
+        {nowLine}
         {error}
         {noteList}
       </fieldset>
@@ -252,6 +259,7 @@ const FieldBody = memo(function FieldBody({
         {people}
       </div>
       {control}
+      {nowLine}
       {help}
       {error}
       {noteList}

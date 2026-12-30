@@ -50,6 +50,8 @@ export type ScreenProps = {
   column?: boolean;
   /** An icon before the heading: a collection's. */
   icon?: { node: IconNode } | { name: IconName };
+  /** For a screen that gives its heading focus itself. */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   children: ReactNode;
 };
 
@@ -70,11 +72,13 @@ export function Screen({
   afterglow = false,
   column = false,
   icon,
+  headingRef,
   children,
 }: ScreenProps) {
   const pane = usePane();
   const { covered } = useFormPlace();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const own = useRef<HTMLHeadingElement>(null);
+  const heading = headingRef ?? own;
   useLeadHeading(title, heading);
   const [header, headerHeight] = useMeasure('height', 56);
 

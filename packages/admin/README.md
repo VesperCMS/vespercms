@@ -95,6 +95,13 @@ Custom widgets receive `WidgetProps` (spec §6.3.3): `{ value, onChange, field, 
 
 Keys in the writing view: arrow onto a block to select it, Enter opens its settings, Alt+↑ and Alt+↓ move it, Delete removes it; Escape inside a frame selects the frame, and Escape again moves to the toolbar. Ctrl+Home and Ctrl+End (⌘↑ and ⌘↓ on a Mac) go to the text's ends, selecting a block that starts or ends the body. The body opens with the caret in its first text.
 
+## History (DECISIONS.md, "History comes from git in every mode")
+
+- `history/HistoryPane.tsx` lists an entry's or a form's versions beside it, `history/VersionView.tsx` shows one in the entry's own form, disabled, with what each field says now (`NowLine.tsx`), and `history/FormVersionView.tsx` shows a form's as its preview.
+- `history/compare.ts` says what differs, leaving out what a restore keeps (`placeKeys`), and `history/words.ts` holds the sentences.
+- `history/DeletedList.tsx`, `DeletedEntry.tsx` and `removed.ts` are the Show menu's Deleted.
+- Everything reads through `StudioApi.history`, which is missing where there's no history, and so is its menu item.
+
 ## Media
 
 - `media/formats.ts` reads JPEG, PNG and WebP structure (size, EXIF orientation, location) and strips metadata without decoding. `media/hygiene.ts` decides what each upload needs: a lossless strip, a canvas re-encode (to turn a photo upright or scale it down), HEIC conversion where the browser can decode it, or SVG sanitizing with DOMPurify.

@@ -155,3 +155,58 @@ describe('FormService', () => {
     expect(await alone.storage.read(doc.path)).toBeNull();
   });
 });
+
+describe('a form’s history', () => {
+  const edited = (title: string, questions = file.questions): FormFile => ({ title, questions });
+  const phone = { name: 'phone', label: 'Phone', kind: 'tel' as const };
+
+  it('lists its versions with what changed, and says which one was restored', async () => {
+    const { service } = await setUp({});
+    const email = { name: 'email', label: 'Email', kind: 'email' as const };
+    let version = (await service.read('room-booking'))?.version ?? null;
+    for (const next of [
+      edited('Room booking', [email, phone]),
+      edited('Book a room', [phone, { ...email, required: true }]),
+      edited('Room booking', [email, phone]),
+    ]) {
+      const saved = await service.save({ name: 'room-booking', version, file: next });
+      if (!saved.ok) throw new Error('not saved');
+      ({ version } = saved);
+    }
+    const history = await service.history('room-booking');
+    expect(history?.versions.map((one) => one.changed)).toEqual([
+      ['Form name', '“Email”', 'Order of questions'],
+      ['Form name', '“Email”', 'Order of questions'],
+      ['“Phone”'],
+      [],
+    ]);
+    expect(history?.versions[0]?.restores?.commit).toBe(history?.versions[2]?.commit);
+    expect(history?.versions.at(-1)).toMatchObject({
+      first: true,
+      file: { title: 'Room booking' },
+    });
+    expect(await service.history('nothing')).toBeNull();
+    expect(await service.history('../content/pages/a')).toBeNull();
+  });
+
+  it('brings a deleted form back, byte for byte, under its own name', async () => {
+    const { storage, service } = await setUp();
+    const version = (await service.read('room-booking'))?.version ?? '';
+    await service.remove('room-booking', version);
+    const { forms } = await service.removed();
+    expect(forms).toMatchObject([{ id: 'room-booking', title: 'Room booking' }]);
+    const commit = forms[0]?.commit ?? '';
+    expect(await service.restore({ name: 'room-booking', commit })).toMatchObject({
+      ok: true,
+      name: 'room-booking',
+      version,
+    });
+    const stored = await storage.read('src/forms/room-booking.yaml');
+    expect(decodeUtf8(stored?.bytes ?? new Uint8Array())).toBe(BOOKING);
+    expect(await service.removed()).toEqual({ forms: [] });
+    expect(await service.restore({ name: 'room-booking', commit })).toMatchObject({
+      ok: false,
+      reason: 'conflict',
+    });
+  });
+});
