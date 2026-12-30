@@ -61,9 +61,19 @@ With Sign in with Vesper, saves are drafts, and who may publish them is set per 
 
 ### People, roles and grants
 
-Under Manage people, invite someone by email as a site admin (everything, including people and settings), an editor (edits and publishes), a contributor (edits; an approver publishes) or a viewer (reads only). Someone who already has a Vesper account signs in to accept. Removing someone or changing their role withdraws any invitation still waiting for them on the site.
+A site admin manages the site's people in its studio, under **Admin**, then **People**. It lists everyone on the site with what they can do, then the invitations still waiting, each with **Withdraw**. **Invite someone** takes an email address and a role:
 
-An editor or contributor can be limited to one collection or folder, and "Publishing needs approval" sends their changes there to an approver. Roles and grants live in the dashboard, not in `vesper.config.ts`, and take effect at once. The studio hides what someone can't change, and the cloud refuses it. Only site admins can change the site's code or read files outside `src` and `public`. MDX pages are code: whoever edits an MDX collection can run code in the site's build, so limit those to people you'd trust with it. Markdown and Markdoc don't have this problem. The choices come from the deployed site's `_vesper/manifest.json`, so deploy the site once before limiting anyone.
+- a **site admin** has everything, including people and settings
+- an **editor** edits and publishes
+- a **contributor** edits, and an approver publishes
+- a **viewer** only reads
+- **forms only** is for someone who handles what people send with the forms you choose, and sees nothing else
+
+Anything that gives someone access, such as an invitation or a bigger role, opens a small window at `app.vespercms.com` that says exactly what they'd get. Nothing is sent or changed until you confirm it there, within 15 minutes. A studio runs your site's own code, and this way that code can't let anyone in by itself. Taking access away needs no window: it's done as soon as you save or remove. You can't change your own access. If the window doesn't open, the studio has a link to it.
+
+Someone who already has a Vesper account signs in to accept an invitation. The dashboard has the same list, under **Manage people**. Removing someone or changing their role withdraws any invitation still waiting for them on the site.
+
+An editor or contributor can be limited to one collection or folder, and "Publishing needs approval" sends their changes there to an approver. Roles and grants are kept by Vesper, not in `vesper.config.ts`, and take effect at once. The studio hides what someone can't change, and the cloud refuses it. Only site admins can change the site's code or read files outside `src` and `public`. MDX pages are code: whoever edits an MDX collection can run code in the site's build, so limit those to people you'd trust with it. Markdown and Markdoc don't have this problem. The choices come from the deployed site's `_vesper/manifest.json`, so deploy the site once before limiting anyone.
 
 ### What editors see
 
