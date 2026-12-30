@@ -1,5 +1,29 @@
 # vespercms
 
+## 0.1.0-next.12
+
+### Minor Changes
+
+- 698036e: History, from the site's own git repository: "History" in an entry's "…" menu lists its versions, shows any of them beside what each field says now, and restores one as a draft or unsaved changes. "Deleted" in a list's Show menu brings deleted entries back. Forms made in the studio have both.
+- 1ca6308: `fields.seo()` gives a collection an SEO tab with a search title, a description, a share image and "Hide from search engines", under a preview of the search result. `<Seo>` writes them into the page's head, and `seo.siteName` in vesper.config.ts ends every title with the site's name.
+
+### Patch Changes
+
+- Updated dependencies [addb1a7]
+- Updated dependencies
+- Updated dependencies [2dacf9a]
+- Updated dependencies [fad2271]
+- Updated dependencies [b5e2670]
+- Updated dependencies [698036e]
+- Updated dependencies [565ea63]
+- Updated dependencies [69ce80d]
+- Updated dependencies [87b8abb]
+- Updated dependencies [9ce6844]
+- Updated dependencies [8c71de1]
+- Updated dependencies [1ca6308]
+  - @vespercms/core@0.1.0-next.12
+  - @vespercms/admin@0.1.0-next.12
+
 ## 0.1.0-next.11
 
 ### Minor Changes

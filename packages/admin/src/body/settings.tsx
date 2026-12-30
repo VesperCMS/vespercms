@@ -12,9 +12,10 @@ import {
   type FieldModel,
 } from '@vespercms/core';
 import { Button, Dialog, Select, TextArea, TextField } from '@vespercms/ui';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EditorContext, useEditor, ValuesContext, type EditorState } from '../editor/context.tsx';
 import { Field } from '../editor/Field.tsx';
+import { focusWhenShown } from '../editor/reveal.ts';
 import { pathKey, setIn, type ValuePath } from '../editor/values.ts';
 import { fallbackLabel, type BlockKind } from './catalog.ts';
 import { chipInfo, tagValues } from './chips.ts';
@@ -65,22 +66,57 @@ export function BlockSettings({
     equalityFn: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
   const view = target ? describe(target, ui) : null;
+  const tellEntry = useEditor().unreadable;
+  // Controls holding text that can't be read. It's in no tag, so closing would lose it.
+  const unread = useRef(new Set<string>());
+  /** Closing was asked for while there was such text. */
+  const [losing, setLosing] = useState(false);
+  const unreadable = useCallback(
+    (control: string, path: ValuePath | null) => {
+      if (path) unread.current.add(control);
+      else unread.current.delete(control);
+      if (unread.current.size === 0) setLosing(false);
+      // So nothing is saved, or left, as if it were all there. No path: it's none of the entry's fields.
+      tellEntry?.(control, path && []);
+    },
+    [tellEntry],
+  );
+  const close = () => {
+    const [control] = unread.current;
+    if (control === undefined) {
+      onClose();
+      return;
+    }
+    setLosing(true);
+    focusWhenShown(control);
+  };
   return (
     <Dialog
       title={view?.title ?? 'Settings'}
       isOpen={pos !== null && target !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
     >
       {target && view && (
         <FirstFieldFocus className="flex flex-col gap-6">
           {view.mode === 'tag' && view.kind && (
-            <TagForm editor={editor} target={target} kind={view.kind} />
+            <TagForm editor={editor} target={target} kind={view.kind} unreadable={unreadable} />
           )}
-          {view.mode === 'condition' && <ConditionForm editor={editor} target={target} />}
+          {view.mode === 'condition' && (
+            <ConditionForm editor={editor} target={target} unreadable={unreadable} />
+          )}
           {view.mode === 'raw' && <RawForm editor={editor} target={target} label={view.label} />}
-          <Actions editor={editor} target={target} onClose={onClose} />
+          {losing && (
+            <div role="alert" className="flex flex-col items-start gap-2">
+              <p className="text-small text-danger">
+                Some text here can’t be read, so it isn’t in the block yet, and closing now would
+                lose it. Fix it, or close without it.
+              </p>
+              <Button onPress={onClose}>Close without it</Button>
+            </div>
+          )}
+          <Actions editor={editor} target={target} onClose={onClose} onDone={close} />
         </FirstFieldFocus>
       )}
     </Dialog>
@@ -210,7 +246,19 @@ function applyOpening(editor: Editor, target: Target, open: string): void {
   } else setAttrs(editor, target, { open });
 }
 
-function TagForm({ editor, target, kind }: { editor: Editor; target: Target; kind: BlockKind }) {
+type Unreadable = NonNullable<EditorState['unreadable']>;
+
+function TagForm({
+  editor,
+  target,
+  kind,
+  unreadable,
+}: {
+  editor: Editor;
+  target: Target;
+  kind: BlockKind;
+  unreadable: Unreadable;
+}) {
   const ui = useBodyUi();
   const outer = useEditor();
   const parts = partsOf(target);
@@ -254,8 +302,7 @@ function TagForm({ editor, target, kind }: { editor: Editor; target: Target; kin
     ...outer,
     issues: issueMap,
     disabled: ui.disabled,
-    // Its fields aren't the entry's, so the entry's summary couldn't point at them.
-    unreadable: undefined,
+    unreadable,
     idPrefix: `block${String(target.pos)}`,
     setValue: (path: ValuePath, changed: DataValue) => {
       const key = String(path[0]);
@@ -398,17 +445,34 @@ export function relativePath(from: string, to: string): string {
   return [...Array<string>(base.length - common).fill('..'), ...target.slice(common)].join('/');
 }
 
-function ConditionForm({ editor, target }: { editor: Editor; target: Target }) {
+function ConditionForm({
+  editor,
+  target,
+  unreadable,
+}: {
+  editor: Editor;
+  target: Target;
+  unreadable: Unreadable;
+}) {
   const ui = useBodyUi();
+  const id = useId();
   const open = attrText(target.attrs.open);
   const layout = markdocTagLayout(open);
   const primary = layout?.attributes.find((a) => a.kind === 'primary');
   const [text, setText] = useState(primary ? open.slice(primary.valueStart, primary.valueEnd) : '');
   const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    if (!invalid) return;
+    unreadable(id, []);
+    return () => {
+      unreadable(id, null);
+    };
+  }, [invalid, unreadable, id]);
   if (!layout || !primary)
     return <RawForm editor={editor} target={target} label="Condition" field="open" />;
   return (
     <TextField
+      id={id}
       label="Shown when"
       description='A Markdoc condition, such as $product.beta or equals($tier, "free"). The content inside is shown only when it’s true.'
       value={text}
@@ -463,10 +527,13 @@ function Actions({
   editor,
   target,
   onClose,
+  onDone,
 }: {
   editor: Editor;
   target: Target;
   onClose: () => void;
+  /** Closes, unless that would lose something. */
+  onDone: () => void;
 }) {
   const ui = useBodyUi();
   const $pos = editor.state.doc.resolve(target.pos);
@@ -506,7 +573,7 @@ function Actions({
           Remove
         </Button>
       </div>
-      <Button variant="primary" onPress={onClose}>
+      <Button variant="primary" onPress={onDone}>
         Done
       </Button>
     </div>

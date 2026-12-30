@@ -1571,6 +1571,7 @@ Hosts that check authors: Netlify holds a private repository's deploys from auth
 
 **A field edited as YAML tells the editor when its text can't be read (`EditorState.unreadable`), and nothing is saved until it can: the summary names the field, and the entry counts as unsaved.** Such text never reaches the entry's values, so a save used to go ahead without it and say "Saved", and leaving the page lost it with no question.
 - **In the cloud too, where a draft can be unfinished.** An unfinished draft holds what was typed, and this can't be held: there's no value to write. The rest of the entry waits with it on this device rather than look saved.
+- **A block's settings stay open while they hold such text** (YAML, or a condition). It's in no tag, so closing the dialog lost it with no word. Done, Close and Escape go to the field instead and say why, and "Close without it" lets it go. Rejected: keeping the text in the tag as it is, which would break the site's build.
 
 ### 2026-12-30: A draft can be unfinished
 

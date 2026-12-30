@@ -10,7 +10,7 @@ import {
   encodeChange,
   fromBase64,
 } from '@vespercms/core';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCloudFake, type CloudFake } from '../../../../scripts/cloud-fake.mjs';
@@ -810,6 +810,26 @@ describe('the studio and the cloud', () => {
     expect(summary).toBeInTheDocument();
     expect(cloud.state.drafts.drafts).toHaveLength(1);
     expect(github.log()[0]?.message).not.toContain('Open day');
+  });
+
+  it('saves the rest of the entry once text that can’t be read is let go', async () => {
+    await returnFromSignIn('u_admin', '#/c/docs/e/getting-started');
+    render(gate());
+    const user = userEvent.setup({ delay: null });
+    const wait = { timeout: 10_000 };
+    const title = await screen.findByRole('textbox', { name: 'Title' }, wait);
+    await user.click(await screen.findByRole('button', { name: /^Settings.*condition/i }, wait));
+    const dialog = await screen.findByRole('dialog', { name: 'Conditional content' });
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Shown when' }));
+    // A change of the entry's own, which waits with it.
+    fireEvent.change(title, { target: { value: 'Starting out' } });
+    await screen.findByText('Not saved yet: some fields need attention', undefined, wait);
+    expect(cloud.state.drafts.drafts).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close without it' }));
+    await waitFor(() => {
+      expect(cloud.state.drafts.drafts).toHaveLength(1);
+    }, wait);
   });
 
   it('leaves an unfinished draft out of what Changes publishes', async () => {

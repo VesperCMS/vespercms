@@ -309,6 +309,103 @@ describe('Markdoc tags in the writing view', () => {
     );
   });
 
+  it('keeps YAML that can’t be read when its settings are closed, and loses it only when told to', async () => {
+    const manifest = structuredClone(playgroundManifest);
+    manifest.markdoc?.tags.push({
+      name: 'chart',
+      label: 'Chart',
+      selfClosing: true,
+      attributes: [{ name: 'data', types: ['Object'], required: false }],
+      fields: [
+        {
+          path: ['data'],
+          kind: 'unknown',
+          label: 'Data',
+          required: false,
+          widget: 'raw',
+          inferredWidget: 'raw',
+          unknownReason: 'record',
+        },
+      ],
+    });
+    const api = fakeApi({
+      documents: { 'docs/getting-started': { ...doc, body: '\n\n{% chart data={a: 1} /%}\n' } },
+      partials: PARTIALS,
+    });
+    renderStudio('#/c/docs/e/getting-started', { api, manifest });
+    const user = userEvent.setup();
+    const editor = await editorOf();
+    const open = async () => {
+      selectNode(editor, findNode(editor, 'vesperCard'));
+      await user.keyboard('{Enter}');
+      const dialog = await screen.findByRole('dialog', { name: 'Chart settings' });
+      return { dialog, data: within(dialog).getByRole('textbox', { name: /^Data/ }) };
+    };
+    // In one step: an empty box is a value of its own, which clears the setting.
+    const retype = (box: HTMLElement, text: string) => {
+      fireEvent.change(box, { target: { value: text } });
+    };
+
+    const { dialog, data } = await open();
+    retype(data, 'a: [2');
+    // Ctrl+S mustn't say all of it was saved.
+    await user.keyboard('{Control>}s{/Control}');
+    expect(api.saveEntry).not.toHaveBeenCalled();
+    for (const close of [
+      () => user.click(within(dialog).getByRole('button', { name: 'Done' })),
+      () => user.click(within(dialog).getByRole('button', { name: 'Close' })),
+      () => user.keyboard('{Escape}'),
+    ]) {
+      await close();
+      expect(dialog).toBeInTheDocument();
+      expect(data).toHaveValue('a: [2');
+      expect(data).toHaveFocus();
+    }
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/closing now would lose it/);
+    await expectNoViolations();
+
+    // Once it reads, it closes as ever.
+    retype(data, 'a: [2]');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    const again = await open();
+    retype(again.data, 'a: [3');
+    await user.click(within(again.dialog).getByRole('button', { name: 'Done' }));
+    await user.click(within(again.dialog).getByRole('button', { name: 'Close without it' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenCalled();
+    });
+    expect(savedBody(api)).toBe('{% chart data={a: [2]} /%}\n');
+  });
+
+  it('keeps a condition that can’t be read when its settings are closed', async () => {
+    const { user } = setup();
+    const editor = await editorOf();
+    selectNode(
+      editor,
+      findNode(editor, '', (a) => String(a.open).startsWith('{% if')),
+    );
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Conditional content' });
+    const when = within(dialog).getByRole('textbox', { name: 'Shown when' });
+    await user.clear(when);
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(when).toHaveFocus();
+    await user.type(when, '$product.stable');
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
   it('drags a list attribute’s row in the tag’s settings, and saves the items moved as written', async () => {
     layOutLists();
     const { api } = withFaq();
