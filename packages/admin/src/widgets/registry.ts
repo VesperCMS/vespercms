@@ -21,6 +21,7 @@ import { IconWidget } from './icon.tsx';
 import { FileWidget, ImageWidget } from './image.tsx';
 import { ReferencesWidget, ReferenceWidget } from './reference.tsx';
 import { LazyMarkdownWidget } from './markdown-lazy.tsx';
+import { SeoWidget } from './seo.tsx';
 import { ColorWidget, DateTimeWidget, SlugWidget, UrlWidget } from './special.tsx';
 import { UnionWidget } from './union.tsx';
 
@@ -78,6 +79,7 @@ const BUILTIN: Record<string, BuiltinWidget> = {
   references: { component: ReferencesWidget, group: true },
   image: { component: ImageWidget, group: 'boxed', childControls: { alt: '-alt' } },
   file: { component: FileWidget, group: true },
+  seo: { component: SeoWidget, group: true, rendersChildren: true },
 };
 
 const BY_KIND: Partial<Record<FieldKind, string>> = {

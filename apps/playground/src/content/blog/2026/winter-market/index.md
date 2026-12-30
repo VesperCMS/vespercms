@@ -8,6 +8,9 @@ author: ada-moreno
 tags: [events, food]
 category: news
 publishedAt: 2026-12-05
+seo:
+  title: Winter market dates and stalls
+  description: When the winter market is open, who is selling, and how to get there.
 ---
 
 This entry lives at `2026/winter-market/index.md` with its image next to it, so its ID is `2026/winter-market`. The glob loader drops a trailing `/index`.

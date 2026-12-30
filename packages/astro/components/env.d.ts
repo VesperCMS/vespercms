@@ -6,6 +6,11 @@ declare module 'virtual:vesper/images' {
   export const ratios: Record<string, number>;
 }
 
+declare module 'virtual:vesper/seo' {
+  /** `seo` from vesper.config.ts: the site's name, and what goes before it in a title. */
+  export const seo: import('@vespercms/core/seo').SeoSettings;
+}
+
 declare module 'virtual:vesper/search' {
   /** What <Search> needs from the integration's `search` options. */
   export const search: {

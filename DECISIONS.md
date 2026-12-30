@@ -1260,8 +1260,30 @@ Without the shim, jsdom's page-level rules (`landmark-one-main`, `page-has-headi
 - The rule list is pinned by a snapshot test: a rule joins only once its result without layout is checked. Contrast, `link-in-text-block`, `target-size` and `scrollable-region-focusable` need a rendered page (once layer 3's, which was dropped on 2026-10-26).
 - axe's impact maps to `error` (critical, serious) or `warning` (moderate, minor), which is what `failBuildOn` compares against.
 - Astro's redirect pages fail four landmark and language rules by their template, and `/admin` fails landmark rules before its script runs; both are skipped and counted, as the e2e gate skips them.
-- The check runs at every build, as the spec has it; only failing is off by default. It adds about a tenth of a second a page plus loading jsdom, and `vesper({ a11y: false })` turns it off.
-- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default.
+- The check runs at every build, as the spec has it; only failing is off by default. It adds about a tenth of a second a page plus loading jsdom (since 2026-12-30 only for pages that changed, below), and `vesper({ a11y: false })` turns it off.
+- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default. Off by default since 2026-12-30 (below).
+
+### 2026-12-30: The build's accessibility check is off unless a site turns it on
+
+**`vesper({ a11y: true })`, or an object with its options, turns on the check at build. Without it no page is checked and no report is written, and one from an earlier build is removed. The studio's notes don't depend on it.** Jeremy asked on December 30, 2026 what the reports at build were for, and chose the setting. It amends the call of 2026-10-19.
+
+- **Little read it.** On a host, the report is lost with the build machine and one line of the log remains. It was to feed the cloud's accessibility history, dropped on 2026-10-26.
+- **It cost most of the build:** 70 of 91 seconds on wcpl.net's 503 pages, for every edit. Off, that site builds in about 23 with nothing kept between builds.
+- **What's given up:** the studio sees only what editors write, so a mistake in a site's templates goes unnoticed where nobody turns the check on.
+- **The playground and vespercms.com keep it on,** since the tests read their reports.
+
+Rejected: removing the check, which finds template mistakes nothing else in Vesper does.
+
+### 2026-12-30: The build checks again only pages that changed
+
+**Each page's issues are kept in Astro's cache folder (`vesper/a11y.json`) under a hash of its address and HTML, and a page is checked only when the hash is new. Thirty or more such pages are shared between up to four threads.** Jeremy asked on December 30, 2026 whether Astro's incremental builds would make sites build faster. On a copy of wcpl.net (503 pages, 4 cores), drawing the pages took 2.5 of the build's 91 seconds and this check took 70. In a trial, with one event edited, 3 pages were checked and the build took 24 seconds; with nothing kept, four threads took it to 54.
+
+- **The report is the same.** It lists every page's issues, kept or new, and `failBuildOn` counts them all. Only the build log says how many pages were unchanged.
+- **Vesper's version, the engine's and the rules' words are part of what's kept,** so an update checks every page once.
+- **It's only ever a saving.** With no cache folder, or one that can't be read or written, every page is checked. A page whose thread fails is checked again outside it.
+- **Four threads at most:** each loads its own jsdom and axe-core.
+
+Rejected for now: Astro's `experimental.incrementalBuild`. A one-event edit saved about half a second, because Astro draws pages quickly. With the key its docs suggest, the entry's digest, a new alert or a menu change left nearly every page out of date, and renaming a venue about 90. It also reuses nothing on a Vesper site as it stands: the build's instant is part of `vesper:content`, so every page's code looks changed. Revisit if a site's pages become slow to draw.
 
 ### 2026-10-18: Built pages are traced to entries by URL
 
@@ -2217,6 +2239,13 @@ Rejected: a site's own component drawn in the block. The studio would have to lo
 
 **After one page is published, the line about the build offers "View it" once the build is live, and never before: the old page would look like a failed publish. Media lists the newest files first.** A file's date is its last publish where the cloud knows it, or its time on disk; otherwise the `YYYY/MM` folder it's in, then its name. Both from the interface review of 2026-12-29, approved by Jeremy.
 
+### 2026-12-30: Every field has the same fill
+
+**Everything an editor types in or chooses from is filled with `surface-raised`: inputs, text areas, lists, checkboxes, radio buttons and the text editors' frames. It's white in light, and a step lighter than the page in dark.** Inputs had been `surface-sunken` and the body's frame `surface-raised`, so one form showed two kinds of box, and Jeremy asked whether that was weird.
+- Raised, not sunken: a grey box reads as one that's turned off, and `surface-sunken` is also what a hovered row, a table's header and a chip in the text use, so a sunken body would have hidden its own chips and its toolbar's hover.
+- The boundary is still `border-strong`, at 3:1 or more on every surface, so nothing depends on seeing the fill. In a branded studio's light theme the page is white too, and the border alone marks a field.
+- A switch's track stays sunken: it's a groove, not a box to fill in.
+
 ## Vesper's own site
 
 ### 2026-10-21: vespercms.com is a plain Astro site edited with Vesper, not Starlight
@@ -2265,3 +2294,17 @@ Rejected: a site's own component drawn in the block. The studio would have to lo
 - Motion is CSS: the hero's words rise once, and sections rise as they scroll into view with scroll-driven animations where supported, under `prefers-reduced-motion: no-preference`. The e2e checks every page with axe at rest (reduced motion), since a word mid-fade isn't a contrast failure.
 - The header is sticky glass, as the studio's top bar, except at phone width, where it wraps to two rows.
 - Rejected: a hero video or Lottie file (a download, and neither follows the theme); a `<picture>` per theme (ignores the toggle); icons by free-text name (one typo away from a failed build, and any of 2,000 styles).
+
+### 2026-12-30: SEO fields are one line in the schema, with a tab and a component
+
+**`fields.seo(image)` is an object of `title`, `description`, `image` and `noindex`, all optional. It brings the SEO tab with it (`presentation.tabs` gains it, unless the site declares a `seo` tab of its own), and its widget draws the search result above the fields. `<Seo>` writes the tags. What's empty falls back to the page's own title, summary and picture.** Jeremy asked for an SEO tab, ready-made, on the collections and singletons a site chooses (2026-12-30).
+
+Why:
+- **A schema field, not a `vesper.config.ts` switch.** Astro drops keys a schema doesn't list, so the site would never see values Vesper added by itself (the same reason as "Hide from site search is a schema field").
+- **Fallbacks, not required fields.** On wcpl.net, 24 of 67 pages had a description in Yoast, one had a title of its own, and one was hidden. Most entries need nothing, and the preview shows that.
+- **The title's rule is core's `pageTitle`,** used by the preview and `<Seo>` alike, with the site's name from vesper.config.ts so the studio knows it. A title with the site's name already at one end stands alone: titles brought over from Yoast often have it. A name elsewhere in the title doesn't count, or "Install Vesper" would lose its ending.
+- **The share image is a JPEG,** at most 1200 wide, on white: the safest format for whatever reads the link.
+- **`noindex` also leaves site search,** which already skipped pages with that tag.
+
+Left out: a score, keyword checks and character counters (Google publishes no length limit, and spec §10.4 keeps the editor quiet; the preview cuts long text instead), a canonical address field (no page on wcpl.net had set one by hand), and structured data.
+

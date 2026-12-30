@@ -85,6 +85,11 @@ Markdown (`.md`) files in `src/content/pages/`, matching `**/[^_]*.md`. Fields g
   - `actions`: a list of objects (at most 2 items) with the fields below. Default `[]`.
     - `label`: text. Required.
     - `href`: text. Required. A path on this site, like /docs/, or a full address.
+- `seo` (Search and sharing): an object with the fields below. Default `{}`.
+  - `title` (Search title): text. Optional. Shown in search results and shared links. Without one, the page’s own title is used.
+  - `description` (Search description): text. Optional. One or two sentences saying what the page is for. Without one, its summary is used, if it has one.
+  - `image` (Share image): an image (see Images), with crops for `og`. Optional. Shown when someone shares a link to this page. Without one, the page’s own picture is used, if it has one.
+  - `noindex` (Hide from search engines): `true` or `false`. Default `false`. Asks Google and others to leave this page out, and leaves it out of the site’s own search. Anyone with its address can still open it.
 - `hideFromSearch` (Hide from site search): `true` or `false`. Default `false`. The page stays on the site. It just won’t show up in the site’s own search.
 
 #### Docs (`docs`)

@@ -12,6 +12,7 @@ import {
   mimeType,
   planArt,
   planImg,
+  planShare,
   type CroppedImageProps,
   type ImageContext,
 } from './plan.ts';
@@ -43,6 +44,26 @@ const ctx = (
   service,
   breakpoints: [640, 750, 828, 1080, 1280, 1668, 2048, 2560],
   ...extra,
+});
+
+describe('planShare, the picture a shared link shows', () => {
+  it('is the og crop as a JPEG, 1200 across', () => {
+    expect(planShare(hero, ctx('vesper', { layout: 'constrained' }))).toMatchObject({
+      width: 1200,
+      height: 628,
+      format: 'jpeg',
+      background: '#ffffff',
+      crop: roundRect(focalCrop(size, 1.91, focus)),
+    });
+    expect(planShare(hero, ctx('vesper', { layout: 'constrained' }))).not.toHaveProperty('widths');
+  });
+
+  it('never enlarges a small picture, and leaves out an SVG', () => {
+    const small = { ...hero, src: { ...harborSrc, width: 600, height: 400 } };
+    expect(planShare(small, ctx('vesper'))).toMatchObject({ width: 600, height: 314 });
+    const drawing = { ...hero, src: { ...harborSrc, format: 'svg' as const } };
+    expect(planShare(drawing, ctx('vesper'))).toBeNull();
+  });
 });
 
 describe('<Img ratio> with Vesper’s crop step', () => {

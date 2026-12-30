@@ -8,6 +8,6 @@ const page = await getEntry('pages', 'index');
 if (!page) throw new Error('src/content/pages/index.md is missing');
 ---
 
-<Base title={page.data.title} description={page.data.summary} home>
+<Base title={page.data.title} description={page.data.summary} seo={page.data.seo}>
   <PageBody page={page} />
 </Base>

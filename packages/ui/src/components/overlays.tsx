@@ -526,7 +526,7 @@ function MenuSearch({
         <Input
           placeholder={search.label}
           className={cx(
-            'h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-body text-content outline-none placeholder:text-content-muted',
+            'h-10 w-full rounded-md border border-border-strong bg-surface-raised px-3 text-body text-content outline-none placeholder:text-content-muted',
             'data-[focused]:outline-2 data-[focused]:outline-solid data-[focused]:-outline-offset-1 data-[focused]:outline-focus',
             // Chrome draws an "x" of its own; Escape empties the box.
             '[&::-webkit-search-cancel-button]:hidden',

@@ -1,5 +1,18 @@
 # @vespercms/core
 
+## 0.1.0-next.11
+
+### Minor Changes
+
+- f5b8da9: A Markdoc tag's or MDX component's block in the editor shows the pictures in its settings. `preview` in `vesper.config.ts` names the setting to show, or `false` for none.
+- 4e47ad8: In the cloud, Publish stops when someone changed a draft after you looked at it. Only site admins change the hosting settings in `vercel.json` or read files outside the site's own source.
+- 99edc62: A hosted studio can wear its organization's brand: its colors, worked out from one brand color to read well in light and dark, and its picture beside the site's name.
+
+### Patch Changes
+
+- 1e8a9d8: A deleted form's submissions stay in Forms until someone deletes them.
+- 515270a: Moving a page also updates links inside a list or an object in a Markdoc tag's or an MDX component's settings.
+
 ## 0.1.0-next.10
 
 ### Patch Changes

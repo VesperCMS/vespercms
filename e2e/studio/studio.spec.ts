@@ -175,6 +175,8 @@ test('by keyboard: the entry’s tabs, Content and Details, at any width', async
   await expect(page.getByLabel('Published at')).toBeHidden();
   // Arrow keys move between tabs, and the chosen one shows its fields.
   await content.focus();
+  // Past SEO, which the collection has too.
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(details).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByLabel('Published at')).toBeVisible();
@@ -185,6 +187,7 @@ test('by keyboard: the entry’s tabs, Content and Details, at any width', async
   await expect(details).toHaveAttribute('aria-selected', 'true');
   // The form is drawn again on one screen, and focus stays on the same tab.
   await expect(page.locator('main [role="tab"]:focus')).toHaveText('Details');
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(content).toHaveAttribute('aria-selected', 'true');
   const summary = page.getByRole('textbox', { name: 'Summary' });

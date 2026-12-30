@@ -337,6 +337,8 @@ export {
 
 // Aspect ratios, focal points and crops (spec §6.6). Also `@vespercms/core/images`.
 export * from './images/index.ts';
+// A page's title in search results. Also `@vespercms/core/seo`.
+export * from './seo/index.ts';
 
 // Accessibility checks (spec §6.18): layer-1 content rules, shared by every mode.
 export * from './a11y/index.ts';

@@ -81,6 +81,8 @@ export default defineConfig({
   images: {
     ratios: { wide: 16 / 9, square: 1, portrait: 4 / 5 },
   },
+  // Ends every page's title (<Seo>), and the SEO tab's preview says so.
+  seo: { siteName: 'Vesper playground', separator: ' · ' },
   // The page backgrounds in src/styles/site.css (light and dark), so the
   // studio can check text colours from fields.color({ contrast: 'text' })
   // against both (spec §6.18). No blockPublishOn: every note only warns.
