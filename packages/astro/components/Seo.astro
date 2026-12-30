@@ -1,0 +1,70 @@
+---
+/*
+ * <Seo> goes in the layout's <head>, in place of its own <title> and
+ * description: it writes what search engines and shared links read.
+ *
+ *   <Seo title={title} description={summary} image={hero} seo={entry?.data.seo} />
+ *
+ * `seo` is the entry's `fields.seo()` value; whatever it leaves empty comes
+ * from the other props, the page's own words. The title ends with the site's
+ * name, from `seo` in vesper.config.ts, worked out by core's `pageTitle` as
+ * the studio's preview is.
+ */
+import { getImage, imageConfig } from 'astro:assets';
+import { firstText, pageTitle } from '@vespercms/core/seo';
+import { imageContext, planShare, type ImageFieldValue } from 'vespercms/images';
+import { ratios } from 'virtual:vesper/images';
+import { seo as site } from 'virtual:vesper/seo';
+import { resolveRootImage } from './root-images.ts';
+import type { SeoProps } from './seo.ts';
+
+type Props = SeoProps;
+
+const { title, description, image, seo, noindex, type = 'website' } = Astro.props;
+const siteName = firstText(Astro.props.siteName, site.siteName);
+const own = firstText(seo?.title, title);
+const settings = { ...site, ...(siteName ? { siteName } : {}) };
+const fullTitle = pageTitle(own, settings);
+const words = firstText(seo?.description, description);
+const hidden = noindex === true || seo?.noindex === true;
+// Link previews need whole addresses, which only Astro's `site` can give.
+const address = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+
+type Share = { src: string; width?: number; height?: number; alt?: string };
+
+async function shareOf(value: ImageFieldValue | string | undefined): Promise<Share | undefined> {
+  if (!value) return undefined;
+  if (typeof value === 'string') return { src: value };
+  const field = await resolveRootImage(value);
+  if (!field.src) return undefined;
+  const alt = field.alt || undefined;
+  if (typeof field.src === 'string') return { src: field.src, alt };
+  const plan = planShare(field, imageContext(imageConfig, ratios));
+  if (!plan) return undefined;
+  const made = await getImage(plan as Parameters<typeof getImage>[0]);
+  return {
+    src: made.src,
+    width: Number(plan.width) || undefined,
+    height: Number(plan.height) || undefined,
+    alt,
+  };
+}
+
+const share = (await shareOf(seo?.image)) ?? (await shareOf(image));
+const shareUrl = share && (Astro.site ? new URL(share.src, Astro.site).href : share.src);
+---
+
+<title>{fullTitle}</title>
+{words && <meta name="description" content={words} />}
+{hidden && <meta name="robots" content="noindex" />}
+{!hidden && address && <link rel="canonical" href={address} />}
+<meta property="og:type" content={type} />
+{siteName && <meta property="og:site_name" content={siteName} />}
+<meta property="og:title" content={own ?? fullTitle} />
+{words && <meta property="og:description" content={words} />}
+{address && <meta property="og:url" content={address} />}
+{shareUrl && <meta property="og:image" content={shareUrl} />}
+{share?.width && <meta property="og:image:width" content={String(share.width)} />}
+{share?.height && <meta property="og:image:height" content={String(share.height)} />}
+{share?.alt && <meta property="og:image:alt" content={share.alt} />}
+<meta name="twitter:card" content={share ? 'summary_large_image' : 'summary'} />

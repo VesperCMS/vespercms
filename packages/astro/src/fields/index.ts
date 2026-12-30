@@ -344,6 +344,92 @@ export function hideFromSearch() {
   });
 }
 
+/** The words and picture search engines and shared links show, without the picture. */
+const seoText = () => ({
+  title: z.string().optional().meta({
+    label: 'Search title',
+    description:
+      'Shown in search results and shared links. Without one, the page’s own title is used.',
+  }),
+  description: z.string().optional().meta({
+    label: 'Search description',
+    widget: 'textarea',
+    description:
+      'One or two sentences saying what the page is for. Without one, its summary is used, if it has one.',
+  }),
+});
+
+const seoNoindex = () =>
+  z.boolean().default(false).meta({
+    label: 'Hide from search engines',
+    description:
+      'Asks Google and others to leave this page out, and leaves it out of the site’s own search. Anyone with its address can still open it.',
+  });
+
+/**
+ * What search engines and shared links say about a page: a search title, a
+ * description, a share image and "Hide from search engines". Everything is
+ * optional, and the page's own title, summary and picture stand in. The
+ * studio puts it on an SEO tab of its own with a preview of the result, and
+ * `<Seo>` from `vespercms/components` writes it into the page's `<head>`.
+ *
+ * Pass `image` from the schema function to offer the share image:
+ *
+ * ```ts
+ * schema: ({ image }) => z.object({ title: z.string(), seo: fields.seo(image) })
+ * ```
+ *
+ * Raw equivalent: a `z.object({ title, description, image, noindex })` with
+ * `.meta({ label: 'Search and sharing', widget: 'seo', placement: 'seo' }).prefault({})`.
+ *
+ * @param image Astro's `image` helper. Leave it out for no share image.
+ * @param options.description The field whose words stand in for an empty
+ *   description, for the preview. Without it: `summary`, `description` or `excerpt`.
+ */
+export function seo<Src extends z.ZodType>(
+  image: () => Src,
+  options?: { description?: string },
+): ReturnType<typeof seoWithImage<Src>>;
+export function seo(options?: { description?: string }): ReturnType<typeof seoWithoutImage>;
+export function seo<Src extends z.ZodType>(
+  first?: (() => Src) | { description?: string },
+  second?: { description?: string },
+) {
+  return typeof first === 'function'
+    ? seoWithImage(first, second ?? {})
+    : seoWithoutImage(first ?? {});
+}
+
+const seoMeta = (options: { description?: string }) => ({
+  ...withOptions('seo', { description: options.description }),
+  label: 'Search and sharing',
+  placement: 'seo',
+});
+
+function seoWithImage<Src extends z.ZodType>(src: () => Src, options: { description?: string }) {
+  return z
+    .object({
+      ...seoText(),
+      image: image(src, { ratios: ['og'] })
+        .optional()
+        .meta({
+          label: 'Share image',
+          description:
+            'Shown when someone shares a link to this page. Without one, the page’s own picture is used, if it has one.',
+        }),
+      noindex: seoNoindex(),
+    })
+    .meta(seoMeta(options))
+    .prefault({});
+}
+
+function seoWithoutImage(options: { description?: string }) {
+  return z
+    .object({ ...seoText(), noindex: seoNoindex() })
+    .meta(seoMeta(options))
+    .prefault({});
+}
+
 /** `{ widget }`, plus `widgetOptions` only when an option was given, matching the documented raw Zod. */
 function withOptions(widget: string, options: Record<string, unknown>): Record<string, unknown> {
   const defined = Object.fromEntries(
@@ -368,4 +454,5 @@ export const fields = {
   reference,
   form,
   hideFromSearch,
+  seo,
 };

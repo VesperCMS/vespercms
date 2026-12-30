@@ -117,6 +117,7 @@ const pages = defineCollection({
         })
         .meta({ description: 'The last word, after the sections.' })
         .optional(),
+      seo: fields.seo(image),
       hideFromSearch: fields.hideFromSearch(),
     }),
 });

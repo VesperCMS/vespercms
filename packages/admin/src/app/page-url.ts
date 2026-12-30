@@ -77,6 +77,18 @@ export function onSite(url: string, siteUrl = '/'): string {
 }
 
 /**
+ * The page's full address, to paste anywhere. A hosted studio knows where
+ * the site is, which Astro's `site` may not say yet: a site that hasn't
+ * moved to its domain names the one it will have. In local mode it's on
+ * Astro's `site` when the site sets one, so the link is the live one.
+ */
+export function pageAddress(url: string, siteUrl: string | undefined, manifest: Manifest): string {
+  const site = manifest.site.urls?.site;
+  const hosted = siteUrl !== undefined && URL.canParse(siteUrl);
+  return onSite(url, hosted ? siteUrl : (site ?? '/'));
+}
+
+/**
  * The page of an entry that was just published, to look at. Null while it's
  * worked out, and for one with no page to see: a draft, or one waiting for
  * its time.

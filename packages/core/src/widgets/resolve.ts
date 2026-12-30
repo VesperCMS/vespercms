@@ -66,6 +66,8 @@ export const BUILTIN_WIDGETS: Record<string, WidgetCheck> = {
       child(f, 'alt')?.kind === 'string'),
   geo: (f) =>
     f.kind === 'object' && child(f, 'lat')?.kind === 'number' && child(f, 'lng')?.kind === 'number',
+  // A page's search title, description and share image (`fields.seo()`), with a preview.
+  seo: (f) => f.kind === 'object',
   raw: () => true,
 };
 

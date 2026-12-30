@@ -1,5 +1,5 @@
 ---
-import { Img, getImg } from 'vespercms/components';
+import { Img } from 'vespercms/components';
 import { getCollection, getEntries, getEntry, render } from 'vesper:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
@@ -13,12 +13,15 @@ const { Content } = await render(post);
 const author = await getEntry(post.data.author);
 const related = post.data.related ? await getEntries(post.data.related) : [];
 const { hero } = post.data;
-// The social image: the hero's og crop (1.91:1), built in (spec §6.6.3).
-const og = hero ? await getImg({ image: hero, ratio: 'og', width: 1200 }) : undefined;
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 ---
 
-<BaseLayout title={post.data.title} description={post.data.summary} image={og?.src}>
+<BaseLayout
+  title={post.data.title}
+  description={post.data.summary}
+  image={hero}
+  seo={post.data.seo}
+>
   <article>
     <h1>{post.data.title}</h1>
     <p class="muted">

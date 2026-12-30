@@ -1,6 +1,7 @@
 import type { A11ySettings } from '../a11y/types.ts';
 import type { Diagnostic, FieldModel } from '../field-model.ts';
 import type { MarkdocManifest, MdxManifest } from '../markdoc/types.ts';
+import type { SeoSettings } from '../seo/index.ts';
 import type { NativeTarget } from '../urls/hosts.ts';
 import type { UrlSettings } from '../urls/pattern.ts';
 
@@ -50,6 +51,8 @@ export type Manifest = {
      * Absent when the site sets neither.
      */
     a11y?: A11ySettings;
+    /** What every page's title ends with, from vesper.config.ts. Absent when the site doesn't say. */
+    seo?: SeoSettings;
     /**
      * Where forms made in the studio are kept, one YAML file each
      * (`src/forms`). Absent in manifests from a Vesper that doesn't read
@@ -145,7 +148,7 @@ export type CollectionPresentation = {
   headingStart?: number;
   /** The Lucide icon vesper.config.ts names for it, with its drawing (DECISIONS.md). */
   icon?: { name: string; node: IconNode };
-  /** Editor tabs vesper.config.ts declares beside Content and Details, in order ("SEO"). */
+  /** Editor tabs beside Content and Details, in order: vesper.config.ts's, then "SEO" for `fields.seo()`. */
   tabs?: { id: string; label: string }[];
   /**
    * The top-level number field that puts a flat collection in order, lowest

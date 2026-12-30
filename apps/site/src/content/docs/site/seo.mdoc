@@ -1,0 +1,84 @@
+---
+title: Search engines
+summary: Give pages an SEO tab for their search title, description and share image, and write the tags with one component.
+---
+
+Two pieces do it: `fields.seo()` in a collection's schema gives its entries an SEO tab in the studio, and `<Seo>` in your layout writes what search engines and shared links read.
+
+## Add the SEO tab
+
+```ts
+// src/content.config.ts
+const pages = defineCollection({
+  loader: glob({ pattern: '**/[^_]*.md', base: './src/content/pages' }),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string(),
+      summary: z.string().optional(),
+      seo: fields.seo(image),
+    }),
+});
+```
+
+Add the line to each collection or singleton that has a page of its own. There's nothing to declare in `vesper.config.ts`, and entries you already have need no change. The tab has:
+
+- **Search title**, in place of the page's own title.
+- **Search description**, one or two sentences.
+- **Share image**, for links on social networks and in messages. It's an [image field](/docs/content/images/) with alt text and a focal point, cropped to 1.91:1. Write `fields.seo()` without `image` to leave it out.
+- **Hide from search engines**, which asks them to leave the page out.
+
+Everything is optional. Above the fields, a preview shows about how the page looks in search results, starting with the title and summary it already has. The preview takes an empty description from the entry's `summary`, `description` or `excerpt`; name another field with `fields.seo(image, { description: 'lead' })`.
+
+The tab sits between Content and Details. To rename it, or put it before a tab of your own, declare it: `tabs: { seo: 'Search', credits: 'Credits' }`.
+
+## Write the tags
+
+Put `<Seo>` in your layout's `<head>`, in place of its own `<title>`, description, canonical link and Open Graph tags:
+
+```astro
+---
+import { Seo, type SeoProps } from 'vespercms/components';
+
+type Props = Pick<SeoProps, 'title' | 'description' | 'image' | 'seo' | 'noindex'>;
+const { title, description, image, seo, noindex } = Astro.props;
+---
+<head>
+  <Seo {title} {description} {image} {seo} {noindex} />
+</head>
+```
+
+Pages pass their own words, and the entry's `seo` where it has one:
+
+```astro
+<Layout title={page.data.title} description={page.data.summary} image={page.data.hero} seo={page.data.seo}>
+```
+
+What an editor writes on the SEO tab wins, and the page's own title, summary and picture stand in for the rest.
+
+| Prop | What it is |
+|---|---|
+| `title`, `description` | The page's own words |
+| `image` | The page's own picture: an image field's value, or an image's address |
+| `seo` | The entry's `fields.seo()` value |
+| `noindex` | Keeps the page out whatever the entry says, for a 404 or a thank-you page |
+| `siteName` | The site's name, where it isn't the one in `vesper.config.ts` |
+| `type` | Open Graph's type, `website` unless you say `article` |
+
+Set Astro's `site`: canonical links and share images need whole addresses, which only `site` can give.
+
+## The site's name in titles
+
+```ts
+// vesper.config.ts
+export default defineConfig({
+  seo: { siteName: 'City Library', separator: ' | ' },
+});
+```
+
+Titles then read "Hours | City Library", and the studio's preview says the same. The separator is `" | "` unless you set one. A title that already starts or ends with the site's name, such as "Hours - City Library", isn't given it twice.
+
+## Pages kept out of search engines
+
+"Hide from search engines" writes `<meta name="robots" content="noindex">`. The page also leaves your [site search](/docs/site/search/). Anyone with its address can still open it, so it isn't a way to keep something private.
+
+To keep a page in search engines and only out of your own search, use [`fields.hideFromSearch()`](/docs/site/search/) instead.

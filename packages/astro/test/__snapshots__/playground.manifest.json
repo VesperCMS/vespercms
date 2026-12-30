@@ -24,6 +24,10 @@
         }
       ]
     },
+    "seo": {
+      "siteName": "Vesper playground",
+      "separator": " · "
+    },
     "formsFolder": "src/forms",
     "formFeatures": [
       "conditions",
@@ -322,6 +326,176 @@
         },
         {
           "path": [
+            "seo"
+          ],
+          "kind": "object",
+          "required": false,
+          "label": "Search and sharing",
+          "default": {},
+          "widget": "seo",
+          "placement": "seo",
+          "children": [
+            {
+              "path": [
+                "seo",
+                "title"
+              ],
+              "kind": "string",
+              "required": false,
+              "label": "Search title",
+              "description": "Shown in search results and shared links. Without one, the page’s own title is used.",
+              "inferredWidget": "text",
+              "widget": "text"
+            },
+            {
+              "path": [
+                "seo",
+                "description"
+              ],
+              "kind": "string",
+              "required": false,
+              "label": "Search description",
+              "description": "One or two sentences saying what the page is for. Without one, its summary is used, if it has one.",
+              "widget": "textarea",
+              "inferredWidget": "text"
+            },
+            {
+              "path": [
+                "seo",
+                "image"
+              ],
+              "kind": "object",
+              "required": false,
+              "label": "Share image",
+              "description": "Shown when someone shares a link to this page. Without one, the page’s own picture is used, if it has one.",
+              "widget": "image",
+              "widgetOptions": {
+                "ratios": [
+                  "og"
+                ]
+              },
+              "children": [
+                {
+                  "path": [
+                    "seo",
+                    "image",
+                    "src"
+                  ],
+                  "kind": "image",
+                  "required": true,
+                  "label": "Src",
+                  "inferredWidget": "image",
+                  "widget": "image"
+                },
+                {
+                  "path": [
+                    "seo",
+                    "image",
+                    "alt"
+                  ],
+                  "kind": "string",
+                  "required": true,
+                  "label": "Alt",
+                  "inferredWidget": "text",
+                  "widget": "text"
+                },
+                {
+                  "path": [
+                    "seo",
+                    "image",
+                    "decorative"
+                  ],
+                  "kind": "boolean",
+                  "required": false,
+                  "label": "Decorative",
+                  "inferredWidget": "switch",
+                  "widget": "switch"
+                },
+                {
+                  "path": [
+                    "seo",
+                    "image",
+                    "focus"
+                  ],
+                  "kind": "object",
+                  "required": false,
+                  "label": "Focal point",
+                  "children": [
+                    {
+                      "path": [
+                        "seo",
+                        "image",
+                        "focus",
+                        "x"
+                      ],
+                      "kind": "number",
+                      "required": true,
+                      "label": "X",
+                      "constraints": {
+                        "min": 0,
+                        "max": 1
+                      },
+                      "inferredWidget": "number",
+                      "widget": "number"
+                    },
+                    {
+                      "path": [
+                        "seo",
+                        "image",
+                        "focus",
+                        "y"
+                      ],
+                      "kind": "number",
+                      "required": true,
+                      "label": "Y",
+                      "constraints": {
+                        "min": 0,
+                        "max": 1
+                      },
+                      "inferredWidget": "number",
+                      "widget": "number"
+                    }
+                  ],
+                  "extraKeys": "strip",
+                  "inferredWidget": "group",
+                  "widget": "group"
+                },
+                {
+                  "path": [
+                    "seo",
+                    "image",
+                    "crops"
+                  ],
+                  "kind": "unknown",
+                  "required": false,
+                  "label": "Crops",
+                  "unknownReason": "record",
+                  "inferredWidget": "raw",
+                  "widget": "raw"
+                }
+              ],
+              "extraKeys": "strip",
+              "inferredWidget": "group"
+            },
+            {
+              "path": [
+                "seo",
+                "noindex"
+              ],
+              "kind": "boolean",
+              "required": false,
+              "label": "Hide from search engines",
+              "default": false,
+              "description": "Asks Google and others to leave this page out, and leaves it out of the site’s own search. Anyone with its address can still open it.",
+              "inferredWidget": "switch",
+              "widget": "switch"
+            }
+          ],
+          "extraKeys": "strip",
+          "inferredWidget": "group"
+        },
+        {
+          "path": [
             "series"
           ],
           "kind": "unknown",
@@ -373,6 +547,12 @@
             ]
           ]
         },
+        "tabs": [
+          {
+            "id": "seo",
+            "label": "SEO"
+          }
+        ],
         "searchHidden": [
           "hideFromSearch"
         ]
@@ -3248,5 +3428,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "aa7ef947cc33afda1b5a23ba5858bc2a1ae48e937316d2892da2de9ea9f6aff2"
+  "hash": "eba9b5b4c13488d12167b5eac0951f247834f48a5a319a84152487060b2fc566"
 }

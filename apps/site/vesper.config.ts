@@ -14,6 +14,8 @@ export default defineConfig({
       },
     },
   },
+  // Every page's title ends with it, and the SEO tab's preview says so.
+  seo: { siteName: 'Vesper', separator: ' · ' },
   collections: {
     pages: { label: 'Pages', url: '/:path', tree: true, icon: 'panels-top-left' },
     // Two levels, sections and their pages, so the docs menu never nests deeper.

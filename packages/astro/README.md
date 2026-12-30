@@ -99,6 +99,7 @@ Each helper returns **plain Zod with `.meta()` attached**, imported from `astro/
 | `fields.icon(names)` | `z.enum([...]).meta({ widget: 'icon' })` | `"calendar-days"` |
 | `fields.markdown({ inline? })` | `z.string().meta({ widget: 'markdown' })` | Markdown string |
 | `fields.file({ accept })` | `z.string().meta({ widget: 'file', widgetOptions: { accept } })` | `"/files/brochure.pdf"` |
+| `fields.seo(image?, { description? })` | `z.object({ title, description, image, noindex }).meta({ label: 'Search and sharing', widget: 'seo', placement: 'seo' }).prefault({})` | `{ title, description, image, noindex }`, written by `<Seo>` |
 | `fields.hideFromSearch()` | `z.boolean().default(false).meta({ label: 'Hide from site search', description, placement: 'details', search: 'hide' })` | `true` / `false` |
 
 A test checks that each helper equals its raw equivalent, so this table can't drift. Options a helper takes go into `widgetOptions`, as they would in the raw form:
