@@ -1,5 +1,17 @@
 # vespercms
 
+## 0.1.0-next.9
+
+### Minor Changes
+
+- 3a3c41e: The studio's lists say what tells entries apart: when an event happens, with the new `listDate`, the title of what a reference links to, and a state only when an entry isn't simply live. Lists with dates open on what's upcoming, search looks in the whole row, and lists fit a phone. A new item opened from a reference field has one button, "Add this venue", which publishes it, picks it and closes. Buttons name what they make ("New event"), with `singular` for names Vesper can't work out.
+
+### Patch Changes
+
+- Updated dependencies [3a3c41e]
+  - @vespercms/core@0.1.0-next.9
+  - @vespercms/admin@0.1.0-next.9
+
 ## 0.1.0-next.8
 
 ### Minor Changes
