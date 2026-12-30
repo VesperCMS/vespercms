@@ -59,11 +59,11 @@ beforeAll(() => {
   });
   const config = join(site, 'astro.config.mjs');
   const text = readFileSync(config, 'utf8');
-  if (!text.includes('vesper({ search })'))
-    throw new Error('astro.config.mjs no longer calls vesper({ search })');
+  if (!text.includes('vesper({ search, a11y: true })'))
+    throw new Error('astro.config.mjs no longer calls vesper({ search, a11y: true })');
   writeFileSync(
     config,
-    text.replace('vesper({ search })', 'vesper({ search, imageService: false })'),
+    text.replace('vesper({ search, a11y: true })', 'vesper({ search, imageService: false })'),
   );
   before = hashes(join(site, 'src'));
   build = spawnSync(

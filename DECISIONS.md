@@ -1260,8 +1260,30 @@ Without the shim, jsdom's page-level rules (`landmark-one-main`, `page-has-headi
 - The rule list is pinned by a snapshot test: a rule joins only once its result without layout is checked. Contrast, `link-in-text-block`, `target-size` and `scrollable-region-focusable` need a rendered page (once layer 3's, which was dropped on 2026-10-26).
 - axe's impact maps to `error` (critical, serious) or `warning` (moderate, minor), which is what `failBuildOn` compares against.
 - Astro's redirect pages fail four landmark and language rules by their template, and `/admin` fails landmark rules before its script runs; both are skipped and counted, as the e2e gate skips them.
-- The check runs at every build, as the spec has it; only failing is off by default. It adds about a tenth of a second a page plus loading jsdom, and `vesper({ a11y: false })` turns it off.
-- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default.
+- The check runs at every build, as the spec has it; only failing is off by default. It adds about a tenth of a second a page plus loading jsdom (since 2026-12-30 only for pages that changed, below), and `vesper({ a11y: false })` turns it off.
+- Confirmed by Jeremy, 2026-10-19: jsdom, and the check on by default. Off by default since 2026-12-30 (below).
+
+### 2026-12-30: The build's accessibility check is off unless a site turns it on
+
+**`vesper({ a11y: true })`, or an object with its options, turns on the check at build. Without it no page is checked and no report is written, and one from an earlier build is removed. The studio's notes don't depend on it.** Jeremy asked on December 30, 2026 what the reports at build were for, and chose the setting. It amends the call of 2026-10-19.
+
+- **Little read it.** On a host, the report is lost with the build machine and one line of the log remains. It was to feed the cloud's accessibility history, dropped on 2026-10-26.
+- **It cost most of the build:** 70 of 91 seconds on wcpl.net's 503 pages, for every edit. Off, that site builds in about 23 with nothing kept between builds.
+- **What's given up:** the studio sees only what editors write, so a mistake in a site's templates goes unnoticed where nobody turns the check on.
+- **The playground and vespercms.com keep it on,** since the tests read their reports.
+
+Rejected: removing the check, which finds template mistakes nothing else in Vesper does.
+
+### 2026-12-30: The build checks again only pages that changed
+
+**Each page's issues are kept in Astro's cache folder (`vesper/a11y.json`) under a hash of its address and HTML, and a page is checked only when the hash is new. Thirty or more such pages are shared between up to four threads.** Jeremy asked on December 30, 2026 whether Astro's incremental builds would make sites build faster. On a copy of wcpl.net (503 pages, 4 cores), drawing the pages took 2.5 of the build's 91 seconds and this check took 70. In a trial, with one event edited, 3 pages were checked and the build took 24 seconds; with nothing kept, four threads took it to 54.
+
+- **The report is the same.** It lists every page's issues, kept or new, and `failBuildOn` counts them all. Only the build log says how many pages were unchanged.
+- **Vesper's version, the engine's and the rules' words are part of what's kept,** so an update checks every page once.
+- **It's only ever a saving.** With no cache folder, or one that can't be read or written, every page is checked. A page whose thread fails is checked again outside it.
+- **Four threads at most:** each loads its own jsdom and axe-core.
+
+Rejected for now: Astro's `experimental.incrementalBuild`. A one-event edit saved about half a second, because Astro draws pages quickly. With the key its docs suggest, the entry's digest, a new alert or a menu change left nearly every page out of date, and renaming a venue about 90. It also reuses nothing on a Vesper site as it stands: the build's instant is part of `vesper:content`, so every page's code looks changed. Revisit if a site's pages become slow to draw.
 
 ### 2026-10-18: Built pages are traced to entries by URL
 
