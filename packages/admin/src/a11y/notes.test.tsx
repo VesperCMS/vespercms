@@ -153,7 +153,8 @@ describe('accessibility notes in the body', () => {
   it('gives line numbers in the source view, where Show selects the text', async () => {
     const user = open('#/c/fixtures/e/accessibility-mistakes', fixture);
     await screen.findByText('Accessibility notes in the body');
-    await user.click(screen.getByRole('button', { name: 'Edit as Markdoc' }));
+    await user.click(screen.getByRole('button', { name: 'More for the body' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit as Markdoc' }));
     const list = screen.getByRole('list', { name: 'Accessibility notes in the body' });
     const [first] = within(list).getAllByRole('listitem');
     expect(first).toHaveTextContent('Line 3. Heading “A heading that skips level 3”');
@@ -363,7 +364,8 @@ describe('the publish gate', () => {
     renderStudio('#/c/fixtures/e/accessibility-mistakes', { api, manifest: gated(['link-vague']) });
     const user = userEvent.setup();
     await screen.findByRole('button', { name: '3 accessibility notes, 1 blocks saving' });
-    await user.click(screen.getByRole('button', { name: 'Edit as Markdoc' }));
+    await user.click(screen.getByRole('button', { name: 'More for the body' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit as Markdoc' }));
     const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Body' });
     await user.clear(source);
     // user-event reads [ as a key name; [[ types one.

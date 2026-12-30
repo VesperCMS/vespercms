@@ -211,15 +211,26 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
           Body
         </span>
         <FieldPeople path={props.entryPath} field="" className="ml-auto" />
-        <Button
-          variant="quiet"
-          onPress={() => {
-            if (mode === 'source') setGeneration((n) => n + 1);
-            setMode(mode === 'writing' ? 'source' : 'writing');
-          }}
-        >
-          {mode === 'writing' ? `Edit as ${formatName}` : 'Back to the writing view'}
-        </Button>
+        {mode === 'writing' ? (
+          // For whoever knows the format: most editors never need it, so it isn't on the page.
+          <Menu
+            label="More for the body"
+            items={[{ id: 'source', label: `Edit as ${formatName}` }]}
+            onAction={() => {
+              setMode('source');
+            }}
+          />
+        ) : (
+          <Button
+            variant="quiet"
+            onPress={() => {
+              setGeneration((n) => n + 1);
+              setMode('writing');
+            }}
+          >
+            Back to the writing view
+          </Button>
+        )}
       </div>
       {mode === 'writing' ? (
         // The text is the entry form's, outside this, so a failure in here can't lose it.
@@ -231,7 +242,7 @@ export const BodyEditor = memo(function BodyEditor(props: BodyEditorProps) {
             >
               <p>
                 The writing view stopped working. Your text is still here: open it again, or choose
-                Edit as {formatName}.
+                Edit as {formatName} in the “…” menu.
               </p>
               <Button onPress={again}>Open it again</Button>
             </div>

@@ -4,12 +4,14 @@ import {
   decodeData,
   deepEqual,
   encodeValue,
+  entryName,
   entryPath as treePathOf,
   entryUrlKey,
   formatUrl,
   hasDraftField,
   lineEndings,
   scheduleTime,
+  titleOf as titleInList,
   type BodyFormat,
   type BodyIssue,
   type CollectionManifest,
@@ -97,6 +99,7 @@ import {
 import { formScope, useFormPlace } from '../linked/place.ts';
 import {
   closeLinked,
+  formTitle as formTitleAt,
   keepLinkedFor,
   linkedSaved,
   nameForm,
@@ -115,7 +118,7 @@ import { ScheduleDialog } from '../schedule/ScheduleDialog.tsx';
 import { ScheduleSummary } from '../schedule/ScheduleSummary.tsx';
 import { holdUntil } from '../schedule/cloud.ts';
 import { scheduleKeys, siteZone, timesOf, withTimes } from '../schedule/times.ts';
-import { StateWords, entryState, isNewInDraft } from './status.tsx';
+import { StateWords, entryState, hasWaitingEdits, isNewInDraft } from './status.tsx';
 import { useEntryNotes } from '../a11y/useNotes.ts';
 import type { CloudConnection } from '../cloud/connection.ts';
 import {
@@ -253,6 +256,7 @@ function EntryForm({
   const { api, siteUrl, manifest, loadMdxProps, account, cloud, preview: hasPreview } = useStudio();
   // One of several forms side by side, or the only one (linked/store.ts).
   const { depth, item: linkedItem, shared, front } = useFormPlace();
+  const { items: linkedItems } = useLinked();
   const scope = formScope(depth);
   const saveId = scope ? `${scope}-save` : SAVE_ID;
   const bodyId = scope ? `${scope}-body` : 'entry-body';
@@ -405,6 +409,8 @@ function EntryForm({
    */
   const arriving = useRef<string | null>(null);
   const said = useRef<Handed>({});
+  /** A linked item that's done: it goes into the field that asked for it, and its form closes. */
+  const added = useRef(false);
   /** Says what came of a publish or a review, here or in the form that takes over from this one. */
   const tell = useCallback((cloudNotice: CloudNotice) => {
     said.current = { ...said.current, cloudNotice };
@@ -414,13 +420,15 @@ function EntryForm({
     const id = arriving.current;
     if (id === null) return;
     if (depth > 0) {
-      linkedSaved(depth, id);
+      // Typed on while it was being added: it stays open, with those edits in it.
+      if (unsaved()) added.current = false;
+      linkedSaved(depth, id, { close: added.current });
       return;
     }
     const route = { screen: 'edit', collection: collection.name, id } as const;
     keepLinkedFor(route);
     navigate(route, { replace: true });
-  }, [depth, collection.name]);
+  }, [depth, collection.name, unsaved]);
   useLayoutEffect(() => {
     const at = cursor.current;
     cursor.current = null;
@@ -497,14 +505,23 @@ function EntryForm({
     };
   }, [body, checks, isContent]);
   const bodyErrors = bodyIssues.filter((issue) => issue.level === 'error');
-  const titleText = titleOf(values, arranged.title) || entryId || 'New entry';
+  const titleText =
+    titleOf(values, arranged.title) ||
+    // One of a kind goes by its collection's name, not its file's.
+    (collection.presentation.singleton
+      ? collection.label
+      : entryId
+        ? titleInList(collection, values, entryId)
+        : `New ${entryName(collection)}`);
   // Beside another form, what a new item is matters more than its name, which is in the title field.
   const kind = linkedItem ? (linkedItem.kind ?? collection.label) : null;
   const newKind =
     linkedItem && isNew
-      ? linkedItem.kind
-        ? `New ${linkedItem.kind} entry`
-        : `New entry in ${collection.label}`
+      ? entryName(collection) !== 'entry'
+        ? `New ${entryName(collection)}`
+        : linkedItem.kind
+          ? `New ${linkedItem.kind} entry`
+          : `New entry in ${collection.label}`
       : null;
   const formTitle = newKind ?? titleText;
   useEffect(() => {
@@ -956,6 +973,8 @@ function EntryForm({
     else if (item.kind === 'body') focusWhenShown(bodyId);
   };
 
+  // The key acts as the form's own button does; `addItem` is made anew with each drawing.
+  const add = useRef<() => Promise<void>>(async () => {});
   // Ctrl+S / ⌘S saves; unsaved changes are protected from navigation and reloads.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -964,7 +983,7 @@ function EntryForm({
         const within = event.target instanceof Element ? event.target.closest('[data-form]') : null;
         if (within ? within.getAttribute('data-form') !== String(depth) : !front) return;
         event.preventDefault();
-        void save();
+        void (linkedItem && isNew ? add.current() : save());
       }
     };
     const onUnload = (event: BeforeUnloadEvent) => {
@@ -976,7 +995,7 @@ function EntryForm({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onUnload);
     };
-  }, [save, unsaved, depth, front]);
+  }, [save, unsaved, depth, front, linkedItem, isNew]);
   useEffect(() => {
     if (depth === 0) {
       return setLeaveGuard((next) => {
@@ -1113,7 +1132,8 @@ function EntryForm({
   useEffect(
     () => () => {
       const { version: savedVersion, saved: from } = base.current;
-      if (arriving.current === null || savedVersion === null) return;
+      // An added item's form has closed for good: there's nobody to hand anything to.
+      if (arriving.current === null || savedVersion === null || added.current) return;
       handOver(collection.name, arriving.current, {
         ...said.current,
         ...(unsaved()
@@ -1220,8 +1240,10 @@ function EntryForm({
       return;
     }
     const result = await cloud.drafts.publish(ids);
-    if (result.ok) tell({ kind: 'published', commit: result.commit });
-    else if (result.reason === 'conflict') {
+    if (result.ok) {
+      if (linkedItem && isNew) added.current = true;
+      tell({ kind: 'published', commit: result.commit });
+    } else if (result.reason === 'conflict') {
       const conflict = result.conflicts.find((c) => c.path === path) ?? result.conflicts[0];
       tell({
         kind: 'conflict',
@@ -1269,6 +1291,23 @@ function EntryForm({
       arrive();
     }
   };
+  /**
+   * A new linked item's one button: saved, published where this member may,
+   * chosen in the field it was opened from, and closed. A draft that only
+   * someone else may publish goes for review with the entry (`sendForReview`).
+   */
+  const addItem = async () => {
+    if (cloud && access?.publish) {
+      await publishDraft();
+      return;
+    }
+    added.current = true;
+    // Refused, it stays open with what's wrong.
+    if (!(await save())) added.current = false;
+  };
+  useLayoutEffect(() => {
+    add.current = addItem;
+  });
   const discardDraft = async () => {
     setConfirmDiscard(false);
     if (!cloud || !entryDraft) return;
@@ -1465,6 +1504,17 @@ function EntryForm({
       : []),
   ];
 
+  // A new linked item says what it's for, until there's something else to say.
+  const purpose =
+    linkedItem && isNew
+      ? `For ${[formTitleAt(depth - 1), linkedItem.field].filter(Boolean).join(', ')}`
+      : null;
+  /** Published already, with edits in a draft: the site still shows the old words. */
+  const waitingEdits =
+    Boolean(cloud) &&
+    !isNew &&
+    entryDraft !== undefined &&
+    hasWaitingEdits(collection, [entryDraft], filePath);
   const statusText = cloud
     ? cloudStatus({
         saving,
@@ -1477,6 +1527,7 @@ function EntryForm({
         draft: entryDraft,
         reviewState: review?.state,
         published: cloudNotice?.kind === 'published',
+        waitingEdits,
       })
     : saving
       ? publishes
@@ -1627,7 +1678,7 @@ function EntryForm({
 
   // What the entry is, its word coloured, then how its changes stand: never
   // empty, so the way back (or the title) above it always sits in the same place.
-  const state =
+  const known =
     linkCopied > 0 || (isNew && !draft)
       ? null
       : entryState(
@@ -1639,17 +1690,32 @@ function EntryForm({
           },
           { zone, cloud: Boolean(cloud), now },
         );
+  const state =
+    known?.word === 'Live' && waitingEdits
+      ? { ...known, rest: `${known.rest} with unpublished edits` }
+      : known;
   const statusLine =
-    linkCopied > 0 ? 'Link copied' : statusText || (editable ? 'No changes' : 'Read only');
+    linkCopied > 0
+      ? 'Link copied'
+      : purpose !== null && !offline && clash === null
+        ? saving || publishing
+          ? 'Adding…'
+          : purpose
+        : statusText || (editable ? 'No changes' : 'Read only');
+  // Unpublish and Make it live are in the "…" menu, so the `draft` switch would say it twice, in
+  // the word this studio keeps for unpublished edits. A site that places the field keeps it, and
+  // so does whoever has no such menu.
+  const switchedInMenu = unpublishable || (isNew && access?.publish === true);
+  const details = arranged.details.filter(
+    (field) => !(switchedInMenu && keyOf(field) === 'draft' && field.placement === undefined),
+  );
   // Content, the collection's own tabs, then Details; no tab list when Content is all there is.
   const panels = sourceOnly
     ? []
     : [
         { id: 'main', label: 'Content', fields: arranged.main },
         ...arranged.tabs,
-        ...(arranged.details.length > 0
-          ? [{ id: 'details', label: 'Details', fields: arranged.details }]
-          : []),
+        ...(details.length > 0 ? [{ id: 'details', label: 'Details', fields: details }] : []),
       ];
   const tabbed = panels.length > 1;
   const shownTab = panels.some((panel) => panel.id === tab) ? tab : 'main';
@@ -1683,6 +1749,21 @@ function EntryForm({
         ...menuItems,
       ]
     : menuItems;
+  const adding = linkedItem !== undefined && isNew;
+  // "Add this place" for an "event place": the pane's title has the whole name.
+  const addNoun =
+    entryName(collection) !== 'entry'
+      ? entryName(collection).split(' ').at(-1)
+      : (linkedItem?.kind?.toLowerCase() ?? 'entry');
+  // While something it uses is being added beside it, publishing waits: one thing to finish at a time.
+  const addingBeside = shared && linkedItems[depth]?.id === null;
+  const sendable =
+    editable &&
+    Boolean(cloud) &&
+    (dirty || isNew || entryDraft !== undefined) &&
+    !review &&
+    !adding &&
+    !addingBeside;
   const bar = (
     <div ref={barRef} className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -1728,7 +1809,17 @@ function EntryForm({
             Preview
           </ToggleButton>
         )}
-        {editable && !cloud && (
+        {editable && adding && (
+          <Button
+            id={saveId}
+            variant={front ? 'primary' : 'secondary'}
+            onPress={() => void addItem()}
+            isPending={saving || publishing}
+          >
+            Add this {addNoun}
+          </Button>
+        )}
+        {editable && !cloud && !adding && (
           <Button
             id={saveId}
             variant={front ? 'primary' : 'secondary'}
@@ -1739,14 +1830,14 @@ function EntryForm({
             {publishes ? 'Publish' : 'Save'}
           </Button>
         )}
-        {editable && !cloud && scheduleMenu}
+        {editable && !cloud && !adding && scheduleMenu}
         {/* The cloud: a new entry's first save is by hand; after that drafts save themselves. */}
-        {editable && cloud && isNew && (
+        {editable && cloud && isNew && !adding && (
           <Button onPress={() => void save()} isPending={saving}>
             Save draft
           </Button>
         )}
-        {editable && cloud && (dirty || isNew || entryDraft) && !review && (
+        {sendable && (
           <Button
             id={saveId}
             variant={front ? 'primary' : 'secondary'}
@@ -1757,7 +1848,7 @@ function EntryForm({
             {access?.publish ? 'Publish' : 'Request review'}
           </Button>
         )}
-        {editable && cloud && (dirty || isNew || entryDraft) && !review && scheduleMenu}
+        {sendable && scheduleMenu}
         {moreItems.length > 0 && (
           <Menu
             label={`More actions for ${formTitle}`}
@@ -1842,7 +1933,7 @@ function EntryForm({
   // A copy's heading says what it is until it's saved (the title field below already says " (copy)").
   const heading =
     copy && doc
-      ? `${collection.presentation.tree ? 'New page' : 'New entry'}, a copy of ${titleOf(decodeData(doc.data), arranged.title) || doc.id}`
+      ? `New ${entryName(collection)}, a copy of ${titleOf(decodeData(doc.data), arranged.title) || doc.id}`
       : formTitle;
   return (
     <Screen title={heading} hideTitle={Boolean(arranged.title) && !sourceOnly} bar={bar} column>
@@ -2239,6 +2330,8 @@ export function cloudStatus(state: {
   draft: Draft | undefined;
   reviewState: Review['state'] | undefined;
   published: boolean;
+  /** The words before these already say there are unpublished edits. */
+  waitingEdits?: boolean;
 }): string {
   if (state.publishing) return 'Publishing…';
   if (state.saving) return 'Saving draft…';
@@ -2248,7 +2341,8 @@ export function cloudStatus(state: {
   if (state.dirty) return state.isNew ? 'Not saved yet' : 'Unsaved changes';
   if (state.reviewState === 'open') return 'Waiting for review';
   if (state.reviewState === 'changes-requested') return 'Changes requested';
-  if (state.draft) return `Draft saved ${formatRelative(state.draft.updatedAt)}`;
+  if (state.draft)
+    return `${state.waitingEdits ? 'Saved' : 'Draft saved'} ${formatRelative(state.draft.updatedAt)}`;
   if (state.published) return 'Published';
   return state.isNew ? 'Not saved yet' : '';
 }

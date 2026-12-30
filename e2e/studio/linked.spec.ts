@@ -55,15 +55,13 @@ test('a new author is added from the post by keyboard, and picked once saved', a
   expect(read(FILES[0] ?? '')).toBe(before.get(FILES[0] ?? ''));
 
   await form(page, 1).getByRole('textbox', { name: 'Email' }).fill('zed@example.com');
-  // Ctrl+S saves the form it's pressed in, and only that one.
+  // Ctrl+S in the author's form is its one button: it saves the author and only that,
+  // picks it, and closes the pane.
+  await expect(form(page, 1).getByRole('button', { name: 'Add this author' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+s');
   await expect(author).toHaveValue('Zed Quill');
   expect(read(FILES[0] ?? '')).toContain('Zed Quill');
   expect(read(FILES[1] ?? '')).toBe(before.get(FILES[1] ?? ''));
-
-  await form(page, 1)
-    .getByRole('button', { name: /^Close/ })
-    .press('Enter');
   await expect(form(page, 1)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add to People for Author' })).toBeFocused();
 

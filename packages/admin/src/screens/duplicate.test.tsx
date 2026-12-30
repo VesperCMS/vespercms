@@ -112,7 +112,7 @@ describe('the editor’s copy items and Duplicate', () => {
     );
     const heading = screen.getByRole('heading', {
       level: 1,
-      name: 'New entry, a copy of Harbor at dawn',
+      name: 'New blog post, a copy of Harbor at dawn',
     });
     await waitFor(() => {
       expect(heading).toHaveFocus();

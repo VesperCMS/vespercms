@@ -333,7 +333,7 @@ test('by keyboard: panes, full width: the collections, the list and the entry, f
   const whole = page.getByRole('main', { name: 'Blog posts' });
   await expect(whole.getByRole('treegrid', { name: 'Blog posts' })).toBeVisible();
   await expect(whole.getByRole('button', { name: /^Sort: / })).toBeVisible();
-  await expect(whole.getByRole('link', { name: 'New entry' })).toBeVisible();
+  await expect(whole.getByRole('link', { name: 'New blog post' })).toBeVisible();
   await expectAccessible(page);
 
   // Any pane but the deepest collapses into a strip, and stays collapsed until it's shown again.
@@ -463,7 +463,10 @@ test('Duplicate opens a copy; its save is the original’s text with only the ti
     'Welcome to the playground (copy)',
   );
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New entry, a copy of Welcome to the playground' }),
+    page.getByRole('heading', {
+      level: 1,
+      name: 'New blog post, a copy of Welcome to the playground',
+    }),
   ).toBeFocused();
   await expect(page.getByRole('main').getByRole('status').first()).toHaveText('Not saved yet');
   await expectAccessible(page);

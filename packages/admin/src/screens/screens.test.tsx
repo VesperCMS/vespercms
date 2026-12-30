@@ -107,14 +107,18 @@ describe('collection icons', () => {
 describe('the entry list', () => {
   it('shows each entry’s title, list fields and status in words, newest first', async () => {
     setup('#/c/blog');
-    const table = await screen.findByRole('grid', { name: 'Blog posts' });
-    const rows = within(table).getAllByRole('row').slice(1);
+    const list = await screen.findByRole('list', { name: 'Blog posts' });
+    const rows = within(list).getAllByRole('link');
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('The winter market opens'),
       expect.stringContaining('Harbor at dawn'),
     ]);
-    expect(rows[0]).toHaveTextContent('Draft');
+    expect(rows[0]).toHaveTextContent('Not published');
     expect(rows[1]).toHaveTextContent('Sep 14, 2026');
+    // Live is what a row is unless it says otherwise, and file names are nobody's words.
+    expect(rows[1]).not.toHaveTextContent('Live');
+    expect(rows[1]).not.toHaveTextContent('harbor-at-dawn');
+    expect(screen.getByRole('link', { name: 'New blog post' })).toBeInTheDocument();
     await expectNoViolations();
   });
 
@@ -133,8 +137,8 @@ describe('the entry list', () => {
       },
     });
     renderStudio('#/c/blog', { api, manifest });
-    const table = await screen.findByRole('grid', { name: 'Blog posts' });
-    const rows = within(table).getAllByRole('row').slice(1);
+    const list = await screen.findByRole('list', { name: 'Blog posts' });
+    const rows = within(list).getAllByRole('link');
     // Oldest first, as configured, and "Stories", not "stories".
     expect(rows[0]).toHaveTextContent('Harbor at dawn');
     expect(rows[0]).toHaveTextContent('Stories');
@@ -144,10 +148,10 @@ describe('the entry list', () => {
 
   it('filters by search and by status', async () => {
     const { user } = setup('#/c/blog');
-    await screen.findByRole('grid');
+    const list = await screen.findByRole('list', { name: 'Blog posts' });
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'harbor');
-    expect(screen.getAllByRole('row')).toHaveLength(2);
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 2 entries shown.');
+    expect(within(list).getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 2 blog posts shown.');
   });
 
   it('opens a singleton’s only entry directly', async () => {
@@ -219,7 +223,8 @@ describe('the entry editor', () => {
     await user.type(title, 'Harbor at first light');
     await screen.findByRole('textbox', { name: 'Body' });
     // ProseMirror can't be typed into in jsdom; the source view is a textarea.
-    await user.click(screen.getByRole('button', { name: 'Edit as Markdown' }));
+    await user.click(screen.getByRole('button', { name: 'More for the body' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit as Markdown' }));
     await user.type(screen.getByRole('textbox', { name: 'Body' }), 'Gulls follow them out.');
     expect(screen.getByRole('textbox', { name: 'Body' })).toHaveValue(
       'The first boats go out around five.\nGulls follow them out.',
@@ -272,7 +277,7 @@ describe('the entry editor', () => {
     });
     expect((api.saveEntry.mock.calls[0]?.[0] as SaveRequest).data).toMatchObject({ draft: true });
     await waitFor(() => {
-      expect(screen.getAllByRole('status')[0]).toHaveTextContent(/^Draft · Saved/);
+      expect(screen.getAllByRole('status')[0]).toHaveTextContent(/^Not published · Saved/);
     });
 
     // A draft offers the way back.
@@ -311,7 +316,8 @@ describe('the entry editor', () => {
     const { api, user } = setup('#/c/blog/e/harbor-at-dawn');
     await screen.findByRole('textbox', { name: 'Body' });
     // The source view shows the text without the line breaks after the frontmatter.
-    await user.click(screen.getByRole('button', { name: 'Edit as Markdown' }));
+    await user.click(screen.getByRole('button', { name: 'More for the body' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit as Markdown' }));
     const body = screen.getByRole('textbox', { name: 'Body' });
     expect(body).toHaveValue('The first boats go out around five.\n');
     await user.type(body, 'More.');

@@ -23,9 +23,17 @@ import { siteZone } from '../schedule/times.ts';
 import { useLoad } from '../app/load.ts';
 import { hrefFor, navigate } from '../app/router.ts';
 import { collectionIcon } from '../app/collection-icon.ts';
+import { useMediaQuery } from '../app/media.ts';
 import { usePane } from '../app/pane-context.ts';
 import { Screen } from '../app/Screen.tsx';
-import { StateWords, entryState, isNewInDraft, kindText } from './status.tsx';
+import {
+  StateWords,
+  entryState,
+  hasWaitingEdits,
+  isNewInDraft,
+  kindText,
+  rowState,
+} from './status.tsx';
 
 /*
  * The outline of a tree collection (spec §6.15.2), in place of the flat
@@ -74,15 +82,20 @@ export function PageTree({
   const { drafts } = useDrafts();
   const people = useRowPeople();
   const pane = usePane();
+  // A phone or tablet has no arrow keys to be told about.
+  const keyboard = !useMediaQuery('(hover: none) and (pointer: coarse)');
   const [load, reload] = useLoad(() => api.pageTree(collection.name), collection.name);
   // A row knows no schedule times, so a scheduled collection's rows never claim Live.
   const stateOf = (row: Row) =>
     row.entryId === undefined
       ? null
-      : entryState(
-          collection,
-          { draft: row.draft === true, times: null, newDraft: isNewInDraft(drafts, row.file) },
-          { zone: siteZone(manifest).zone, cloud: Boolean(cloud) },
+      : rowState(
+          entryState(
+            collection,
+            { draft: row.draft === true, times: null, newDraft: isNewInDraft(drafts, row.file) },
+            { zone: siteZone(manifest).zone, cloud: Boolean(cloud) },
+          ),
+          row.file !== undefined && hasWaitingEdits(collection, drafts, row.file),
         );
   // A save beside the outline can change a title or a status.
   useEffect(() => onEntriesChanged(collection.name, reload), [collection.name, reload]);
@@ -297,15 +310,18 @@ export function PageTree({
             className="mb-3"
           />
           <p className="mb-3 px-1 text-small text-content-muted">
-            Each page’s “…” menu adds a page under it or moves it. Alt+↑ and Alt+↓ change its order.
+            Each page’s “…” menu adds a page under it or moves it.
+            {keyboard && ' Alt+↑ and Alt+↓ change its order.'}
           </p>
         </>
       ) : (
         <div className="mb-6 flex flex-wrap items-end gap-4">
           <p className="max-w-2xl text-content-muted">
             Pages are listed as they nest on the site. Each page’s “…” menu adds a page under it,
-            moves it or changes its order. From a page, the right arrow or Shift+F10 reaches its
-            menu, and Alt+↑ and Alt+↓ move it.
+            moves it or changes its order.
+            {/* Only where there's a keyboard to press them on. */}
+            {keyboard &&
+              ' From a page, the right arrow or Shift+F10 reaches its menu, and Alt+↑ and Alt+↓ move it.'}
           </p>
           {newPage && (
             // The screen's one primary action.

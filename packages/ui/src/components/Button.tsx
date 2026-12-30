@@ -150,9 +150,11 @@ export type LinkProps = Omit<RACLinkProps, 'className'> & {
    * `inline` (the default): accent and always underlined, so colour is never
    * the only cue. `title`: the name of a row in a list or table, which opens
    * it; it stands alone, so it's set in content colour and semibold, and
-   * underlined in the accent on hover.
+   * underlined in the accent on hover. `row`: a whole row of a list, several
+   * lines in one link; it answers the pointer with its fill, and its focus
+   * ring sits inside it, where the list's edge can't cut it off.
    */
-  variant?: 'inline' | 'title';
+  variant?: 'inline' | 'title' | 'row';
   /** An icon before the words: the back link's arrow. */
   icon?: IconName;
 };
@@ -166,9 +168,13 @@ export function Link({ className, variant = 'inline', icon, children, ...props }
         icon && 'inline-flex items-center gap-1',
         variant === 'inline'
           ? 'text-accent underline data-[hovered]:text-accent-hover'
-          : 'font-semibold text-content no-underline data-[hovered]:text-accent data-[hovered]:underline',
+          : variant === 'title'
+            ? 'font-semibold text-content no-underline data-[hovered]:text-accent data-[hovered]:underline'
+            : 'block text-content no-underline data-[hovered]:bg-surface-sunken',
         colorTransition,
-        focusRing,
+        variant === 'row'
+          ? 'outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-solid data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-focus'
+          : focusRing,
         className,
       )}
     >

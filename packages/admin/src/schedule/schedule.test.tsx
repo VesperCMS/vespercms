@@ -103,18 +103,17 @@ const setTime = (input: HTMLElement, value: string) => {
 describe('the schedule in words', () => {
   it('says each entry’s schedule in the list, and filters to what’s scheduled', async () => {
     const { user } = setup('#/c/events');
-    const table = await screen.findByRole('grid', { name: 'Events' });
-    expect(await within(table).findByRole('row', { name: /^Harvest concert/ })).toHaveTextContent(
+    const list = await screen.findByRole('list', { name: 'Events' });
+    expect(await within(list).findByRole('link', { name: /^Harvest concert/ })).toHaveTextContent(
       'Scheduled · Sat, Oct 31, 8:00 AM',
     );
     expect(
-      within(table).getByRole('row', { name: /^Nursing information session/ }),
+      within(list).getByRole('link', { name: /^Nursing information session/ }),
     ).toHaveTextContent('Live until Fri, Nov 13, 12:00 AM');
-    await user.click(screen.getByRole('button', { name: /All entries/ }));
-    await user.click(await screen.findByRole('option', { name: 'Scheduled' }));
+    await user.click(screen.getByRole('button', { name: /All events/ }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Scheduled' }));
     await waitFor(() => {
-      // The header row, then the two scheduled events.
-      expect(within(table).getAllByRole('row')).toHaveLength(3);
+      expect(within(list).getAllByRole('link')).toHaveLength(2);
     });
     expect(screen.getByRole('link', { name: 'Everything scheduled on the site' })).toHaveAttribute(
       'href',
@@ -131,13 +130,15 @@ describe('the schedule in words', () => {
 
   it('colours each entry’s state word: scheduled violet, live green', async () => {
     setup('#/c/events');
-    const table = await screen.findByRole('grid', { name: 'Events' });
+    const list = await screen.findByRole('list', { name: 'Events' });
     const word = async (title: RegExp, text: string) =>
-      within(await within(table).findByRole('row', { name: title })).getByText(text);
+      within(await within(list).findByRole('link', { name: title })).getByText(text);
     expect((await word(/^Harvest concert/, 'Scheduled')).className).toMatch(/\btext-scheduled\b/);
     expect((await word(/^Nursing information session/, 'Live')).className).toMatch(/\btext-live\b/);
-    // No times at all: live, in a collection where it could have been otherwise.
-    expect((await word(/^Spring commencement/, 'Live')).className).toMatch(/\btext-live\b/);
+    // No times at all: simply live, which a list leaves unsaid.
+    expect(within(list).getByRole('link', { name: /^Spring commencement/ })).not.toHaveTextContent(
+      'Live',
+    );
   });
 });
 

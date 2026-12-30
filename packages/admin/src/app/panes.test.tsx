@@ -89,7 +89,7 @@ describe('the studio as panes', () => {
       'page',
     );
     expect(
-      await within(list).findByRole('row', { name: 'Harbor at dawn, Live, open now' }),
+      await within(list).findByRole('row', { name: /^Harbor at dawn, .*open now$/ }),
     ).toBeVisible();
     expect(structure.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(list.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -116,7 +116,7 @@ describe('the studio as panes', () => {
     });
     expect(
       await within(screen.getByRole('navigation', { name: 'Blog posts' })).findByRole('row', {
-        name: 'The winter market opens, Draft, open now',
+        name: /^The winter market opens, .*Not published.*open now$/,
       }),
     ).toBeInTheDocument();
   });
@@ -151,8 +151,8 @@ describe('the studio as panes', () => {
     expect(await within(main).findByRole('treegrid', { name: 'Blog posts' })).toBeInTheDocument();
     expect(within(main).getByRole('searchbox', { name: 'Search' })).toBeInTheDocument();
     expect(within(main).getByRole('button', { name: /^Sort: / })).toBeInTheDocument();
-    expect(within(main).getByRole('button', { name: 'Show: All entries' })).toBeInTheDocument();
-    expect(within(main).getByRole('link', { name: 'New entry' })).toHaveAttribute(
+    expect(within(main).getByRole('button', { name: 'Show: All blog posts' })).toBeInTheDocument();
+    expect(within(main).getByRole('link', { name: 'New blog post' })).toHaveAttribute(
       'href',
       '#/c/blog/new',
     );
@@ -172,8 +172,8 @@ describe('the studio as panes', () => {
         .map((row) => row.textContent);
     expect(titles()[0]).toMatch(/^Harbor at dawn/);
 
-    await user.click(within(main).getByRole('button', { name: 'Show: All entries' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Drafts' }));
+    await user.click(within(main).getByRole('button', { name: 'Show: All blog posts' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Not published' }));
     await waitFor(() => {
       expect(titles()).toHaveLength(1);
     });
