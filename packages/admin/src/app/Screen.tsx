@@ -24,6 +24,7 @@ import {
 import { formsOnly, shownTo } from '../cloud/access.ts';
 import { ChangesButton } from '../cloud/changes.tsx';
 import { seesForms } from '../forms/access.ts';
+import { BrandIcon } from './BrandIcon.tsx';
 import { useStudio, VESPER_NAME } from './context.tsx';
 import { NavigationContext } from './navigation.ts';
 import { collectionIcon } from './collection-icon.ts';
@@ -312,11 +313,16 @@ export function StudioHeader({
   /** False drops the site's name, the link home, on a narrow screen (the editor's bar). */
   homeLink?: boolean;
 }) {
-  const { siteName, cloud } = useStudio();
+  const { siteName, cloud, branding } = useStudio();
   const pane = usePane();
   return (
     // Sticky and frosted, so the page stays present as it scrolls beneath.
-    <header ref={headerRef} className="glass-bar sticky top-0 z-40 shadow-glass-edge">
+    <header
+      ref={headerRef}
+      className="glass-bar sticky top-0 z-40 shadow-glass-edge"
+      // Core's brandingCss gives the tokens the brand's colours in here.
+      data-brand-bar={branding?.bar === 'brand' ? '' : undefined}
+    >
       {/* In the banner: hidden forms can come before it, and axe then wants it in a landmark. */}
       <a
         href="#main"
@@ -357,7 +363,11 @@ export function StudioHeader({
              * out on a narrow screen, where the editor's bar needs the room
              * (DECISIONS.md).
              */}
-            <VesperMark size={20} className="hidden shrink-0 sm:block" />
+            {branding ? (
+              <BrandIcon branding={branding} siteName={siteName} />
+            ) : (
+              <VesperMark size={20} className="hidden shrink-0 sm:block" />
+            )}
             <span className="truncate">{siteName}</span>
           </a>
         </div>

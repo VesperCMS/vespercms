@@ -76,6 +76,7 @@ export async function mountHostedStudio(
     ...siteCodeOptions(code),
     siteName: settings.siteName,
     siteUrl: settings.siteUrl,
+    branding: settings.branding ?? null,
     routes,
     github: settings.github ? { ...settings.github, schemas } : null,
     cloud: settings.cloud ? { ...settings.cloud, schemas } : null,

@@ -1,6 +1,7 @@
 import type {
   ListDateFunction,
   Manifest,
+  StudioBranding,
   UrlEntry,
   WidgetContent,
   WidgetEntry,
@@ -46,6 +47,8 @@ export type StudioOptions = {
   preview?: boolean;
   /** Shown in the top bar and the page title. */
   siteName?: string;
+  /** The organization's colours and icon (DECISIONS.md, "A studio can wear its organization's brand"). */
+  branding?: StudioBranding | null;
   /** The site's home page, for "View site". */
   siteUrl?: string;
   /**

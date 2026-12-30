@@ -41,6 +41,12 @@ export function buildHostedStudio() {
   return join(admin, 'dist', 'hosted');
 }
 
+/** A test's own brand for the studio, as JSON in a cookie, so signing in and out keeps it. */
+function branded(cookie = '') {
+  const value = /(?:^|; )test-branding=([^;]*)/.exec(cookie)?.[1];
+  return value ? { branding: JSON.parse(decodeURIComponent(value)) } : {};
+}
+
 /**
  * @param {{ dist: string, settings: import('@vespercms/core').HostedStudioSettings, studioHost?: string }} options
  * @returns {import('node:http').Server}
@@ -49,7 +55,6 @@ export function createSiteWithStudio({ dist, settings, studioHost = 'studio.loca
   const site = createStaticServer({ root: dist });
   const assets = createStaticServer({ root: buildHostedStudio(), base: HOSTED_ASSETS });
   const files = createStaticServer({ root: dist });
-  const page = hostedStudioPage(settings);
   return createServer((req, res) => {
     const host = (req.headers.host ?? '').replace(/:\d+$/, '');
     if (host !== studioHost) return void site.emit('request', req, res);
@@ -60,7 +65,7 @@ export function createSiteWithStudio({ dist, settings, studioHost = 'studio.loca
         'Cache-Control': 'no-store',
         'Content-Security-Policy': "frame-ancestors 'none'",
       });
-      return void res.end(page);
+      return void res.end(hostedStudioPage({ ...settings, ...branded(req.headers.cookie) }));
     }
     if (pathname.startsWith(HOSTED_ASSETS)) return void assets.emit('request', req, res);
     if (HOSTED_SITE_FILE.test(pathname)) return void files.emit('request', req, res);

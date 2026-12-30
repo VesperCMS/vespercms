@@ -2,6 +2,7 @@ import type {
   CollectionManifest,
   ListDateFunction,
   Manifest,
+  StudioBranding,
   WidgetContent,
 } from '@vespercms/core';
 import { createContext, useContext } from 'react';
@@ -21,6 +22,8 @@ export type Studio = {
   /** The site's `listDate` functions, by collection. A site published before they existed has none. */
   loadListDates: () => Promise<Readonly<Record<string, ListDateFunction>>>;
   siteName: string;
+  /** The organization's look, when it has one: its colours are the page's already. */
+  branding?: StudioBranding;
   siteUrl: string | undefined;
   /** The site's pages can be shown beside the editor (spec §6.12). Absent, so is the Preview button. */
   preview?: boolean;
