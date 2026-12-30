@@ -51,7 +51,7 @@ test('signs in through the relay, and every screen on the way passes axe', async
   ).toBeVisible();
   await axe(page);
   await page.getByRole('button', { name: 'Sign in with GitHub' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Welcome back/ })).toBeVisible();
   // The code and state never stay in the address.
   expect(new URL(page.url()).search).toBe('');
   await axe(page);

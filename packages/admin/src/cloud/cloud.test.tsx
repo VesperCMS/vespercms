@@ -689,7 +689,7 @@ describe('the studio and the cloud', () => {
     expect(within(drawer).getByText('Nothing is waiting to be published.')).toBeInTheDocument();
   });
 
-  it('shows drafts waiting beside the collections on a wide screen, and nothing there once none are', async () => {
+  it('starts on what’s waiting and what was published last, on a wide screen', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
       matches: query === PANES,
       media: query,
@@ -709,15 +709,28 @@ describe('the studio and the cloud', () => {
     );
     await returnFromSignIn('u_admin');
     render(gate());
-    const waiting = await screen.findByRole('region', { name: 'Changes' }, { timeout: 10_000 });
-    expect(within(waiting).getByText('1 draft is waiting to be published.')).toBeInTheDocument();
-    // Beside the page, never the page: the collections keep the one h1.
-    expect(screen.getByRole('main', { name: 'Content' })).toBeInTheDocument();
+    const start = await screen.findByRole(
+      'main',
+      { name: 'Welcome back, Ada' },
+      { timeout: 10_000 },
+    );
+    const waiting = await within(start).findByRole('region', { name: 'Waiting to be published' });
+    expect(await within(waiting).findByRole('link', { name: 'Harbor at noon' })).toHaveAttribute(
+      'href',
+      '#/c/blog/e/harbor-at-dawn',
+    );
+    expect(within(waiting).getByText(/^Blog post · Ada Admin, /)).toBeInTheDocument();
+    // Nothing went out through Vesper yet, so that part isn't there (spec §6.9).
+    expect(within(start).queryByRole('region', { name: 'Recently published' })).toBeNull();
+    expect(within(start).getByRole('link', { name: 'New blog post' })).toHaveAttribute(
+      'href',
+      '#/c/blog/new',
+    );
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     await expectNoViolations();
 
     const user = userEvent.setup();
-    await user.click(within(waiting).getByRole('button', { name: 'See changes' }));
+    await user.click(within(waiting).getByRole('button', { name: 'Review and publish…' }));
     const drawer = await screen.findByRole('dialog', { name: 'Changes' });
     await user.click(within(drawer).getByRole('button', { name: 'Publish 1 change' }));
     expect(
@@ -727,9 +740,81 @@ describe('the studio and the cloud', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Changes' })).not.toBeInTheDocument();
     });
-    // Absent, not empty (spec §6.9).
-    expect(screen.queryByRole('region', { name: 'Changes' })).not.toBeInTheDocument();
-    expect(document.querySelector('[data-filler]')).not.toBeNull();
+    const recent = await screen.findByRole('region', { name: 'Recently published' });
+    expect(within(recent).getByRole('link', { name: 'Harbor at noon' })).toBeInTheDocument();
+    expect(within(recent).getByText(/^Blog post · Ada Admin, /)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Waiting to be published' })).toBeNull();
+  });
+
+  it('keeps an unfinished entry as a draft, and says what’s missing once it’s to be published', async () => {
+    await returnFromSignIn('u_admin', '#/c/events/new');
+    render(gate());
+    const user = userEvent.setup({ delay: null });
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 }),
+      'Open day',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    // Its editor is drawn anew once it has an address.
+    await waitFor(
+      () => {
+        expect(window.location.hash).toBe('#/c/events/e/open-day');
+      },
+      { timeout: 10_000 },
+    );
+    expect(
+      await screen.findByText(/^Draft saved .*, not finished$/, undefined, { timeout: 10_000 }),
+    ).toBeInTheDocument();
+    const [draft] = cloud.state.drafts.drafts;
+    expect(draft?.unfinished).toEqual([draft?.files[0]?.path]);
+    // Saving isn't a complaint.
+    expect(screen.queryByRole('heading', { name: 'The entry isn’t finished' })).toBeNull();
+
+    // Nothing has changed since, and it still can't go.
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const summary = await screen.findByRole('heading', { name: 'The entry isn’t finished' });
+    expect(summary).toBeInTheDocument();
+    expect(cloud.state.drafts.drafts).toHaveLength(1);
+    expect(github.log()[0]?.message).not.toContain('Open day');
+  });
+
+  it('leaves an unfinished draft out of what Changes publishes', async () => {
+    const admin = await clientAs('u_admin');
+    const path = 'src/content/blog/harbor-at-dawn.md';
+    const text = new TextDecoder().decode(github.files()[path]);
+    await admin.saveDraft({
+      changes: [
+        encodeChange({
+          op: 'put',
+          path,
+          bytes: new TextEncoder().encode(text.replace('title: Harbor at dawn', "title: ''")),
+        }),
+      ],
+      message: { summary: 'Update an untitled post' },
+      unfinished: { [path]: true },
+    });
+    await returnFromSignIn('u_admin', '#/changes');
+    render(gate());
+    const drawer = await screen.findByRole('dialog', { name: 'Changes' }, { timeout: 10_000 });
+    expect(await within(drawer).findByText(/· not finished$/)).toBeInTheDocument();
+    expect(within(drawer).queryByRole('checkbox')).toBeNull();
+    expect(within(drawer).queryByRole('button', { name: /^Publish/ })).toBeNull();
+  });
+
+  it('links to the page once what was published is live', async () => {
+    await returnFromSignIn('u_admin', '#/c/blog/e/harbor-at-dawn');
+    render(gate());
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 }),
+      ', drafted',
+    );
+    // The host answers before the studio first asks.
+    const set = cloud.state.deploys.set.bind(cloud.state.deploys);
+    cloud.state.deploys.set = (commit, status) => set(commit, { ...status, state: 'live' });
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const link = await screen.findByRole('link', { name: 'View it' }, { timeout: 10_000 });
+    expect(link.getAttribute('href')).toContain('harbor-at-dawn');
   });
 
   it('lets an approver ask for changes on a review from Changes', async () => {

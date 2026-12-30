@@ -94,7 +94,7 @@ The studio previews these, and `<Img ratio="wide">` renders the same crop, so ed
 
 ## Uploads
 
-An image uploaded from a field goes into the folder of the image it replaces, otherwise `src/assets/<collection>/`. A file field (`fields.file()`) uploads to `public/files/` and stores `/files/name.pdf`, because a file people download has to be served as it is. The Media screen, in the Site menu, lists everything in `src/assets` and `public` with the pages that use it. A file nothing uses can be deleted there; one the site's own templates, styles or settings name, such as its logo, is marked as used in the site's design and can't be.
+An image uploaded from a field goes into the folder of the image it replaces, otherwise `src/assets/<collection>/`. A file field (`fields.file()`) uploads to `public/files/` and stores `/files/name.pdf`, because a file people download has to be served as it is. The Media screen, in the Site menu, lists everything in `src/assets` and `public` with the pages that use it, newest first. A file nothing uses can be deleted there; one the site's own templates, styles or settings name, such as its logo, is marked as used in the site's design and can't be.
 
 In the hosted studio, an upload from a field is published with the entry, in one commit.
 

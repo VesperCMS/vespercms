@@ -43,6 +43,8 @@ import {
   discardDraft,
   draftForWire,
   emptyDraftState,
+  lastPublished,
+  unfinishedReason,
   peopleFor,
   publishChangeSet,
   readLiveRequest,
@@ -119,6 +121,8 @@ export function createCloudFake(options) {
     refresh: new Map(),
     jtis: new Set(),
     drafts: emptyDraftState(),
+    /** Each publish through the cloud, newest first: when, who and which files. */
+    publishes: [],
     reviews: [],
     /** Commit SHA to what the host reported. */
     deploys: new Map(),
@@ -502,6 +506,15 @@ export function createCloudFake(options) {
     return access.ok && access.publish;
   };
 
+  /** What was published, newest first, as the real cloud's record has it. */
+  const notePublished = (who, changeSet) => {
+    state.publishes.unshift({
+      at: new Date().toISOString(),
+      by: who,
+      paths: changeSet.changes.map((change) => change.path),
+    });
+  };
+
   /** The hold a draft waits in, if any. */
   const holdOf = (id) =>
     state.schedule.holds.find((hold) => hold.state === 'held' && hold.drafts.includes(id));
@@ -592,6 +605,8 @@ export function createCloudFake(options) {
     const scheduler = person(hold.by.id);
     const drafts = hold.drafts.map(draftById);
     if (drafts.some((d) => !d)) return fail('Some of its changes were discarded.');
+    const unfinished = unfinishedReason(drafts);
+    if (unfinished) return fail(unfinished);
     if (!scheduler || drafts.some((d) => !mayPublish(memberOf(scheduler), d))) {
       return fail(`${hold.by.name} can no longer publish these changes, so they wait as a draft.`);
     }
@@ -606,6 +621,7 @@ export function createCloudFake(options) {
       );
     }
     clearDrafts(state.drafts, hold.drafts);
+    notePublished(by(scheduler), changeSet);
     state.reviews = reviewsAfter(state.reviews, state.drafts);
     state.deploys.set(result.version, { state: 'building' });
     hold.state = 'started';
@@ -904,7 +920,11 @@ export function createCloudFake(options) {
       const saved = await saveDraft(
         state.drafts,
         published,
-        { changes, message: body.message },
+        {
+          changes,
+          message: body.message,
+          ...(body.unfinished ? { unfinished: body.unfinished } : {}),
+        },
         by(p),
       );
       if (!saved.ok) return json(request, saved.reason === 'conflict' ? 409 : 400, saved);
@@ -957,6 +977,9 @@ export function createCloudFake(options) {
           });
         }
       }
+      const unfinished = unfinishedReason(drafts);
+      if (unfinished)
+        return json(request, 422, { ok: false, reason: 'rejected', message: unfinished });
       const changeSet = publishChangeSet(state.drafts, ids, {
         by: by(p),
         noReplyDomain: 'users.noreply.vesper.test',
@@ -964,10 +987,14 @@ export function createCloudFake(options) {
       const result = await published.commit(changeSet);
       if (!result.ok) return json(request, result.reason === 'conflict' ? 409 : 422, result);
       clearDrafts(state.drafts, ids);
+      notePublished(by(p), changeSet);
       unhold(ids);
       state.reviews = reviewsAfter(state.reviews, state.drafts);
       state.deploys.set(result.version, { state: 'building' });
       return json(request, 200, { ok: true, commit: result.version });
+    }
+    if (rest === '/published' && method === 'GET') {
+      return json(request, 200, { files: lastPublished(state.publishes) });
     }
     // A copy of the site that's already running, at `options.preview`: the
     // first ask of each run of the studio hears that it's on its way.
@@ -1023,6 +1050,9 @@ export function createCloudFake(options) {
           message: 'That time has passed. Choose a later one.',
         });
       }
+      const unfinished = unfinishedReason(drafts);
+      if (unfinished)
+        return json(request, 400, { ok: false, reason: 'rejected', message: unfinished });
       // Holding drafts again moves them: a reschedule.
       unhold(ids);
       const entry =
@@ -1072,6 +1102,8 @@ export function createCloudFake(options) {
         const access = mayEdit(member, draft);
         if (!access.ok) return error(request, 403, 'forbidden', access.message);
       }
+      const unfinished = unfinishedReason(drafts);
+      if (unfinished) return error(request, 400, 'invalid_request', unfinished);
       const review = {
         id: `r_${token().slice(0, 12)}`,
         drafts: drafts.map((d) => d.id),

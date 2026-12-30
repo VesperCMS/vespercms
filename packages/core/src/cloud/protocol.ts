@@ -141,6 +141,12 @@ export type Draft = {
   authors: { id: string; name: string }[];
   updatedBy: { id: string; name: string };
   updatedAt: string;
+  /**
+   * The entries in it that aren't finished, by `entryKey`: something the
+   * site's schema needs is empty, or not right yet. The cloud publishes no
+   * draft that has any. Absent when there are none.
+   */
+  unfinished?: string[];
   /** Set while the draft waits for an approver. */
   review?: string;
   /** Set while the cloud holds the draft until a time, to publish it then (`POST /schedule`). */
@@ -154,6 +160,11 @@ export type DraftsResponse = { version: string; drafts: Draft[] };
 export type SaveDraftRequest = {
   changes: WireChange[];
   message: ChangeSet['message'];
+  /**
+   * What the studio's checks found: entries left unfinished (true) or
+   * finished (false). An entry it doesn't name stays as it was.
+   */
+  unfinished?: Record<string, boolean>;
   /** The drafts' `version` the studio saw, for its own bookkeeping. */
   baseVersion?: string;
 };
@@ -171,6 +182,20 @@ export type PublishResponse =
   | { ok: true; commit: string }
   | { ok: false; reason: 'conflict'; conflicts: Conflict[] }
   | { ok: false; reason: 'forbidden' | 'rejected'; message: string };
+
+/**
+ * `GET /sites/{site}/published`: the files published through the cloud, each
+ * by its last publish, newest first, at most `PUBLISHED_FILES`. A change
+ * made straight in the repository isn't among them.
+ */
+export type PublishedResponse = { files: PublishedFile[] };
+export type PublishedFile = {
+  path: string;
+  at: string;
+  /** Who published it; for a scheduled change, who held it. Null once they've no account. */
+  by: { id: string; name: string } | null;
+};
+export const PUBLISHED_FILES = 500;
 
 /** `POST /sites/{site}/drafts/{id}/rebase`: keep the draft, now based on what's published. */
 export type RebaseRequest = { paths: string[] };

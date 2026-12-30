@@ -1470,7 +1470,19 @@ Hosts that check authors: Netlify holds a private repository's deploys from auth
 
 ### 2026-10-20: A draft passes the same checks as a save, and a new entry waits for its first save
 
+(Since 2026-12-30 a draft may lack what the schemas ask for: "A draft can be unfinished", below.)
+
 **A cloud draft is saved only when it passes everything a local save checks: the site's schemas, the body's build checks. Until then the editor's status says "Not saved yet: some fields need attention", and the work stays on this device. A new entry isn't autosaved: its first draft is saved by hand ("Save draft", Ctrl+S, or Publish), and after that it saves itself a moment after typing stops.** A draft is then always a file the site could build, so publishing never has to check again in a place the schemas can't run (the cloud can't run the site's Zod schemas). A new entry's file name comes from its title at the first save, and a half-typed title would make a poor one. The publish gate (§6.18) applies to Publish, never to a draft.
+
+### 2026-12-30: A draft can be unfinished
+
+**In the cloud, an entry whose fields don't all pass the site's schemas is kept as a draft marked unfinished, and can't be published, scheduled or sent for review until it's finished. This narrows "A draft passes the same checks as a save" (2026-10-20). Jeremy approved it from the interface review of 2026-12-29.** Someone who had written half an event had it on one device only, with "Not saved yet: some fields need attention", and nobody else could take it up.
+- **Only the schemas are let go.** The file must still splice and read back exactly, and a body the build would fail on still blocks. An unfinished draft is a file that lacks something, never a broken one.
+- **The studio says so, and the cloud keeps to it.** The site's Zod schemas run only in the studio, so it sends `unfinished` with the draft. The cloud stores the mark and refuses the publish, the hold and the review, for every client. The next save that passes clears it.
+- **Publish says what's missing.** It runs the full check, puts the summary at the top of the form ("The entry isn’t finished") and marks the fields. While someone types, nothing turns red: they know they aren't done. The status says ", not finished".
+- **Changes lists it without a checkbox,** and "Publish 3 changes" doesn't count it.
+- **Previews leave it out,** since the site's own schema would stop the preview's build.
+- Outside the cloud nothing changes: a save there goes to the site's files, where an unfinished entry would fail the next build.
 
 ### 2026-10-20: Unsaved changes are kept on this device until the cloud has them
 
@@ -1912,6 +1924,8 @@ Built 2026-10-25. Every entry is a screen of its own, remounted, so the pane is 
 
 A singleton has no list pane: its one entry opens beside the collections.
 
+(Since 2026-12-30 a start page fills that space: "Home has a start page".)
+
 **With nothing chosen (`#/`, and `#/changes` under its drawer), the structure pane is the only pane, so it's the deepest: `<main>`, with "Content" as the page's `h1` and focus target, and no collapse button. The rest of the row is empty, as beside a list. In the cloud, while drafts wait to be published, a pane beside the collections holds the line that opens Changes ("2 drafts are waiting to be published", See changes). It's a region with an `h2`, "Changes", and absent when none wait (spec §6.9). Narrower than 48rem, Home stays as it was: the one place there that lists the collections with their counts and last edits.** Recommended on 2026-10-25 and queued by Jeremy; built 2026-10-26. Why: Home beside the collections repeated them one pane over. Rejected:
 - Recent edits across the site, which only local mode could show: GitHub storage sets no `modifiedAt`, and the cloud reads through it.
 - The waiting drafts as the deepest pane, with the page's `h1`. Drafts arrive in the background, once a minute and whenever the tab comes back into view, so the `h1`, the page title and the focus target would move with them, and focus on the collections' heading would drop to the page as it became an `h2`.
@@ -2119,6 +2133,33 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - **One list for every width.** The one-screen list was a table whose columns ran off a phone. It's now a plain list of links with the same rows as the pane, and Sort is a menu in both.
 - **`singular`** names one entry ("New event"). Vesper derives it only from a plain plural and otherwise says "entry": a wrong guess ("New new") reads worse than a plain word.
 - "Edit as Markdoc" moved into a "…" menu above the body. Few editors need it, and it was the first control they met there.
+
+### 2026-12-30: Home has a start page
+
+**With nothing chosen, the space beside the collections is a start page, headed "Welcome back, Dana": a button for each everyday collection the person can add to (six at most), then in the cloud the drafts waiting (five) and what was published last (six). It replaces the empty space and the pane that only said how many drafts wait. Jeremy approved it from the interface review of 2026-12-29.**
+- It's the deepest pane, so it's `<main>` with the `h1` and the focus target; its heading doesn't depend on what arrives in the background, which was the objection to a pane of drafts on 2026-10-25.
+- **What was published comes from the cloud's own record** (`GET /published`), by file: who, when. Repository history would take a request per file. Outside the cloud the section is absent (spec §6.9).
+- The buttons are outlined, not accent-filled: none is the one thing to do.
+- On one screen the collections stay first, then the buttons and what was published last.
+- **`group`** in `vesper.config.ts` lists a collection under a heading of its own, after the everyday ones, which is also what keeps it off the start page. wcpl.net's venues, organizers and series sat among the things its staff edit daily.
+
+### 2026-12-30: One search for the whole site
+
+**"Search" in the top bar opens a dialog that looks through every collection the person can see, and forms, by what their lists say: the same rows, words and matching as a list's own search (`useEntryRows`). Jeremy approved it from the interface review of 2026-12-29.**
+- Six results a collection, with a line saying how many more there are. Arrow keys move through the results and Enter opens one.
+- It doesn't look in bodies. The lists' data is already loaded and answers at once; bodies would mean fetching every file.
+- No keyboard shortcut: browsers and screen readers already use the obvious ones.
+- Where it lives: a quiet button with its word, before Changes. On a phone it's in the row of menus.
+
+### 2026-12-30: Insert says what each block is
+
+**The Insert menu shows each block's `description` under its name, under the `group` headings from `vesper.config.ts`, with a search box once the list is long. A block with `inside` is offered only in the block it's a part of. Jeremy approved it from the interface review of 2026-12-29.** wcpl.net has blocks named for what they draw, and a new editor had to insert one to find out.
+- **What's typed finds names first,** and what blocks do only when no name has it. Enter takes the first, and "/you" chose Form ("your visitors") over YouTube video.
+- **A described menu item's name is all it shows,** so speech control and axe's Label in Name check read it as sighted people do.
+
+### 2026-12-30: View it, and newest media first
+
+**After one page is published, the line about the build offers "View it" once the build is live, and never before: the old page would look like a failed publish. Media lists the newest files first.** A file's date is its last publish where the cloud knows it, or its time on disk; otherwise the `YYYY/MM` folder it's in, then its name. Both from the interface review of 2026-12-29, approved by Jeremy.
 
 ## Vesper's own site
 

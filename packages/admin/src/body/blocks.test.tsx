@@ -106,7 +106,7 @@ describe('Markdoc tags in the writing view', () => {
     expect(screen.getByRole('group', { name: 'Callout · Tip' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'YouTube video · A tour' })).toBeInTheDocument();
     expect(
-      screen.getByRole('group', { name: 'Partial · _support-hours.mdoc' }),
+      screen.getByRole('group', { name: 'Shared text · _support-hours.mdoc' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('group', { name: 'Conditional content · shown when $product.beta' }),
@@ -403,7 +403,7 @@ describe('Markdoc tags in the writing view', () => {
     // The browser's own move can't land on a block, and left the caret where it was.
     await user.keyboard('{Control>}{End}{/Control}');
     expect(
-      await screen.findByText('Partial selected. Press Enter for its settings.'),
+      await screen.findByText('Shared text selected. Press Enter for its settings.'),
     ).toBeInTheDocument();
     await user.keyboard('{Control>}{Home}{/Control}');
     expect(editor.state.selection).toBeInstanceOf(TextSelection);
@@ -420,7 +420,7 @@ describe('Markdoc tags in the writing view', () => {
       editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     });
     await user.click(screen.getByRole('button', { name: /Insert/ }));
-    await user.click(await screen.findByRole('menuitem', { name: 'YouTube video' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^YouTube video/ }));
     let dialog = await screen.findByRole('dialog', { name: 'YouTube video settings' });
     expect(within(dialog).getByText('Video ID is required.')).toBeInTheDocument();
     await waitFor(() => {
@@ -479,17 +479,23 @@ describe('Markdoc tags in the writing view', () => {
     expect(combobox).toHaveAttribute('aria-controls', listbox.id);
     expect(
       within(listbox)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
+        .getAllByRole('group')
+        .map((group) => [
+          group.getAttribute('aria-label'),
+          ...within(group)
+            .getAllByRole('option')
+            .map((o) => o.firstChild?.textContent),
+        ]),
     ).toEqual([
-      'Abbreviation (in this line)',
-      'Callout',
-      'Form',
-      'Partial',
-      'Picture gallery',
-      'Table',
-      'YouTube video',
+      ['Text and layout', 'Abbreviation (in this line)', 'Callout', 'Form', 'Shared text', 'Table'],
+      ['Pictures and video', 'Picture gallery', 'YouTube video'],
     ]);
+    // What it does is read with its name.
+    expect(
+      within(listbox).getByRole('option', {
+        name: /^Callout ?A box for a note, a warning or a tip\.$/,
+      }),
+    ).toBeInTheDocument();
     expect(combobox).toHaveAttribute(
       'aria-activedescendant',
       within(listbox).getAllByRole('option')[0]?.id,
@@ -503,6 +509,36 @@ describe('Markdoc tags in the writing view', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Body' })).toBe(body);
+  });
+
+  it('offers a part only inside its whole', async () => {
+    const markdoc = playgroundManifest.markdoc;
+    if (!markdoc) throw new Error('no tags');
+    renderStudio(`#/c/docs/e/${doc.id}`, {
+      api: fakeApi({ documents: { [`docs/${doc.id}`]: doc }, partials: PARTIALS }),
+      manifest: {
+        ...playgroundManifest,
+        markdoc: {
+          ...markdoc,
+          tags: markdoc.tags.map((tag) =>
+            tag.name === 'abbr' ? { ...tag, inside: ['callout'] } : tag,
+          ),
+        },
+      },
+    });
+    const user = userEvent.setup();
+    const editor = await editorOf();
+    const names = async () => {
+      await user.click(await screen.findByRole('button', { name: /^Insert/ }));
+      const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+      await user.keyboard('{Escape}');
+      return items.join(' ');
+    };
+    cursorAt(editor, 1);
+    expect(await names()).not.toContain('Abbreviation');
+    const callout = findNode(editor, 'vesperTag', (a) => a.name === 'callout');
+    cursorAt(editor, callout + 3);
+    expect(await names()).toContain('Abbreviation');
   });
 
   it('inside a callout, offers only what the callout may hold', async () => {
@@ -524,7 +560,7 @@ describe('Markdoc tags in the writing view', () => {
     expect(
       within(listbox)
         .getAllByRole('option')
-        .map((o) => o.textContent),
+        .map((o) => o.firstChild?.textContent),
     ).toEqual(['Abbreviation (in this line)']);
   });
 

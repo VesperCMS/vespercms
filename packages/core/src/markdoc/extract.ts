@@ -129,6 +129,7 @@ function tagOf(
     label: hint?.label ?? humanize(name),
     ...(summary ? { summary } : {}),
     ...(description ? { description } : {}),
+    ...placeInMenu(hint),
     ...(render ? { render } : {}),
     selfClosing: schema.selfClosing === true,
     ...(typeof schema.inline === 'boolean' ? { inline: schema.inline } : {}),
@@ -137,6 +138,16 @@ function tagOf(
     ...(schema.slots ? { slots: Object.keys(schema.slots) } : {}),
     ...(typeof schema.validate === 'function' ? { customValidation: true } : {}),
   };
+}
+
+/** Where Insert offers a tag or component: under a heading, and only inside what it's a part of. */
+export function placeInMenu(hint: { group?: string; inside?: string | string[] } | undefined): {
+  group?: string;
+  inside?: string[];
+} {
+  const group = typeof hint?.group === 'string' ? hint.group.trim() : '';
+  const inside = [hint?.inside ?? []].flat().filter((name) => typeof name === 'string' && name);
+  return { ...(group ? { group } : {}), ...(inside.length > 0 ? { inside } : {}) };
 }
 
 function attributesOf(

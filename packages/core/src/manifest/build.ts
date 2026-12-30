@@ -5,7 +5,7 @@ import { dataFormatOf } from '../files/data-file.ts';
 import { entryKindOf, patternExtensions } from '../collections/entries.ts';
 import type { Diagnostic, FieldModel } from '../field-model.ts';
 import { fieldChildren } from '../schema/variants.ts';
-import { extractMarkdocSchema, type MarkdocConfigLike } from '../markdoc/extract.ts';
+import { extractMarkdocSchema, placeInMenu, type MarkdocConfigLike } from '../markdoc/extract.ts';
 import { markdocFields } from '../markdoc/fields.ts';
 import type {
   MarkdocManifest,
@@ -120,6 +120,13 @@ export type CollectionConfig = {
   listDate?: string | { field: string; next: ListDateFunction };
   /** What the studio calls one entry, where `label` is the whole collection: "Person" for "People". */
   singular?: string;
+  /**
+   * A heading to list this collection under in the studio, such as "Event
+   * lists", for what's edited now and then. Collections without one come
+   * first, and only they have an "add" button on the start page. `main`
+   * lists a singleton there too, instead of under Settings.
+   */
+  group?: string;
   newEntryPath?: string;
   schedule?: boolean | ScheduleConfig;
   search?: boolean;
@@ -409,6 +416,7 @@ function mdxOf(
         // Component names are already written for people ("YouTube"); humanizing would mangle them.
         label: component.label ?? name,
         ...(component.description ? { description: component.description } : {}),
+        ...placeInMenu(component),
         ...(component.summary ? { summary: component.summary } : {}),
         children: component.children === true,
         inline: component.inline === true,
@@ -778,6 +786,8 @@ function presentationOf(config: CollectionConfig, icons: IconSet | null): Collec
   if (config.listFields) presentation.listFields = [...config.listFields];
   if (typeof config.singular === 'string' && config.singular.trim() !== '')
     presentation.singular = config.singular.trim();
+  if (typeof config.group === 'string' && config.group.trim() !== '')
+    presentation.group = config.group.trim();
   if (config.newEntryPath !== undefined) presentation.newEntryPath = config.newEntryPath;
   if (config.schedule) presentation.schedule = scheduleOf(config.schedule);
   if (config.search !== undefined) presentation.search = config.search;

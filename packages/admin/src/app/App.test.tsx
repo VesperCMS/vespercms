@@ -102,7 +102,7 @@ describe('the studio shell', () => {
     expect(await screen.findByRole('menu', { name: 'Content' })).toBeInTheDocument();
     await user.keyboard('{ArrowDown}{Enter}');
     await waitFor(() => {
-      expect(window.location.hash).toBe('#/c/authors');
+      expect(window.location.hash).toBe('#/c/pages');
     });
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();

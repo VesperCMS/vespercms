@@ -94,6 +94,24 @@ describe('extractMarkdocSchema', () => {
     ]);
   });
 
+  it('places tags in the Insert menu: under a heading, and only inside what they’re part of', () => {
+    const { tags } = extractMarkdocSchema(config, {
+      options: {},
+      hints: {
+        youtube: { group: ' Pictures and video ' },
+        abbr: { inside: 'callout' },
+        callout: { inside: ['youtube', 'abbr'], group: '' },
+      },
+      diagnostics: [],
+      fields: (tag, hint) => markdocFields(tag, hint),
+    });
+    expect(tags.map(({ name, group, inside }) => ({ name, group, inside }))).toEqual([
+      { name: 'callout', group: undefined, inside: ['youtube', 'abbr'] },
+      { name: 'youtube', group: 'Pictures and video', inside: undefined },
+      { name: 'abbr', group: undefined, inside: ['callout'] },
+    ]);
+  });
+
   it('keeps variables’ keys, never their values, and lists functions, partials and nodes', () => {
     expect(manifest.variables).toEqual({ product: { name: {}, beta: {}, tier: {} }, list: {} });
     expect(manifest.functions).toEqual(['upper']);

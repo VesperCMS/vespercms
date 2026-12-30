@@ -133,6 +133,15 @@ export type SaveRequest = {
    * it goes right after the original among its siblings.
    */
   copyOf?: { id: string };
+  /**
+   * The cloud's drafts only (DECISIONS.md, "A draft can be unfinished").
+   * True: keep it even though the schema's checks refuse its values; the
+   * draft then says it isn't finished, and can't be published. False: it's
+   * being finished, so a draft that passes stops saying so, even when no
+   * byte of it changed. Absent, a save that doesn't pass is refused, as
+   * everywhere else.
+   */
+  unfinished?: boolean;
 };
 
 /**
@@ -155,7 +164,15 @@ export type ReorderEntryResult =
 export type FieldIssue = { path: (string | number)[]; message: string };
 
 export type SaveResponse =
-  | { ok: true; id: string; path: string; version: string; reformatted: boolean }
+  | {
+      ok: true;
+      id: string;
+      path: string;
+      version: string;
+      reformatted: boolean;
+      /** Kept as an unfinished draft (`SaveRequest.unfinished`): what's still to do. */
+      unfinished?: FieldIssue[];
+    }
   | {
       ok: false;
       reason: 'invalid';

@@ -467,7 +467,13 @@ function markdocTag(tag: MarkdocTagManifest): string[] {
       : tag.children
         ? `a block holding ${tag.children.map((c) => NODE_NAMES[c] ?? c).join(', ')}`
         : 'a block';
-  const lines = [`- ${shape} (${tag.label}): ${kind}.${sentence(tag.description)}`];
+  const lines = [
+    `- ${shape} (${tag.label}): ${kind}.${sentence(tag.description)}${
+      tag.inside
+        ? ` Goes inside ${tag.inside.map((name) => `\`{% ${name} %}\``).join(' or ')}.`
+        : ''
+    }`,
+  ];
   const hints = new Map(tag.fields.map((f) => [f.path.at(-1), f]));
   for (const attribute of tag.attributes) {
     lines.push(`  - ${attributeLine(attribute, hints.get(attribute.name))}`);

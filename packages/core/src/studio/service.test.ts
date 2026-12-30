@@ -705,3 +705,90 @@ describe('ContentService: putting a flat collection in order', () => {
     expect(storage.commits).toHaveLength(0);
   });
 });
+
+describe('ContentService: unfinished drafts', () => {
+  /** The cloud's storage as the service sees it: saves are drafts. */
+  async function drafts() {
+    const { storage } = await setup();
+    const sent: (Readonly<Record<string, boolean>> | undefined)[] = [];
+    const commit = storage.commit.bind(storage);
+    const cloud = Object.assign(Object.create(storage) as MemoryStorage, {
+      kind: 'cloud',
+      commit: (changeSet: Parameters<typeof commit>[0]) => {
+        sent.push(changeSet.unfinished);
+        return commit(changeSet);
+      },
+    });
+    const service = new ContentService(cloud, manifest, {
+      validate: (_collection, data) =>
+        Promise.resolve(
+          data.title === '' || data.name === ''
+            ? [{ path: ['title'], message: 'This can’t be empty.' }]
+            : [],
+        ),
+    });
+    return { service, sent, storage };
+  }
+  async function opened(service: ContentService, collection: string, id: string) {
+    const doc = await service.readEntry(collection, id);
+    if (!doc) throw new Error(`No ${id}.`);
+    return { version: doc.version, data: doc.data as Record<string, unknown> };
+  }
+  const path = 'src/content/blog/harbor-at-dawn.md';
+
+  it('keeps one whose fields aren’t right when asked, marks it, and says what’s left', async () => {
+    const { service, sent } = await drafts();
+    const { version, data } = await opened(service, 'blog', 'harbor-at-dawn');
+    const empty = {
+      collection: 'blog',
+      id: 'harbor-at-dawn',
+      version,
+      data: { ...data, title: '' },
+    };
+    expect(await service.saveEntry(empty)).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(await service.saveEntry({ ...empty, unfinished: false })).toMatchObject({ ok: false });
+    const kept = await service.saveEntry({ ...empty, unfinished: true });
+    expect(kept).toMatchObject({
+      ok: true,
+      unfinished: [{ path: ['title'], message: 'This can’t be empty.' }],
+    });
+    expect(sent).toEqual([{ [path]: true }]);
+  });
+
+  it('clears the mark once it’s right, even when no byte of it changed', async () => {
+    const { service, sent } = await drafts();
+    const { version, data } = await opened(service, 'blog', 'harbor-at-dawn');
+    const same = { collection: 'blog', id: 'harbor-at-dawn', version, data };
+    expect(await service.saveEntry({ ...same, unfinished: true })).toMatchObject({ ok: true });
+    expect(sent).toEqual([]);
+    expect(await service.saveEntry({ ...same, unfinished: false })).toMatchObject({ ok: true });
+    expect(sent).toEqual([{ [path]: false }]);
+  });
+
+  it('marks one entry of a file that holds many', async () => {
+    const { service, sent } = await drafts();
+    const { version, data } = await opened(service, 'authors', 'ana');
+    await service.saveEntry({
+      collection: 'authors',
+      id: 'ana',
+      version,
+      data: { ...data, name: '' },
+      unfinished: true,
+    });
+    expect(sent).toEqual([{ 'src/data/authors.json#ana': true }]);
+  });
+
+  it('is refused where a save is what the site builds', async () => {
+    const { service } = await setup();
+    const { version, data } = await opened(service, 'blog', 'harbor-at-dawn');
+    expect(
+      await service.saveEntry({
+        collection: 'blog',
+        id: 'harbor-at-dawn',
+        version,
+        data: { ...data, title: '' },
+        unfinished: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+});

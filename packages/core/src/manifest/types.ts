@@ -158,6 +158,12 @@ export type CollectionPresentation = {
   /** One entry's name, from vesper.config.ts's `singular` ("Person"). `entryName` guesses without it. */
   singular?: string;
   /**
+   * The heading it's listed under in the studio, from vesper.config.ts's
+   * `group`. `main` keeps a singleton with the everyday collections at the
+   * top, rather than under Settings.
+   */
+  group?: string;
+  /**
    * The top-level field that says when each entry happens (vesper.config.ts's
    * `listDate`). The entry list then shows that date and opens on what's
    * upcoming. `computed` when the site's own function reads the date out of

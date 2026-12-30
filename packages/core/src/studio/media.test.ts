@@ -4,6 +4,7 @@ import { MemoryStorage } from '../storage/memory.ts';
 import {
   MediaService,
   mediaReference,
+  newestFirst,
   relativePath,
   resolveMediaPath,
   rootReference,
@@ -68,6 +69,40 @@ async function setup() {
   const content = new ContentService(storage, manifest);
   return { storage, media: new MediaService(storage, content) };
 }
+
+describe('the order media is listed in', () => {
+  const order = (items: { path: string; modifiedAt?: string }[]) =>
+    newestFirst(items).map((item) => item.path);
+
+  it('is the latest first, by when each was added, then by the month its folder is named for', () => {
+    expect(
+      order([
+        { path: 'src/assets/logo.svg' },
+        { path: 'src/assets/media/2024/02/a.jpg' },
+        { path: 'src/assets/media/2026/07/b.jpg' },
+        { path: 'src/assets/new.jpg', modifiedAt: '2026-12-29T10:00:00Z' },
+        { path: 'src/assets/media/2023/11/newer.jpg', modifiedAt: '2026-12-30T10:00:00Z' },
+        { path: 'src/assets/banner.svg' },
+      ]),
+    ).toEqual([
+      'src/assets/media/2023/11/newer.jpg',
+      'src/assets/new.jpg',
+      'src/assets/media/2026/07/b.jpg',
+      'src/assets/media/2024/02/a.jpg',
+      'src/assets/banner.svg',
+      'src/assets/logo.svg',
+    ]);
+  });
+
+  it('doesn’t take the seconds of one checkout for an order', () => {
+    expect(
+      order([
+        { path: 'b/2024/02/x.jpg', modifiedAt: '2026-12-30T10:00:05Z' },
+        { path: 'b/2026/07/y.jpg', modifiedAt: '2026-12-30T10:00:01Z' },
+      ]),
+    ).toEqual(['b/2026/07/y.jpg', 'b/2024/02/x.jpg']);
+  });
+});
 
 describe('paths', () => {
   it('resolves values the way Astro does, and writes them back the same way', () => {

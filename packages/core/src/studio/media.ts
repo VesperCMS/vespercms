@@ -107,6 +107,34 @@ export function rootReference(mediaPath: string): string {
   return `/${mediaPath}`;
 }
 
+/** The year and month of a folder kept by date, as WordPress's uploads are: `2026/07`. */
+const DATED_FOLDER = /(?:^|\/)((?:19|20)\d{2})\/(0[1-9]|1[0-2])\//;
+
+/**
+ * Media with the latest first, since what an editor is after is usually what
+ * they just added. By when each was added where that's known, to the minute
+ * (a checkout writes every file within a few seconds of the rest), then by
+ * the month its folder is named for. Files with neither come last, by name.
+ */
+export function newestFirst<T extends Pick<MediaItem, 'path' | 'modifiedAt'>>(
+  items: readonly T[],
+): T[] {
+  const keyed = items.map((item) => {
+    const [, year, month] = DATED_FOLDER.exec(item.path) ?? [];
+    const folder = year && month ? `${year}-${month}` : '';
+    return { item, when: item.modifiedAt?.slice(0, 16) ?? folder, folder };
+  });
+  const latest = (a: string, b: string) => (a === b ? 0 : a > b ? -1 : 1);
+  return keyed
+    .sort(
+      (a, b) =>
+        latest(a.when, b.when) ||
+        latest(a.folder, b.folder) ||
+        (a.item.path < b.item.path ? -1 : 1),
+    )
+    .map(({ item }) => item);
+}
+
 export type MediaServiceOptions = {
   /** Folders media lives in, site-relative: `src/assets` and `public` by default. */
   roots?: string[];
@@ -158,7 +186,7 @@ export class MediaService {
           : {}),
       });
     }
-    return items;
+    return newestFirst(items);
   }
 
   /**

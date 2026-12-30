@@ -39,6 +39,10 @@ export type MarkdocTagManifest = {
   /** The attribute whose value the block's header shows ("Callout · Warning"). */
   summary?: string;
   description?: string;
+  /** The heading it's under in the Insert menu. */
+  group?: string;
+  /** The tags it's a part of: it's offered only inside one of them. */
+  inside?: string[];
   /** What it renders, by name only: a component path or an element name. */
   render?: string;
   selfClosing: boolean;
@@ -75,6 +79,10 @@ export type MdxComponentManifest = {
   name: string;
   label: string;
   description?: string;
+  /** The heading it's under in the Insert menu. */
+  group?: string;
+  /** The components it's a part of: it's offered only inside one of them. */
+  inside?: string[];
   summary?: string;
   /** Takes children (shown as an editable frame) rather than being a card. */
   children: boolean;
@@ -91,6 +99,13 @@ export type MarkdocTagHint = {
   label?: string;
   description?: string;
   summary?: string;
+  /** A heading in the Insert menu, such as "Pictures and video". */
+  group?: string;
+  /**
+   * The tag, or tags, this one is a part of, as a column is of columns: the
+   * Insert menu then offers it only inside them.
+   */
+  inside?: string | string[];
   attributes?: Record<
     string,
     {
@@ -114,6 +129,10 @@ export type MdxComponentConfig = {
   label?: string;
   description?: string;
   summary?: string;
+  /** A heading in the Insert menu, such as "Pictures and video". */
+  group?: string;
+  /** The component, or components, this one is a part of: Insert offers it only inside them. */
+  inside?: string | string[];
   children?: boolean;
   inline?: boolean;
   /** A Zod object schema for the component's props. */

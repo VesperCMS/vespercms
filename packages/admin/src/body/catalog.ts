@@ -25,6 +25,10 @@ export type BlockKind = {
   label: string;
   summary?: string;
   description?: string;
+  /** Its heading in the Insert menu. */
+  group?: string;
+  /** The names of the tags or components it's a part of: Insert offers it only inside them. */
+  inside?: string[];
   /** How a new one is inserted at a block position, or null when it can only go inline. */
   block: Exclude<BlockShape, 'inline'> | null;
   /** Whether it can go inside a line of text. */
@@ -53,7 +57,7 @@ const PARTIAL_FIELD: FieldModel = {
   kind: 'string',
   required: true,
   label: 'File',
-  description: 'The partial’s file, shown here as part of this page.',
+  description: 'The file with the shared text. It’s shown here as part of this page.',
 };
 
 export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
@@ -73,6 +77,8 @@ export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
         label: tag.label,
         ...(tag.summary ? { summary: tag.summary } : {}),
         ...(tag.description ? { description: tag.description } : {}),
+        ...(tag.group ? { group: tag.group } : {}),
+        ...(tag.inside ? { inside: tag.inside } : {}),
         block,
         inline,
         selfClosing: tag.selfClosing,
@@ -86,9 +92,9 @@ export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
         key: 'markdoc:partial',
         syntax: 'markdoc',
         name: 'partial',
-        label: 'Partial',
+        label: 'Shared text',
         summary: 'file',
-        description: 'Text kept in its own file and shown here.',
+        description: 'Text kept in one place and shown on several pages.',
         block: 'card',
         inline: false,
         selfClosing: true,
@@ -131,6 +137,8 @@ export function catalogOf(manifest: Manifest, format: BodyFormat): Catalog {
         label: component.label,
         ...(component.summary ? { summary: component.summary } : {}),
         ...(component.description ? { description: component.description } : {}),
+        ...(component.group ? { group: component.group } : {}),
+        ...(component.inside ? { inside: component.inside } : {}),
         block: component.inline ? null : component.children ? 'container' : 'card',
         inline: component.inline,
         selfClosing: !component.children,
@@ -156,6 +164,7 @@ export const TABLE_KIND: BlockKind = {
   syntax: 'markdoc',
   name: 'table',
   label: 'Table',
+  description: 'Rows and columns.',
   block: 'card',
   inline: false,
   selfClosing: true,

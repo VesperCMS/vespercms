@@ -43,7 +43,7 @@ async function open() {
 it('offers Insert when the body is one block, and puts the new block after it', async () => {
   const { api, editor, user } = await open();
   await user.click(screen.getByRole('button', { name: /Insert/ }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Callout' }));
+  await user.click(await screen.findByRole('menuitem', { name: /^Callout/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Callout settings' });
   await user.click(within(dialog).getByRole('button', { name: 'Done' }));
   expect(editor.state.doc.childCount).toBe(2);
@@ -62,7 +62,7 @@ it('inserting the kind that’s selected opens the new one’s settings, not the
     editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)));
   });
   await user.click(screen.getByRole('button', { name: /Insert/ }));
-  await user.click(await screen.findByRole('menuitem', { name: 'YouTube video' }));
+  await user.click(await screen.findByRole('menuitem', { name: /^YouTube video/ }));
   const dialog = await screen.findByRole('dialog', { name: 'YouTube video settings' });
   expect(within(dialog).getByRole('textbox', { name: /Video ID/ })).toHaveValue('');
   expect(editor.state.doc.childCount).toBe(2);
