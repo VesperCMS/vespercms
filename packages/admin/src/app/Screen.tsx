@@ -23,10 +23,11 @@ import {
 } from 'react';
 import { seesAdmin } from '../admin/access.ts';
 import { formsOnly, shownTo } from '../cloud/access.ts';
-import { ChangesButton } from '../cloud/changes.tsx';
+import { ChangesButton, useChangesWaiting } from '../cloud/changes.tsx';
 import { seesForms } from '../forms/access.ts';
 import { BrandIcon } from './BrandIcon.tsx';
 import { useStudio, VESPER_NAME } from './context.tsx';
+import { useMediaQuery } from './media.ts';
 import { NavigationContext } from './navigation.ts';
 import { collectionGroups } from './collection-groups.ts';
 import { collectionIcon } from './collection-icon.ts';
@@ -41,7 +42,7 @@ export type ScreenProps = {
   title: string;
   /** Visually hide the `h1` when the screen shows its title another way (the editor's title field). */
   hideTitle?: boolean;
-  /** Replaces the top bar's middle and right side (the editor's bar, spec §10.3). */
+  /** The editor's bar (spec §10.3): a line under the site's menus, or in the pane's header. */
   bar?: ReactNode;
   /** The accent's wash at the top of a welcoming screen: home and empty states, never a form. */
   afterglow?: boolean;
@@ -100,8 +101,7 @@ export function Screen({
       // What sticks inside the screen (the formatting toolbar) sticks below the top bar.
       style={{ '--sticky-top': `${String(headerHeight)}px` } as CSSProperties}
     >
-      {/* The editor's bar has its own way back, so on a narrow screen it needs the room. */}
-      <StudioHeader bar={bar ?? <DefaultBar />} headerRef={header} homeLink={bar === undefined} />
+      <StudioHeader menus={<SiteMenus />} bar={bar} headerRef={header} />
       <main
         // A form out of sight behind another leaves the id to the one that shows.
         {...(covered ? {} : { id: 'main' })}
@@ -302,22 +302,25 @@ export function PaneFrame({
 }
 
 /**
- * The skip link and the top bar. One screen at a time, it holds the screen's
- * bar (the menus, or the editor's own); among panes it spans the full width
- * and holds what's the person's, since the structure pane holds the site's.
+ * The skip link and the top bar. One screen at a time, it's the site's icon,
+ * its menus and the person's on one line, the same on every screen, and the
+ * editor's bar on a line below. Among panes it spans the full width and holds
+ * what's the person's, since the structure pane holds the site's.
  */
 export function StudioHeader({
+  menus,
   bar,
   headerRef,
-  homeLink = true,
 }: {
+  /** The site's menus, one screen at a time. */
+  menus?: ReactNode;
+  /** The screen's own bar, on a line below. */
   bar?: ReactNode;
   headerRef?: Ref<HTMLElement>;
-  /** False drops the site's name, the link home, on a narrow screen (the editor's bar). */
-  homeLink?: boolean;
 }) {
   const { siteName, cloud, branding } = useStudio();
-  const pane = usePane();
+  // Someone who only handles forms has no menus, which leaves room for the name.
+  const crowded = menus !== undefined && !formsOnly(cloud);
   return (
     // Sticky and frosted, so the page stays present as it scrolls beneath.
     <header
@@ -338,19 +341,15 @@ export function StudioHeader({
       >
         Skip to content
       </a>
-      <div
-        className={cx(
-          'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:gap-x-4',
-          bar !== undefined && !pane && 'mx-auto max-w-6xl',
-        )}
-      >
+      {/* It wraps only where it can't fit: a phone's text at twice its size. */}
+      <div className="flex min-h-14 flex-wrap items-center gap-2 px-4 py-2 max-[22.4rem]:gap-x-1 max-[22.4rem]:px-3 sm:gap-x-4">
         {/*
          * The site's name takes no room of its own in the wrap, then grows into
          * what's left, so a long one is cut short instead of pushing the
-         * person's menu onto a line of its own. Beside the editor's bar, it's
-         * its own width.
+         * person's menu onto a line of its own. Beside the site's menus it's
+         * its own width, and on a phone it's the icon alone.
          */}
-        <div className={cx('min-w-0', homeLink ? 'flex flex-1 basis-0' : 'hidden sm:flex')}>
+        <div className={cx('flex min-w-0', crowded ? 'sm:max-w-48' : 'flex-1 basis-0')}>
           <a
             href={hrefFor({ screen: 'home' })}
             className={cx(
@@ -359,45 +358,46 @@ export function StudioHeader({
               siteName === VESPER_NAME && 'lowercase',
               'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus',
               'focus-visible:ring-6 focus-visible:ring-(color:--glow-focus)',
+              crowded && 'max-sm:min-h-10 max-sm:min-w-6 max-sm:justify-center',
             )}
           >
-            {/*
-             * Decorative: the link is named by the site's name beside it. Left
-             * out on a narrow screen, where the editor's bar needs the room
-             * (DECISIONS.md).
-             */}
+            {/* Decorative: the link is named by the site's name, on a phone too, where only the
+                icon shows. */}
             {branding ? (
               <BrandIcon branding={branding} siteName={siteName} />
             ) : (
-              <VesperMark size={20} className="hidden shrink-0 sm:block" />
+              <VesperMark size={20} className="shrink-0" />
             )}
-            <span className="truncate">{siteName}</span>
+            <span className={cx('truncate', crowded && 'max-sm:sr-only')}>{siteName}</span>
           </a>
         </div>
-        {bar ?? (
-          <div className="ml-auto flex items-center gap-2">
-            {!formsOnly(cloud) && (
-              <>
-                <SiteSearch />
-                <ChangesButton />
-              </>
-            )}
-            <UserMenu />
-          </div>
-        )}
+        {menus}
+        {/* Out by the button's padding on a phone, so its chevron ends at the content's edge. */}
+        <div className={cx('ml-auto flex items-center gap-2', crowded && 'max-sm:-mr-2')}>
+          {!menus && !formsOnly(cloud) && (
+            <>
+              <SiteSearch />
+              <ChangesButton />
+            </>
+          )}
+          <UserMenu />
+        </div>
       </div>
+      {bar !== undefined && <div className="flex items-center px-4 pb-2">{bar}</div>}
     </header>
   );
 }
 
 /**
- * The top bar on every screen but the editor, one screen at a time: the
- * person's menu on the site's line, then the Content menu, the Site menu
- * and the cloud's Changes on a line of their own.
+ * The site's menus in the top bar, one screen at a time: Content, Site and
+ * Search. On a phone the cloud's Changes is the Site menu's first item, since
+ * "3 changes, 1 to review" doesn't fit beside them.
  */
-function DefaultBar() {
+function SiteMenus() {
   const studio = useStudio();
   const { manifest, siteUrl, cloud } = studio;
+  const changes = useChangesWaiting();
+  const phone = useMediaQuery('(width < 40rem)');
   const route = parseRoute(window.location.hash);
   const here = 'collection' in route ? route.collection : null;
   const groups = collectionGroups(manifest.collections.filter((c) => shownTo(cloud, c.name))).map(
@@ -415,60 +415,53 @@ function DefaultBar() {
     }),
   );
   // Someone who only handles forms has one place here: the forms.
-  if (formsOnly(cloud)) {
-    return (
-      <div className="ml-auto flex min-w-0">
-        <UserMenu />
-      </div>
-    );
-  }
-  // Two lines, the person's menu beside the site's name and the site's menus below, flush
-  // with it: one line wrapped as it pleased, the menus pushed right under the name.
+  if (formsOnly(cloud)) return null;
   return (
-    <>
-      <div className="ml-auto flex min-w-0">
-        <UserMenu />
-      </div>
-      {/* Pulled out by a button's padding, so "Content" lines up with the site's name. The
-          padding is small so that all four fit one line of a phone. */}
-      <nav
-        aria-label="Studio"
-        className="-ml-2 flex basis-full flex-wrap items-center sm:gap-2 [&_button]:px-2"
-      >
-        <Menu
-          label="Content"
-          triggerText="Content"
-          {...(groups.length > 1
-            ? { items: [], groups }
-            : { items: groups.flatMap((group) => group.items) })}
-          onAction={(name) => {
-            navigate({ screen: 'list', collection: name });
-          }}
-        />
-        <Menu
-          label="Site"
-          triggerText="Site"
-          items={[
-            { id: 'media', label: 'Media', icon: 'media' as const },
-            ...(seesForms(studio) ? [{ id: 'forms', label: 'Forms', icon: 'forms' as const }] : []),
-            // Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them.
-            ...(!cloud || cloud.wholeSite
-              ? [{ id: 'redirects', label: 'Redirects', icon: 'redirects' as const }]
-              : []),
-            ...(seesAdmin(studio) ? [{ id: 'admin', label: 'Admin', icon: 'admin' as const }] : []),
-            ...(siteUrl ? [{ id: 'view', label: 'View site', icon: 'view-on-site' as const }] : []),
-          ]}
-          onAction={(id) => {
-            if (id === 'media') navigate({ screen: 'media' });
-            if (id === 'forms') navigate({ screen: 'forms' });
-            if (id === 'redirects') navigate({ screen: 'redirects' });
-            if (id === 'admin') navigate({ screen: 'people' });
-            if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
-          }}
-        />
-        <SiteSearch />
-        <ChangesButton />
-      </nav>
-    </>
+    <nav
+      aria-label="Studio"
+      // Tighter as the screen narrows, so that all of it fits one line of a 320px phone.
+      className={cx(
+        'flex items-center max-sm:-mx-1 sm:gap-2',
+        '[&_button]:px-2 max-[22.4rem]:[&_button]:px-1',
+        // Search keeps its word, and loses the icon first.
+        'max-[23.4rem]:[&_button>svg:first-child]:hidden',
+      )}
+    >
+      <Menu
+        label="Content"
+        triggerText="Content"
+        {...(groups.length > 1
+          ? { items: [], groups }
+          : { items: groups.flatMap((group) => group.items) })}
+        onAction={(name) => {
+          navigate({ screen: 'list', collection: name });
+        }}
+      />
+      <Menu
+        label="Site"
+        triggerText="Site"
+        items={[
+          ...(phone && changes ? [{ id: 'changes', label: changes.text }] : []),
+          { id: 'media', label: 'Media', icon: 'media' as const },
+          ...(seesForms(studio) ? [{ id: 'forms', label: 'Forms', icon: 'forms' as const }] : []),
+          // Redirects belong to the whole site (spec §7.5): a folder grant doesn't reach them.
+          ...(!cloud || cloud.wholeSite
+            ? [{ id: 'redirects', label: 'Redirects', icon: 'redirects' as const }]
+            : []),
+          ...(seesAdmin(studio) ? [{ id: 'admin', label: 'Admin', icon: 'admin' as const }] : []),
+          ...(siteUrl ? [{ id: 'view', label: 'View site', icon: 'view-on-site' as const }] : []),
+        ]}
+        onAction={(id) => {
+          if (id === 'changes') changes?.open();
+          if (id === 'media') navigate({ screen: 'media' });
+          if (id === 'forms') navigate({ screen: 'forms' });
+          if (id === 'redirects') navigate({ screen: 'redirects' });
+          if (id === 'admin') navigate({ screen: 'people' });
+          if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
+        }}
+      />
+      <SiteSearch />
+      {!phone && <ChangesButton />}
+    </nav>
   );
 }
