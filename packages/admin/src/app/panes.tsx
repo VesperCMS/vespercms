@@ -11,6 +11,8 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { seesAdmin } from '../admin/access.ts';
+import { People } from '../admin/People.tsx';
 import { formsOnly, shownTo } from '../cloud/access.ts';
 import { FORMS, buildsForms, seesForms } from '../forms/access.ts';
 import { FormEditor } from '../forms/FormEditor.tsx';
@@ -626,6 +628,13 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
   if (route.screen === 'redirects') {
     return [structure, flex('redirects', 'Redirects', <Redirects />)];
   }
+  if (
+    seesAdmin(studio) &&
+    (route.screen === 'people' || route.screen === 'person' || route.screen === 'person-new')
+  ) {
+    const at = route.screen === 'people' ? 'list' : route.screen === 'person' ? route.id : null;
+    return [structure, flex('admin', 'People', <People key={JSON.stringify(route)} at={at} />)];
+  }
   const forms = formPanes(route, studio);
   if (forms) return [structure, ...forms];
   if (route.screen === 'scheduled') {
@@ -732,6 +741,8 @@ function hereOf(route: Route): string | null {
   if ('collection' in route) return `c:${route.collection}`;
   if (route.screen === 'media') return 'media';
   if (route.screen === 'redirects') return 'redirects';
+  if (route.screen === 'people' || route.screen === 'person' || route.screen === 'person-new')
+    return 'admin';
   if (
     route.screen === 'forms' ||
     route.screen === 'form' ||
@@ -838,6 +849,8 @@ function StructurePane({ route, studio }: { route: Route; studio: Studio }) {
               'Redirects',
               <Icon name="redirects" size={18} />,
             )}
+          {seesAdmin(studio) &&
+            item('admin', hrefFor({ screen: 'people' }), 'Admin', <Icon name="admin" size={18} />)}
           {siteUrl && (
             <li>
               <a
