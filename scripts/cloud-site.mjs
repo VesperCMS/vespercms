@@ -61,12 +61,15 @@ cpSync(source, target, {
 
 const config = join(target, 'astro.config.mjs');
 const text = readFileSync(config, 'utf8');
-if (!text.includes('vesper({ search })'))
-  throw new Error('cloud-site: astro.config.mjs no longer calls vesper({ search })');
+if (!text.includes('vesper({ search, a11y: true })'))
+  throw new Error('cloud-site: astro.config.mjs no longer calls vesper({ search, a11y: true })');
 const cloudOptions = { project: 'site_playground', app: `${CLOUD}/app`, api: `${CLOUD}/api` };
 writeFileSync(
   config,
-  text.replace('vesper({ search })', `vesper({ search, cloud: ${JSON.stringify(cloudOptions)} })`),
+  text.replace(
+    'vesper({ search, a11y: true })',
+    `vesper({ search, cloud: ${JSON.stringify(cloudOptions)} })`,
+  ),
 );
 
 // Its content may change under the studio's feet, so the preview has its own.
