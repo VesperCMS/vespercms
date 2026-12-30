@@ -1181,7 +1181,8 @@ function EntryForm({
     return () => {
       clearTimeout(timer);
     };
-  }, [cloud, isNew, editable, dirty, saving, discarding, save, offline, retries, clash]);
+    // `unread`: letting go of text that can't be read changes no value, and the rest was waiting on it.
+  }, [cloud, isNew, editable, dirty, saving, discarding, save, offline, retries, clash, unread]);
 
   // Unsaved changes are kept on this device as they're typed (spec §6.9), and
   // put back if the page reloads before they reach the cloud.
