@@ -164,7 +164,7 @@ export function BrandingSetting({ store, settings }: SettingProps) {
           change({ [field]: event.target.value });
         }}
         className={cx(
-          'mt-7 h-10 w-14 shrink-0 cursor-pointer rounded-md border border-border-strong bg-surface-raised p-1',
+          'relative top-1.5 mt-6 h-10 w-14 shrink-0 cursor-pointer rounded-md border border-border-strong bg-surface-raised p-1',
           // The browser's own input, so not React Aria's attribute for focus.
           'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus',
         )}
@@ -275,7 +275,7 @@ export function BrandingSetting({ store, settings }: SettingProps) {
       {worn && (
         <div className="text-small text-content-muted">
           <p>What Vesper made of it, so everything can be read:</p>
-          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-6">
             {brandingNotes(worn).map((note) => (
               <li key={note}>{note}</li>
             ))}
