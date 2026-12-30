@@ -165,14 +165,19 @@ export type RouterState = {
  * The current route. Every in-app navigation is a hash change, so this is
  * also where unsaved changes are protected: when the guard says so, the
  * hash is put back and the navigation waits for `leave()` or `stay()`.
+ *
+ * `active`: false for the App around a sign-in, whose own screens are only
+ * the gate. It would otherwise hold a navigation back first, with nowhere to
+ * ask, and the App inside would see nothing to ask about.
  */
-export function useRouter(): RouterState {
+export function useRouter(active = true): RouterState {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [pending, setPending] = useState<string | null>(null);
   const current = useRef(window.location.hash);
   const allowNext = useRef(false);
 
   useEffect(() => {
+    if (!active) return;
     const update = () => {
       const next = window.location.hash;
       // Browsers can report one change twice (and tests dispatch their own); nothing moved.
@@ -191,7 +196,7 @@ export function useRouter(): RouterState {
     return () => {
       window.removeEventListener('hashchange', update);
     };
-  }, []);
+  }, [active]);
 
   const leave = useCallback(() => {
     if (pending === null) return;

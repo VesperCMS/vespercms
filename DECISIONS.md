@@ -1570,6 +1570,10 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 - If the browser blocks the window, the page has a link to it.
 - Rejected: asking for the password or a code in the studio itself (the site's code could read it there); confirming every change (removing someone should be quick, and a window people see for everything is one they stop reading); keeping People in the dashboard for this reason alone.
 
+### 2026-12-30: Only the App with a back end guards navigation
+
+**`useRouter` listens only in an App that has its API. The App around a sign-in doesn't.** In a hosted studio, and in GitHub mode, the signed-in App is inside the one that shows the sign-in, and both listened: the outer one put the address back first and had nowhere to ask, so the inner one saw nothing change, and a link pressed with unsaved changes did nothing. The browser test for it is in `e2e/cloud/people.spec.ts`, since local mode has only one App.
+
 ## Scheduling
 
 Phase 4.5's design is in PLAN.md. Jeremy took every recommendation on 2026-10-21: calls 1 to 11, and the smaller defaults. Building started on 2026-10-26, once Phase 4 was done; PLAN.md's "Phase 4.5: progress" says what's built. The platform facts the design marks "to check" are checked when the deploy templates are built, where they're used, and added here with their sources.

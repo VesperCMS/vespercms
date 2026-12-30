@@ -46,6 +46,9 @@ test('an admin gives someone more access, confirmed in Vesper’s window', async
   await page.getByRole('link', { name: /^Sam Ortiz/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sam Ortiz' })).toBeFocused();
   await page.getByRole('radio', { name: /^Editor/ }).check({ force: true });
+  // Going elsewhere asks first, in a hosted studio too: its App is inside the sign-in's.
+  await page.getByRole('link', { name: 'All people' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).click();
   await page.getByRole('checkbox', { name: 'Blog posts' }).check({ force: true });
   await expect(page.getByText('This gives more access')).toBeVisible();
   await axe(page);
