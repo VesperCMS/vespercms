@@ -1,5 +1,33 @@
 # vespercms
 
+## 0.1.0-next.8
+
+### Minor Changes
+
+- 6f40cb9: Forms can ask a question only after a certain answer, check an answer (its length, digits, how it starts, its range or date), and take files: pictures, PDFs, Office documents and plain text. A form's Emails tab in the studio sets who hears about it and the confirmation people get, which can include a copy of their answers.
+
+### Patch Changes
+
+- 5ff3e90: A studio sign-in no longer ends when the cloud asks it to wait before renewing. In `astro dev`, lists no longer fail while another save is writing. A studio address with a stray `%` shows "not found" rather than a blank page.
+- d52dfc6: The README describes the hosted studio, where a deployed site is edited, instead of the GitHub sign-in relay and the live site's `/admin` it replaced.
+- Updated dependencies [3c5c6db]
+- Updated dependencies [1ad732b]
+- Updated dependencies [255fc8c]
+- Updated dependencies [6f40cb9]
+- Updated dependencies [dc127d7]
+- Updated dependencies [a5b4e10]
+- Updated dependencies [5ff3e90]
+- Updated dependencies [994943d]
+- Updated dependencies [2da6b00]
+- Updated dependencies [29a1fe2]
+- Updated dependencies [1612eb4]
+- Updated dependencies [e8e795d]
+- Updated dependencies [29a1fe2]
+- Updated dependencies [7396531]
+- Updated dependencies [fa71588]
+  - @vespercms/core@0.1.0-next.8
+  - @vespercms/admin@0.1.0-next.8
+
 ## 0.1.0-next.7
 
 ### Minor Changes

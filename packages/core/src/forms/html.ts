@@ -1,5 +1,5 @@
 import type { DataObject } from '../files/equal.ts';
-import type { FieldModel } from '../field-model.ts';
+import type { FieldCondition, FieldModel } from '../field-model.ts';
 import type { FormManifest } from '../manifest/types.ts';
 import {
   TEXTAREA_CAP,
@@ -8,8 +8,10 @@ import {
   choicesOf,
   fieldName,
   formControl,
+  optionLabel,
 } from './fields.ts';
 import { valueAt } from './route.ts';
+import { hasUploads, uploadAccept, uploadLimits, uploadWords, uploadedFiles } from './uploads.ts';
 import {
   FORM_REFUSALS,
   HONEYPOT_FIELD,
@@ -28,6 +30,9 @@ import {
  * - fieldset and legend for groups and for radios and checkboxes;
  * - autocomplete from the meta, and the native required, type, length and
  *   pattern, so a browser without the script still checks the easy things;
+ * - a question asked only after a certain answer says so, and isn't marked
+ *   `required` for the browser, which would stop a post over a question that
+ *   doesn't apply. The script hides both the words and the question;
  * - a honeypot hidden from eyes and assistive technology alike.
  *
  * Site search leaves it out (`data-pagefind-ignore`): its labels, the honeypot's
@@ -41,6 +46,13 @@ export type FormStrings = {
   sending: string;
   honeypot: string;
   chooseOne: string;
+  /** Beside a question that's asked only after a certain answer, where the script can't hide it. */
+  onlyWhen: string;
+  onlyTicked: string;
+  onlyAnswered: string;
+  or: string;
+  /** On the page that says what's wrong without JavaScript: a browser can't be given files back. */
+  chooseAgain: string;
   sent: string;
   notConnected: string;
   paused: string;
@@ -54,6 +66,11 @@ export const FORM_STRINGS: FormStrings = {
   sending: 'Sending…',
   honeypot: 'Leave this empty',
   chooseOne: 'Choose one',
+  onlyWhen: 'Only if “{question}” is {answer}.',
+  onlyTicked: 'Only if you ticked “{question}”.',
+  onlyAnswered: 'Only if you answered “{question}”.',
+  or: 'or',
+  chooseAgain: 'Choose your files again: they weren’t kept.',
   sent: 'Thanks. Your message was sent.',
   notConnected: 'This form isn’t connected yet.',
   paused: FORM_REFUSALS.paused,
@@ -128,7 +145,7 @@ export function formHtml(form: FormManifest, options: FormHtmlOptions): string {
     typeof form.options.submitLabel === 'string' && form.options.submitLabel.trim() !== ''
       ? form.options.submitLabel
       : strings.submit;
-  const fieldsHtml = (form.fields ?? []).map((field) => fieldHtml(field, context)).join('');
+  const fieldsHtml = fieldsOf(form.fields ?? [], context);
   const hidden = [
     options.page === undefined ? '' : hiddenInput(PAGE_FIELD, options.page),
     options.manifest === undefined ? '' : hiddenInput(MANIFEST_FIELD, options.manifest),
@@ -142,11 +159,12 @@ export function formHtml(form: FormManifest, options: FormHtmlOptions): string {
       options.sentMessage
         ? `<div class="vesper-form-sent" id="${escapeHtml(prefix)}-sent" tabindex="-1"><p>${escapeHtml(success)}</p></div>`
         : '',
-      `<form class="vesper-form-form" method="post" action="${escapeHtml(options.action)}" accept-charset="UTF-8"${config}>`,
+      `<form class="vesper-form-form" method="post" action="${escapeHtml(options.action)}" accept-charset="UTF-8"${hasUploads(form) ? ' enctype="multipart/form-data"' : ''}${config}>`,
+      // Before the answers: a post with files is read as it arrives, and these say how.
+      hidden,
       summaryHtml(form, issues, context),
       fieldsHtml,
       `<div class="vesper-form-hp" aria-hidden="true"><label for="${escapeHtml(prefix)}-hp">${escapeHtml(strings.honeypot)}</label><input id="${escapeHtml(prefix)}-hp" name="${HONEYPOT_FIELD}" type="text" tabindex="-1" autocomplete="off"></div>`,
-      hidden,
       `<p class="vesper-form-status" role="status" data-vesper-form-status></p>`,
       `<button type="submit" class="vesper-form-submit">${escapeHtml(submit)}</button>`,
       '</form>',
@@ -188,7 +206,48 @@ function findField(fields: readonly FieldModel[], name: string): FieldModel | nu
   return null;
 }
 
-function fieldHtml(field: FieldModel, context: Context): string {
+function fieldsOf(fields: readonly FieldModel[], context: Context, conditional = false): string {
+  return fields
+    .map((field) =>
+      fieldHtml(
+        field,
+        context,
+        conditional || field.showWhen !== undefined,
+        field.showWhen ? whenWords(field.showWhen, fields, context.strings) : '',
+      ),
+    )
+    .join('');
+}
+
+/** "Only if “Type of material” is Book.": when a question applies, in words. */
+function whenWords(
+  condition: FieldCondition,
+  siblings: readonly FieldModel[],
+  strings: FormStrings,
+): string {
+  const source = siblings.find((one) => one.path.at(-1) === condition.field);
+  if (!source) return '';
+  const wanted = Array.isArray(condition.equals) ? condition.equals : [condition.equals];
+  const template = condition.answered
+    ? strings.onlyAnswered
+    : wanted[0] === true
+      ? strings.onlyTicked
+      : strings.onlyWhen;
+  const answers = wanted.map((one) => optionLabel(source, String(one)));
+  const last = answers.pop() ?? '';
+  const answer = answers.length ? `${answers.join(', ')} ${strings.or} ${last}` : last;
+  return template.replace(/\{(question|answer)\}/g, (_whole, token: string) =>
+    token === 'question' ? source.label : answer,
+  );
+}
+
+function fieldHtml(
+  field: FieldModel,
+  context: Context,
+  /** It, or its group, is asked only after a certain answer. */
+  conditional: boolean,
+  when: string,
+): string {
   const control = formControl(field);
   if (control === null || field.hidden) return '';
   const name = fieldName(field);
@@ -199,13 +258,25 @@ function fieldHtml(field: FieldModel, context: Context): string {
   const mark = required
     ? ` <span class="vesper-form-required">${escapeHtml(context.strings.required)}</span>`
     : '';
-  const help = field.description
-    ? `<p class="vesper-form-help" id="${id}-help">${escapeHtml(field.description)}</p>`
-    : '';
+  const limits =
+    control === 'upload'
+      ? `${uploadWords(uploadLimits(field))}${uploadedFiles(value) ? ` ${context.strings.chooseAgain}` : ''}`
+      : '';
+  const help = `${when ? `<p class="vesper-form-when" id="${id}-when">${escapeHtml(when)}</p>` : ''}${
+    field.description
+      ? `<p class="vesper-form-help" id="${id}-help">${escapeHtml(field.description)}</p>`
+      : ''
+  }${limits === '' ? '' : `<p class="vesper-form-help" id="${id}-limits">${escapeHtml(limits)}</p>`}`;
+  const requiredHtml = !required ? '' : conditional ? ' data-vesper-required' : ' required';
   const errorHtml = error
     ? `<p class="vesper-form-error" id="${id}-error">${escapeHtml(error)}</p>`
     : '';
-  const described = [field.description ? `${id}-help` : '', error ? `${id}-error` : '']
+  const described = [
+    when ? `${id}-when` : '',
+    field.description ? `${id}-help` : '',
+    limits ? `${id}-limits` : '',
+    error ? `${id}-error` : '',
+  ]
     .filter(Boolean)
     .join(' ');
   const describedBy = described ? ` aria-describedby="${described}"` : '';
@@ -213,8 +284,8 @@ function fieldHtml(field: FieldModel, context: Context): string {
   const errorClass = error ? ' vesper-form-field-error' : '';
 
   if (control === 'group') {
-    const inner = (field.children ?? []).map((child) => fieldHtml(child, context)).join('');
-    return `<fieldset class="vesper-form-group"${describedBy}><legend>${escapeHtml(field.label)}</legend>${help}${inner}</fieldset>`;
+    const inner = fieldsOf(field.children ?? [], context, conditional);
+    return `<fieldset class="vesper-form-group" data-vesper-group="${escapeHtml(name)}"${describedBy}><legend>${escapeHtml(field.label)}</legend>${help}${inner}</fieldset>`;
   }
 
   if (control === 'radio' || control === 'checkboxes') {
@@ -225,7 +296,7 @@ function fieldHtml(field: FieldModel, context: Context): string {
     const choices = choicesOf(field)
       .map((choice, i) => {
         const checked = chosen.has(choice.value) ? ' checked' : '';
-        const req = control === 'radio' && required ? ' required' : '';
+        const req = control === 'radio' ? requiredHtml : '';
         return `<div class="vesper-form-choice"><input id="${id}-${String(i)}" name="${escapeHtml(name)}" type="${type}" value="${escapeHtml(choice.value)}"${checked}${req}><label for="${id}-${String(i)}">${escapeHtml(choice.label)}</label></div>`;
       })
       .join('');
@@ -238,10 +309,13 @@ function fieldHtml(field: FieldModel, context: Context): string {
   }
 
   const label = `<label for="${id}">${escapeHtml(field.label)}${mark}</label>`;
-  const common = `id="${id}" name="${escapeHtml(name)}"${required ? ' required' : ''}${describedBy}${invalid}${field.autocomplete ? ` autocomplete="${escapeHtml(field.autocomplete)}"` : ''}${field.readOnly ? ' readonly' : ''}`;
+  const common = `id="${id}" name="${escapeHtml(name)}"${requiredHtml}${describedBy}${invalid}${field.autocomplete ? ` autocomplete="${escapeHtml(field.autocomplete)}"` : ''}${field.readOnly ? ' readonly' : ''}`;
   const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
   let input: string;
-  if (control === 'select') {
+  if (control === 'upload') {
+    const accepts = uploadLimits(field);
+    input = `<input ${common} type="file" accept="${uploadAccept(accepts)}"${accepts.files > 1 ? ' multiple' : ''}>`;
+  } else if (control === 'select') {
     const options = choicesOf(field)
       .map(
         (choice) =>
@@ -306,7 +380,7 @@ const PAGE_CSS = [
   '.vesper-form-choice,.vesper-form-check{display:flex;gap:.5rem;align-items:baseline}',
   '.vesper-form-check label,.vesper-form-choice label{font-weight:400}',
   'input:not([type=checkbox]):not([type=radio]),select,textarea{box-sizing:border-box;width:100%;font:inherit;padding:.5rem;border:1px solid currentColor;border-radius:.25rem}',
-  '.vesper-form-help{margin:.25rem 0}.vesper-form-error{margin:.25rem 0;font-weight:600;color:light-dark(#b3261e,#ffb4ab)}',
+  '.vesper-form-help,.vesper-form-when{margin:.25rem 0}.vesper-form-error{margin:.25rem 0;font-weight:600;color:light-dark(#b3261e,#ffb4ab)}',
   '.vesper-form-summary{border:2px solid light-dark(#b3261e,#ffb4ab);padding:1rem;margin:0 0 1.5rem}',
   '.vesper-form-summary h2{margin:0 0 .5rem;font-size:1.25rem}',
   '.vesper-form-hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}',

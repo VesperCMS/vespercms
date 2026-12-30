@@ -3,10 +3,14 @@ import {
   fromFile,
   newForm,
   newQuestion,
+  orderProblem,
   published,
   settled,
   toFile,
+  whenWords,
+  withChange,
   withKind,
+  withoutQuestion,
   type Form,
 } from './model.ts';
 
@@ -64,5 +68,49 @@ describe('a form in the builder', () => {
     const form = newForm();
     const without = { ...form, questions: form.questions.filter((q) => q.kind !== 'email') };
     expect(toFile(without).confirmation).toBeUndefined();
+  });
+});
+
+describe('a question that depends on another', () => {
+  const type = newQuestion('radio', { label: 'Type', choices: ['Book', 'Article'] });
+  const title = newQuestion('text', {
+    label: 'Title',
+    when: { key: type.key, equals: ['Book'] },
+    check: { digits: false, startsWith: '', min: '', max: '14', dates: null, message: '' },
+  });
+  const both = [type, title];
+  const fileOf = (questions: typeof both) =>
+    toFile({ ...newForm(), title: 'F', confirm: null, questions });
+
+  it('is written with its condition and check, and read back', () => {
+    const file = fileOf(both);
+    expect(file.questions[1]).toMatchObject({
+      showWhen: { question: 'type', equals: ['Book'] },
+      check: { max: 14 },
+    });
+    expect(toFile(fromFile(file))).toEqual(file);
+    expect(whenWords(title, both)).toBe('When “Type” is Book');
+  });
+
+  it('follows its choice through new words, and loses one that’s removed', () => {
+    const renamed = withChange(both, type.key, { choices: ['A book', 'Article'] });
+    expect(renamed[1]?.when?.equals).toEqual(['A book']);
+    const removed = withChange(both, type.key, { choices: ['Article'] });
+    expect(removed[1]?.when?.equals).toEqual([]);
+  });
+
+  it('follows a change of kind', () => {
+    const ticked = withChange(both, type.key, withKind(type, 'checkbox'));
+    expect(fileOf(ticked).questions[1]?.showWhen).toEqual({ question: 'type', equals: true });
+    const written = withChange(both, type.key, withKind(type, 'text'));
+    expect(fileOf(written).questions[1]?.showWhen).toEqual({ question: 'type', answered: true });
+    const back = withChange(written, type.key, withKind({ ...type, kind: 'text' }, 'select'));
+    expect(back[1]?.when?.equals).toEqual(['Book']);
+  });
+
+  it('can’t come before it, and always shows once it’s gone', () => {
+    expect(orderProblem(both)).toBeNull();
+    expect(orderProblem([title, type])).toBe('“Title” depends on “Type”, so it stays after it.');
+    expect(withoutQuestion(both, type.key)[0]?.when).toBeNull();
   });
 });

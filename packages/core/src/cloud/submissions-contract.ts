@@ -1,5 +1,6 @@
 import type { ContractHarness } from '../storage/contract.ts';
 import type { FormSubmission } from '../forms/types.ts';
+import { filesIn } from '../forms/uploads.ts';
 import { CloudClient, CloudError } from './client.ts';
 import type { FormsFixture } from './forms-contract.ts';
 import { changeAccess, editsAnything, type Member } from './grants.ts';
@@ -144,6 +145,56 @@ export function submissionsContract<F extends Fixture>(
       );
     });
 
+    it('hands out a file by a link of its own, and deletes it with its submission', async () => {
+      const fixture = await create();
+      const body = new FormData();
+      body.append('comment', 'A picture of it');
+      const picture = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3);
+      body.append('attachments', new File([picture], 'Übersicht "1".jpg', { type: 'text/html' }));
+      const posted = await fixture.fetch(
+        `${fixture.settings.api}/forms/${encodeURIComponent(fixture.settings.project)}/feedback`,
+        {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            origin: fixture.origin,
+            'cf-connecting-ip': '192.0.2.251',
+          },
+          body,
+        },
+      );
+      equal(posted.status, 200, 'the post is taken');
+      const { client } = await signIn(fixture, 'admin');
+      const [sent] = (await client.submissions('feedback')).items;
+      const id = sent?.id ?? '';
+      const file = filesIn(sent?.values ?? {})[0]?.id ?? '';
+      const { url } = await client.submissionFile('feedback', id, file);
+      const got = await fixture.fetch(url);
+      equal(got.status, 200, 'the link needs no sign-in');
+      equal(new Uint8Array(await got.arrayBuffer()), picture, 'and gives what was sent');
+      equal(got.headers.get('content-type'), 'image/jpeg', 'as what it is, not what it claimed');
+      const header = (name: string) => got.headers.get(name) ?? '';
+      ok(header('content-disposition').startsWith('attachment;'), 'always as a download');
+      equal(header('x-content-type-options'), 'nosniff', 'never as a guess');
+      equal(
+        await refusal(client.submissionFile('feedback', id, 'file_nope')),
+        404,
+        'a file it doesn’t have isn’t there',
+      );
+      equal((await fixture.fetch(`${url}x`)).status, 404, 'nor is one by a link made up');
+      const handler = await signIn(fixture, 'forms');
+      equal(
+        await refusal(handler.client.submissionFile('feedback', id, file)),
+        403,
+        'someone without the form gets no link',
+      );
+      const { csv } = await client.exportSubmissions('feedback');
+      ok(csv.includes(`${id}/files/${file}`), 'an export links to it');
+      await client.deleteSubmissions('feedback', [id]);
+      equal(await fixture.forms.files(), 0, 'deleting the submission deletes the file');
+      equal((await fixture.fetch(url)).status, 404, 'and the link with it');
+    });
+
     it('says where a submission went', async () => {
       const fixture = await create();
       await fixture.forms.keys({ resend: true, akismet: false });
@@ -177,6 +228,53 @@ export function submissionsContract<F extends Fixture>(
         'and each email it asked for',
       );
       ok(!JSON.stringify(read).includes('We have your message'), 'without the email’s own words');
+    });
+
+    it('lets an admin, and nobody else, set what a form emails', async () => {
+      const fixture = await create();
+      await fixture.forms.keys({ resend: false, akismet: false });
+      const { client } = await signIn(fixture, 'admin');
+      const first = await client.formEmails('contact');
+      equal(first.form.name, 'contact', 'the settings carry their form');
+      equal(first.sendsFrom, null, 'and say while the site can’t send email');
+      const emails = {
+        notify: ['Desk@example.edu'],
+        rules: [
+          {
+            id: 'admissions',
+            when: { field: 'department', op: 'is' as const, value: 'admissions' },
+            notify: ['admissions@example.edu'],
+          },
+        ],
+        confirmTo: 'email',
+        confirmation: { subject: 'Thanks, {name}', body: 'We have your message.' },
+        copy: 'always' as const,
+        replyTo: 'desk@example.edu',
+      };
+      const saved = await client.saveFormEmails('contact', { emails, version: first.version });
+      ok(saved.ok, 'they’re saved');
+      await fixture.forms.keys({ resend: true, akismet: false });
+      const again = await client.formEmails('contact');
+      equal(again.emails, { ...emails, notify: ['desk@example.edu'] }, 'and read back');
+      ok(again.sendsFrom !== null, 'with the address they come from');
+      const late = await client.saveFormEmails('contact', { emails, version: null });
+      equal(late.ok ? null : late.reason, 'conflict', 'an older copy never replaces them');
+      const wrong = await client.saveFormEmails('contact', {
+        emails: { notify: ['nobody'], rules: [], confirmation: { subject: '{message}', body: '' } },
+        version: again.version,
+      });
+      equal(wrong.ok ? null : wrong.reason, 'invalid', 'what can’t work is refused');
+      equal(wrong.ok ? 0 : wrong.problems.length, 2, 'saying each problem');
+      equal(await refusal(client.formEmails('nope')), 404, 'a form the site lacks isn’t there');
+      const handler = await signIn(fixture, 'forms');
+      equal(
+        await Promise.all([
+          refusal(handler.client.formEmails('contact')),
+          refusal(handler.client.saveFormEmails('contact', { emails, version: again.version })),
+        ]),
+        [403, 403],
+        'someone who only handles the form can’t see or change them',
+      );
     });
 
     it('lets someone who only handles forms sign in, and see only theirs', async () => {

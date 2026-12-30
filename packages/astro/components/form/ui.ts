@@ -3,18 +3,21 @@ import {
   FORM_STRINGS,
   fieldId,
   formField,
+  formParts,
+  hasUploads,
   readSubmission,
   targetId,
   type FormAnswer,
   type FormConfigResponse,
   type FormIssue,
   type FormStrings,
+  type ReadSubmission,
 } from '@vespercms/core/forms';
 
 /*
  * <Form>'s script (spec §6.13): it only enhances a form that already works
  * without it. It checks answers with core's `readSubmission`, the same
- * checks the cloud runs; posts the same form-encoded body with `fetch`
+ * checks the cloud runs; posts the same body the browser would, with `fetch`
  * (a simple request, so there's no preflight); and moves focus to the error
  * summary or the sent message. A paused form says so on first focus, before
  * anyone types. No framework, and at most 8 KB gzipped (form/ui.test.ts).
@@ -43,6 +46,28 @@ function mount(wrapper: HTMLElement): void {
   const shown = new Map<string, string>();
   let busy = false;
   form.noValidate = true;
+  const conditional = JSON.stringify(definition.fields ?? []).includes('"showWhen"');
+  if (conditional) {
+    // Shown only when they apply, these questions need no words about when they do.
+    for (const words of form.querySelectorAll('.vesper-form-when')) {
+      const by = `[aria-describedby~="${words.id}"]`;
+      for (const one of form.querySelectorAll(by)) {
+        const rest = (one.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .filter((id) => id !== words.id);
+        if (rest.length > 0) one.setAttribute('aria-describedby', rest.join(' '));
+        else one.removeAttribute('aria-describedby');
+      }
+      words.remove();
+    }
+    for (const one of form.querySelectorAll('[data-vesper-required]'))
+      one.setAttribute('required', '');
+    apply(read().hidden);
+    // Back to this page, a browser may put earlier answers in after the script has run.
+    window.addEventListener('pageshow', () => {
+      apply(read().hidden);
+    });
+  }
 
   form.addEventListener(
     'focusin',
@@ -56,11 +81,14 @@ function mount(wrapper: HTMLElement): void {
   // sent: anything redrawn as a field is left would move the page under a
   // click on Send, and the click would miss.
   const fixed = (event: Event) => {
+    if (!conditional && shown.size === 0) return;
+    const now = read();
+    if (conditional) apply(now.hidden);
     const name = (event.target as HTMLElement | null)
       ?.closest<HTMLElement>('[data-vesper-field]')
       ?.getAttribute('data-vesper-field');
     if (!name || !shown.has(name)) return;
-    const issue = readSubmission(definition, bodyOf(form)).issues.find((one) => one.field === name);
+    const issue = now.issues.find((one) => one.field === name);
     if (issue) return;
     shown.delete(name);
     draw(false, false);
@@ -81,6 +109,27 @@ function mount(wrapper: HTMLElement): void {
     if (!busy) void send();
   });
 
+  function read(): ReadSubmission {
+    const now = new Date();
+    const two = (part: number) => String(part).padStart(2, '0');
+    const { answers, files } = formParts(new FormData(form));
+    return readSubmission(definition, answers, {
+      files,
+      today: `${String(now.getFullYear())}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
+    });
+  }
+
+  /** Shows the questions that apply. What was typed in the others stays, in case they come back, and isn't kept. */
+  function apply(hidden: readonly string[]): void {
+    for (const part of form.querySelectorAll<HTMLElement>(
+      '[data-vesper-field], [data-vesper-group]',
+    )) {
+      const name =
+        part.getAttribute('data-vesper-field') ?? part.getAttribute('data-vesper-group') ?? '';
+      part.hidden = hidden.includes(name);
+    }
+  }
+
   async function checkPaused(): Promise<void> {
     if (!config.endpoint) return;
     let answer = pausedAnswers.get(config.endpoint);
@@ -95,19 +144,22 @@ function mount(wrapper: HTMLElement): void {
   }
 
   async function send(): Promise<void> {
-    const body = bodyOf(form);
-    const read = readSubmission(definition, body);
-    if (read.issues.length > 0) {
-      show(read.issues);
+    const body = new FormData(form);
+    const { issues, hidden } = read();
+    if (issues.length > 0) {
+      show(issues);
       return;
     }
+    // What was typed before a question was hidden isn't wanted, so it never leaves the page.
+    for (const key of [...body.keys()])
+      if (hidden.some((name) => key === name || key.startsWith(`${name}.`))) body.delete(key);
     show([]);
     setBusy(true);
     try {
       // getAttribute: a field named "action" would shadow form.action.
       const response = await fetch(form.getAttribute('action') ?? '', {
         method: 'POST',
-        body,
+        body: hasUploads(definition) ? body : formParts(body).answers,
         headers: { accept: 'application/json' },
         credentials: 'omit',
       });
@@ -208,12 +260,4 @@ function mount(wrapper: HTMLElement): void {
     const message = wrapper.querySelector<HTMLElement>('.vesper-form-sent');
     message?.focus();
   }
-}
-
-function bodyOf(form: HTMLFormElement): URLSearchParams {
-  const body = new URLSearchParams();
-  for (const [key, value] of new FormData(form)) {
-    if (typeof value === 'string') body.append(key, value);
-  }
-  return body;
 }

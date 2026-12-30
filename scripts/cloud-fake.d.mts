@@ -1,4 +1,5 @@
 // Types for cloud-fake.mjs, so tests import it with checking.
+import type { FormSettings } from '@vespercms/core/forms';
 import type { Server } from 'node:http';
 import type {
   CloudStudioSettings,
@@ -63,6 +64,11 @@ export type CloudFakeState = {
     rebuilds: { at: string; via: 'hook' | 'dispatch' }[];
   };
   forms: {
+    settings: Record<string, FormSettings>;
+    /** Which save each form's emails are, once the studio has saved them. */
+    versions: Map<string, string>;
+    /** Files people sent, by ID. */
+    files: Map<string, { name: string; type: string; bytes: Uint8Array }>;
     submissions: (CloudSubmission & Pick<SubmissionResponse, 'deliveries'> & { fired: string[] })[];
   };
 };

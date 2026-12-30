@@ -22,6 +22,7 @@ export type FormControl =
   | 'radio'
   | 'checkbox'
   | 'checkboxes'
+  | 'upload'
   | 'group';
 
 /** One line of text at most this long, and a textarea at most this, when the schema sets no `max`. */
@@ -32,6 +33,7 @@ export const fieldName = (field: FieldModel): string => field.path.join('.');
 
 export function formControl(field: FieldModel): FormControl | null {
   const widget = field.widget ?? field.inferredWidget;
+  if (widget === 'upload') return field.kind === 'array' ? 'upload' : null;
   switch (field.kind) {
     case 'string':
       if (widget === 'textarea' || widget === 'markdown') return 'textarea';
@@ -41,7 +43,6 @@ export function formControl(field: FieldModel): FormControl | null {
       if (widget === 'date') return 'date';
       if (widget === 'time') return 'time';
       if (widget === 'datetime') return 'datetime';
-      if (widget === 'upload') return null;
       return 'text';
     case 'number':
       return 'number';
@@ -52,7 +53,7 @@ export function formControl(field: FieldModel): FormControl | null {
     case 'enum':
       return widget === 'select' ? 'select' : 'radio';
     case 'array':
-      return field.children?.[0]?.kind === 'enum' && widget !== 'upload' ? 'checkboxes' : null;
+      return field.children?.[0]?.kind === 'enum' ? 'checkboxes' : null;
     case 'object':
       return 'group';
     default:
@@ -100,7 +101,7 @@ export function choicesOf(field: FieldModel): { value: string; label: string }[]
 /** A required field must be answered: no default, and not a yes-or-no, which is always one or the other. */
 export function answerRequired(field: FieldModel): boolean {
   if (field.kind === 'boolean') return false;
-  if (field.kind === 'array') return (field.constraints?.min ?? 0) > 0;
+  if (field.kind === 'array') return field.required && (field.constraints?.min ?? 0) > 0;
   return field.required && field.default === undefined;
 }
 

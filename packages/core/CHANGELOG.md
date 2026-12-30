@@ -1,5 +1,22 @@
 # @vespercms/core
 
+## 0.1.0-next.8
+
+### Minor Changes
+
+- 6f40cb9: Forms can ask a question only after a certain answer, check an answer (its length, digits, how it starts, its range or date), and take files: pictures, PDFs, Office documents and plain text. A form's Emails tab in the studio sets who hears about it and the confirmation people get, which can include a copy of their answers.
+
+### Patch Changes
+
+- 3c5c6db: Changes: "Open" goes to a moved page's new place and to entries with their own `slug`; a review you've asked for changes on no longer counts as waiting for you, and can be sent again from Changes once it's edited; an answer or a discard that fails says so; and a publish that went out is never reported as "Nothing was published" because the drafts couldn't be read again after it.
+- 255fc8c: Through the cloud, editors change a site's content, media and redirects; its code and settings are for site admins.
+- a5b4e10: The Media screen no longer offers to delete a file the site's own templates, styles or settings use, such as its logo or favicon, and finds files whose names an entry writes encoded (`town%20map.png`).
+- 5ff3e90: A studio sign-in no longer ends when the cloud asks it to wait before renewing. In `astro dev`, lists no longer fail while another save is writing. A studio address with a stray `%` shows "not found" rather than a blank page.
+- 2da6b00: Reviews and schedules stay with their drafts when one save joins several, and publishing one change of a review leaves the others waiting for theirs.
+- 1612eb4: Adding text of several lines to a field that was empty changes only that field in the file, instead of laying out the whole file again. The last item of a one-line list in a JSON file can be removed.
+- e8e795d: Typing a year into a date-and-time field that already has a value no longer turns 2027 into 1907.
+- 29a1fe2: An image chosen while a save is under way goes out with the next save, instead of being lost.
+
 ## 0.1.0-next.7
 
 ### Minor Changes

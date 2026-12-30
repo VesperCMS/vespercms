@@ -1,5 +1,6 @@
 import type { FormManifest } from '@vespercms/core';
 import { useSyncExternalStore } from 'react';
+import type { MailState } from './MailPreview.tsx';
 
 /*
  * What the form editor and the preview beside it share, as the entry editor
@@ -13,6 +14,8 @@ export type FormPreviewState = {
   sent: boolean;
   /** The name of the question open in the builder. */
   open: string | null;
+  /** Shows the emails a submission sends, in place of the form. */
+  mail?: MailState;
   /** Opens a question that was clicked; absent for a form that can't be changed here. */
   onChoose?: (name: string) => void;
 };

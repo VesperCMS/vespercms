@@ -24,7 +24,12 @@
         }
       ]
     },
-    "formsFolder": "src/forms"
+    "formsFolder": "src/forms",
+    "formFeatures": [
+      "conditions",
+      "checks",
+      "uploads"
+    ]
   },
   "collections": [
     {
@@ -904,6 +909,10 @@
                           {
                             "value": "contact",
                             "label": "Contact us"
+                          },
+                          {
+                            "value": "borrow",
+                            "label": "Borrow from another library"
                           },
                           {
                             "value": "room-booking",
@@ -2218,6 +2227,134 @@
       }
     },
     {
+      "name": "borrow",
+      "fields": [
+        {
+          "path": [
+            "card"
+          ],
+          "required": true,
+          "label": "Library card number",
+          "description": "On the back of your card.",
+          "kind": "string",
+          "constraints": {
+            "min": 14,
+            "max": 14,
+            "pattern": "^(?=21991)\\d+$",
+            "message": "Enter 14 digits, starting with 21991."
+          },
+          "inferredWidget": "text",
+          "widget": "text"
+        },
+        {
+          "path": [
+            "type"
+          ],
+          "required": true,
+          "label": "What are you looking for?",
+          "kind": "enum",
+          "constraints": {
+            "options": [
+              {
+                "value": "Book",
+                "label": "Book"
+              },
+              {
+                "value": "Article",
+                "label": "Article"
+              }
+            ]
+          },
+          "inferredWidget": "radio",
+          "widget": "radio"
+        },
+        {
+          "path": [
+            "title"
+          ],
+          "required": true,
+          "label": "Book title",
+          "showWhen": {
+            "field": "type",
+            "equals": [
+              "Book"
+            ]
+          },
+          "kind": "string",
+          "constraints": {
+            "min": 1
+          },
+          "inferredWidget": "text",
+          "widget": "text"
+        },
+        {
+          "path": [
+            "journal"
+          ],
+          "required": false,
+          "label": "Magazine or journal",
+          "showWhen": {
+            "field": "type",
+            "equals": [
+              "Article"
+            ]
+          },
+          "kind": "string",
+          "inferredWidget": "text",
+          "widget": "text"
+        },
+        {
+          "path": [
+            "needed-by"
+          ],
+          "required": false,
+          "label": "When do you need it?",
+          "kind": "string",
+          "constraints": {
+            "dates": "future",
+            "message": "Choose a date that’s today or later."
+          },
+          "inferredWidget": "date",
+          "widget": "date"
+        },
+        {
+          "path": [
+            "pictures"
+          ],
+          "required": false,
+          "label": "A picture or scan of the listing",
+          "kind": "array",
+          "children": [
+            {
+              "path": [
+                "pictures",
+                "[]"
+              ],
+              "kind": "string",
+              "required": true,
+              "label": "A picture or scan of the listing"
+            }
+          ],
+          "inferredWidget": "tags",
+          "widget": "upload",
+          "widgetOptions": {
+            "kinds": [
+              "images",
+              "pdf"
+            ],
+            "files": 3,
+            "megabytes": 10
+          }
+        }
+      ],
+      "options": {
+        "title": "Borrow from another library",
+        "successMessage": "Thanks. We’ll write to you when it arrives.",
+        "submitLabel": "Send request"
+      },
+      "fromFile": true
+    },
+    {
       "name": "room-booking",
       "fields": [
         {
@@ -2669,6 +2806,7 @@
             "matches": {
               "values": [
                 "contact",
+                "borrow",
                 "room-booking"
               ]
             },
@@ -2689,6 +2827,10 @@
                 {
                   "value": "contact",
                   "label": "Contact us"
+                },
+                {
+                  "value": "borrow",
+                  "label": "Borrow from another library"
                 },
                 {
                   "value": "room-booking",
@@ -3097,5 +3239,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "6b339724ab5bcfe37cbbb02d814c47b03e13f6e6ff6d6adc879c879931abbec0"
+  "hash": "d533633dd2aba66c6b18c185dbdd0f8dc991ca721450519a0c2fbc975c1ce5ad"
 }

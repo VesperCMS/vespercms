@@ -72,7 +72,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Release `0.1.0-next.7`, with the form builder, submissions in the studio, two people editing one entry, and menus that never cover their button, and put the sites already on Vesper on it (Jeremy, 2026-12-29). Done 2026-12-29: npm, the hosted studio, and wcpl.net's demo, washcofair and thosegeeks.
 - [ ] Client sites on it, ahead of step 3 (Jeremy, 2026-12-27): xcdllc.com, then willowtreepartners.com, both Astro 7 with Keystatic. Copies of both built with no schema change and the same HTML.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
-- [ ] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`.
+- [x] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`. Built 2026-12-29, ahead of step 3 at Jeremy's request, with conditional questions, checks on answers, a form's Emails tab and copies of answers in the confirmation ("Phase 6b: outcome"). Its files need the cloud deployed with its `UPLOADS` bucket, then a release for `<Form>`.
 - [ ] Forms for editors (Jeremy, 2026-12-29), in this order: an editor inserts a form from the studio (built, 2026-12-29); a visual form builder on a Forms screen for site admins, whose forms are files in the site's repository (built, 2026-12-29; DECISIONS.md, "The Forms screen"); then submissions in the studio, for people who only handle forms too (built, 2026-12-29; DECISIONS.md, "Submissions in the studio"). A site gets the first two with the next release, and the hosted studio when the cloud is deployed.
 - [ ] Proposed by Jeremy, to see first (2026-12-10): site settings (people, forms, keys, the domain) move into the studio for its admins, and app.vespercms.com shrinks to sign-in, the list of sites and billing.
 
@@ -100,7 +100,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 | 4 Cloud foundation | Done (2026-10-26). Steps 1 to 12 built 2026-10-20: this repository's half (CI green on GitHub, run 39438657706) and the cloud's in `vesper-cloud`, on production at app.vespercms.com and api.vespercms.com. The GitHub App, VesperCMS, went live 2026-10-21, and the real-world check passed that day on `vesper-github-test` and vespercms.com. A publish credits every draft's author (Jeremy's call b), both halves on production since 2026-10-22. The studio against the real API under `wrangler dev`, step 12's last piece, passed 2026-10-26 in `vesper-cloud` (CI green on GitHub, run 40358823912). Screen reader passes wait until before launch. See "Phase 4: progress" and "Phase 4: Cloud foundation (design)" below. |
 | vespercms.com and the docs | Live 2026-10-21, ahead of Phase 9 at Jeremy's request; CI green on GitHub (run 39636024765). See "vespercms.com and the docs" below. |
 | 4.5 Scheduled publish and unpublish | In progress, started 2026-10-26 at Jeremy's request, once Phase 4 met its criteria. Designed 2026-10-21, and Jeremy confirmed its calls that day. See "Phase 4.5: progress" and "Phase 4.5: Scheduled publish and unpublish (design)" below. |
-| 6a Forms, all but uploads | In progress, started 2026-11-15, pulled ahead of Phase 5 at Jeremy's request for wcpl.net, with Phase 4.5's free-tier check still open. Designed and its calls confirmed the same day. 6b (uploads) follows, and Phase 6 is done only after it. See "Phase 6: Forms (design)" below. |
+| 6 Forms | 6b built 2026-12-29 ("Phase 6b: outcome"). 6a started 2026-11-15, pulled ahead of Phase 5 at Jeremy's request for wcpl.net, with Phase 4.5's free-tier check still open. Designed and its calls confirmed the same day. See "Phase 6: Forms (design)" below. |
 | 5 onward | Roadmap below |
 
 ## To do next
@@ -224,6 +224,17 @@ Started 2026-11-15, the day its calls were confirmed. The steps are the design's
 - **Akismet's spam and not-spam reports need the submitter's IP address**, which the cloud kept only as a salted hash. **Jeremy's call, 2026-11-16:** keep it with a checked submission, deleted with it, so the inbox can train Akismet. The cloud now keeps what each check sent (its schema 5), and Spam and Not spam report it back; see vesper-cloud's PLAN.md.
 
 **Checks (2026-11-15):** typecheck, lint, Vitest (4,760 tests), `check:dist`, both site builds and the whole e2e suite pass locally (one search test flaked once under the suite's load and passed 36 of 36 on its own). The Windows workflow passed on the pushed branch (run 43746532290). In `vesper-cloud`, the forms pages and the playground's form pass e2e against the real API and app. A manual keyboard pass is noted for the PR; the e2e tests check Tab's order and the honeypot. Jeremy's screen reader pass is open.
+
+## Phase 6b: outcome
+
+Built 2026-12-29, at Jeremy's request, with what wcpl.net's forms need beyond uploads (its gaps 14 to 18): questions that depend on an answer, checks on an answer, emails set in the studio, and a copy of someone's answers in their confirmation. The design was a clickable page Jeremy approved first. Decisions are in DECISIONS.md, from "Questions can depend on an answer, and check one" to "People can send files with a form". The cloud's half (storage, limits, links) is in vespercms-cloud's PLAN.md.
+
+| Done when | Where it's checked |
+|---|---|
+| A 10 MB PDF uploads with and without JavaScript, and downloads only through a signed link | `e2e/cloud/form-uploads.spec.ts`, and the contract's cases, which the fake and the real cloud both pass; the cloud's own e2e sends, downloads and deletes one in the dashboard |
+| A disallowed file type is refused with a clear, linked error | The same, before it's sent with JavaScript and on the cloud's page without |
+
+Open: a screen reader pass on a form with files and hidden questions (Jeremy's), and storage limits by plan, which wait for Phase 5.
 
 ## Phase 6: Forms (design)
 
@@ -433,7 +444,7 @@ Recommended option first. The decision is Jeremy's on each. **He decided 2, 3 an
 - The `ratelimits` binding (call 11) and the app's service binding to the API, in all three environments.
 - The deploys: staging, then production.
 
-**Not in 6a:** uploads (6b); webhooks and every other integration (7.5); several pages per form; conditional fields (not adopted, §13.12); Vesper sending form email itself, and Turnstile (later options, 2026-11-15); billing's limits (Phase 5); the operator console (Phase 5).
+**Not in 6a:** uploads (6b); webhooks and every other integration (7.5); several pages per form; conditional fields (not adopted then, §13.12; built 2026-12-29); Vesper sending form email itself, and Turnstile (later options, 2026-11-15); billing's limits (Phase 5); the operator console (Phase 5).
 
 ## Dogfooding thosegeeks.com
 

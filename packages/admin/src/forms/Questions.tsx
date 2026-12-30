@@ -1,3 +1,4 @@
+import type { FormFeature } from '@vespercms/core';
 import {
   QUESTION_KINDS,
   canBeRequired,
@@ -17,7 +18,6 @@ import {
   OptionalMark,
   Select,
   TextField,
-  type MenuItem,
 } from '@vespercms/ui';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -30,7 +30,20 @@ import {
 } from 'react-aria-components';
 import { REVEAL_EVENT } from '../editor/reveal.ts';
 import { DragHandle, LandingLine, landingIn, type Landing } from '../widgets/row-drag.tsx';
-import { newQuestion, shownLabel, withKind, type Question } from './model.ts';
+import {
+  dependents,
+  joined,
+  newQuestion,
+  orderProblem,
+  shownLabel,
+  whenWords,
+  withChange,
+  withKind,
+  withoutQuestion,
+  type Question,
+} from './model.ts';
+import { UploadSettings } from './UploadSettings.tsx';
+import { CheckSection, WhenSection } from './QuestionRules.tsx';
 
 /*
  * A form's questions: rows named by their words, which open in place, as an
@@ -41,17 +54,29 @@ import { newQuestion, shownLabel, withKind, type Question } from './model.ts';
 const DRAG_TYPE = 'application/x-vesper-question';
 
 /** The ids a problem or the preview goes to. */
-export const questionId = (key: string, part: 'label' | 'kind' | 'choices' | 'row'): string =>
-  `question-${key}-${part}`;
+export const questionId = (
+  key: string,
+  part: 'label' | 'kind' | 'choices' | 'check' | 'when' | 'upload' | 'row',
+): string => `question-${key}-${part}`;
 
-const KIND_ITEMS: MenuItem[] = QUESTION_KINDS.map(({ kind, label }) => ({ id: kind, label }));
-const KIND_OPTIONS = QUESTION_KINDS.map(({ kind, label }) => ({ value: kind, label }));
+/** The kinds of answer the site's own Vesper can ask for, and the one a question already has. */
+const kindsFor = (features: readonly FormFeature[], now?: QuestionKind) =>
+  QUESTION_KINDS.filter(
+    ({ kind }) => kind !== 'upload' || kind === now || features.includes('uploads'),
+  );
 
-export type QuestionIssues = { label?: string; choices?: string };
+export type QuestionIssues = {
+  label?: string;
+  choices?: string;
+  check?: string;
+  when?: string;
+  upload?: string;
+};
 
 export function Questions({
   questions,
   issues,
+  features,
   open,
   onOpen,
   onChange,
@@ -60,6 +85,8 @@ export function Questions({
   questions: readonly Question[];
   /** What's wrong with each question, by its key, once a save was refused. */
   issues: ReadonlyMap<string, QuestionIssues>;
+  /** What the site's own Vesper reads in a form: the rest isn't offered. */
+  features: readonly FormFeature[];
   /** The key of the open question: one at a time, so the preview shows which. */
   open: string | null;
   onOpen: (key: string | null) => void;
@@ -73,6 +100,8 @@ export function Questions({
   const [removing, setRemoving] = useState<Question | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [landing, setLanding] = useState<Landing | null>(null);
+  /** A question that couldn't go where it was moved, and why. */
+  const [stuck, setStuck] = useState<{ key: string; why: string } | null>(null);
 
   // The error summary goes to a field in a closed question: it opens first.
   const opener = useRef(onOpen);
@@ -105,13 +134,20 @@ export function Questions({
   };
 
   const change = (key: string, patch: Partial<Question>) => {
-    onChange(questions.map((one) => (one.key === key ? { ...one, ...patch } : one)));
+    onChange(withChange(questions, key, patch));
   };
   const move = (from: number, to: number) => {
     const moved = questions[from];
     if (!moved || to < 0 || to >= questions.length) return;
     const next = questions.filter((_, index) => index !== from);
     next.splice(to, 0, moved);
+    const why = orderProblem(next);
+    setStuck(why === null ? null : { key: moved.key, why });
+    if (why !== null) {
+      announce(why);
+      focusLater(questionId(moved.key, 'row'));
+      return;
+    }
     onChange(next);
     announce(`Moved ${shownLabel(moved)} to position ${String(to + 1)} of ${String(next.length)}.`);
     focusLater(questionId(moved.key, 'row'));
@@ -124,8 +160,9 @@ export function Questions({
   };
   const remove = (question: Question) => {
     const at = questions.indexOf(question);
-    const next = questions.filter((one) => one !== question);
+    const next = withoutQuestion(questions, question.key);
     onChange(next);
+    setStuck(null);
     if (open === question.key) onOpen(null);
     announce(`Removed ${shownLabel(question)}.`);
     const neighbour = next[Math.min(at, next.length - 1)];
@@ -162,6 +199,8 @@ export function Questions({
     },
   });
 
+  const waiting = removing ? dependents(questions, removing.key) : [];
+
   return (
     <div className="relative flex flex-col gap-3">
       <p className="text-small text-content-muted">
@@ -175,6 +214,9 @@ export function Questions({
               index={index}
               count={questions.length}
               issues={issues.get(question.key) ?? {}}
+              earlier={questions.slice(0, index)}
+              features={features}
+              stuck={stuck?.key === question.key ? stuck.why : null}
               isOpen={open === question.key}
               onToggle={(expanded) => {
                 onOpen(expanded ? question.key : null);
@@ -200,6 +242,8 @@ export function Questions({
                     help: question.help,
                     required: question.required,
                     choices: [...question.choices],
+                    when: question.when,
+                    check: question.check,
                   }),
                   index + 1,
                   `Duplicated ${shownLabel(question)} as question ${String(index + 2)}.`,
@@ -207,7 +251,8 @@ export function Questions({
               }}
               onRemove={() => {
                 // One people were asked holds their answers, so it's asked about first.
-                if (question.was === null) remove(question);
+                if (question.was === null && dependents(questions, question.key).length === 0)
+                  remove(question);
                 else setRemoving(question);
               }}
               onDrag={(isDragged) => {
@@ -227,7 +272,7 @@ export function Questions({
               Add a question
             </Button>
           }
-          items={KIND_ITEMS}
+          items={kindsFor(features).map(({ kind, label }) => ({ id: kind, label }))}
           onAction={(kind) => {
             add(
               newQuestion(kind as QuestionKind),
@@ -246,10 +291,24 @@ export function Questions({
           if (!isOpen) setRemoving(null);
         }}
       >
-        <p className="mb-6">
-          The form stops asking it once you publish. The answers people already gave stay with their
-          submissions and in the export, marked “No longer asked”.
-        </p>
+        <div className="mb-6 flex flex-col gap-3">
+          {removing?.was != null && (
+            <p>
+              The form stops asking it once you publish. The answers people already gave stay with
+              their submissions and in the export, marked “No longer asked”.
+            </p>
+          )}
+          {waiting.length > 0 && (
+            <p>
+              {joined(
+                waiting.map((one) => `“${shownLabel(one)}”`),
+                'and',
+              )}{' '}
+              {waiting.length === 1 ? 'depends on it, and will' : 'depend on it, and will'} always
+              show instead.
+            </p>
+          )}
+        </div>
         <div className="flex flex-wrap justify-end gap-3">
           <Button
             onPress={() => {
@@ -278,6 +337,9 @@ function QuestionRow({
   index,
   count,
   issues,
+  earlier,
+  features,
+  stuck,
   isOpen,
   onToggle,
   menuOpen,
@@ -293,6 +355,10 @@ function QuestionRow({
   index: number;
   count: number;
   issues: QuestionIssues;
+  earlier: readonly Question[];
+  features: readonly FormFeature[];
+  /** Why it couldn't be moved where it was just moved to. */
+  stuck: string | null;
   isOpen: boolean;
   onToggle: (expanded: boolean) => void;
   menuOpen: boolean;
@@ -309,7 +375,10 @@ function QuestionRow({
   const { key, kind } = question;
   const name = shownLabel(question);
   const optional = canBeRequired(kind) && !question.required;
-  const problem = issues.label ?? issues.choices;
+  const problem = issues.label ?? issues.choices ?? issues.check ?? issues.when ?? issues.upload;
+  const when = whenWords(question, earlier);
+  // One already set still shows where the site's Vesper has gone back a version.
+  const conditions = features.includes('conditions') || question.when !== null;
   const relabelled = question.was !== null && question.was !== question.label.trim();
   return (
     <Disclosure
@@ -369,6 +438,7 @@ function QuestionRow({
                 <span className="sr-only">, </span>
                 {kindLabel(kind)}
                 {optional && ' · optional'}
+                {when && ` · ${when}`}
               </span>
             </span>
             {problem && !isOpen && (
@@ -401,6 +471,7 @@ function QuestionRow({
           onOpenChange={onMenu}
         />
       </div>
+      {stuck && <p className="px-4 pb-3 text-small text-content">{stuck}</p>}
       <DisclosurePanel>
         <div className="flex flex-col gap-6 border-t border-border px-4 pt-4 pb-6">
           <div className="flex flex-col gap-2">
@@ -428,7 +499,7 @@ function QuestionRow({
           <Select
             id={questionId(key, 'kind')}
             label="Kind of answer"
-            options={KIND_OPTIONS}
+            options={kindsFor(features, kind).map((one) => ({ value: one.kind, label: one.label }))}
             value={kind}
             onChange={(next) => {
               if (next !== null) onChange(withKind(question, next as QuestionKind));
@@ -441,6 +512,16 @@ function QuestionRow({
               issue={issues.choices}
               onChange={(choices) => {
                 onChange({ choices });
+              }}
+            />
+          )}
+          {kind === 'upload' && (
+            <UploadSettings
+              id={questionId(key, 'upload')}
+              upload={question.upload}
+              issue={issues.upload}
+              onChange={(upload) => {
+                onChange({ upload });
               }}
             />
           )}
@@ -463,8 +544,33 @@ function QuestionRow({
                 onChange({ required });
               }}
             >
-              People must answer this
+              {question.when ? 'People must answer this when it shows' : 'People must answer this'}
             </Checkbox>
+          )}
+          {(features.includes('checks') || conditions) && (
+            <div className="border-t border-border">
+              {features.includes('checks') && (
+                <CheckSection
+                  id={questionId(key, 'check')}
+                  question={question}
+                  issue={issues.check}
+                  onChange={(check) => {
+                    onChange({ check });
+                  }}
+                />
+              )}
+              {conditions && (
+                <WhenSection
+                  id={questionId(key, 'when')}
+                  question={question}
+                  earlier={earlier}
+                  issue={issues.when}
+                  onChange={(next) => {
+                    onChange({ when: next });
+                  }}
+                />
+              )}
+            </div>
           )}
         </div>
       </DisclosurePanel>

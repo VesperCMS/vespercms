@@ -123,7 +123,7 @@ describe('a form file', () => {
       'questions.3.choices',
       'confirmation',
     ]);
-    expect(formShapeIssues({ questions: [{ kind: 'upload' }] })).toHaveLength(1);
+    expect(formShapeIssues({ questions: [{ kind: 'signature' }] })).toHaveLength(1);
     expect(formShapeIssues('words')).toHaveLength(1);
   });
 

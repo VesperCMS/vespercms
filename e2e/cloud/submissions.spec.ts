@@ -242,3 +242,32 @@ test('on a phone, one screen at a time, each with a way back', async ({ page }) 
   await page.getByRole('link', { name: 'Forms', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Forms' })).toBeVisible();
 });
+
+test('a form’s Emails tab saves at once, and passes axe beside its preview and on a phone', async ({
+  page,
+}) => {
+  await signIn(page, 'u_admin', '#/forms/f/contact');
+  await page.getByRole('tab', { name: 'Emails' }).click();
+  const notify = page.getByRole('textbox', { name: /^Email each submission to/ });
+  await expect(notify).toHaveValue('desk@example.edu');
+  await page.getByRole('button', { name: /Confirmation email/ }).press('Enter');
+  await page.keyboard.type('Send');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue('We have your answers');
+  await expect(page.getByRole('region', { name: 'Preview' })).toContainText('Hello Dana');
+  await axe(page);
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.getByText(/^Saved/)).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Emails' }).click();
+  await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue('We have your answers');
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(page.getByRole('button', { name: 'To staff' })).toBeVisible();
+  await axe(page);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+});

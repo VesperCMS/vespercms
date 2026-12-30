@@ -39,15 +39,26 @@ export type FieldCondition = {
    * the sibling out: `noPage: z.boolean().default(false)` missing is `false`.
    */
   absent?: ConditionValue;
+  /** Any answer will do, whatever it is: `equals` is then empty. Forms use it (spec §6.13). */
+  answered?: true;
 };
 
 /**
  * Whether a sibling's value meets a condition. A missing value counts as the
- * sibling's default, as Astro reads it, else as null. A Date or an object
- * never meets one.
+ * sibling's default, as Astro reads it, else as null. A list meets one when
+ * it holds the value. A Date or an object never meets one.
  */
 export function conditionMet(condition: FieldCondition, sibling: unknown): boolean {
+  if (condition.answered)
+    return !(
+      sibling === undefined ||
+      sibling === null ||
+      sibling === '' ||
+      sibling === false ||
+      (Array.isArray(sibling) && sibling.length === 0)
+    );
   const wanted = Array.isArray(condition.equals) ? condition.equals : [condition.equals];
+  if (Array.isArray(sibling)) return sibling.some((one) => wanted.some((w) => w === one));
   const value = sibling === undefined ? (condition.absent ?? null) : sibling;
   return wanted.some((w) => w === value);
 }
@@ -77,6 +88,10 @@ export type FieldConstraints = {
   /** Numbers: whether `min` / `max` themselves are allowed (default true). */
   minInclusive?: boolean;
   maxInclusive?: boolean;
+  /** Forms: what to say when an answer fails its checks, in place of Vesper's own words. */
+  message?: string;
+  /** Forms: a date must be today or later, or today or earlier. */
+  dates?: 'future' | 'past';
 };
 
 export type FieldModel = {

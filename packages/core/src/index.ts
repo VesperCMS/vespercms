@@ -135,6 +135,7 @@ export type {
   CollectionSource,
   CollectionPresentation,
   IconNode,
+  FormFeature,
   FormManifest,
   ReadOnlyCollectionReason,
   SchedulePresentation,

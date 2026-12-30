@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { buildManifest } from '@vespercms/core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'astro/zod';
+import { upload } from '../fields/index.ts';
 import { formsPlugin } from './forms-plugin.ts';
 import type { SiteModelCache } from './site-model.ts';
 
@@ -32,6 +33,7 @@ async function devServer(dev = true) {
         schema: z.object({
           name: z.string().min(1).meta({ label: 'Your name' }),
           email: z.email().meta({ label: 'Email' }),
+          plan: upload({ kinds: ['pdf'] }).optional(),
         }),
       },
     ],
@@ -105,6 +107,32 @@ describe('forms in astro dev', () => {
       accept: 'application/json',
     });
     expect(await json.json()).toEqual({ ok: true });
+    await server.close();
+  });
+
+  it('keeps files beside the answers, and none of a post it refuses', async () => {
+    const server = await devServer();
+    const send = (email: string, file: File) => {
+      const body = new FormData();
+      body.append('name', 'Ada');
+      body.append('email', email);
+      body.append('plan', file);
+      return fetch(`${server.url}/_vesper/forms/contact`, {
+        method: 'POST',
+        headers: { accept: 'application/json' },
+        body,
+      });
+    };
+    const plan = new File(['%PDF-1.7 a plan'], '../plan.pdf');
+    const files = join(root, '.vesper', 'forms', 'files');
+    const names = () => (existsSync(files) ? readdirSync(files) : []);
+    expect((await send('nope', plan)).status).toBe(400);
+    expect((await send('ada@example.edu', new File(['MZ'], 'plan.pdf'))).status).toBe(400);
+    expect(names()).toEqual([]);
+    expect(await (await send('ada@example.edu', plan)).json()).toEqual({ ok: true });
+    const [name = ''] = names();
+    expect(name).toMatch(/^[\w-]+\.pdf$/);
+    expect(readFileSync(join(files, name), 'utf8')).toBe('%PDF-1.7 a plan');
     await server.close();
   });
 

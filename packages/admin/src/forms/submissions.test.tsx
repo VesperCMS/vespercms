@@ -191,6 +191,32 @@ describe('what people sent', () => {
     expect(within(form).getByText('1 new')).toBeInTheDocument();
   });
 
+  it('hands out a file someone sent, asking for its link only then', async () => {
+    const file = { id: 'file_1', name: 'Room plan.pdf', size: 1_258_291, type: 'application/pdf' };
+    const [ann] = cloud.state.forms.submissions;
+    if (ann) ann.values = { ...ann.values, plan: [file] };
+    cloud.state.forms.files.set('file_1', { ...file, bytes: Uint8Array.of(1) });
+    const clicked = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    const asked = await open('u_desk', '#/forms/f/contact/s/sub_ann');
+    const download = await screen.findByRole('button', { name: 'Download Room plan.pdf' });
+    expect(screen.getByText('1.2 MB')).toBeInTheDocument();
+    await expectNoViolations();
+    expect(asked.some((path) => path.includes('/files/'))).toBe(false);
+    await user.click(download);
+    await waitFor(() => {
+      expect(clicked).toHaveBeenCalledOnce();
+    });
+    const link = clicked.mock.contexts[0] as HTMLAnchorElement;
+    expect((await cloud.fetch(link.href)).status).toBe(200);
+
+    cloud.state.forms.submissions.shift();
+    await user.click(download);
+    expect(await screen.findByRole('alert')).toHaveTextContent('This submission is gone.');
+  });
+
   it('is found by its answers, and chosen a few at a time', async () => {
     const user = userEvent.setup();
     await open('u_desk', '#/forms/f/contact');
@@ -227,8 +253,98 @@ describe('what people sent', () => {
     await user.click(screen.getByRole('button', { name: 'More actions for Contact us' }));
     expect(screen.getAllByRole('menuitem').map((one) => one.textContent)).toEqual([
       'Export what’s shown',
-      'Notifications and access',
+      'Access and storage',
       'Test a submission',
     ]);
+  });
+});
+
+describe('a form’s emails', () => {
+  const emails = async (route = '#/forms/f/contact') => {
+    const user = userEvent.setup();
+    await open('u_admin', route);
+    await user.click(await screen.findByRole('tab', { name: 'Emails' }));
+    await screen.findByRole('textbox', { name: /^Email each submission to/ });
+    return user;
+  };
+
+  it('are set and saved at once, for a form in the site’s code too, with a preview of each', async () => {
+    const user = await emails();
+    expect(screen.getByText('This site can’t send email yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    await user.type(
+      screen.getByRole('textbox', { name: /^Email each submission to/ }),
+      'desk@example.edu',
+    );
+    await user.click(screen.getByRole('button', { name: 'Send some answers elsewhere' }));
+    const rule = screen.getByRole('group', { name: 'Rule 1' });
+    await user.type(
+      within(rule).getByRole('textbox', { name: 'email this address instead' }),
+      'admissions@example.edu',
+    );
+    await user.click(screen.getByRole('button', { name: /Confirmation email/ }));
+    await user.click(await screen.findByRole('option', { name: 'Send to the answer to “Email”' }));
+    // Its first words are there to change, with the person's name filled in.
+    expect(await screen.findByText(/Hello Dana Whitfield,/)).toBeInTheDocument();
+    expect(screen.queryByText(/What you sent:/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Include a copy of their answers/ }));
+    await user.click(await screen.findByRole('option', { name: 'Always' }));
+    expect(await screen.findByText(/What you sent:/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'To staff' }));
+    expect(screen.getByText('admissions@example.edu')).toBeInTheDocument();
+    expect(screen.getByText('New “Contact us” submission on Playground')).toBeInTheDocument();
+    await expectNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/^Saved/)).toBeInTheDocument();
+    expect(cloud.state.forms.settings.contact).toMatchObject({
+      notify: ['desk@example.edu'],
+      rules: [
+        {
+          when: { field: 'department', op: 'is', value: 'admissions' },
+          notify: ['admissions@example.edu'],
+        },
+      ],
+      confirmTo: 'email',
+      confirmation: { subject: 'We have your answers' },
+      copy: 'always',
+    });
+  });
+
+  it('say what’s wrong and go to it, keep a rule they can’t show, and never replace someone else’s', async () => {
+    cloud.state.forms.settings.contact = {
+      notify: [],
+      match: 'first',
+      rules: [
+        { id: 'junk', when: { field: 'message', op: 'contains', value: 'pills' }, spam: true },
+      ],
+      retentionDays: 30,
+    };
+    const user = await emails();
+    expect(screen.getByText('When Message contains pills, mark it as spam.')).toBeInTheDocument();
+    const notify = screen.getByRole('textbox', { name: /^Email each submission to/ });
+    await user.type(notify, 'desk');
+    await user.keyboard('{Control>}s{/Control}');
+    const problems = await screen.findByRole('alert');
+    await user.click(within(problems).getByRole('link', { name: /“desk” isn’t an email address/ }));
+    await waitFor(() => {
+      expect(notify).toHaveFocus();
+    });
+    await user.type(notify, '@example.edu');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/^Saved/);
+    expect(cloud.state.forms.settings.contact).toMatchObject({
+      notify: ['desk@example.edu'],
+      rules: [{ id: 'junk', spam: true }],
+      retentionDays: 30,
+    });
+
+    cloud.state.forms.versions.set('contact', 'someone else');
+    await user.type(notify, ', help@example.edu');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByRole('button', { name: 'Reload these emails' }));
+    await waitFor(() => {
+      expect(notify).toHaveValue('desk@example.edu');
+    });
   });
 });

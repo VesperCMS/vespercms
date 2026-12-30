@@ -1,5 +1,5 @@
 import type { FormManifest } from '../manifest/types.ts';
-import type { FormSubmission, SubmissionStatus } from '../forms/types.ts';
+import type { FormEmails, FormSubmission, SubmissionStatus } from '../forms/types.ts';
 import type {
   ChangeSet,
   CommitTrailers,
@@ -316,6 +316,14 @@ export type SubmissionResponse = {
   rules: string[];
 };
 
+/**
+ * `GET /sites/{site}/forms/{form}/{submission}/files/{file}`: a link that
+ * downloads one file someone sent, to anyone who has it, for `FILE_LINK_MS`
+ * (D21). It's made when someone asks for the file, never kept.
+ */
+export type FileLink = { url: string };
+export const FILE_LINK_MS = 15 * 60_000;
+
 /** `POST /sites/{site}/forms/{form}/mark`: at most `MAX_SUBMISSIONS` at a time. */
 export type MarkSubmissionsRequest = { ids: string[]; status: SubmissionStatus };
 /** `POST /sites/{site}/forms/{form}/delete`: gone for good, their emails' records too. */
@@ -323,8 +331,37 @@ export type DeleteSubmissionsRequest = { ids: string[] };
 /** The submissions that changed or went. Any that were already gone are left out. */
 export type SubmissionsChanged = { ids: string[] };
 
-/** `GET /sites/{site}/forms/{form}/export?status=…&search=…`: everything that matches. */
+/**
+ * `GET /sites/{site}/forms/{form}/export?status=…&search=…`: everything that
+ * matches. Files are links to the dashboard, which asks who's there first.
+ */
 export type SubmissionsExport = { csv: string; count: number };
+
+/**
+ * `GET /sites/{site}/forms/{form}/settings`, for a site's admins: what a form
+ * emails and to whom, for the studio's Emails tab.
+ */
+export type FormEmailsResponse = {
+  /** The form as the deployed site asks it: what rules and the confirmation can be about. */
+  form: FormManifest;
+  emails: FormEmails;
+  /** Which save this is, to say back when saving. Null before the first. */
+  version: string | null;
+  /** The address form emails come from, or null while the site has no key to send any with. */
+  sendsFrom: string | null;
+  /** Why the last emails weren't sent, while the site's key is refused. */
+  failing?: string;
+};
+/** `POST /sites/{site}/forms/{form}/settings`. The form's other settings stay as they are. */
+export type SaveFormEmailsRequest = { emails: FormEmails; version: string | null };
+export type SaveFormEmailsResponse =
+  | { ok: true; emails: FormEmails; version: string }
+  /** `conflict`: someone saved them since they were read. */
+  | { ok: false; reason: 'invalid' | 'conflict'; problems: string[] };
+
+/** What's said when someone else saved a form's emails first. */
+export const FORM_EMAILS_CONFLICT =
+  'Someone else changed this form’s emails since you opened them.';
 
 /** A page of submissions, and the most a request may change at once. */
 export const SUBMISSIONS_PAGE = 50;

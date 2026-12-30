@@ -624,7 +624,9 @@ function checkConditions(children: FieldModel[], context: WalkContext): void {
         ...(context.collection ? { collection: context.collection } : {}),
       });
     };
-    const shaped = condition as { field?: unknown; equals?: unknown };
+    const shaped = condition as { field?: unknown; equals?: unknown; answered?: unknown };
+    if (typeof condition === 'object' && condition !== null && shaped.answered === true)
+      shaped.equals = [];
     if (
       typeof condition !== 'object' ||
       condition === null ||
@@ -647,8 +649,11 @@ function checkConditions(children: FieldModel[], context: WalkContext): void {
     child.showWhen = {
       field: shaped.field,
       equals: shaped.equals,
+      ...(shaped.answered === true ? { answered: true as const } : {}),
       ...(sibling && isScalar(sibling.default) ? { absent: sibling.default } : {}),
     };
+    // A form never asks for an answer to a question it doesn't show.
+    if (context.collection?.startsWith('form:')) continue;
     if (child.required && child.default === undefined) {
       context.diagnostics.push({
         level: 'warning',
