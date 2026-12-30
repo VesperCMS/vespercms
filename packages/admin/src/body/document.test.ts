@@ -5,11 +5,12 @@ import { Markdown, type MarkdownManager } from '@tiptap/markdown';
 import { DOMParser } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { LineBreak } from './hard-break.ts';
+import { PLAIN_BLOCKS } from './plain-blocks.ts';
 import { assembleBody, type BodyFormat } from '@vespercms/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { playgroundManifest } from '../test/helpers.tsx';
 import { catalogOf } from './catalog.ts';
-import { newNode } from './commands.ts';
+import { insertBlock, newNode } from './commands.ts';
 import { bodyItems, buildDocument, snapshot } from './document.ts';
 import {
   BlockIndex,
@@ -43,8 +44,15 @@ export function open(body: string, format: BodyFormat = 'md', asides = false) {
   const containers = containerTypes(catalog);
   editor = new Editor({
     extensions: [
-      StarterKit.configure({ underline: false, trailingNode: false, hardBreak: false }),
+      StarterKit.configure({
+        underline: false,
+        trailingNode: false,
+        hardBreak: false,
+        listItem: false,
+        blockquote: false,
+      }),
       LineBreak,
+      ...PLAIN_BLOCKS,
       Image.configure({ inline: true }),
       Markdown,
       BlockIndex,
@@ -402,5 +410,33 @@ describe('asides', () => {
         '::::tip[Did *you* know?]\n:::danger\n:::\n\nSome __text__.\n::::',
       ),
     );
+  });
+});
+
+describe('a block inserted in a list or a quote', () => {
+  const kind = catalogOf(playgroundManifest, 'mdoc').find('markdoc', 'callout');
+  if (!kind) throw new Error('no callout');
+
+  it.each([
+    ['a list', '- one\n  - deep\n- two\n', 'deep'],
+    ['a quote', '> one\n>\n> two\n', 'one'],
+  ])('goes after the whole of %s, which is kept as written', (_, body, word) => {
+    const { save, editor: e, containers } = open(body, 'mdoc');
+    let at = 0;
+    e.state.doc.descendants((node, pos) => {
+      if (node.text === word) at = pos + 1;
+    });
+    e.commands.setTextSelection(at);
+    expect(insertBlock(e, kind, 'container', containers)).not.toBeNull();
+    e.commands.insertContent('In the box');
+    expect(save()).toBe(`${body}\n{% callout %}\nIn the box\n{% /callout %}\n`);
+  });
+
+  it('is never let inside one, where saving would lose it', () => {
+    const { editor: e, containers } = open('- one\n', 'mdoc');
+    const { listItem } = e.schema.nodes;
+    const frame = e.schema.nodeFromJSON(newNode(kind, 'container', containers));
+    expect(listItem?.contentMatch.matchType(frame.type)).toBeFalsy();
+    expect(e.state.doc.nodeAt(1)?.canReplaceWith(1, 1, frame.type)).toBe(false);
   });
 });

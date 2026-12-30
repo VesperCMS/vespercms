@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Editor } from '@tiptap/core';
 import type { EntryDocument, Manifest } from '@vespercms/core';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -69,10 +70,19 @@ it('can be inserted, and asks for its title', async () => {
   await user.click(await screen.findByRole('menuitem', { name: /^Note or tip/ }));
   const dialog = await screen.findByRole('dialog', { name: 'Note or tip settings' });
   await user.type(within(dialog).getByRole('textbox', { name: /^Title/ }), 'Mind [[the] gap');
-  await user.keyboard('{Escape}');
+  await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+  // The cursor is inside the new box, which a key typed must not replace.
+  const { editor } = screen.getByRole('textbox', { name: 'Body' }) as unknown as {
+    editor: Editor;
+  };
+  await waitFor(() => {
+    expect(editor.isFocused).toBe(true);
+    expect(editor.state.selection.$from.node(1).type.name).toMatch(/^vesperTag\d+_aside$/);
+  });
+  editor.commands.insertContent('It moves.');
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => {
-    expect(savedBody(api)).toContain(':::note[Mind [the] gap]\n:::');
+    expect(savedBody(api)).toContain(':::note[Mind [the] gap]\nIt moves.\n:::');
   });
 });
 

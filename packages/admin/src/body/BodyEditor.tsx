@@ -53,6 +53,7 @@ import { Boundary } from '../app/Boundary.tsx';
 import { useStudio } from '../app/context.tsx';
 import { pageSuggestions, usePages } from '../editor/PagePicker.tsx';
 import { LineBreak } from './hard-break.ts';
+import { PLAIN_BLOCKS } from './plain-blocks.ts';
 import { MediaPicker } from '../media/MediaPicker.tsx';
 import { inputClass } from '../widgets/basic.tsx';
 import { catalogOf, headingOf } from './catalog.ts';
@@ -641,9 +642,13 @@ function WritingView({
         trailingNode: false,
         // Breaks are written as a backslash (hard-break.ts).
         hardBreak: false,
+        // Lists and quotes that hold only plain text (plain-blocks.ts).
+        listItem: false,
+        blockquote: false,
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
       }),
       LineBreak,
+      ...PLAIN_BLOCKS,
       ReactImage.configure({ inline: true }),
       Markdown,
       BlockIndex,
@@ -972,11 +977,14 @@ function WritingView({
               dom.removeEventListener('focusin', onFocus);
               editor.view.focus();
               const node = pos === null ? null : editor.state.doc.nodeAt(pos);
-              if (pos !== null && node && isManaged(node.type.name, containers)) {
-                editor.view.dispatch(
-                  editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)),
-                );
-              }
+              if (pos === null || !node || !isManaged(node.type.name, containers)) return;
+              const { doc, tr } = editor.state;
+              // An empty frame, such as one just inserted, is there to be written in:
+              // with it selected, the first key typed would replace it.
+              const empty = containers.kindOf(node.type.name) && node.textContent === '';
+              const inside = empty ? TextSelection.near(doc.resolve(pos + 1)) : null;
+              const fits = inside && inside.from < pos + node.nodeSize;
+              editor.view.dispatch(tr.setSelection(fits ? inside : NodeSelection.create(doc, pos)));
             };
             const onFocus = () => setTimeout(reselect, 0);
             dom.addEventListener('focusin', onFocus);

@@ -1007,8 +1007,15 @@ The studio needs each of them to render the right control or message. They stay 
 - Core reads them with micromark's directive extension, from the parser family it already uses, and only the `:::` container: Starlight prints a stray `:word` as written. Other names, and boxes nothing closes, are kept as written.
 - One block, not four, so a note can become a warning. The kind is always written, and its settings change only the opening line. An `{icon="…"}` is kept but not offered: a name Starlight doesn't know fails the build.
 - A box needs more colons than any inside it, so a save lengthens the outer one's when an aside, or a line of colons, goes in.
-- Inside a list or a quote an aside is still text, so the list stays editable as a list.
+- Inside a list or a quote an aside in the file is still text, so the list stays editable as a list. Insert puts a new one after it ("A block goes after a list, never inside it").
 - Rejected: asides everywhere. `:::` means nothing to Astro alone, so the box would show in the studio and not on the site.
+
+### 2026-12-30: A block goes after a list, never inside it
+
+**The writing view's lists and quotes hold only plain Markdown (`body/plain-blocks.ts`), and Insert puts a frame, card or table after the whole list or quote the cursor is in.** A list is saved whole, as Markdown, which has no words for a frame: one inserted in a list item was left out of the file, with everything written in it, and the studio said it was saved. The schema keeps them out, so pasting can't put one there either.
+- An inline tag still goes where the cursor is.
+- After an empty frame's settings close, the cursor is inside it. The frame used to be selected, so the first key typed replaced it.
+- Rejected: writing frames inside list items. The list would have to be spliced item by item, and Markdoc and MDX each indent theirs differently.
 
 ## Content files
 
