@@ -1802,6 +1802,8 @@ What GitHub's documentation and changelog said on 2026-10-19 (checked then; see 
 
 ### 2026-10-18: The accent is Pine, and fixed
 
+(Amended 2026-12-30: a hosted studio can wear its organization's brand color, below, "A studio can wear its organization's brand". Pine stays the only accent everywhere else.)
+
 **Every studio uses the Pine accent. The design system's eight accent presets and its hue formula may live in the token code for later, but nothing lets anyone choose one: no picker, no setting, no config key.** Choosing an accent is white-label, which spec §2 puts in the higher paid tier, and it belongs to Phase 9. Neutrals, `danger`, `focus` and `warning` don't move with the accent in any case.
 
 ### 2026-10-18: Four named glows, and glass on what floats (an exception to spec §10.2)
@@ -2119,6 +2121,21 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - **One list for every width.** The one-screen list was a table whose columns ran off a phone. It's now a plain list of links with the same rows as the pane, and Sort is a menu in both.
 - **`singular`** names one entry ("New event"). Vesper derives it only from a plain plural and otherwise says "entry": a wrong guess ("New new") reads worse than a plain word.
 - "Edit as Markdoc" moved into a "…" menu above the body. Few editors need it, and it was the first control they met there.
+
+### 2026-12-30: A studio can wear its organization's brand
+
+**Jeremy asked on 2026-12-30 for the hosted studio to feel branded to the organization using it, and approved the design the same day. A site's admins give one brand color (and, if they like, another for dark mode), a square picture, which backgrounds, and whether the top bar takes the color. Core's `brandingCss` works out everything else and writes it as the design tokens; no component knows a brand exists but `BrandIcon` and the header.** It's set in the cloud's dashboard and travels in `HostedStudioSettings.branding`, so a change needs no deploy of the site. A site with no branding looks exactly as before, and so does `/admin` in `astro dev`.
+
+- One color is enough: the palette is worked out in OKLCH, which keeps the hue while lightness moves until each pair reads. The exact color is the button's fill wherever it stands out from the page (3:1); links and selected text take the nearest shade that reads at 4.5:1. The second color is for brands whose guidelines name one for dark backgrounds.
+- `accent` did two jobs, link text and button fill, which no single yellow or navy can do in both modes. The fill is now `accent-fill`, with `accent-fill-hover`, and `danger`'s text is `on-danger` rather than `on-accent`. In Pine they hold the values they always had. A tick or thumb drawn on `accent` is `surface`.
+- Every pair the contrast check reads (`checkTokens`) is tested for 216 brand colors on each of the three backgrounds, light and dark (`scripts/branding-contrast.test.mjs`).
+- Errors, warnings, focus, Live and Scheduled never take the brand: a red brand would make every button look like a mistake, and a status must mean the same in every studio.
+- Backgrounds are white and near-black unless the admin chooses a hint of the brand, or Vesper's sand: beside a stranger's color the warm sand looked like a second brand.
+- The top bar in the brand color is off to start with. When it's on, the bar has its own words' color and is solid, an exception to its glass: what scrolled beneath would change the color, and what reads on it. What opens from the bar (menus) is the page's.
+- Without a picture, the site's first letter stands on the brand color, in the header and in the browser's tab. A see-through picture that would vanish on the header stands on a tile; `icon.light` says how light the picture is, since only the browser that prepared it has looked at its pixels.
+- The interface budget holds: the brand replaces the accent, so a screen has no more colors than before.
+- It's on for every site for now. Spec §2 puts white-label in the higher tier; which part of this is paid waits for pricing, which is on hold.
+- Rejected: a full theme editor (every choice is one that can make the studio unreadable); asking for a palette, or for light and dark colors as a rule (most organizations know one); correcting the brand color itself (its owner knows it by its number); branding in `vesper.config.ts` (a developer and a deploy to change a color).
 
 ## Vesper's own site
 
