@@ -218,6 +218,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Fill with `accent-fill`, and use `accent` for words, lines and ticks; words on `danger` are `on-danger`.** A brand's exact color can be a good button and an unreadable link, so one token can't do both.
 
+**Fill every field, checkbox and text editor with `surface-raised`, never `surface-sunken`.** A form with two fills looks like some of it is turned off; sunken is for hover, table headers and chips (DECISIONS.md, "Every field has the same fill").
+
 **The studio's font is Figtree 400 and 600, self-hosted in `@vespercms/admin`; `/admin` loads no font, script or style from Google or a CDN.** Code, slugs and URLs use the system monospace stack (DECISIONS.md, "The studio self-hosts Figtree"). GitHub mode's user picture loads from GitHub's image host, which that mode already talks to for every read and save (DECISIONS.md, "GitHub mode loads the editor's picture from GitHub").
 
 **Studio labels mark what's optional, "(optional)", and say nothing on required fields; required controls carry `aria-required`.** Most schema fields are required, so "(required)" repeated on nearly every label (DECISIONS.md, "The studio marks what's optional"). Public `<Form>`s keep "(required)".

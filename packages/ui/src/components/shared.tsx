@@ -30,9 +30,9 @@ export const focusRing = cx(
 export const colorTransition =
   'transition-[color,background-color,border-color] duration-120 ease-out';
 
-/** The shared look of a single-line input or a select trigger: a hairline, a sunken fill. */
+/** The shared look of a single-line input or a select trigger: a hairline, on the raised fill the text editors have. */
 export const fieldControl = cx(
-  'min-h-10 w-full rounded-md border border-border-strong bg-surface-sunken px-3 py-2 text-body text-content',
+  'min-h-10 w-full rounded-md border border-border-strong bg-surface-raised px-3 py-2 text-body text-content placeholder:text-content-muted',
   'outline-none data-[focused]:outline-2 data-[focused]:outline-solid data-[focused]:outline-offset-2 data-[focused]:outline-focus',
   'data-[focused]:ring-6 data-[focused]:ring-(color:--glow-focus)',
   'data-[invalid]:border-danger data-[disabled]:opacity-60',
