@@ -393,7 +393,7 @@ export function useEntryRows(
 const isUnpublished = (state: EntryState | null): boolean => state?.word === 'Not published';
 
 /** Lower case, without accents, so "cafe" finds "Café". */
-function plain(text: string): string {
+export function plain(text: string): string {
   return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 }
 

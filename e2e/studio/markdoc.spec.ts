@@ -98,7 +98,7 @@ test('a selected block is outlined only while the text has focus; Insert is ther
   await page.goto('/admin/#/c/docs/e/guides%2Fwriting-callouts');
   page.on('load', () => reloaded.add(page));
   const body = page.getByRole('textbox', { name: 'Body' });
-  const partial = body.getByRole('group', { name: /^Partial/ });
+  const partial = body.getByRole('group', { name: /^Shared text/ });
   const outline = () => partial.evaluate((block) => getComputedStyle(block).outlineStyle);
   // As the entry opens nothing has focus, and the caret waits in the first text.
   await expect(
@@ -110,7 +110,7 @@ test('a selected block is outlined only while the text has focus; Insert is ther
   await body.focus();
   await moveCaret(page, keys.textEnd);
   await page.keyboard.press('ArrowUp');
-  await selected(page, 'Partial');
+  await selected(page, 'Shared text');
   await expect.poll(outline).toBe('solid');
   // Still selected once focus moves on, but no longer drawn so.
   await page.getByRole('textbox', { name: 'Title' }).focus();
@@ -432,7 +432,7 @@ test('a partial: inserted pointing at the nearest partial file, moved and remove
   await openOnNewLine(page);
   await page.keyboard.type('/part');
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Partial settings' });
+  const dialog = page.getByRole('dialog', { name: 'Shared text settings' });
   await expect(dialog.getByRole('button', { name: /File/ })).toContainText(
     'src/content/docs/_support-hours.mdoc',
   );
@@ -440,10 +440,10 @@ test('a partial: inserted pointing at the nearest partial file, moved and remove
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await save(page, `${before}\n${PARTIAL}\n`);
-  await selected(page, 'Partial');
+  await selected(page, 'Shared text');
   await page.keyboard.press('Alt+ArrowUp');
   await save(page, aboveLastLine(before, PARTIAL));
-  await selected(page, 'Partial');
+  await selected(page, 'Shared text');
   await page.keyboard.press('Delete');
   await save(page, before);
 });

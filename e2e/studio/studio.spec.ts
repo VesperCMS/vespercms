@@ -61,7 +61,7 @@ test('Appearance in the user menu: Dark is kept across a reload, and passes axe'
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/admin/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   // Local mode's menu is named by git's user on this computer, or "You".
   const menu = page.getByRole('banner').getByRole('button').last();
   await menu.click();
@@ -78,7 +78,7 @@ test('Appearance in the user menu: Dark is kept across a reload, and passes axe'
   await page.reload();
   // Applied by the page's own script, before the studio starts.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
   expect(await background()).toBe(dark);
 
   await menu.click();
@@ -89,10 +89,10 @@ test('Appearance in the user menu: Dark is kept across a reload, and passes axe'
 
 test('every screen passes axe: home, list, editor, media', async ({ page }) => {
   await page.goto('/admin/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
-  // Among panes, the collections are the page, with their counts.
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible();
+  // The collections are beside the start page, with their counts.
   const blog = page
-    .getByRole('main', { name: 'Content' })
+    .getByRole('navigation', { name: 'Content' })
     .getByRole('link', { name: /^Blog posts/ });
   await expect(blog).toContainText('4');
   await expectAccessible(page);
@@ -113,7 +113,7 @@ test('every screen passes axe: home, list, editor, media', async ({ page }) => {
 test('every screen passes axe in the dark theme too', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   const screens: [string, ReturnType<Page['getByRole']>][] = [
-    ['/admin/', page.getByRole('heading', { level: 1, name: 'Content' })],
+    ['/admin/', page.getByRole('heading', { level: 1, name: 'Welcome back' })],
     ['/admin/#/c/blog', page.getByRole('treegrid', { name: 'Blog posts' })],
     ['/admin/#/c/pages', page.getByRole('treegrid', { name: 'Pages' })],
     ['/admin/#/c/blog/e/harbor-at-dawn', page.getByRole('textbox', { name: 'Body' })],
@@ -125,6 +125,44 @@ test('every screen passes axe in the dark theme too', async ({ page }) => {
     await expect(ready).toBeVisible();
     await expectAccessible(page);
   }
+});
+
+test('by keyboard: a search of the whole site, from the top bar', async ({ page }) => {
+  await page.goto('/admin/');
+  const button = page.getByRole('banner').getByRole('button', { name: 'Search' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Search the site’s content' });
+  await expect(dialog.getByRole('searchbox', { name: 'Search' })).toBeFocused();
+  await expectAccessible(page);
+  await page.keyboard.type('nursing');
+  await expect(dialog.getByRole('region', { name: 'Pages' })).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText(/^\d+ found$/);
+  await expectAccessible(page);
+  await page.keyboard.press('ArrowDown');
+  const first = dialog.getByRole('link').first();
+  await expect(first).toBeFocused();
+  expect(await first.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  const href = await first.getAttribute('href');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  expect(new URL(page.url()).hash).toBe(href);
+
+  // Escape gives focus back to where it was opened from.
+  await page.goto('/admin/#/');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+
+  // One screen at a time, it's beside the menus.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Studio' }).getByRole('button', { name: 'Search' }),
+  ).toBeVisible();
+  await expectAccessible(page);
 });
 
 test('by keyboard: the entry’s tabs, Content and Details, at any width', async ({ page }) => {

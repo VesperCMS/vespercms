@@ -91,7 +91,7 @@ export async function unpublishedUses({
     if (!draft) continue;
     if (draft.id !== own) {
       const access = cloud.draftAccess(draft);
-      const free = !draft.review && !draft.held;
+      const free = !draft.review && !draft.held && !draft.unfinished;
       found.set(key, {
         draft: draft.id,
         title: entry.title,

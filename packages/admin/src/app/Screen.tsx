@@ -27,11 +27,13 @@ import { seesForms } from '../forms/access.ts';
 import { BrandIcon } from './BrandIcon.tsx';
 import { useStudio, VESPER_NAME } from './context.tsx';
 import { NavigationContext } from './navigation.ts';
+import { collectionGroups } from './collection-groups.ts';
 import { collectionIcon } from './collection-icon.ts';
 import { hrefFor, navigate, parseRoute } from './router.ts';
 import { usePane } from './pane-context.ts';
 import { UserMenu } from './UserMenu.tsx';
 import { useFormPlace } from '../linked/place.ts';
+import { SiteSearch } from '../screens/SiteSearch.tsx';
 
 export type ScreenProps = {
   /** The screen's one `h1`, and the start of the page title. */
@@ -373,7 +375,12 @@ export function StudioHeader({
         </div>
         {bar ?? (
           <div className="ml-auto flex items-center gap-2">
-            {!formsOnly(cloud) && <ChangesButton />}
+            {!formsOnly(cloud) && (
+              <>
+                <SiteSearch />
+                <ChangesButton />
+              </>
+            )}
             <UserMenu />
           </div>
         )}
@@ -392,17 +399,20 @@ function DefaultBar() {
   const { manifest, siteUrl, cloud } = studio;
   const route = parseRoute(window.location.hash);
   const here = 'collection' in route ? route.collection : null;
-  const items = manifest.collections
-    .filter((c) => shownTo(cloud, c.name))
-    .map((collection) => {
-      const icon = collectionIcon(collection);
-      return {
-        id: collection.name,
-        label: collection.label,
-        isCurrent: collection.name === here,
-        icon: 'node' in icon ? icon.node : icon.name,
-      };
-    });
+  const groups = collectionGroups(manifest.collections.filter((c) => shownTo(cloud, c.name))).map(
+    (group) => ({
+      title: group.title,
+      items: group.collections.map((collection) => {
+        const icon = collectionIcon(collection);
+        return {
+          id: collection.name,
+          label: collection.label,
+          isCurrent: collection.name === here,
+          icon: 'node' in icon ? icon.node : icon.name,
+        };
+      }),
+    }),
+  );
   // Someone who only handles forms has one place here: the forms.
   if (formsOnly(cloud)) {
     return (
@@ -418,12 +428,18 @@ function DefaultBar() {
       <div className="ml-auto flex min-w-0">
         <UserMenu />
       </div>
-      {/* Pulled out by a trigger's padding, so "Content" lines up with the site's name. */}
-      <nav aria-label="Studio" className="-ml-3 flex basis-full items-center gap-2">
+      {/* Pulled out by a button's padding, so "Content" lines up with the site's name. The
+          padding is small so that all four fit one line of a phone. */}
+      <nav
+        aria-label="Studio"
+        className="-ml-2 flex basis-full flex-wrap items-center sm:gap-2 [&_button]:px-2"
+      >
         <Menu
           label="Content"
           triggerText="Content"
-          items={items}
+          {...(groups.length > 1
+            ? { items: [], groups }
+            : { items: groups.flatMap((group) => group.items) })}
           onAction={(name) => {
             navigate({ screen: 'list', collection: name });
           }}
@@ -447,6 +463,7 @@ function DefaultBar() {
             if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
           }}
         />
+        <SiteSearch />
         <ChangesButton />
       </nav>
     </>

@@ -8,6 +8,7 @@ import {
   type CommitResult,
   type Draft,
   type FileChange,
+  type PublishedFile,
   type StorageAdapter,
   type StorageEntry,
   type StoredFile,
@@ -68,6 +69,8 @@ export class CloudStorage implements StorageAdapter {
   /** New files waiting for the next save (`ChangeSet.defer`): an upload goes out with its entry. */
   private readonly pending = new Map<string, { bytes: Uint8Array; version: string }>();
   private wanted = new Map<string, Waiter>();
+  /** What was published through the cloud and when, as of a commit: a publish makes a new one. */
+  private record: { commit: string; files: readonly PublishedFile[] } | null = null;
   /** Bytes on their way, so a list opened while they're fetched ahead waits for the same request. */
   private readonly loading = new Map<string, Promise<Uint8Array | null>>();
   private batch: Promise<void> | null = null;
@@ -96,8 +99,20 @@ export class CloudStorage implements StorageAdapter {
     let asked: Promise<Snapshot> | null = null;
     asked = (async () => {
       try {
+        // Asked for along with the rest the first time, and then only after a publish.
+        const asking = this.record === null ? this.readRecord() : null;
         const [tree, drafts] = await Promise.all([this.client.tree(), this.client.drafts()]);
-        const entries = overlayEntries(tree.entries, drafts.drafts);
+        if (this.record?.commit !== tree.commit) {
+          this.record = { commit: tree.commit, files: await (asking ?? this.readRecord()) };
+        }
+        const published = new Map(this.record.files.map((file) => [file.path, file.at]));
+        const entries = overlayEntries(
+          tree.entries.map((entry) => {
+            const modifiedAt = published.get(entry.path);
+            return modifiedAt === undefined ? entry : { ...entry, modifiedAt };
+          }),
+          drafts.drafts,
+        );
         const next: Snapshot = {
           commit: tree.commit,
           drafts: drafts.drafts,
@@ -118,6 +133,21 @@ export class CloudStorage implements StorageAdapter {
     })();
     this.snapshotting = asked;
     return asked;
+  }
+
+  /** It only adds times and names, so nothing waits or fails for want of it. */
+  private async readRecord(): Promise<readonly PublishedFile[]> {
+    try {
+      return (await this.client.published()).files;
+    } catch {
+      return [];
+    }
+  }
+
+  /** The files published through the cloud, each by its last publish, the latest first. */
+  async published(): Promise<readonly PublishedFile[]> {
+    await this.snapshot();
+    return this.record?.files ?? [];
   }
 
   /** The drafts as of the latest snapshot, asking the cloud when that's old. */
@@ -266,6 +296,7 @@ export class CloudStorage implements StorageAdapter {
     const answer = await this.client.saveDraft({
       changes: changes.map(encodeChange),
       message: changeSet.message,
+      ...(changeSet.unfinished ? { unfinished: changeSet.unfinished } : {}),
     });
     if (!answer.ok) {
       // Refused for what the snapshot doesn't show yet: whoever reads next has to see it.

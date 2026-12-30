@@ -70,7 +70,24 @@ export type ChangeSet = {
    * meanwhile; the others write at once.
    */
   defer?: boolean;
+  /**
+   * Which entries this leaves unfinished (true) and which it finishes
+   * (false), by `entryKey`. Only the cloud's storage takes it, whose saves
+   * are drafts; the others are given nothing a build would refuse.
+   */
+  unfinished?: Readonly<Record<string, boolean>>;
 };
+
+/** An entry in a change set: its file, and its ID too where one file holds many. */
+export function entryKey(path: string, id?: string): string {
+  return id === undefined ? path : `${path}#${id}`;
+}
+
+/** The file an `entryKey` names. */
+export function pathOfKey(key: string): string {
+  const hash = key.indexOf('#');
+  return hash === -1 ? key : key.slice(0, hash);
+}
 
 export type Conflict = { path: string; expected: string | null; actual: string | null };
 

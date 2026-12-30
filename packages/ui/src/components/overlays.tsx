@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
+  Autocomplete,
   Button as RACButton,
   Collection,
   Dialog as RACDialog,
@@ -7,6 +8,7 @@ import {
   DisclosurePanel,
   Header,
   Heading,
+  Input,
   Menu as RACMenu,
   MenuItem as RACMenuItem,
   MenuSection,
@@ -14,8 +16,8 @@ import {
   Modal,
   ModalOverlay,
   Popover,
+  SearchField,
   SubmenuTrigger,
-  Text,
   Tooltip as RACTooltip,
   TooltipTrigger,
   type Key,
@@ -163,6 +165,9 @@ export type MenuChoice = {
   onClosed?: () => void;
 };
 
+/** Items under a heading, in a menu with too many to read as one run. */
+export type MenuItemGroup = { title: string; items: MenuItem[] };
+
 export type MenuProps = {
   /** Accessible name of the "…" trigger, e.g. "More actions for Harbor at dawn". */
   label: string;
@@ -187,6 +192,13 @@ export type MenuProps = {
   header?: ReactNode;
   /** One choice among options, as a group of its own before the items (the user menu's Appearance). */
   choice?: MenuChoice;
+  /** Instead of `items`: the same, under headings (the body's Insert menu). */
+  groups?: MenuItemGroup[];
+  /**
+   * A search box above the items, focused as the menu opens. The arrow keys
+   * move through what's left, and Enter chooses.
+   */
+  search?: { label: string; matches: (id: string, query: string) => boolean };
   /** Open it from elsewhere: Shift+F10 on a list item's row opens that item's "…" menu. */
   isOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -260,10 +272,9 @@ function renderItem(
       )}
       {item.description ? (
         <span className="flex min-w-0 flex-col py-1">
-          <Text slot="label">{item.label}</Text>
-          <Text slot="description" className="text-small text-content-muted">
-            {item.description}
-          </Text>
+          {/* Plain text, so the item's name is all it shows, as WCAG 2.5.3 (Label in Name) reads. */}
+          <span>{item.label}</span>
+          <span className="text-small text-content-muted">{item.description}</span>
         </span>
       ) : (
         item.label
@@ -306,6 +317,8 @@ export function Menu({
   trigger,
   header,
   choice,
+  groups: headed,
+  search,
   isOpen,
   onOpenChange,
 }: MenuProps) {
@@ -378,7 +391,7 @@ export function Menu({
       {/* A caller's button sits at the start of its row ("Add section"); the "…" at the end. */}
       <Popover
         placement={trigger ? 'bottom start' : 'bottom end'}
-        className={cx('min-w-56', listPopoverClass)}
+        className={cx('min-w-56', (headed || search) && 'max-w-80', listPopoverClass)}
       >
         {header && (
           <div aria-hidden="true" className="mb-1 shrink-0 border-b border-border px-3 pt-2 pb-3">
@@ -440,25 +453,88 @@ export function Menu({
               )
             }
           </RACMenu>
+        ) : headed ? (
+          <MenuSearch {...(search ? { search } : {})}>
+            <RACMenu
+              aria-label={label}
+              onAction={(key: Key) => {
+                act(String(key));
+              }}
+              items={headed.map((group) => ({ ...group, id: `group:${group.title}` }))}
+              disabledKeys={headed.flatMap((group) =>
+                group.items.filter((item) => item.isDisabled).map((item) => item.id),
+              )}
+              renderEmptyState={() => (
+                <p className="px-3 py-2 text-small text-content-muted">Nothing matches.</p>
+              )}
+              className="overflow-y-auto outline-none"
+            >
+              {(group) => (
+                <MenuSection id={group.id}>
+                  <Header className="px-3 pt-3 pb-1 text-small text-content-muted">
+                    {group.title}
+                  </Header>
+                  <Collection items={group.items}>
+                    {(item) => renderItem(group.items, item, false, act)}
+                  </Collection>
+                </MenuSection>
+              )}
+            </RACMenu>
+          </MenuSearch>
         ) : (
-          <RACMenu
-            aria-label={label}
-            onAction={(key: Key) => {
-              act(String(key));
-            }}
-            items={items}
-            disabledKeys={items.filter((item) => item.isDisabled).map((item) => item.id)}
-            className="overflow-y-auto outline-none"
-          >
-            {/*
-             * Rendered from `items`, not as static children: opened from the
-             * keyboard, React Aria then focuses the first item itself.
-             */}
-            {(item) => renderItem(items, item, false, act)}
-          </RACMenu>
+          <MenuSearch {...(search ? { search } : {})}>
+            <RACMenu
+              aria-label={label}
+              onAction={(key: Key) => {
+                act(String(key));
+              }}
+              items={items}
+              disabledKeys={items.filter((item) => item.isDisabled).map((item) => item.id)}
+              className="overflow-y-auto outline-none"
+            >
+              {/*
+               * Rendered from `items`, not as static children: opened from the
+               * keyboard, React Aria then focuses the first item itself.
+               */}
+              {(item) => renderItem(items, item, false, act)}
+            </RACMenu>
+          </MenuSearch>
         )}
       </Popover>
     </MenuTrigger>
+  );
+}
+
+/** A menu's search box, over the menu it filters; without one, the menu alone. */
+function MenuSearch({
+  search,
+  children,
+}: {
+  search?: NonNullable<MenuProps['search']>;
+  children: ReactNode;
+}) {
+  if (!search) return children;
+  return (
+    <Autocomplete
+      filter={(_text, query, node) =>
+        query.trim() === '' || search.matches(String(node.key), query.trim())
+      }
+    >
+      {/* A menu takes focus as it opens; this one's goes to its search, whose arrow keys reach the items. */}
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+      <SearchField aria-label={search.label} autoFocus className="shrink-0 p-1">
+        <Input
+          placeholder={search.label}
+          className={cx(
+            'h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-body text-content outline-none placeholder:text-content-muted',
+            'data-[focused]:outline-2 data-[focused]:outline-solid data-[focused]:-outline-offset-1 data-[focused]:outline-focus',
+            // Chrome draws an "x" of its own; Escape empties the box.
+            '[&::-webkit-search-cancel-button]:hidden',
+          )}
+        />
+      </SearchField>
+      {children}
+    </Autocomplete>
   );
 }
 

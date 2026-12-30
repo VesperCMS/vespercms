@@ -23,7 +23,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 **The interface review (2026-12-29)**
 - [x] Jeremy's first six: what list rows say, unpublished edits, one button for a new linked item, lists on a phone and plainer words, here (`DECISIONS.md`, "A list row says what tells entries apart" and "A new linked item has one button"), and wcpl.net's event form order there.
 - [ ] After the next prerelease: wcpl.net's `listDate`, from its `src/lib/next-date.ts`.
-- [ ] The review's other eight ideas, each Jeremy's call: a start page, Insert descriptions, unfinished drafts, search across everything, "View it" after a publish, groups in the sidebar, newest media first, and a studio button in the dashboard.
+- [x] The review's other eight ideas, approved by Jeremy and built 2026-12-30: a start page, Insert descriptions, unfinished drafts, search across everything, "View it" after a publish, groups in the sidebar, newest media first, and a studio button in the dashboard.
 
 **Branding (Jeremy, 2026-12-30)**
 - [x] The studio's half: colors from one brand color, the picture, the top bar (`DECISIONS.md`, "A studio can wear its organization's brand").

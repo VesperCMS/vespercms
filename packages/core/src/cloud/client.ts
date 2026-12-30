@@ -17,6 +17,7 @@ import type {
   ReviewsResponse,
   SaveDraftRequest,
   SaveDraftResponse,
+  PublishedResponse,
   ScheduleResponse,
   FileLink,
   FormEmailsResponse,
@@ -302,6 +303,9 @@ export class CloudClient {
   }
   answerReview(id: string, answer: ReviewAnswer): Promise<Review> {
     return this.site('POST', `/reviews/${encodeURIComponent(id)}`, answer);
+  }
+  published(): Promise<PublishedResponse> {
+    return this.site('GET', '/published');
   }
   status(commit: string): Promise<DeployStatus> {
     return this.site('GET', `/status?commit=${encodeURIComponent(commit)}`);

@@ -35,6 +35,11 @@ async function control(path: string, body?: unknown): Promise<unknown> {
 }
 
 async function axe(page: Page): Promise<void> {
+  // React Aria's announcer names a button that was busy by its id, for seven
+  // seconds. When the button has gone with its screen, axe reads that as unnamed.
+  await expect(page.locator('[data-live-announcer] [role="img"]')).toHaveCount(0, {
+    timeout: 10_000,
+  });
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG21_AA).analyze();
   expect(
     violations.map(({ id, help, nodes }) => ({ id, help, targets: nodes.map((n) => n.target) })),
@@ -63,7 +68,7 @@ test('signs in with Vesper, and every screen on the way passes axe', async ({ pa
   await expect(page.getByRole('button', { name: /changes?$/ })).toHaveCount(0);
   await axe(page);
   await page.getByRole('button', { name: 'Sign in with Vesper' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Content' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome back, Ada' })).toBeVisible();
   // The one-time code never stays in the address.
   expect(page.url()).not.toContain('code=');
   await axe(page);
@@ -212,13 +217,15 @@ test('publishes two people’s drafts as one commit that credits each of them', 
   await title.fill('Harbor at dawn, by Ada');
   await expect(page.getByText(/^(Draft saved|Saved) /)).toBeVisible();
   const commits = github.log().length;
-  // Home, among panes: the drafts waiting are beside the collections, which stay the page.
+  // Home opens on the start page, beside the collections.
   await page.goto(`${STUDIO}/#/`);
-  const waiting = page.getByRole('region', { name: 'Changes' });
-  await expect(waiting.getByText('2 drafts are waiting to be published.')).toBeVisible();
-  await expect(page.getByRole('main', { name: 'Content' })).toBeVisible();
+  const waiting = page.getByRole('region', { name: 'Waiting to be published' });
+  await expect(waiting.getByRole('link', { name: 'Harbor at dawn, by Ada' })).toBeVisible();
+  await expect(
+    waiting.getByRole('link', { name: 'Welcome to the playground, by Cal' }),
+  ).toBeVisible();
   await axe(page);
-  await waiting.getByRole('button', { name: 'See changes' }).click();
+  await waiting.getByRole('button', { name: 'Review and publish…' }).click();
   const drawer = page.getByRole('dialog', { name: 'Changes' });
   await drawer.getByRole('button', { name: 'Publish 2 changes' }).click();
   await expect(drawer.getByText('Published 2 changes.')).toBeVisible();
@@ -238,6 +245,39 @@ test('publishes two people’s drafts as one commit that credits each of them', 
     ].join('\n'),
   );
   expect(log[0]?.changed).toEqual([`M\t${HARBOR}`, 'M\tsrc/content/blog/welcome.md']);
+});
+
+test('keeps an unfinished entry as a draft, says what’s missing on Publish, and lets it go', async ({
+  page,
+}) => {
+  await signIn(page, 'u_admin', '#/c/blog/new');
+  await page.getByRole('textbox', { name: 'Title' }).fill('Half a post');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/#\/c\/blog\/e\/half-a-post$/);
+  await expect(page.getByText(/^Draft saved .*, not finished$/)).toBeVisible();
+  await axe(page);
+  const commits = github.log().length;
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The entry isn’t finished' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Summary: / })).toBeVisible();
+  await axe(page);
+  expect(github.log()).toHaveLength(commits);
+
+  // The start page says so too, beside what was published before it.
+  await page.goto(`${STUDIO}/#/`);
+  const waiting = page.getByRole('region', { name: 'Waiting to be published' });
+  await expect(waiting.getByText(/· not finished$/)).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Recently published' })
+      .getByRole('link', { name: 'Harbor at dawn, by Ada' }),
+  ).toBeVisible();
+  await axe(page);
+  await waiting.getByRole('link', { name: 'Half a post' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Discard draft…' }).click();
+  await page.getByRole('button', { name: 'Discard draft' }).click();
+  await expect(page).toHaveURL(/#\/c\/blog$/);
 });
 
 test('shows a change published elsewhere beside the draft, and keeps the draft on request', async ({

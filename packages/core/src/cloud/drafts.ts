@@ -1,15 +1,22 @@
 import { gitBlobSha } from '../storage/git-blob-sha.ts';
 import { normalizePath } from '../storage/paths.ts';
 import { validateChangeSet } from '../storage/validate.ts';
-import type {
-  ChangeSet,
-  CommitTrailers,
-  Conflict,
-  FileChange,
-  StorageEntry,
-  StoredFile,
+import {
+  pathOfKey,
+  type ChangeSet,
+  type CommitTrailers,
+  type Conflict,
+  type FileChange,
+  type StorageEntry,
+  type StoredFile,
 } from '../storage/types.ts';
-import type { Draft, DraftFile, Review } from './protocol.ts';
+import {
+  PUBLISHED_FILES,
+  type Draft,
+  type DraftFile,
+  type PublishedFile,
+  type Review,
+} from './protocol.ts';
 
 /*
  * Cloud drafts (spec §7.4, D13): changes saved to the cloud, never committed
@@ -196,6 +203,14 @@ export async function saveDraft(
   // Keep only the bytes the draft still points at.
   const live = new Set(target.files.flatMap((f) => (f.op === 'put' ? [f.version] : [])));
   target.bytes = Object.fromEntries(Object.entries(target.bytes).filter(([v]) => live.has(v)));
+  const unfinished = unfinishedAfter(
+    joining.flatMap((d) => d.unfinished ?? []),
+    changeSet,
+    checked.changes,
+    target.files,
+  );
+  if (unfinished.length > 0) target.unfinished = unfinished;
+  else delete target.unfinished;
   target.summary = changeSet.message.summary;
   const trailers = mergeTrailers([...joining.map((d) => d.trailers), changeSet.message.trailers]);
   if (Object.keys(trailers).length > 0) target.trailers = trailers;
@@ -216,6 +231,48 @@ export async function saveDraft(
     draft: kept,
     gone: joining.map((d) => d.id).filter((id) => id !== kept?.id),
   };
+}
+
+/**
+ * Which entries of a draft are unfinished once a change set is saved into
+ * it: what the save says of the entries it checked, and otherwise what was
+ * said before. A move takes it along, and a file that's no longer in the
+ * draft, or that it deletes, has nothing left to finish.
+ */
+function unfinishedAfter(
+  before: readonly string[],
+  changeSet: ChangeSet,
+  changes: readonly FileChange[],
+  files: readonly DraftFile[],
+): string[] {
+  const keys = new Set(before);
+  for (const change of changes) {
+    if (change.op !== 'move') continue;
+    for (const key of [...keys]) {
+      if (pathOfKey(key) !== change.from) continue;
+      keys.delete(key);
+      keys.add(change.to + key.slice(change.from.length));
+    }
+  }
+  for (const [key, isUnfinished] of Object.entries(changeSet.unfinished ?? {})) {
+    if (isUnfinished) keys.add(key);
+    else keys.delete(key);
+  }
+  const kept = new Set(files.flatMap((file) => (file.op === 'put' ? [file.path] : [])));
+  return [...keys].filter((key) => kept.has(pathOfKey(key)));
+}
+
+/**
+ * Why some drafts can't be published or scheduled yet, or null: one with an
+ * unfinished entry would fail the site's build. The studio offers neither;
+ * this is the cloud's own check.
+ */
+export function unfinishedReason(drafts: readonly Draft[]): string | null {
+  const found = drafts.filter((draft) => (draft.unfinished?.length ?? 0) > 0);
+  if (found.length === 0) return null;
+  return found.length === 1
+    ? 'Something in these changes isn’t finished yet. Open it, fill in what’s missing, and publish again.'
+    : `${String(found.length)} of these changes aren’t finished yet. Open them, fill in what’s missing, and publish again.`;
 }
 
 /**
@@ -286,6 +343,10 @@ export async function rebaseDraft(
     } else if (file.version !== now) files.push({ ...file, base: now });
   }
   draft.files = files;
+  const kept = new Set(files.map((file) => file.path));
+  const unfinished = (draft.unfinished ?? []).filter((key) => kept.has(pathOfKey(key)));
+  if (unfinished.length > 0) draft.unfinished = unfinished;
+  else delete draft.unfinished;
   if (files.length === 0) state.drafts = state.drafts.filter((d) => d.id !== id);
   state.version += 1;
   return true;
@@ -384,6 +445,20 @@ function mergeTrailers(sets: readonly (CommitTrailers | undefined)[]): CommitTra
   return Object.fromEntries(
     [...merged].map(([key, values]) => [key, values.length === 1 ? (values[0] as string) : values]),
   );
+}
+
+/** The files of a site's publishes, given newest first: each by its last one (`GET /published`). */
+export function lastPublished(
+  publishes: Iterable<{ at: string; by: PublishedFile['by']; paths: readonly string[] }>,
+): PublishedFile[] {
+  const files = new Map<string, PublishedFile>();
+  for (const { at, by, paths } of publishes) {
+    for (const path of paths) {
+      if (files.size >= PUBLISHED_FILES) return [...files.values()];
+      if (!files.has(path)) files.set(path, { path, at, by });
+    }
+  }
+  return [...files.values()];
 }
 
 /** Removes published drafts. */

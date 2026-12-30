@@ -11,6 +11,7 @@ export default defineConfig({
     tags: {
       callout: {
         label: 'Callout',
+        description: 'A box for a note, a warning or a tip.',
         summary: 'type',
         attributes: {
           type: { labels: { note: 'Note', warning: 'Warning', tip: 'Tip' } },
@@ -19,6 +20,8 @@ export default defineConfig({
       },
       youtube: {
         label: 'YouTube video',
+        description: 'A video that plays on the page.',
+        group: 'Pictures and video',
         summary: 'title',
         attributes: {
           id: { label: 'Video ID', description: 'The part after “v=” in the video’s address.' },
@@ -29,6 +32,8 @@ export default defineConfig({
       // Captioned pictures: the studio adds several at once, and asks for each one's words.
       pictures: {
         label: 'Picture gallery',
+        description: 'Several pictures, each with a caption.',
+        group: 'Pictures and video',
         attributes: {
           items: {
             label: 'Pictures',
@@ -38,6 +43,7 @@ export default defineConfig({
       },
       abbr: {
         label: 'Abbreviation',
+        description: 'Says what the letters stand for.',
         summary: 'title',
         attributes: {
           title: { label: 'Full form', description: 'What the abbreviation stands for.' },
@@ -91,12 +97,13 @@ export default defineConfig({
       listFields: ['title', 'publishedAt'],
       newEntryPath: ':slug',
     },
-    authors: { label: 'People', icon: 'users' },
+    // What's edited now and then sits under a heading of its own, below the everyday collections.
+    authors: { label: 'People', icon: 'users', group: 'Lists' },
     pages: { label: 'Pages', url: '/:path', tree: true },
     // In a set order, by a number field: the list drags to reorder (two share 3, on purpose).
     docs: { label: 'Docs', url: '/docs/:id', icon: 'book-open', orderBy: 'order' },
     settings: { label: 'Site settings', singleton: true, icon: 'settings' },
-    locations: { label: 'Locations', icon: 'map-pin' },
+    locations: { label: 'Locations', icon: 'map-pin', group: 'Lists' },
     events: {
       label: 'Events',
       icon: 'calendar-days',
@@ -111,6 +118,7 @@ export default defineConfig({
       url: '/fixtures/:id',
       search: false,
       icon: 'flask-conical',
+      group: 'Lists',
     },
   },
 });

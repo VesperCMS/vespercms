@@ -359,7 +359,7 @@ describe('tables in the writing view', () => {
       editor.view.focus();
     });
     await user.click(screen.getByRole('button', { name: /Insert/ }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Table' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Table/ }));
     await editingCell('column 1, the header row');
     typeInCell('column 1, the header row', 'Day');
     await user.keyboard('{Tab}');

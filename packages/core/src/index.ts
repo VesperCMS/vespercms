@@ -94,6 +94,7 @@ export type {
   CommitResult,
   Conflict,
 } from './storage/types.ts';
+export { entryKey, pathOfKey } from './storage/types.ts';
 export { MemoryStorage } from './storage/memory.ts';
 export { gitBlobSha } from './storage/git-blob-sha.ts';
 export { normalizePath, InvalidPathError } from './storage/paths.ts';
