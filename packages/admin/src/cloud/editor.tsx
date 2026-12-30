@@ -69,7 +69,14 @@ export function useDeployStatus(commit: string | null): DeployStatus | null {
 }
 
 /** The plain sentence after a publish (spec §6.16): building, live, failed, or nothing reported. */
-export function DeployLine({ commit }: { commit: string }) {
+export function DeployLine({
+  commit,
+  page = null,
+}: {
+  commit: string;
+  /** What was published, where it's a page: offered once it's there to see. */
+  page?: string | null;
+}) {
   const status = useDeployStatus(commit);
   const state = status?.state ?? 'unknown';
   const text =
@@ -83,6 +90,14 @@ export function DeployLine({ commit }: { commit: string }) {
   return (
     <p className="text-small text-content-muted">
       {text}
+      {page !== null && state === 'live' && (
+        <>
+          {' '}
+          <Link href={page} target="_blank" rel="noopener">
+            View it
+          </Link>
+        </>
+      )}
       {status?.url && state !== 'unknown' && (
         <>
           {' '}

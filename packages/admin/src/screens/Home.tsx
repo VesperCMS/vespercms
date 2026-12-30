@@ -11,11 +11,13 @@ import { Screen } from '../app/Screen.tsx';
 import { shownTo } from '../cloud/access.ts';
 import { DraftsWaiting } from '../cloud/changes.tsx';
 import { ScheduledLine } from '../schedule/ScheduledView.tsx';
+import { AddNew, Recent } from './Start.tsx';
 
 /**
  * The home screen (spec §10.3): a plain list of collections and singletons,
- * with entry counts and when each was last edited. Nothing else. One screen
- * at a time only: among panes, the structure pane lists them (app/panes.tsx).
+ * with entry counts and when each was last edited, then what the start page
+ * offers. One screen at a time only: among panes, the structure pane lists
+ * them, and Home opens on the start page (app/panes.tsx, screens/Start.tsx).
  */
 export function Home() {
   const { manifest, api, cloud } = useStudio();
@@ -56,6 +58,8 @@ export function Home() {
               loading={summary.state === 'loading'}
             />
           ))}
+          <AddNew />
+          <Recent />
         </div>
       )}
     </Screen>

@@ -19,7 +19,14 @@ import { writeYaml } from '../files/yaml/write.ts';
 import { canonicalJson } from '../manifest/hash.ts';
 import type { CollectionManifest, Manifest } from '../manifest/types.ts';
 import { gitBlobSha } from '../storage/git-blob-sha.ts';
-import type { FileChange, StorageAdapter, StorageEntry, StoredFile } from '../storage/types.ts';
+import {
+  entryKey,
+  type ChangeSet,
+  type FileChange,
+  type StorageAdapter,
+  type StorageEntry,
+  type StoredFile,
+} from '../storage/types.ts';
 import { DEFAULT_URL_SETTINGS, type UrlSettings } from '../urls/pattern.ts';
 import { rewriteBody, rewriteValues } from './links.ts';
 import { dirOf } from './media.ts';
@@ -265,12 +272,14 @@ export class ContentService {
         if (!read.editable) return failure(read.message);
         data = isPlainObject(read.value) ? read.value : {};
       }
-      if (data !== undefined && this.validate) {
-        const issues = await this.validate(collection.name, data);
-        if (issues.length > 0) return { ok: false, reason: 'invalid', issues };
-      }
-      if (request.version === null) return await this.create(collection, request, data);
-      return await this.update(collection, request, data);
+      const issues = data === undefined ? [] : await this.check(collection.name, data);
+      const kept = request.unfinished === true && this.keepsDrafts;
+      if (issues.length > 0 && !kept) return { ok: false, reason: 'invalid', issues };
+      const response =
+        request.version === null
+          ? await this.create(collection, request, data, issues.length > 0)
+          : await this.update(collection, request, data, issues.length > 0);
+      return response.ok && issues.length > 0 ? { ...response, unfinished: issues } : response;
     } catch (error) {
       if (error instanceof SerializationError) return failure(error.message);
       throw error;
@@ -305,6 +314,7 @@ export class ContentService {
       `Delete "${titleOf(collection, entry.data, id)}" from ${collection.label}`,
       { id, path: entry.path, version: '', reformatted: false },
       collection.name,
+      this.mark(collection, entry.path, id, false),
     );
   }
 
@@ -341,6 +351,7 @@ export class ContentService {
 
     // Several entries can share a file (a `file()` collection): each edit builds on the last.
     const files = new Map<string, { entry: Located; bytes: Uint8Array }>();
+    const unfinished: Record<string, boolean> = {};
     for (const change of plan.changes) {
       const found = titled.find(({ entry }) => entry.id === change.id);
       if (!found) return { ok: false, reason: 'conflict', message: ORDER_CHANGED };
@@ -351,8 +362,9 @@ export class ContentService {
         );
       }
       const data = { ...entry.data, [key]: change.value };
-      const issues = this.validate ? await this.validate(collection.name, data) : [];
-      if (issues.length > 0) {
+      const issues = await this.check(collection.name, data);
+      // An unfinished draft can still be put in its place, as long as its number is right.
+      if (issues.length > 0 && !(this.keepsDrafts && issues.every((i) => i.path[0] !== key))) {
         return refused(
           `“${title}” can’t take ${String(change.value)} as its ${key}, so the order wasn’t changed: ${issues.map((i) => i.message).join(' ')}`,
         );
@@ -366,6 +378,7 @@ export class ContentService {
             ? writeDataFile(bytes, entry.format, data)
             : writeEntryFile(bytes, { data });
       files.set(entry.path, { entry, bytes: result.bytes });
+      Object.assign(unfinished, this.mark(collection, entry.path, entry.id, issues.length > 0));
     }
 
     const moved = titled.find(({ entry }) => entry.id === request.id);
@@ -379,6 +392,7 @@ export class ContentService {
       `Move “${moved?.title ?? request.id}” to a new place in ${collection.label}`,
       { id: request.id, path: moved?.entry.path ?? '', version: '', reformatted: false },
       collection.name,
+      this.keepsDrafts ? unfinished : undefined,
     );
     if (response.ok) return { ok: true, position, changed: plan.changes.map((c) => c.id) };
     if (response.reason === 'invalid') return refused(ORDER_CHANGED);
@@ -393,12 +407,14 @@ export class ContentService {
     collection: CollectionManifest,
     request: SaveRequest,
     data: DataObject | undefined,
+    isUnfinished: boolean,
   ): Promise<SaveResponse> {
     const entry = await this.locate(collection, request.id);
     if (!entry) return { ok: false, reason: 'conflict', message: GONE };
     if (entry.version !== request.version) {
       return { ok: false, reason: 'conflict', message: CHANGED };
     }
+    const mark = this.mark(collection, entry.path, entry.id, isUnfinished);
     if (request.body !== undefined) {
       const refused = await this.checkBody(collection, entry.format, request.body, entry.path);
       if (refused) return refused;
@@ -427,7 +443,9 @@ export class ContentService {
       });
     }
 
-    if (!result.changed) return this.unchanged(entry);
+    // A draft that's being finished has to hear that it is, even when its words were right already.
+    if (!result.changed && !(this.keepsDrafts && request.unfinished === false))
+      return this.unchanged(entry);
     const id = entry.id;
     const title = titleOf(collection, data ?? entry.data, id);
     const response = await this.commit(
@@ -435,6 +453,7 @@ export class ContentService {
       `Update "${title}" in ${collection.label}`,
       { id, path: entry.path, version: '', reformatted: result.reformatted },
       collection.name,
+      mark,
     );
     if (!response.ok) return response;
     // The version the editor continues from: re-locate, since a slug edit can change the id.
@@ -447,6 +466,7 @@ export class ContentService {
     collection: CollectionManifest,
     request: SaveRequest,
     data: DataObject | undefined,
+    isUnfinished: boolean,
   ): Promise<SaveResponse> {
     const values = data ?? {};
     const { source } = collection;
@@ -473,6 +493,7 @@ export class ContentService {
         `Add "${titleOf(collection, values, slug)}" to ${collection.label}`,
         { id: slug, path: source.path, version: '', reformatted: next.reformatted },
         collection.name,
+        this.mark(collection, source.path, slug, isUnfinished),
       );
       if (!response.ok) return response;
       const after = await this.locate(collection, slug);
@@ -538,6 +559,7 @@ export class ContentService {
       `Add "${titleOf(collection, values, id)}" to ${collection.label}`,
       { id, path, version: await gitBlobSha(written.bytes), reformatted: written.reformatted },
       collection.name,
+      this.mark(collection, path, id, isUnfinished),
     );
     return response;
   }
@@ -565,9 +587,11 @@ export class ContentService {
     summary: string,
     success: { id: string; path: string; version: string; reformatted: boolean },
     collection?: string,
+    unfinished?: ChangeSet['unfinished'],
   ): Promise<SaveResponse> {
     const result = await this.storage.commit({
       changes,
+      ...(unfinished ? { unfinished } : {}),
       message: {
         summary,
         ...(collection ? { trailers: { 'Vesper-Collection': collection } } : {}),
@@ -589,6 +613,22 @@ export class ContentService {
       };
     }
     return failure(result.message);
+  }
+
+  /** Whether saves are the cloud's drafts, which may be unfinished: everywhere else a save can be built at once. */
+  private get keepsDrafts(): boolean {
+    return this.storage.kind === 'cloud';
+  }
+
+  /** What a save's checks found of one entry, for the draft that takes it. */
+  private mark(
+    collection: CollectionManifest,
+    path: string,
+    id: string,
+    isUnfinished: boolean,
+  ): ChangeSet['unfinished'] {
+    if (!this.keepsDrafts) return undefined;
+    return { [entryKey(path, collection.source.loader === 'file' ? id : undefined)]: isUnfinished };
   }
 
   private unchanged(entry: Located): SaveResponse {

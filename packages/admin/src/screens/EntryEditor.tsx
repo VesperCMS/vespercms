@@ -1,13 +1,11 @@
 import {
-  DEFAULT_URL_SETTINGS,
   type A11yNote,
   decodeData,
   deepEqual,
   encodeValue,
+  entryKey,
   entryName,
   entryPath as treePathOf,
-  entryUrlKey,
-  formatUrl,
   hasDraftField,
   lineEndings,
   scheduleTime,
@@ -56,6 +54,7 @@ import {
 import { ApiError } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
 import { useMediaQuery } from '../app/media.ts';
+import { onSite, pageUrl, useFunctionUrl } from '../app/page-url.ts';
 import { PREVIEW, setChosen, setPreviewEntry, setPreviewOn, usePreview } from '../preview/store.ts';
 import { findInSource, textsOf } from '../preview/text.ts';
 import { formatCount, formatRelative } from '../app/format.ts';
@@ -748,6 +747,26 @@ function EntryForm({
     [cloud, collection.fields, filePath, rebase],
   );
 
+  /** Whether the entry's draft was kept with fields still to put right: as last saved here, or as the site's drafts say. */
+  const keptUnfinished = useRef<boolean | null>(null);
+  const isFileEntry = collection.source.loader === 'file';
+  const marked = useCallback(
+    (draft: Draft | undefined) =>
+      draft?.unfinished?.includes(
+        entryKey(
+          pathRef.current ?? filePath,
+          isFileEntry ? (base.current.id ?? undefined) : undefined,
+        ),
+      ) ?? false,
+    [filePath, isFileEntry],
+  );
+  const isUnfinished = useCallback(
+    () =>
+      cloud !== undefined &&
+      (keptUnfinished.current ?? marked(cloud.drafts.draftOf(pathRef.current ?? filePath))),
+    [cloud, filePath, marked],
+  );
+
   /**
    * Saves the entry, and says whether it was. In the cloud a save is a
    * draft: `auto` is the save a moment after typing stops, which is quiet
@@ -761,9 +780,16 @@ function EntryForm({
       pastGate = false,
       auto = false,
       stay = false,
+      finish = false,
     }: {
       pastGate?: boolean;
       auto?: boolean;
+      /**
+       * It's about to be published or sent for review, so it has to be right.
+       * Without this, a cloud draft is kept as it is, and says it isn't
+       * finished (DECISIONS.md, "A draft can be unfinished").
+       */
+      finish?: boolean;
       /** A new entry stays here once it's saved: whoever asked has more to do, then calls `arrive`. */
       stay?: boolean;
     } = {}): Promise<boolean> => {
@@ -774,7 +800,7 @@ function EntryForm({
         await running.current;
         waiting.current -= 1;
         // It saved everything, so there's nothing left to do.
-        if (base.current.version !== null && !unsaved()) {
+        if (base.current.version !== null && !unsaved() && !(finish && isUnfinished())) {
           if (!stay && waiting.current === 0) arrive();
           return true;
         }
@@ -838,6 +864,7 @@ function EntryForm({
             : {}),
           ...(isNew && parent !== undefined ? { parent } : {}),
           ...(copy && doc && fromVersion === null ? { copyOf: { id: doc.id } } : {}),
+          ...(cloud ? { unfinished: !finish } : {}),
         };
         return api.saveEntry(request);
       };
@@ -873,8 +900,11 @@ function EntryForm({
           rebase({ saved: sent, version: result.version, id: result.id });
           setSavedPath(result.path);
           pathRef.current = result.path;
-          setIssues([]);
-          setRefusals(0);
+          const left = result.unfinished ?? [];
+          keptUnfinished.current = left.length > 0;
+          // What a refused publish listed stays listed until it's put right.
+          setIssues((was) => (was.length > 0 ? left : []));
+          if (left.length === 0) setRefusals(0);
           setDraftBlocked(false);
           setRetries(0);
           const notice = {
@@ -892,7 +922,7 @@ function EntryForm({
           if (isNew || result.id !== entryId) arriving.current = result.id;
           if (!stay && waiting.current === 0) arrive();
         } else if (result.reason === 'invalid' && auto) {
-          // A draft is a file the site could build: until it is, it stays on this device.
+          // A body the build would fail on stays on this device until it's right.
           setDraftBlocked(true);
         } else if (result.reason === 'invalid') {
           setIssues(result.issues);
@@ -931,6 +961,7 @@ function EntryForm({
       cloud,
       editable,
       unsaved,
+      isUnfinished,
       rebase,
       arrive,
       collection.name,
@@ -1215,7 +1246,11 @@ function EntryForm({
         return;
       }
     }
-    if ((unsaved() || running.current || isNew) && !(await save({ stay: true }))) return;
+    if (
+      (unsaved() || running.current || isNew || isUnfinished()) &&
+      !(await save({ stay: true, finish: true }))
+    )
+      return;
     const { values: sent } = base.current.saved;
     await cloud.drafts.refresh();
     const path = pathRef.current ?? filePath;
@@ -1257,7 +1292,11 @@ function EntryForm({
   const startReview = async () => {
     if (!cloud) return;
     tell(null);
-    if ((unsaved() || running.current || isNew) && !(await save({ stay: true }))) return;
+    if (
+      (unsaved() || running.current || isNew || isUnfinished()) &&
+      !(await save({ stay: true, finish: true }))
+    )
+      return;
     setReviewOpen(true);
   };
   const sendForReview = async (note: string) => {
@@ -1303,7 +1342,7 @@ function EntryForm({
     }
     added.current = true;
     // Refused, it stays open with what's wrong.
-    if (!(await save())) added.current = false;
+    if (!(await save({ finish: true }))) added.current = false;
   };
   useLayoutEffect(() => {
     add.current = addItem;
@@ -1528,6 +1567,7 @@ function EntryForm({
         reviewState: review?.state,
         published: cloudNotice?.kind === 'published',
         waitingEdits,
+        unfinished: marked(entryDraft),
       })
     : saving
       ? publishes
@@ -2018,6 +2058,8 @@ function EntryForm({
             {cloud && (
               <CloudNotices
                 notice={cloudNotice}
+                // Only a page that's there to see: not one that's a draft, or waiting for its time.
+                page={viewUrl && known?.word === 'Live' ? onSite(viewUrl, siteUrl) : null}
                 restored={restored && dirty}
                 offline={offline}
                 canEdit={editable}
@@ -2046,7 +2088,13 @@ function EntryForm({
               </p>
             )}
             <ErrorSummary
-              title={publishes ? 'The entry wasn’t published' : 'The entry wasn’t saved'}
+              title={
+                publishes
+                  ? 'The entry wasn’t published'
+                  : cloud && bodyErrors.length === 0
+                    ? 'The entry isn’t finished'
+                    : 'The entry wasn’t saved'
+              }
               errors={errors}
               focusKey={refusals}
               onGo={(fieldId) => {
@@ -2332,6 +2380,8 @@ export function cloudStatus(state: {
   published: boolean;
   /** The words before these already say there are unpublished edits. */
   waitingEdits?: boolean;
+  /** Kept with fields still to fill in or put right. */
+  unfinished?: boolean;
 }): string {
   if (state.publishing) return 'Publishing…';
   if (state.saving) return 'Saving draft…';
@@ -2342,7 +2392,7 @@ export function cloudStatus(state: {
   if (state.reviewState === 'open') return 'Waiting for review';
   if (state.reviewState === 'changes-requested') return 'Changes requested';
   if (state.draft)
-    return `${state.waitingEdits ? 'Saved' : 'Draft saved'} ${formatRelative(state.draft.updatedAt)}`;
+    return `${state.waitingEdits ? 'Saved' : 'Draft saved'} ${formatRelative(state.draft.updatedAt)}${state.unfinished ? ', not finished' : ''}`;
   if (state.published) return 'Published';
   return state.isNew ? 'Not saved yet' : '';
 }
@@ -2358,8 +2408,11 @@ export function CloudNotices({
   onKeep,
   onDiscard,
   what = 'entry',
+  page = null,
 }: {
   notice: CloudNotice;
+  /** The entry's page on the site, to look at once it's live. */
+  page?: string | null;
   restored: boolean;
   offline: boolean;
   canEdit: boolean;
@@ -2394,7 +2447,7 @@ export function CloudNotices({
           </p>
         </div>
       )}
-      {notice?.kind === 'published' && <DeployLine commit={notice.commit} />}
+      {notice?.kind === 'published' && <DeployLine commit={notice.commit} page={page} />}
       {notice?.kind === 'conflict' && draft && (
         <ConflictCompare
           path={notice.path}
@@ -2517,69 +2570,6 @@ function titleOf(values: DataObject, title: FieldModel | undefined): string {
   if (!title) return '';
   const value = values[keyOf(title)];
   return typeof value === 'string' ? value.trim() : '';
-}
-
-/**
- * The entry's page on the site, from the collection's URL pattern (spec
- * §6.15.1), written as the site writes it: base, trailing slash and all. A
- * function-form pattern runs only where vesper.config.ts is loaded, so
- * those entries have no "View on site" here.
- */
-function pageUrl(
-  collection: CollectionManifest,
-  id: string,
-  data: DataObject,
-  manifest: Manifest,
-): string | null {
-  const pattern = collection.presentation.url;
-  if (typeof pattern !== 'string') return null;
-  const settings = manifest.site.urls ?? {
-    ...DEFAULT_URL_SETTINGS,
-    ...(manifest.site.timeZone ? { timeZone: manifest.site.timeZone } : {}),
-  };
-  const key = entryUrlKey(pattern, { id, collection: collection.name, data }, settings);
-  return key === null ? null : formatUrl(key, settings);
-}
-
-/**
- * A function-form URL's page address, from the site's page list (spec
- * §6.15.1), looked up again after each save. Null for a string pattern,
- * which the editor works out itself, and while the list loads.
- */
-function useFunctionUrl(
-  collection: CollectionManifest,
-  id: string | null,
-  version: string | null,
-): string | null {
-  const { api } = useStudio();
-  const wanted = typeof collection.presentation.url === 'object' && id !== null;
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!wanted) return;
-    let live = true;
-    api.listPages().then(
-      (pages) => {
-        if (!live) return;
-        setUrl(pages.find((p) => p.collection === collection.name && p.id === id)?.url ?? null);
-      },
-      () => {
-        // Without the list there's no address to show; the rest of the editor works as usual.
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [api, wanted, collection.name, id, version]);
-  return wanted ? url : null;
-}
-
-/**
- * A page's address, a path, on the site itself: a hosted studio has an
- * origin of its own, so the path alone would open the studio. In local mode
- * `siteUrl` is a path too, and the site is on the studio's origin.
- */
-function onSite(url: string, siteUrl = '/'): string {
-  return new URL(url, new URL(siteUrl, window.location.href)).href;
 }
 
 /**

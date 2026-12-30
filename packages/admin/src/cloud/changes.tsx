@@ -1,16 +1,11 @@
-import {
-  collectionOf,
-  defaultEntryId,
-  scheduleTime,
-  type Draft,
-  type Review,
-} from '@vespercms/core';
+import { scheduleTime, type Draft, type Manifest, type Review } from '@vespercms/core';
 import { Button, Checkbox, Dialog, Drawer, Link, TextArea } from '@vespercms/ui';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { formatCount, formatRelative } from '../app/format.ts';
-import { hrefFor, navigate, parseRoute, type KnownRoute } from '../app/router.ts';
-import { formOfPath } from '@vespercms/core/forms';
+import { placeOf } from '../app/file-names.ts';
+import { usePublishedPage } from '../app/page-url.ts';
+import { hrefFor, navigate, parseRoute } from '../app/router.ts';
 import { siteZone } from '../schedule/times.ts';
 import { DeployLine, useDrafts } from './editor.tsx';
 
@@ -130,33 +125,33 @@ export function DraftsWaiting() {
   );
 }
 
-/** The entry or form a draft's file belongs to, for "Open". */
-function placeOf(
-  manifest: Parameters<typeof collectionOf>[0],
-  path: string,
-  op: 'put' | 'delete',
-): KnownRoute | null {
-  // What the draft deletes has nothing left to open: of a moved page, only its new place does.
-  if (op === 'delete') return null;
-  const form = formOfPath(manifest, path);
-  if (form !== null) return { screen: 'form', name: form };
-  const owner = collectionOf(manifest, path);
-  if (!owner?.relative) return null;
-  return {
-    screen: 'edit',
-    collection: owner.collection.name,
-    // An entry with its own `slug` is found by this too, and the editor takes its real ID.
-    id: defaultEntryId(owner.relative),
-  };
-}
-
 type Outcome =
-  | { kind: 'published'; commit: string; count: number }
+  | {
+      kind: 'published';
+      commit: string;
+      count: number;
+      /** The one entry it was, to look at on the site. */
+      entry: { collection: string; id: string } | null;
+    }
   | { kind: 'requested'; count: number }
   | { kind: 'asked'; name: string }
   | { kind: 'refused'; text: string }
   | { kind: 'failed'; text: string }
   | null;
+
+/** The entry these drafts change, when it's only one. */
+function onlyEntry(
+  manifest: Manifest,
+  drafts: readonly Draft[],
+): { collection: string; id: string } | null {
+  const [entry, ...more] = drafts
+    .flatMap((draft) => draft.files)
+    .map((file) => placeOf(manifest, file.path, file.op))
+    .filter((place) => place !== null);
+  return entry?.screen === 'edit' && more.length === 0
+    ? { collection: entry.collection, id: entry.id }
+    : null;
+}
 
 function ChangesDrawer() {
   const { cloud, manifest } = useStudio();
@@ -166,10 +161,12 @@ function ChangesDrawer() {
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
   const [discarding, setDiscarding] = useState<Draft | null>(null);
+  const page = usePublishedPage(outcome?.kind === 'published' ? outcome.entry : null);
   if (!cloud || !changes) return null;
 
   // A held draft waits for its time (spec §6.17); it's cancelled or rescheduled from its entry.
-  const free = drafts.filter((d) => !d.held);
+  // One that isn't finished can't go anywhere until its fields are right.
+  const free = drafts.filter((d) => !d.held && !d.unfinished);
   const publishable = free.filter((d) => cloud.draftAccess(d).publish);
   // An editor whose every draft here needs an approver is offered the review, as a contributor is.
   const publishes = publishable.length > 0;
@@ -190,7 +187,12 @@ function ChangesDrawer() {
       if (publishes) {
         const result = await cloud.drafts.publish(picked.map((d) => d.id));
         if (result.ok)
-          setOutcome({ kind: 'published', commit: result.commit, count: picked.length });
+          setOutcome({
+            kind: 'published',
+            commit: result.commit,
+            count: picked.length,
+            entry: onlyEntry(manifest, picked),
+          });
         else if (result.reason === 'conflict') {
           setOutcome({
             kind: 'refused',
@@ -229,7 +231,7 @@ function ChangesDrawer() {
                 ? 'Published 1 change.'
                 : `Published ${String(outcome.count)} changes.`}
             </p>
-            <DeployLine commit={outcome.commit} />
+            <DeployLine commit={outcome.commit} page={page} />
           </div>
         )}
         {outcome?.kind === 'requested' && (
@@ -274,6 +276,7 @@ function ChangesDrawer() {
                 const canAct = actionable.includes(draft);
                 const meta = [
                   `${draft.updatedBy.name}, ${formatRelative(draft.updatedAt)}`,
+                  draft.unfinished ? 'not finished' : '',
                   draft.files.length > 1 ? formatCount(draft.files.length, 'file', 'files') : '',
                   review
                     ? review.state === 'open'
@@ -400,7 +403,7 @@ function ReviewItem({
   /** Answered, the review leaves the list, so the drawer says what happened. */
   onOutcome: (outcome: Outcome) => void;
 }) {
-  const cloud = useStudio().cloud;
+  const { cloud, manifest } = useStudio();
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -414,7 +417,15 @@ function ReviewItem({
     try {
       const result = await cloud.drafts.publish(review.drafts);
       if (result.ok)
-        onOutcome({ kind: 'published', commit: result.commit, count: review.drafts.length });
+        onOutcome({
+          kind: 'published',
+          commit: result.commit,
+          count: review.drafts.length,
+          entry: onlyEntry(
+            manifest,
+            drafts.filter((draft) => review.drafts.includes(draft.id)),
+          ),
+        });
       else if (result.reason === 'conflict') {
         onOutcome({
           kind: 'refused',

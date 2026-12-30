@@ -353,6 +353,72 @@ export function runCloudContract(
       }
     });
 
+    it('keeps an unfinished entry as a draft, and publishes it only once it’s finished', async () => {
+      const fixture = await create();
+      const { client } = await signIn(fixture, 'admin');
+      const post = 'src/content/blog/a.md';
+      const save = (path: string, body: string, unfinished?: Record<string, boolean>) =>
+        client.saveDraft({
+          changes: [encodeChange({ op: 'put', path, bytes: text(body) })],
+          message: { summary: `Update ${path}` },
+          ...(unfinished ? { unfinished } : {}),
+        });
+      await save(pathOf, 'Half\n', { [pathOf]: true });
+      const draft = async () => (await client.drafts()).drafts[0];
+      equal((await draft())?.unfinished, [pathOf], 'the draft says what isn’t finished');
+      const id = (await draft())?.id ?? '';
+      const commits = (await fixture.commits()).length;
+      equal(reason(await client.publish([id])), 'rejected', 'it can’t be published');
+      equal((await fixture.commits()).length, commits, 'and nothing is');
+
+      // A save that checked nothing, such as a page move rewriting a link, leaves it as it was.
+      await save(pathOf, 'Half, linked\n');
+      equal((await draft())?.unfinished, [pathOf], 'a save that says nothing changes nothing');
+      const moved = 'src/content/pages/admissions/enrol.md';
+      await client.saveDraft({
+        changes: [encodeChange({ op: 'move', from: pathOf, to: moved })],
+        message: { summary: 'Move “Apply”' },
+      });
+      equal((await draft())?.unfinished, [moved], 'a move takes it along');
+      await save(moved, 'Whole\n', { [moved]: false });
+      equal((await draft())?.unfinished, undefined, 'finished, the draft says nothing');
+      equal((await client.publish([(await draft())?.id ?? ''])).ok, true, 'and is published');
+
+      // A file that holds many entries names each.
+      await save(post, 'Two\n', { [`${post}#one`]: true, [`${post}#two`]: true });
+      await save(post, 'Two, one done\n', { [`${post}#one`]: false });
+      equal((await draft())?.unfinished, [`${post}#two`], 'each entry is finished on its own');
+    });
+
+    it('says which files were published last, by whom', async () => {
+      const fixture = await create();
+      const { client, user } = await signIn(fixture, 'admin');
+      const { client: viewer } = await signIn(fixture, 'viewer');
+      equal((await client.published()).files, [], 'nothing has been published through the cloud');
+      const publish = async (paths: readonly string[], body: string) => {
+        for (const path of paths) {
+          await client.saveDraft({
+            changes: [encodeChange({ op: 'put', path, bytes: text(body) })],
+            message: { summary: `Update ${path}` },
+          });
+        }
+        await client.publish((await client.drafts()).drafts.map((d) => d.id));
+        // Their times are told apart by the millisecond.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      };
+      const post = 'src/content/blog/a.md';
+      await publish([pathOf, post], 'One\n');
+      await publish([post], 'Two\n');
+      const { files } = await viewer.published();
+      equal(
+        files.map((f) => f.path),
+        [post, pathOf],
+        'each file once, the last published first',
+      );
+      equal(files[0]?.by, { id: user.id, name: user.name }, 'by whoever published it');
+      ok(Date.parse(files[0]?.at ?? '') > Date.parse(files[1]?.at ?? ''), 'and when');
+    });
+
     it('credits everyone whose drafts a publish carries, each once, at no-reply addresses', async () => {
       const fixture = await create();
       const contributor = await signIn(fixture, 'contributor');
@@ -706,6 +772,41 @@ export function runCloudContract(
         true,
         'an approver holds it, with or without a trigger',
       );
+    });
+
+    it('never sends out a held draft that isn’t finished', async () => {
+      const fixture = await create();
+      await fixture.setSchedule({
+        trigger: null,
+        holdScheduledDrafts: true,
+        publicRepository: false,
+      });
+      const { client } = await signIn(fixture, 'admin');
+      const at = soon(5);
+      const path = 'src/content/events/ball.md';
+      await draftEvent(client, 'ball', at);
+      const id = (await client.drafts()).drafts[0]?.id ?? '';
+      const mark = (isUnfinished: boolean, body: string) =>
+        client.saveDraft({
+          changes: [encodeChange({ op: 'put', path, bytes: text(eventFile(body, at)) })],
+          message: { summary: 'Update “ball”' },
+          unfinished: { [path]: isUnfinished },
+        });
+      await mark(true, 'half a ball');
+      equal(reason(await client.hold([id], at)), 'rejected', 'an unfinished draft can’t be held');
+      await mark(false, 'ball');
+      equal((await client.hold([id], at)).ok, true, 'a finished one can');
+      await mark(true, 'half a ball');
+      await fixture.advance(10 * 60_000);
+      equal(
+        await fixture.published(path),
+        null,
+        'unfinished since, it isn’t published at its time',
+      );
+      const event = eventAt((await client.schedule()).events, path);
+      equal(event?.state, 'failed');
+      ok(event?.message, 'and the change says why');
+      equal((await client.drafts()).drafts.length, 1, 'the draft stays');
     });
 
     it('lets a held change go back to being a draft', async () => {

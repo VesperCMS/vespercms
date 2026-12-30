@@ -32,6 +32,7 @@ import { hrefFor, navigate, parseRoute } from './router.ts';
 import { usePane } from './pane-context.ts';
 import { UserMenu } from './UserMenu.tsx';
 import { useFormPlace } from '../linked/place.ts';
+import { SiteSearch } from '../screens/SiteSearch.tsx';
 
 export type ScreenProps = {
   /** The screen's one `h1`, and the start of the page title. */
@@ -364,7 +365,12 @@ export function StudioHeader({
         </div>
         {bar ?? (
           <div className="ml-auto flex items-center gap-2">
-            {!formsOnly(cloud) && <ChangesButton />}
+            {!formsOnly(cloud) && (
+              <>
+                <SiteSearch />
+                <ChangesButton />
+              </>
+            )}
             <UserMenu />
           </div>
         )}
@@ -443,6 +449,7 @@ function DefaultBar() {
             if (id === 'view' && siteUrl) window.open(siteUrl, '_blank', 'noopener');
           }}
         />
+        <SiteSearch />
         <ChangesButton />
       </nav>
     </>

@@ -12,7 +12,6 @@ import {
   type ReactNode,
 } from 'react';
 import { formsOnly, shownTo } from '../cloud/access.ts';
-import { DraftsWaiting, useDraftsWaiting } from '../cloud/changes.tsx';
 import { FORMS, buildsForms, seesForms } from '../forms/access.ts';
 import { FormEditor } from '../forms/FormEditor.tsx';
 import { FormPreviewPane } from '../forms/FormPreview.tsx';
@@ -22,6 +21,7 @@ import { Submission } from '../forms/Submission.tsx';
 import { EntryEditor } from '../screens/EntryEditor.tsx';
 import { EntryList } from '../screens/EntryList.tsx';
 import { Home } from '../screens/Home.tsx';
+import { Start } from '../screens/Start.tsx';
 import { ListPane } from '../screens/ListPane.tsx';
 import { MediaBrowser } from '../screens/MediaBrowser.tsx';
 import { NotFound } from '../screens/NotFound.tsx';
@@ -61,8 +61,7 @@ import { PaneFrame, Screen, StudioHeader, useLeadHeading, useMeasure } from './S
  * the list's tools, and an entry opens beside it. Each pane scrolls on its
  * own. People can collapse any pane but the deepest into a strip, and the
  * studio folds the earlier ones itself when they don't all fit; a strip
- * opens again with a click. With nothing chosen, the structure pane is the
- * page itself. Narrower than 48rem the studio is one screen at a time, as
+ * opens again with a click. Home opens on the start page. Narrower than 48rem the studio is one screen at a time, as
  * before.
  */
 
@@ -280,7 +279,6 @@ export function PaneShell({
             keep,
           )
         : new Set<string>();
-  const home = route.screen === 'home' || route.screen === 'changes';
 
   // Collapsing removes the button that was pressed, so focus goes to the strip in its place,
   // and back to the collapse button when the strip opens the pane again.
@@ -436,7 +434,7 @@ export function PaneShell({
           </Boundary>
         )}
         {toRead && <ToRead />}
-        {wide && last && last.width !== 'flex' && (home ? <WaitingPane /> : <Filler />)}
+        {wide && last && last.width !== 'flex' && <Filler />}
       </div>
       <Dialog
         title="Close without saving?"
@@ -531,28 +529,6 @@ function useInboxOpen(route: Route, studio: Studio): boolean {
   return tab === undefined ? route.screen === 'submission' : tab === 'submissions';
 }
 
-const WAITING: PaneInfo = { landmark: 'region', level: 2, focusTarget: false, width: 'flex' };
-
-/**
- * Beside the collections on Home, the cloud's drafts waiting to be
- * published, and the filler when there are none: absent, not empty (spec
- * §6.9). A region beside the page's `main`, never the deepest pane itself:
- * drafts arrive in the background, and a pane that took the lead would move
- * the `h1` and focus with them.
- */
-function WaitingPane() {
-  if (useDraftsWaiting() === 0) return <Filler />;
-  return (
-    <div data-pane="changes" className={cx('flex min-h-0 flex-col', paneEdge, widthClass.flex)}>
-      <PaneContext.Provider value={WAITING}>
-        <Screen title="Changes" afterglow>
-          <DraftsWaiting />
-        </Screen>
-      </PaneContext.Provider>
-    </div>
-  );
-}
-
 /** A folded pane: its name, sideways, and a button that opens it again. */
 function PaneStrip({ id, title, onOpen }: { id: string; title: string; onOpen: () => void }) {
   return (
@@ -639,9 +615,12 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
     content,
   });
   if (route.screen === 'home' || route.screen === 'changes') {
-    // Wide, Home beside the collections only repeated them, so they're the page.
+    // Wide, the collections are beside it, so Home is what else someone came for.
     // Narrow, Home is the one place that lists them with their counts.
-    return wide ? [structure] : [structure, flex('home', 'Content', <Home />)];
+    return [
+      structure,
+      wide ? flex('start', 'Start', <Start />) : flex('home', 'Content', <Home />),
+    ];
   }
   if (route.screen === 'media') return [structure, flex('media', 'Media', <MediaBrowser />)];
   if (route.screen === 'redirects') {
