@@ -9,6 +9,8 @@ import { brandLetterIcon, brandingCss, type StudioBranding } from './branding.ts
  * gives the site's code (`_vesper/studio.js`) the studio's one React.
  */
 
+/** The page's own brand styles, which the studio's Branding screen draws again as an admin chooses. */
+export const BRAND_STYLE = 'vesper-brand';
 /** Where the studio's own build is served on a studio host. */
 export const HOSTED_ASSETS = '/_studio/';
 /** Where the site's published files are served on a studio host. */
@@ -95,7 +97,7 @@ export function hostedStudioPage(settings: HostedStudioSettings): string {
     // In the page itself, after the tokens, so the studio is never first drawn in Vesper's colours.
     ...(branding
       ? [
-          `<style>${brandingCss(branding)}</style>`,
+          `<style id="${BRAND_STYLE}">${brandingCss(branding)}</style>`,
           `<link rel="icon" href="${escapeHtml(branding.icon?.src ?? brandLetterIcon(settings.siteName, branding))}">`,
         ]
       : []),

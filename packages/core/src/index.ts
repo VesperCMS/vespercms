@@ -250,6 +250,7 @@ export {
 } from './studio/service.ts';
 export { issuesFromZod } from './studio/issues.ts';
 export {
+  BRAND_STYLE,
   HOSTED_ASSETS,
   HOSTED_FILES,
   HOSTED_SHARED_MODULES,
