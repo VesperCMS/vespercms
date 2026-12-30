@@ -32,7 +32,7 @@ function files(dir: string): string[] {
 type Edit = { start: number; end: number; before: string; after: string };
 
 /** One edit for a tag's opening: the first attribute changed, or one added when it has none. */
-function editOpening(syntax: 'markdoc' | 'mdx', opening: string): string | null {
+function editOpening(syntax: 'markdoc' | 'mdx' | 'aside', opening: string): string | null {
   if (syntax === 'markdoc') {
     const [token] = markdocTags(opening);
     const first = token?.attributes.find((a) => a.type === 'attribute');
@@ -58,10 +58,11 @@ function openings(
   text: string,
   blocks: readonly BodyBlock[],
   top?: number,
-): { start: number; end: number; top: number; syntax: 'markdoc' | 'mdx' }[] {
+): { start: number; end: number; top: number; syntax: 'markdoc' | 'mdx' | 'aside' }[] {
   return blocks.flatMap((block, i) => {
     const holder = top ?? i;
-    const out: { start: number; end: number; top: number; syntax: 'markdoc' | 'mdx' }[] = [];
+    const out: { start: number; end: number; top: number; syntax: 'markdoc' | 'mdx' | 'aside' }[] =
+      [];
     if (block.kind === 'tag' && block.tag) {
       out.push({
         start: block.start,

@@ -1,9 +1,12 @@
 import type { Nodes, Root, RootContent } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import { directiveFromMarkdown, type ContainerDirective } from 'mdast-util-directive';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { mdxFromMarkdown } from 'mdast-util-mdx';
+import { directive } from 'micromark-extension-directive';
 import { gfm } from 'micromark-extension-gfm';
 import { mdxjs } from 'micromark-extension-mdxjs';
+import { readAsideOpening } from './aside-tag.ts';
 import { scanTable } from './table.ts';
 import { contentIndent, escapeRegExp, wholeBody } from './util.ts';
 import type { BodyBlock, InlineChip } from './types.ts';
@@ -37,6 +40,8 @@ const WRITABLE_TYPES = new Set([
   'image',
   'break',
   'delete',
+  // Inside a list or a quote, an aside is text there, as `:::` always was.
+  'containerDirective',
 ]);
 
 /** Inline MDX the writing view keeps as one chip each. */
@@ -50,17 +55,33 @@ function writable(node: Nodes): boolean {
   return !('children' in node) || (node.children as Nodes[]).every(writable);
 }
 
-export function parseMdast(body: string, mdx: boolean): Root {
+/**
+ * Directives between `:::` lines alone. Starlight prints a stray `:word` or
+ * `::word` as it's written, so those stay plain text.
+ */
+function directiveContainer(): ReturnType<typeof directive> {
+  const { flow } = directive();
+  const [container] = [flow?.[COLON] ?? []].flat();
+  return container ? { flow: { [COLON]: container } } : {};
+}
+
+const COLON = 58;
+
+export function parseMdast(body: string, mdx: boolean, asides = false): Root {
   return fromMarkdown(body, {
-    extensions: mdx ? [gfm(), mdxjs()] : [gfm()],
-    mdastExtensions: mdx ? [gfmFromMarkdown(), mdxFromMarkdown()] : [gfmFromMarkdown()],
+    extensions: [gfm(), ...(mdx ? [mdxjs()] : []), ...(asides ? [directiveContainer()] : [])],
+    mdastExtensions: [
+      gfmFromMarkdown(),
+      ...(mdx ? [mdxFromMarkdown()] : []),
+      ...(asides ? [directiveFromMarkdown()] : []),
+    ],
   });
 }
 
-export function mdastBlocks(body: string, mdx: boolean): BodyBlock[] {
+export function mdastBlocks(body: string, mdx: boolean, asides = false): BodyBlock[] {
   let tree: Root;
   try {
-    tree = parseMdast(body, mdx);
+    tree = parseMdast(body, mdx, asides);
   } catch {
     // MDX that doesn't parse: the whole body is one protected source block.
     return wholeBody(body);
@@ -74,6 +95,7 @@ function blocksOf(nodes: readonly RootContent[], body: string): BodyBlock[] {
     const end = node.position?.end.offset;
     if (start === undefined || end === undefined) return [];
     if (node.type === 'mdxJsxFlowElement') return [elementBlock(node, start, end, body)];
+    if (node.type === 'containerDirective') return [asideBlock(node, start, end, body)];
     if (node.type === 'table') return [tableBlock(node, start, end, body)];
     if (!writable(node)) return [{ start, end, kind: 'source', type: node.type }];
     const chips = chipsOf(node);
@@ -191,17 +213,58 @@ function elementBlock(node: FlowElement, start: number, end: number, body: strin
     return whole;
   }
   const children = blocksOf(node.children, body);
-  let at = openEnd;
-  for (const child of children) {
-    if (child.start < at || body.slice(at, child.start).trim() !== '') return whole;
-    at = child.end;
-  }
-  if (body.slice(at, closeStart).trim() !== '') return whole;
+  if (!covers(children, openEnd, closeStart, body)) return whole;
   return {
     ...whole,
     tag: {
       syntax: 'mdx',
       name,
+      openEnd,
+      selfClosing: false,
+      closeStart,
+      children,
+      indent: contentIndent(body, openEnd, closeStart, children),
+    },
+  };
+}
+
+/** Whether the blocks are all there is between two offsets, whitespace aside. */
+function covers(blocks: readonly BodyBlock[], from: number, to: number, body: string): boolean {
+  let at = from;
+  for (const block of blocks) {
+    if (block.start < at || body.slice(at, block.start).trim() !== '') return false;
+    at = block.end;
+  }
+  return body.slice(at, to).trim() === '';
+}
+
+/**
+ * An aside as a container. One of a name the site doesn't draw, or with no
+ * closing line of its own, is kept as written.
+ */
+function asideBlock(node: ContainerDirective, start: number, end: number, body: string): BodyBlock {
+  const fallback: BodyBlock = { start, end, kind: 'source', type: node.type };
+  const lineEnd = body.indexOf('\n', start);
+  if (lineEnd === -1 || lineEnd >= end) return fallback;
+  const openEnd = body[lineEnd - 1] === '\r' ? lineEnd - 1 : lineEnd;
+  const opening = readAsideOpening(body.slice(start, openEnd));
+  if (opening?.type !== node.name) return fallback;
+  const lastLine = body.lastIndexOf('\n', end - 1) + 1;
+  const fence = /^[ \t]*(:+)[ \t]*$/.exec(body.slice(lastLine, end));
+  const closeStart = end - (body.slice(lastLine, end).trimStart().length || 0);
+  if (!fence?.[1] || fence[1].length < opening.colons.length || lastLine <= start) return fallback;
+  const [first] = node.children;
+  const labelled = first?.type === 'paragraph' && first.data?.directiveLabel === true;
+  const children = blocksOf(labelled ? node.children.slice(1) : node.children, body);
+  if (!covers(children, openEnd, closeStart, body)) return fallback;
+  return {
+    start,
+    end,
+    kind: 'tag',
+    type: node.type,
+    tag: {
+      syntax: 'aside',
+      name: 'aside',
       openEnd,
       selfClosing: false,
       closeStart,

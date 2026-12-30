@@ -342,6 +342,9 @@ describe('edge cases never crash and are explained', () => {
     // What the site says of its own field comes first.
     expect(field(docs, 'pagefind').placement).toBe('main');
     expect(field(docs, 'title').placement).toBeUndefined();
+    expect(docs.asides).toBe(true);
+    expect(collection(manifest, 'renamed').asides).toBe(true);
+    expect(collection(manifest, 'i18n').asides).toBeUndefined();
     expect(collection(manifest, 'renamed').source).toMatchObject({ generateId: 'custom' });
     const i18n = collection(manifest, 'i18n');
     expect(i18n).toMatchObject({

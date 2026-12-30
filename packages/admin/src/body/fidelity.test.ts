@@ -6,6 +6,7 @@ import Image from '@tiptap/extension-image';
 import { Markdown, type MarkdownManager } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { LineBreak } from './hard-break.ts';
+import { PLAIN_BLOCKS } from './plain-blocks.ts';
 import {
   assembleBody,
   splitFrontmatter,
@@ -75,8 +76,15 @@ function open(body: string, manifest: Manifest) {
   editor?.destroy();
   editor = new Editor({
     extensions: [
-      StarterKit.configure({ underline: false, trailingNode: false, hardBreak: false }),
+      StarterKit.configure({
+        underline: false,
+        trailingNode: false,
+        hardBreak: false,
+        listItem: false,
+        blockquote: false,
+      }),
       LineBreak,
+      ...PLAIN_BLOCKS,
       Image.configure({ inline: true }),
       Markdown,
       BlockIndex,

@@ -64,13 +64,17 @@ export function revealInEditor(
   editor: Editor,
   text: string,
   offset: number,
-  options: { format: BodyFormat; markdoc?: MarkdocParseOptions; containers: ContainerTypes },
+  options: {
+    format: BodyFormat;
+    markdoc?: MarkdocParseOptions;
+    asides?: boolean;
+    containers: ContainerTypes;
+  },
 ): void {
-  const parsed = parseBody(
-    text,
-    options.format,
-    options.markdoc ? { markdoc: options.markdoc } : {},
-  );
+  const parsed = parseBody(text, options.format, {
+    ...(options.markdoc ? { markdoc: options.markdoc } : {}),
+    ...(options.asides ? { asides: true } : {}),
+  });
   const target = nodeAtPath(editor.state.doc, blockPathAt(parsed.blocks, offset));
   // Focus first: the caret that focus brings would otherwise replace the selection.
   editor.view.focus();

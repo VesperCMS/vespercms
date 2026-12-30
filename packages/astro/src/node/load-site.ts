@@ -632,7 +632,7 @@ function loaderInfo(loader: unknown, site: LoaderSite): LoaderInfo {
       pattern: `**/[^_]*.{${extensions.join(',')}}`,
       customId: typeof mark.options?.generateId === 'function',
       // Starlight's own route serves every page at its id.
-      ...(docs ? { defaults: { url: '/:path', placement: STARLIGHT_DETAILS } } : {}),
+      ...(docs ? { defaults: { url: '/:path', placement: STARLIGHT_DETAILS }, asides: true } : {}),
     };
   }
   return typeof marked.name === 'string' ? { kind: 'other', name: marked.name } : { kind: 'other' };

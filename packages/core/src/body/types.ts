@@ -15,7 +15,14 @@ export type BodyFormat = 'md' | 'mdx' | 'mdoc';
  */
 export type MarkdocParseOptions = { allowHTML?: boolean; ignoreIndentation?: boolean };
 
-export type ParseBodyOptions = { markdoc?: MarkdocParseOptions };
+export type ParseBodyOptions = {
+  markdoc?: MarkdocParseOptions;
+  /** Markdown and MDX: the site draws `:::note` boxes (Starlight's asides), so they're blocks. */
+  asides?: boolean;
+};
+
+/** How a block with settings is written: a Markdoc tag, an MDX element or a `:::` aside. */
+export type TagSyntax = 'markdoc' | 'mdx' | 'aside';
 
 /** Something inside a Markdown block that the writing view keeps as one piece. Offsets are absolute. */
 export type InlineChip = {
@@ -31,11 +38,12 @@ export type InlineChip = {
   name?: string;
 };
 
-/** A Markdoc tag or MDX element. Offsets are absolute. */
+/** A Markdoc tag, an MDX element or an aside. Offsets are absolute. */
 export type BodyTag = {
-  syntax: 'markdoc' | 'mdx';
+  syntax: TagSyntax;
+  /** The tag's or component's name; an aside is `aside`, whatever its kind. */
   name: string;
-  /** Just after the opening tag (`%}` or `>`). */
+  /** Just after the opening tag (`%}` or `>`), or an aside's opening line. */
   openEnd: number;
   selfClosing: boolean;
   /**

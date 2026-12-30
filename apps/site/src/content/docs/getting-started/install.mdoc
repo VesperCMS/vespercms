@@ -49,7 +49,7 @@ There's nothing to configure. Vesper reads `src/content.config.ts` as Astro does
 ## What Vesper can edit
 
 - Collections that use Astro's `glob()` or `file()` loaders, in Markdown, Markdoc, MDX, JSON or YAML.
-- Starlight's docs and translations, with its own `docsLoader()` and `i18nLoader()`.
+- Starlight's docs and translations, with its own `docsLoader()` and `i18nLoader()`. Its note, tip, caution and danger boxes (`:::tip`) are blocks in the editor.
 - Collections with another loader, or in TOML, are listed but read only: Vesper can't tell where their entries live, or can't write their format without changing it.
 
 Import `z` from `astro/zod` in your config, as Astro's docs do. A second copy of Zod from the `zod` package loses the hints Vesper reads.

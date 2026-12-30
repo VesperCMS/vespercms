@@ -19,7 +19,8 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 **Starlight (Jeremy, 2026-12-30)**
 - [x] A stock Starlight site works without configuration: its pages list, open, save and preview (`DECISIONS.md`, "Starlight's docs are edited like any `glob()` collection").
 - [x] Controls for the settings that showed as YAML, with the rarely used ones on Details, and a folder for a new page (`DECISIONS.md`, "A field with several kinds of answer is a choice" and "A new entry can go in a folder that's there"). A sidebar group whose items are listed by hand in `astro.config.mjs` still needs its line there.
-- [ ] Jeremy's calls: a page on vespercms.com that shows it; asides (`:::tip`) and Starlight's components as blocks; and click-to-edit, which marks nothing because Starlight reads `astro:content`.
+- [x] Asides (`:::tip`) are blocks (`DECISIONS.md`, "Starlight's asides are one block with a kind").
+- [ ] Jeremy's calls: a page on vespercms.com that shows it; Starlight's components as blocks; and click-to-edit, which marks nothing because Starlight reads `astro:content`.
 
 **What else Astro does (Jeremy, 2026-12-30)**
 - [x] Five faults found on small test sites: page transitions, content configs with `astro:env` or aliases, search with `output: 'server'`, Cloudflare's adapter (preview marks and crops), and focal points under a content security policy. Crops still don't show in `astro dev`, or on pages drawn on request, with Cloudflare's adapter.

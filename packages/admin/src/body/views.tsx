@@ -4,11 +4,11 @@ import {
   useEditorState,
   type ReactNodeViewProps,
 } from '@tiptap/react';
-import { resolveMediaPath, type BodyIssue } from '@vespercms/core';
+import { resolveMediaPath, type BodyIssue, type TagSyntax } from '@vespercms/core';
 import { Button, cx } from '@vespercms/ui';
 import { useId, useState } from 'react';
 import { useFileUrl } from '../app/file-url.tsx';
-import { fallbackLabel } from './catalog.ts';
+import { fallbackLabel, headingOf } from './catalog.ts';
 import { chipInfo, tagValues } from './chips.ts';
 import { sourceLabel } from './document.ts';
 import { picturesOf, type BlockPicture } from './pictures.ts';
@@ -58,15 +58,18 @@ export function ContainerView({ node, getPos, selected, editor }: ReactNodeViewP
   const ui = useBodyUi();
   const headerId = useId();
   const issuesId = useId();
-  const syntax = node.attrs.syntax as 'markdoc' | 'mdx';
+  const syntax = node.attrs.syntax as TagSyntax;
   const name = String(node.attrs.name);
   const open = String(node.attrs.open);
   const close = String(node.attrs.close);
   const kind = ui.catalog.find(syntax, name);
-  const label = kind?.label ?? fallbackLabel(syntax, name);
   const { values } = tagValues(syntax, open);
+  const heading = headingOf(kind, syntax, name, values);
+  const { label } = heading;
   const summary =
-    kind?.builtin === 'if' ? `shown when ${conditionOf(open)}` : summaryOf(kind, values);
+    kind?.builtin === 'if'
+      ? `shown when ${conditionOf(open)}`
+      : (heading.summary ?? summaryOf(kind, values));
   // The attributes only: what's inside is checked as part of the whole body.
   const issues = useBlockIssues(syntax === 'mdx' ? `${open}\n\n${close}` : `${open}\n${close}`);
   // Tab from inside this frame reaches its Settings button, and no other frame's.
@@ -138,7 +141,7 @@ export function CardView({ node, getPos, selected }: ReactNodeViewProps) {
   const ui = useBodyUi();
   const headerId = useId();
   const issuesId = useId();
-  const syntax = node.attrs.syntax as 'markdoc' | 'mdx';
+  const syntax = node.attrs.syntax as TagSyntax;
   const name = String(node.attrs.name);
   const source = String(node.attrs.source);
   const kind = ui.catalog.find(syntax, name);
