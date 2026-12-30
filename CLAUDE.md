@@ -218,6 +218,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Studio labels mark what's optional, "(optional)", and say nothing on required fields; required controls carry `aria-required`.** Most schema fields are required, so "(required)" repeated on nearly every label (DECISIONS.md, "The studio marks what's optional"). Public `<Form>`s keep "(required)".
 
+**An optional choice takes its options, value and change from `clearableChoice` (`widgets/basic.tsx`).** Radio buttons and lists can't be cleared once something is chosen, and a field with a default must not offer "None" (DECISIONS.md, "An optional choice can be left empty again").
+
+**A widget holding text it can't turn into a value says so with `EditorState.unreadable`.** The text is in no value, so a save would go ahead without it and say it was saved (DECISIONS.md, "Text that can't be read stops a save").
+
 **The editor's bar never wraps: its status has a line of its own, never empty ("No changes", "Read only") and cut short rather than wrapped, and what has no room goes into the "…" menu.** A bar that wrapped as the cloud's statuses came and went moved Save under the editor's thumb on a phone (DECISIONS.md, "The editor's bar keeps one row, and the status has a line of its own").
 
 **A formatting toolbar sticks at `--sticky-top` (the screen's or pane's header, measured), opaque, and its editor scrolls the cursor clear of it with `scrollClearOfToolbar`.** ProseMirror can't see a sticky toolbar, and the cursor went up beneath it out of sight (DECISIONS.md, "The formatting toolbar stays in view").
@@ -329,6 +333,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 **Read and write a form made in the studio with core's `FormService` and `forms/file.ts`, and never change a saved question's `name`.** Its answers, routing rules and confirmation are stored under it (DECISIONS.md, "A form made in the studio is a file in the site's repository").
 
 **Whatever shows a submission shows `droppedAnswers` too, marked "No longer asked".** Site admins remove questions in the builder, and the answers already given must not vanish with them (DECISIONS.md, "The Forms screen").
+
+**A form the site no longer has is core's `removedForm`, listed while it holds submissions.** People's answers must never be kept where nobody can read or delete them (DECISIONS.md, "A form that's gone leaves its submissions in reach").
 
 **Read and change submissions in the studio only through `SubmissionsStore` (`cloud/submissions.ts`), and tell one with core's `forms/inbox.ts`; read a list only while it shows.** Each reading is on the site's record, and the dashboard, the API and the studio must say the same of a submission (DECISIONS.md, "Submissions in the studio").
 

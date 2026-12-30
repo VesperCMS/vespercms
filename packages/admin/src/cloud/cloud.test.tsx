@@ -583,6 +583,40 @@ describe('the studio and the cloud', () => {
     );
   }, 60_000);
 
+  it('says so when the two versions can’t be loaded, rather than showing them empty, and tries again', async () => {
+    await returnFromSignIn('u_admin', '#/c/blog/e/harbor-at-dawn');
+    let down = false;
+    const fetcher: typeof fetch = (input, init) =>
+      down && new URL(input instanceof Request ? input.url : input).pathname.endsWith('/blobs')
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : cloud.fetch(input, init);
+    render(<CloudGate settings={settings} options={options} fetcher={fetcher} store={store} />);
+    const user = userEvent.setup();
+    const title = await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 });
+    await user.type(title, ', mine');
+    await screen.findByText(/^Saved/, undefined, { timeout: 10_000 });
+    const path = 'src/content/blog/harbor-at-dawn.md';
+    const current = new TextDecoder().decode(github.files()[path]);
+    github.commitFiles(
+      { [path]: current.replace('title: Harbor at dawn', 'title: Harbor at dusk') },
+      'Elsewhere',
+      'someone-else',
+    );
+    down = true;
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(
+      await screen.findByText(/The two versions couldn’t be loaded/, undefined, {
+        timeout: 10_000,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Published now')).toBeNull();
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByLabelText('Published now', undefined, { timeout: 10_000 }),
+    ).toHaveTextContent('title: Harbor at dusk');
+  }, 60_000);
+
   it('keeps changes on this device while the cloud can’t be reached, and saves them when it’s back', async () => {
     // The draft saves a second after typing stops, and tries again 5 s after
     // that fails. The clock jumps ahead instead of the test waiting it out.

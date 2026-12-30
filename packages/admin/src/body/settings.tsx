@@ -254,6 +254,8 @@ function TagForm({ editor, target, kind }: { editor: Editor; target: Target; kin
     ...outer,
     issues: issueMap,
     disabled: ui.disabled,
+    // Its fields aren't the entry's, so the entry's summary couldn't point at them.
+    unreadable: undefined,
     idPrefix: `block${String(target.pos)}`,
     setValue: (path: ValuePath, changed: DataValue) => {
       const key = String(path[0]);

@@ -226,6 +226,14 @@ Rejected: reading the page's text and matching it to values, which can't tell tw
 - **How a submission is told is core's (`forms/inbox.ts`):** its rows, the words for a rule, what a search looks in and the export. The dashboard, the API and the fake use the same, so none of them can leave out a "No longer asked" answer.
 - **Who sees what, notifications and the test panel stay in the dashboard,** one link away for admins, as before.
 
+### 2026-12-30: A form that's gone leaves its submissions in reach
+
+**A form the site no longer has is still listed while it holds submissions, marked "deleted", in the studio and the dashboard, and they're read, exported and deleted as ever. This replaces the first version, where a deleted form took its submissions out of the inbox.** They were never deleted, so people's answers were kept with nobody able to read them or clear them out.
+- **It's core's `removedForm`:** a form that asks nothing, so every answer shows through `droppedAnswers`. Its title went with its file, so it's named from its name.
+- **Only what it left is there.** It has no questions, emails or settings, and once its last submission is deleted it's gone from the list.
+- **A site whose manifest has never been read lists none,** or every form would look deleted.
+- Rejected: deleting submissions with their form. A form can go by mistake, or for a day while a developer moves it, and a deletion can't be undone.
+
 ### 2026-12-29: Questions can depend on an answer, and check one
 
 **A form's question can show only after a certain answer to an earlier one, and can say what an answer must be. Jeremy asked for both (2026-12-29), which reverses spec §13.12's "forms stay static", and approved the design as a clickable page first.** wcpl.net's live forms use both: an interlibrary loan asks a book's title or a journal's, and takes only a card number starting 21991.
@@ -710,6 +718,12 @@ Rejected:
 Built 2026-10-25. Two details settled while building:
 - A row with no title-like field is named by its first text field ("Parking?"), before the numbered fallback ("Question 2"); a FAQ's rows read badly otherwise. A row's name and its detail are separated by a spoken comma ("No second schema, 3 points"), since they're apart on screen but would otherwise run together for a screen reader.
 - Item ids live in the widget's state, not a ref, and a refused save opens items by comparing issues with the last ones seen, during render; the React Compiler's lint refuses refs read during render and state set in effects.
+
+### 2026-12-30: An optional choice can be left empty again
+
+**Radio buttons, lists and palettes on an optional field offer "None" first, which removes the key (`clearableChoice`), as a choice of kind already did.** Once something was chosen there was no way back but the file.
+- **Not where the field has a default,** since the site then uses it: "None" would promise what the page doesn't do.
+- "Not set" where the site has a choice of its own named None.
 
 ### 2026-10-25: The studio marks what's optional
 
@@ -1473,6 +1487,11 @@ Hosts that check authors: Netlify holds a private repository's deploys from auth
 (Since 2026-12-30 a draft may lack what the schemas ask for: "A draft can be unfinished", below.)
 
 **A cloud draft is saved only when it passes everything a local save checks: the site's schemas, the body's build checks. Until then the editor's status says "Not saved yet: some fields need attention", and the work stays on this device. A new entry isn't autosaved: its first draft is saved by hand ("Save draft", Ctrl+S, or Publish), and after that it saves itself a moment after typing stops.** A draft is then always a file the site could build, so publishing never has to check again in a place the schemas can't run (the cloud can't run the site's Zod schemas). A new entry's file name comes from its title at the first save, and a half-typed title would make a poor one. The publish gate (§6.18) applies to Publish, never to a draft.
+
+### 2026-12-30: Text that can't be read stops a save
+
+**A field edited as YAML tells the editor when its text can't be read (`EditorState.unreadable`), and nothing is saved until it can: the summary names the field, and the entry counts as unsaved.** Such text never reaches the entry's values, so a save used to go ahead without it and say "Saved", and leaving the page lost it with no question.
+- **In the cloud too, where a draft can be unfinished.** An unfinished draft holds what was typed, and this can't be held: there's no value to write. The rest of the entry waits with it on this device rather than look saved.
 
 ### 2026-12-30: A draft can be unfinished
 

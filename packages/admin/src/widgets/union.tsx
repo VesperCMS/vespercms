@@ -180,6 +180,7 @@ export function UnionWidget(props: UnionProps) {
         invalid={invalid}
         disabled={disabled}
         content={props.content}
+        path={path}
       />
     </div>
   ) : null;

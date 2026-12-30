@@ -34,6 +34,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../app/api.ts';
 import { useStudio } from '../app/context.tsx';
+import { deleteWords } from '../app/delete-words.ts';
 import { entriesChanged } from '../app/entries-changed.ts';
 import { formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
@@ -103,12 +104,23 @@ function FormOf({ name }: { name: string | null }) {
     name ?? '',
   );
   const [reloads, setReloads] = useState(0);
+  const { snapshot } = useSubmissions();
+  const counted = snapshot.forms?.find((form) => form.name === name);
   if (inCode) return <CodeForm form={inCode} />;
   if (load.state === 'loading') {
     return (
       <Screen title="Loading…">
         <p className="text-content-muted">Opening the form…</p>
       </Screen>
+    );
+  }
+  // A form that's gone leaves what people sent with it, which someone still has to read or delete.
+  if (load.state === 'failed' && name !== null && counted && counted.total > 0) {
+    return (
+      <InboxOnly
+        name={name}
+        note="This form was deleted, or its file needs a developer. What people sent is still here."
+      />
     );
   }
   if (load.state === 'failed') {
@@ -958,8 +970,8 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
           <>
             <p className="mb-6">
               {cloud
-                ? 'This deletes the form in a draft. It leaves the site when the draft is published, and so do its submissions from the inbox: export any you want to keep first. If a developer put it on a page in the site’s code, ask them to take it off first.'
-                : 'This deletes the form’s file from this computer; git can bring it back. If a page in the site’s code shows it, take it off that page too.'}
+                ? 'This deletes the form in a draft. It leaves the site when the draft is published, and people can’t send it any more. What they’ve sent stays in Forms until you delete it. If a developer put it on a page in the site’s code, ask them to take it off first.'
+                : `${deleteWords({ api, cloud }, 'the form’s file')} If a page in the site’s code shows it, take it off that page too.`}
             </p>
             <div className="flex flex-wrap justify-end gap-3">
               <Button
@@ -1117,16 +1129,18 @@ function Waiting({ name }: { name: string | null }) {
   );
 }
 
-/** What people sent with a form, for someone who handles it and doesn't build it. */
-function InboxOnly({ name }: { name: string }) {
+/** What people sent with a form, for someone who handles it and doesn't build it, or once it's gone. */
+function InboxOnly({ name, note = null }: { name: string; note?: string | null }) {
   const { manifest, cloud } = useStudio();
   const { store, snapshot } = useSubmissions();
   const pane = usePane();
   const [problem, setProblem] = useState<string | null>(null);
   const inSite = manifest.forms.find((form) => form.name === name);
-  const title =
-    snapshot.forms?.find((form) => form.name === name)?.title ??
-    (inSite ? formTitle(inSite) : 'Form');
+  const counted = snapshot.forms?.find((form) => form.name === name);
+  const title = counted?.title ?? (inSite ? formTitle(inSite) : 'Form');
+  const gone = counted?.removed
+    ? 'The site no longer has this form. What people sent stays here until it’s deleted.'
+    : note;
   const bar = (
     <InboxBar
       name={name}
@@ -1139,6 +1153,7 @@ function InboxOnly({ name }: { name: string }) {
   return (
     <Screen title={title} hideTitle={pane !== null} bar={bar} column>
       <div className="mx-auto flex max-w-editor flex-col gap-6">
+        {gone && <p className="m-0 text-content-muted">{gone}</p>}
         {store && <Inbox form={name} current={openIn()} problem={problem} />}
       </div>
     </Screen>

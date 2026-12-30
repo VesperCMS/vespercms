@@ -115,7 +115,10 @@ async function textAt(cloud: CloudConnection, version: string | null): Promise<s
   if (!version) return '';
   const { blobs } = await cloud.client.blobs([version]);
   const found = blobs[version];
-  return found === undefined ? '' : (decodeUtf8(fromBase64(found)) ?? '');
+  const text = found === undefined ? null : decodeUtf8(fromBase64(found));
+  // An empty column would say that this version has nothing in it.
+  if (text === null) throw new Error('The version couldn’t be read.');
+  return text;
 }
 
 /**
@@ -139,7 +142,8 @@ export function ConflictCompare({
   what?: 'entry' | 'form';
 }) {
   const cloud = useStudio().cloud;
-  const [texts, setTexts] = useState<{ published: string; mine: string } | null>(null);
+  const [texts, setTexts] = useState<{ published: string; mine: string } | 'failed' | null>(null);
+  const [tries, setTries] = useState(0);
   const file = draft.files.find((f) => f.path === path);
   const mineVersion = file?.op === 'put' ? file.version : null;
   useEffect(() => {
@@ -150,13 +154,13 @@ export function ConflictCompare({
         if (live) setTexts({ published, mine });
       },
       () => {
-        if (live) setTexts({ published: '', mine: '' });
+        if (live) setTexts('failed');
       },
     );
     return () => {
       live = false;
     };
-  }, [cloud, publishedVersion, mineVersion]);
+  }, [cloud, publishedVersion, mineVersion, tries]);
   return (
     <section
       aria-labelledby="conflict-title"
@@ -169,7 +173,22 @@ export function ConflictCompare({
         Nothing was published. Compare the two, then keep your draft (it replaces theirs when you
         publish) or use theirs.
       </p>
-      {texts ? (
+      {texts === 'failed' ? (
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert" className="m-0 text-danger">
+            The two versions couldn’t be loaded, so there’s nothing to compare yet. Your draft is
+            kept.
+          </p>
+          <Button
+            onPress={() => {
+              setTexts(null);
+              setTries((n) => n + 1);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : texts ? (
         <div className="grid gap-4 md:grid-cols-2">
           <CompareColumn title="Published now" text={texts.published} />
           <CompareColumn title="Your draft" text={texts.mine} />

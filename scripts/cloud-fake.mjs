@@ -94,6 +94,7 @@ import {
   searchText,
   searchWords,
   sentAddress,
+  removedForm,
   submissionsCsv,
   submitterAddress,
   wantsJson,
@@ -723,8 +724,12 @@ export function createCloudFake(options) {
     const refused = () =>
       error(request, 403, 'forbidden', 'You don’t have access to this. Ask a site admin.');
     if (!access) return refused();
-    const all = manifest.forms ?? [];
     const kept = state.forms.submissions;
+    const asked = manifest.forms ?? [];
+    const gone = [...new Set(kept.map((one) => one.form))].filter(
+      (name) => !asked.some((form) => form.name === name),
+    );
+    const all = [...asked, ...gone.map(removedForm)];
     const count = (name, status) =>
       kept.filter((one) => one.form === name && (!status || one.status === status)).length;
     if (rest === '/forms' && method === 'GET') {
@@ -737,6 +742,7 @@ export function createCloudFake(options) {
             total: count(form.name),
             new: count(form.name, 'new'),
             paused: formPaused(form.name),
+            ...(gone.includes(form.name) ? { removed: true } : {}),
           })),
       });
     }
@@ -748,7 +754,8 @@ export function createCloudFake(options) {
       return error(request, 404, 'not_found', 'Not found.');
     if (!readsForm(access, name)) return refused();
     const form = all.find((one) => one.name === name);
-    if (!form) return error(request, 404, 'not_found', 'This site has no such form.');
+    if (!form || (last === 'settings' && gone.includes(name)))
+      return error(request, 404, 'not_found', 'This site has no such form.');
     if (last === 'settings') {
       if (p.role !== 'admin') return refused();
       const current = state.forms.settings[name] ?? DEFAULT_FORM_SETTINGS;
@@ -1609,6 +1616,12 @@ export function createCloudFake(options) {
         state.forms.killed = on;
       },
       files: async () => state.forms.files.size,
+      keep: async (submission) => {
+        state.forms.submissions.unshift({
+          ...{ handledBy: null, handledAt: null, expiresAt: null, deliveries: [] },
+          ...submission,
+        });
+      },
       submissions: async (form) => state.forms.submissions.filter((one) => one.form === form),
       sent: async () => [...state.forms.sent],
       access: async (id, forms) => {

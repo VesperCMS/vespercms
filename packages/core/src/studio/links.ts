@@ -295,6 +295,12 @@ function jsxEdits(text: string, offset: number, context: LinkContext): Edit[] {
   if (!layout) return [];
   const edits: Edit[] = [];
   for (const attribute of layout.attributes) {
+    if (attribute.kind === 'expression' && attribute.readable) {
+      // `items={[{ href: '/apply/' }]}`: a literal, so its strings are only strings.
+      const { start, end } = attribute;
+      edits.push(...nestedEdits(text.slice(start, end), offset + start, `"'\``, context));
+      continue;
+    }
     if (attribute.kind !== 'string' || typeof attribute.value !== 'string') continue;
     const link = siteLink(attribute.value, context);
     if (!link) continue;
@@ -320,6 +326,10 @@ function markdocEdits(
   for (const span of layout.attributes) {
     if (span.kind !== 'attribute') continue;
     const valueText = text.slice(span.valueStart, span.valueEnd);
+    if (/^[[{]/.test(valueText)) {
+      edits.push(...nestedEdits(valueText, offset + span.valueStart, '"', context));
+      continue;
+    }
     if (!valueText.startsWith('"')) continue;
     let value: unknown;
     try {
@@ -340,6 +350,33 @@ function markdocEdits(
       text: markdocValue(replaced.value),
       kind: replaced.kind,
     });
+  }
+  return edits;
+}
+
+/**
+ * Links inside a list or object in a tag's settings (`items=[{href: "/apply/"}]`):
+ * each string that's a moved page's address changes, and nothing around it does.
+ * An object's keys, a function's arguments and a string with an escape are left
+ * as written: none of them is an address the studio put there.
+ */
+function nestedEdits(text: string, offset: number, quotes: string, context: LinkContext): Edit[] {
+  const edits: Edit[] = [];
+  let calls = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i] ?? '';
+    if (c === '(') calls++;
+    else if (c === ')') calls--;
+    if (!quotes.includes(c)) continue;
+    let end = i + 1;
+    while (end < text.length && text[end] !== c) end += text[end] === '\\' ? 2 : 1;
+    const value = text.slice(i + 1, end);
+    const isKey = /^\s*:/.test(text.slice(end + 1));
+    const link = calls > 0 || isKey || value.includes('\\') ? null : siteLink(value, context);
+    if (link && !link.value.includes(c)) {
+      edits.push({ start: offset + i + 1, end: offset + end, text: link.value, kind: 'links' });
+    }
+    i = end;
   }
   return edits;
 }

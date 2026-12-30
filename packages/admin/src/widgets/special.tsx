@@ -7,13 +7,13 @@ import {
   wallTime,
   zoneName,
 } from '@vespercms/core';
-import { RadioGroup, cx } from '@vespercms/ui';
+import { RadioGroup, cx, type Option } from '@vespercms/ui';
 import { useEffect, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { useEditor, useEntryValues } from '../editor/context.tsx';
 import { ChoosePageButton } from '../editor/PagePicker.tsx';
 import type { WidgetProps } from '../types.ts';
-import { inputClass } from './basic.tsx';
+import { clearableChoice, inputClass } from './basic.tsx';
 import { useBlankWhenEmpty } from './blank-date.ts';
 
 /*
@@ -72,9 +72,12 @@ export function ColorWidget({
         id={id}
         aria-labelledby={`${id}-label`}
         aria-describedby={describedBy}
-        options={options}
-        value={options.find((o) => o.value.toLowerCase() === current.toLowerCase())?.value ?? null}
-        onChange={onChange}
+        {...clearableChoice<Option>(
+          field,
+          options,
+          options.find((o) => o.value.toLowerCase() === current.toLowerCase())?.value ?? null,
+          onChange,
+        )}
         isInvalid={invalid}
         isDisabled={disabled}
       />

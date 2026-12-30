@@ -180,6 +180,112 @@ describe('showWhen', () => {
   });
 });
 
+describe('an optional choice', () => {
+  const talk = (format?: string) =>
+    fakeApi({
+      documents: {
+        'events/talk': doc('events', 'talk', {
+          title: 'A talk',
+          summary: 'Words.',
+          startsAt: { $date: '2026-10-24T14:00:00.000Z' },
+          ...(format ? { format } : {}),
+        }),
+      },
+    });
+  const options = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      value: `v${String(i)}`,
+      label: `Way ${String(i)}`,
+    }));
+  const format = (count: number, extra: Record<string, unknown> = {}) =>
+    withField('events', 'format', {
+      required: false,
+      default: undefined,
+      widget: count > 4 ? 'select' : 'radio',
+      constraints: { options: options(count) },
+      ...extra,
+    });
+
+  /** The page has another choice of its own that offers None. */
+  const none = async () => {
+    const way = await screen.findByRole('radio', { name: 'Way 1' });
+    return within(way.closest('fieldset') ?? document.body).queryByRole('radio', { name: 'None' });
+  };
+
+  it('can be cleared once chosen, as radio buttons', async () => {
+    const api = talk('v1');
+    renderStudio('#/c/events/e/talk', { api, manifest: format(2) });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('radio', { name: 'Way 1' })).toBeChecked();
+    await user.click((await none()) as HTMLElement);
+    expect((await save(user, api)).data).not.toHaveProperty('format');
+    expect(await none()).toBeChecked();
+  });
+
+  it('can be cleared once chosen, as a list', async () => {
+    const api = talk('v1');
+    renderStudio('#/c/events/e/talk', { api, manifest: format(6) });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Way 1/ }));
+    await user.click(await screen.findByRole('option', { name: 'None' }));
+    expect((await save(user, api)).data).not.toHaveProperty('format');
+  });
+
+  it('offers no way to be empty where the site would then use a default, or requires it', async () => {
+    renderStudio('#/c/events/e/talk', {
+      api: talk('v1'),
+      manifest: format(2, { default: 'v0' }),
+    });
+    expect(await none()).toBeNull();
+    cleanup();
+    renderStudio('#/c/events/e/talk', {
+      api: talk('v1'),
+      manifest: format(2, { required: true }),
+    });
+    expect(await none()).toBeNull();
+  });
+});
+
+describe('a field edited as YAML', () => {
+  it('stops a save while its text can’t be read, and says where, and lets it go once it can', async () => {
+    const api = fakeApi({
+      documents: { 'authors/ada': doc('authors', 'ada', { name: 'Ada', url: ['one'] }) },
+    });
+    renderStudio('#/c/authors/e/ada', {
+      api,
+      manifest: withField('authors', 'url', {
+        kind: 'unknown',
+        widget: 'raw',
+        inferredWidget: 'raw',
+        unknownReason: 'record',
+      }),
+    });
+    const user = userEvent.setup();
+    const label = playgroundManifest.collections
+      .find((c) => c.name === 'authors')
+      ?.fields?.find((f) => f.path[0] === 'url')?.label;
+    const text = await screen.findByRole('textbox', { name: new RegExp(`^${label ?? ''}`) });
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), ' Moreno');
+    await user.clear(text);
+    await user.click(text);
+    await user.paste('a: [1');
+    expect(text).toHaveAccessibleDescription(/This isn’t valid YAML/);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const summary = await screen.findByRole('link', {
+      name: `${label ?? ''}: This can’t be read, so nothing was saved. Fix it, then save again.`,
+    });
+    expect(api.saveEntry).not.toHaveBeenCalled();
+    await expectNoViolations();
+    await user.click(summary);
+    expect(text).toHaveFocus();
+    await user.clear(text);
+    await user.click(text);
+    await user.paste('a: [1]');
+    expect(screen.queryByText(/This can’t be read/)).toBeNull();
+    expect((await save(user, api)).data).toMatchObject({ name: 'Ada Moreno', url: { a: [1] } });
+  });
+});
+
 describe('references', () => {
   const blogEntries = [
     {
