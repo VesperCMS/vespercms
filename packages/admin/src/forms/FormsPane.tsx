@@ -111,9 +111,15 @@ function FormList({ current, className }: { current: string | null; className: s
       </>
     );
   };
+  // Deleted, here or from the site, with submissions someone still has to read or delete.
+  const gone = (snapshot.forms ?? []).filter(
+    (one) => one.total > 0 && !load.value.some((form) => form.name === one.name),
+  );
   return (
     <div className={className}>
-      {load.value.length === 0 && <p className="px-4 py-3 text-content-muted">No forms yet.</p>}
+      {load.value.length + gone.length === 0 && (
+        <p className="px-4 py-3 text-content-muted">No forms yet.</p>
+      )}
       <ul className="flex flex-col gap-0.5">
         {load.value.map((form) => (
           <Row
@@ -123,6 +129,16 @@ function FormList({ current, className }: { current: string | null; className: s
             isCurrent={form.name === current}
           >
             {words(form)}
+          </Row>
+        ))}
+        {gone.map((form) => (
+          <Row
+            key={`gone:${form.name}`}
+            name={form.name}
+            title={form.title}
+            isCurrent={form.name === current}
+          >
+            <CountWords form={form} more="deleted" />
           </Row>
         ))}
       </ul>
@@ -154,7 +170,7 @@ function HandledForms({ current, className }: { current: string | null; classNam
             title={form.title}
             isCurrent={form.name === current}
           >
-            <CountWords form={form} />
+            <CountWords form={form} more={form.removed ? 'deleted' : ''} />
           </Row>
         ))}
       </ul>

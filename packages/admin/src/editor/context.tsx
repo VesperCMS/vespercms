@@ -14,6 +14,12 @@ export type EditorState = {
   issues: ReadonlyMap<string, readonly string[]>;
   /** Accessibility notes by `pathKey` of the field they're shown under (spec §6.18). */
   notes?: ReadonlyMap<string, readonly A11yNote[]>;
+  /**
+   * A control holds text it can't read as a value (`path`), or no longer does
+   * (null). It isn't in the entry's values, so the editor counts it as unsaved
+   * and refuses to save without it. `control` is the control's own ID.
+   */
+  unreadable?: (control: string, path: ValuePath | null) => void;
   disabled: boolean;
   /** The entry hasn't been saved yet. */
   isNew: boolean;

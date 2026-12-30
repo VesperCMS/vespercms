@@ -133,6 +133,32 @@ describe('rewriteBody: tag attributes', () => {
   });
 });
 
+describe('rewriteBody: links inside a list or object in a tag’s settings', () => {
+  it('rewrites a Markdoc value’s links and keeps every other byte', () => {
+    const body =
+      '{% cards items=[\n  {title: "Nursing",  href: "/academics/nursing/"},\n  {title: "Say \\"hi\\"", href: "/about/"}\n] more={to: "/academics/nursing/rn-to-bsn#apply"} /%}\n';
+    const result = rewriteBody(body, 'mdoc', context, stays);
+    expect(result.text).toBe(
+      '{% cards items=[\n  {title: "Nursing",  href: "/nursing/"},\n  {title: "Say \\"hi\\"", href: "/about/"}\n] more={to: "/nursing/rn-to-bsn#apply"} /%}\n',
+    );
+    expect(result.links).toBe(2);
+  });
+
+  it('rewrites a literal in MDX braces, whichever quotes it has, and leaves code alone', () => {
+    const body =
+      "<Cards items={[{ href: '/academics/nursing/' }, { href: \"/academics/nursing\" }]} make={link('/academics/nursing/')} />\n";
+    expect(rewriteBody(body, 'mdx', context, stays).text).toBe(
+      "<Cards items={[{ href: '/nursing/' }, { href: \"/nursing\" }]} make={link('/academics/nursing/')} />\n",
+    );
+  });
+
+  it('leaves keys and a function’s arguments as they are', () => {
+    const body =
+      '{% cards items=[{"/academics/nursing/": 1, a: pick("/academics/nursing/")}] /%}\n';
+    expect(rewriteBody(body, 'mdoc', context, stays).text).toBe(body);
+  });
+});
+
 describe('rewriteValues', () => {
   const field = (path: string[], extra: Partial<FieldModel> = {}): FieldModel => ({
     path,

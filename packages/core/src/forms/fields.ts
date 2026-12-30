@@ -1,5 +1,6 @@
 import type { FieldModel } from '../field-model.ts';
 import type { FormManifest } from '../manifest/types.ts';
+import { humanize } from '../schema/humanize.ts';
 
 /*
  * A form's fields as `<Form>` draws them. A field's name is its path joined
@@ -109,6 +110,15 @@ export function answerRequired(field: FieldModel): boolean {
 export function formTitle(form: FormManifest): string {
   const title = form.options.title;
   return typeof title === 'string' && title.trim() !== '' ? title : form.name;
+}
+
+/**
+ * A form the site no longer has, for the submissions it left: it asks
+ * nothing, so every answer shows as one no longer asked (`droppedAnswers`).
+ * Its title went with it, so it's named from its name.
+ */
+export function removedForm(name: string): FormManifest {
+  return { name, fields: [], options: { title: humanize(name) } };
 }
 
 /** The field named by `confirmation.emailField`, when it's there. */

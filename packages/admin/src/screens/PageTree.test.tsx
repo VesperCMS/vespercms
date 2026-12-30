@@ -422,3 +422,35 @@ describe('planText', () => {
     );
   });
 });
+
+describe('deleting a page', () => {
+  const ask = async (api: ReturnType<typeof fakeApi>) => {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'More actions for Academics' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+    return { api, user, dialog: await screen.findByRole('alertdialog') };
+  };
+
+  it('says what it does where the studio saves, never “local mode” on a live site', async () => {
+    const { api } = setup();
+    const { dialog } = await ask(api);
+    expect(dialog).toHaveTextContent(
+      `This deletes ${P}academics.md from this computer; git can bring it back.`,
+    );
+    cleanup();
+    const live = setup().api;
+    live.publishesOnSave.mockReturnValue(true);
+    const { dialog: second } = await ask(live);
+    expect(second).toHaveTextContent('It leaves the site when it’s next built');
+    expect(second).not.toHaveTextContent(/this computer|local mode/i);
+  });
+
+  it('says why it couldn’t, when the answer never came', async () => {
+    const { api, user, dialog } = await ask(setup().api);
+    api.deleteEntry.mockRejectedValue(new Error('The studio couldn’t be reached.'));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The studio couldn’t be reached.',
+    );
+  });
+});

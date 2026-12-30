@@ -6,7 +6,9 @@ import {
   type FieldOption,
 } from '@vespercms/core';
 import { MultiCombobox, RadioGroup, Select, Switch, cx } from '@vespercms/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useEditor } from '../editor/context.tsx';
+import type { ValuePath } from '../editor/values.ts';
 import type { WidgetProps } from '../types.ts';
 import { useBlankWhenEmpty } from './blank-date.ts';
 
@@ -212,6 +214,45 @@ function optionsOf(field: FieldModel): FieldOption[] {
   return field.constraints?.options ?? field.children?.[0]?.constraints?.options ?? [];
 }
 
+/** "None", first among an optional choice's options: choosing it removes the key. */
+const NO_CHOICE = '';
+
+/**
+ * A choice's options, value and change, with a way to leave it empty where
+ * the field may be: radio buttons and lists otherwise can't be cleared once
+ * something is chosen. A field with a default is never empty on the site, so
+ * it isn't offered there.
+ */
+export function clearableChoice<T extends { value: string; label: string }>(
+  field: FieldModel,
+  options: T[],
+  value: string | null,
+  onChange: (value: string | undefined) => void,
+) {
+  const clears =
+    !field.required &&
+    field.default === undefined &&
+    !field.defaultDynamic &&
+    !options.some((option) => option.value === NO_CHOICE);
+  if (!clears) {
+    return {
+      options,
+      value,
+      onChange: (next: string | null) => {
+        onChange(next ?? undefined);
+      },
+    };
+  }
+  const taken = options.some((option) => option.label.toLowerCase() === 'none');
+  return {
+    options: [{ value: NO_CHOICE, label: taken ? 'Not set' : 'None' }, ...options],
+    value: value ?? NO_CHOICE,
+    onChange: (next: string | null) => {
+      onChange(next === null || next === NO_CHOICE ? undefined : next);
+    },
+  };
+}
+
 export function SelectWidget({
   value,
   onChange,
@@ -221,16 +262,13 @@ export function SelectWidget({
   invalid,
   disabled,
 }: WidgetProps<string>) {
+  const choice = clearableChoice(field, optionsOf(field), value ?? null, onChange);
   return (
     <Select
       id={id}
       aria-labelledby={`${id}-label`}
       aria-describedby={describedBy}
-      options={optionsOf(field)}
-      value={value ?? null}
-      onChange={(next) => {
-        onChange(next ?? undefined);
-      }}
+      {...choice}
       isInvalid={invalid}
       isDisabled={disabled}
     />
@@ -247,17 +285,16 @@ export function RadioWidget({
   invalid,
   disabled,
 }: WidgetProps<string>) {
+  const choice = clearableChoice(field, optionsOf(field), value ?? null, onChange);
   return (
     <RadioGroup
       id={id}
       aria-labelledby={`${id}-label`}
       aria-describedby={describedBy}
-      options={optionsOf(field)}
-      value={value ?? null}
-      onChange={onChange}
+      {...choice}
       isInvalid={invalid}
       isDisabled={disabled}
-      orientation={optionsOf(field).length <= 3 ? 'horizontal' : 'vertical'}
+      orientation={choice.options.length <= 3 ? 'horizontal' : 'vertical'}
     />
   );
 }
@@ -306,10 +343,22 @@ export function RawWidget({
   describedBy,
   invalid,
   disabled,
-}: WidgetProps<DataValue>) {
+  path,
+}: WidgetProps<DataValue> & { path: ValuePath }) {
+  const { unreadable } = useEditor();
   const [text, setText] = useState(() => formatYamlSnippet(value));
   const [problem, setProblem] = useState<string | null>(null);
   const problemId = `${id}-yaml`;
+  // Text that can't be read never reaches the entry's values, so the editor is
+  // told: it's unsaved, and a save would otherwise go ahead without it.
+  const at = JSON.stringify(path);
+  useEffect(() => {
+    if (problem === null || !unreadable) return;
+    unreadable(id, JSON.parse(at) as ValuePath);
+    return () => {
+      unreadable(id, null);
+    };
+  }, [problem, unreadable, id, at]);
   return (
     <>
       <textarea

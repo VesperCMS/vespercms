@@ -4,6 +4,7 @@ import {
   scheduleTime,
   zoneName,
   type EntryDocument,
+  type SaveResponse,
   type ScheduledChange,
 } from '@vespercms/core';
 import { Link, Menu, Table, cx, type TableColumn } from '@vespercms/ui';
@@ -44,6 +45,8 @@ const CLOUD_COLUMNS: TableColumn[] = [
   ...COLUMNS.slice(3),
 ];
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 type Row = ScheduledChange & { id: string; entryId: string };
 
 export function ScheduledView() {
@@ -80,12 +83,18 @@ export function ScheduledView() {
     const before = cloud?.drafts.draftOf(row.path);
     const waiting = before !== undefined && before.held === undefined;
     const next = withTimes(collection, decodeData(doc.data), times);
-    const result = await api.saveEntry({
-      collection: row.collection,
-      id: row.entryId,
-      version: doc.version,
-      data: encodeValue(next),
-    });
+    let result: SaveResponse;
+    try {
+      result = await api.saveEntry({
+        collection: row.collection,
+        id: row.entryId,
+        version: doc.version,
+        data: encodeValue(next),
+      });
+    } catch (error) {
+      setOutcome(`Couldn’t save the change to “${row.title}”. ${messageOf(error)}`);
+      return;
+    }
     if (!result.ok) {
       setOutcome(
         `Nothing changed. ${'message' in result ? result.message : 'The entry has problems to fix in its editor first.'}`,
@@ -93,18 +102,23 @@ export function ScheduledView() {
       return;
     }
     let text = done;
+    // From here the times are saved, whatever comes of publishing them.
     if (cloud) {
-      await cloud.drafts.refresh();
-      const draft = cloud.drafts.draftOf(result.path);
-      const until = holdUntil(cloud.drafts.get().schedule, times.publishAt);
-      if (draft && waiting) {
-        text = `${done} It’s with this entry’s other changes, which aren’t published yet.`;
-      } else if (draft && cloud.access(result.path).publish) {
-        const sent = until
-          ? await cloud.drafts.hold([draft.id], until)
-          : await cloud.drafts.publish([draft.id]);
-        if (!sent.ok) text = `${done} It’s saved as a draft, not published yet.`;
-      } else if (draft) text = `${done} It’s saved as a draft for review.`;
+      try {
+        await cloud.drafts.refresh();
+        const draft = cloud.drafts.draftOf(result.path);
+        const until = holdUntil(cloud.drafts.get().schedule, times.publishAt);
+        if (draft && waiting) {
+          text = `${done} It’s with this entry’s other changes, which aren’t published yet.`;
+        } else if (draft && cloud.access(result.path).publish) {
+          const sent = until
+            ? await cloud.drafts.hold([draft.id], until)
+            : await cloud.drafts.publish([draft.id]);
+          if (!sent.ok) text = `${done} It’s saved as a draft, not published yet.`;
+        } else if (draft) text = `${done} It’s saved as a draft for review.`;
+      } catch (error) {
+        text = `The change to “${row.title}” is saved as a draft, but it may not be published yet. ${messageOf(error)}`;
+      }
     }
     entriesChanged(row.collection);
     setOutcome(text);
@@ -116,16 +130,23 @@ export function ScheduledView() {
     if (!cloud) return;
     setOutcome('');
     const held = cloud.drafts.draftOf(row.path)?.held;
-    if (held) await cloud.drafts.release(held.event);
-    else {
-      const result = await cloud.drafts.backToDraft(row.path, {
-        summary: `Take “${row.title}” off the schedule in ${collectionOf(row.collection)?.label ?? row.collection}`,
-        trailers: { 'Vesper-Collection': row.collection },
-      });
-      if (!result.ok) {
-        setOutcome(`Nothing changed. ${result.message}`);
-        return;
+    try {
+      if (held) await cloud.drafts.release(held.event);
+      else {
+        const result = await cloud.drafts.backToDraft(row.path, {
+          summary: `Take “${row.title}” off the schedule in ${collectionOf(row.collection)?.label ?? row.collection}`,
+          trailers: { 'Vesper-Collection': row.collection },
+        });
+        if (!result.ok) {
+          setOutcome(`Nothing changed. ${result.message}`);
+          return;
+        }
       }
+    } catch (error) {
+      setOutcome(`Couldn’t take “${row.title}” off the schedule. ${messageOf(error)}`);
+      // It takes several steps, so the list says how far it got.
+      reload();
+      return;
     }
     entriesChanged(row.collection);
     setOutcome(`“${row.title}” is no longer scheduled. It’s a draft.`);
@@ -151,12 +172,28 @@ export function ScheduledView() {
     ];
   });
 
+  /** Takes away the time an entry comes down, and keeps the time it goes live. */
+  const cancelUnpublish = async (row: Row) => {
+    const collection = collectionOf(row.collection);
+    if (!collection) return;
+    setOutcome('');
+    let doc: EntryDocument;
+    try {
+      doc = await api.readEntry(row.collection, row.entryId);
+    } catch (error) {
+      setOutcome(messageOf(error));
+      return;
+    }
+    const { publishAt } = timesOf(collection, decodeData(doc.data));
+    await apply(row, doc, publishAt ? { publishAt } : {}, `“${row.title}” no longer comes down.`);
+  };
+
   const open = async (row: Row) => {
     setOutcome('');
     try {
       setEditing({ row, doc: await api.readEntry(row.collection, row.entryId) });
     } catch (error) {
-      setOutcome(error instanceof Error ? error.message : String(error));
+      setOutcome(messageOf(error));
     }
   };
 
@@ -231,19 +268,7 @@ export function ScheduledView() {
                 onAction={(action) => {
                   if (action === 'reschedule') void open(row);
                   if (action === 'cancel-publish') void cancelPublish(row);
-                  if (action === 'cancel') {
-                    void api.readEntry(row.collection, row.entryId).then((doc) => {
-                      const collection = collectionOf(row.collection);
-                      if (!collection) return;
-                      const times = timesOf(collection, decodeData(doc.data));
-                      return apply(
-                        row,
-                        doc,
-                        { ...(times.publishAt ? { publishAt: times.publishAt } : {}) },
-                        `“${row.title}” no longer comes down.`,
-                      );
-                    });
-                  }
+                  if (action === 'cancel') void cancelUnpublish(row);
                 }}
               />
             );
