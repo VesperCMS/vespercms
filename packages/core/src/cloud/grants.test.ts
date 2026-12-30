@@ -9,6 +9,8 @@ import {
   fileAccess,
   grantKey,
   grantMatches,
+  mayRead,
+  settingsRefusal,
   wholeSite,
   type Member,
 } from './grants.ts';
@@ -198,6 +200,51 @@ describe('a change set', () => {
       expect(may({ role: 'contributor' }, path, null), path).toBe(false);
       expect(may({ role: 'admin' }, path, null), path).toBe(true);
     }
+  });
+
+  it('shows everyone but admins only the site’s content, media and source', () => {
+    for (const path of [
+      'src/content/pages/about.md',
+      'src/layouts/Base.astro',
+      'public/logo.svg',
+      'astro.config.mjs',
+      'vesper.redirects.yaml',
+    ])
+      expect(mayRead({ role: 'viewer' }, manifest, path), path).toBe(true);
+    for (const path of [
+      'README.md',
+      '.env',
+      'package.json',
+      'scripts/import.mjs',
+      '.github/a.yml',
+    ]) {
+      expect(mayRead({ role: 'viewer' }, manifest, path), path).toBe(false);
+      expect(mayRead({ role: 'editor' }, manifest, path), path).toBe(false);
+      expect(mayRead({ role: 'admin' }, manifest, path), path).toBe(true);
+    }
+    expect(mayRead({ role: 'forms' }, manifest, 'public/logo.svg')).toBe(false);
+  });
+
+  it('lets only a site admin change vercel.json beyond its redirects', async () => {
+    const bytes = (value: string) => new TextEncoder().encode(value);
+    const refused = async (member: Member, before: string | null, change: FileChange) =>
+      (await settingsRefusal(member, [change], (path) =>
+        Promise.resolve(before === null ? null : { path, version: 'v', bytes: bytes(before) }),
+      )) !== null;
+    const to = (value: string): FileChange => ({
+      op: 'put',
+      path: './vercel.json',
+      bytes: bytes(value),
+    });
+    const editor: Member = { role: 'editor' };
+    const was = '{"cleanUrls":true,"redirects":[]}';
+    expect(await refused(editor, was, to('{"cleanUrls": true, "redirects": [{}]}'))).toBe(false);
+    expect(await refused(editor, null, to('{"redirects": []}'))).toBe(false);
+    expect(await refused(editor, was, to('{"cleanUrls":false,"redirects":[]}'))).toBe(true);
+    expect(await refused(editor, null, to('{"rewrites":[],"redirects":[]}'))).toBe(true);
+    expect(await refused(editor, was, to('not json'))).toBe(true);
+    expect(await refused(editor, was, { op: 'delete', path: 'vercel.json' })).toBe(true);
+    expect(await refused({ role: 'admin' }, was, to('{}'))).toBe(false);
   });
 
   it('reads a path as storage will write it', () => {

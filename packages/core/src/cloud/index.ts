@@ -1,5 +1,7 @@
 export {
   changeAccess,
+  mayRead,
+  settingsRefusal,
   collectionOf,
   editsAnything,
   editsInCollection,
@@ -27,7 +29,9 @@ export {
   type PublicJwk,
 } from './dpop.ts';
 export {
+  changedSince,
   clearDrafts,
+  draftContents,
   draftsAfter,
   reviewsAfter,
   discardDraft,
@@ -85,6 +89,7 @@ export {
   type ReviewRequest,
   type ReviewsResponse,
   type SaveDraftRequest,
+  type SeenDrafts,
   type SaveDraftResponse,
   type ScheduledEventState,
   type PreviewResponse,

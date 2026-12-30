@@ -16,6 +16,7 @@ import type {
   ReviewRequest,
   ReviewsResponse,
   SaveDraftRequest,
+  SeenDrafts,
   SaveDraftResponse,
   PublishedResponse,
   ScheduleResponse,
@@ -292,8 +293,8 @@ export class CloudClient {
   rebaseDraft(id: string, paths: readonly string[]): Promise<{ ok: true; version: string }> {
     return this.site('POST', `/drafts/${encodeURIComponent(id)}/rebase`, { paths });
   }
-  publish(drafts: readonly string[]): Promise<PublishResponse> {
-    return this.site('POST', '/publish', { drafts });
+  publish(drafts: readonly string[], seen?: SeenDrafts): Promise<PublishResponse> {
+    return this.site('POST', '/publish', { drafts, ...(seen ? { seen } : {}) });
   }
   reviews(): Promise<ReviewsResponse> {
     return this.site('GET', '/reviews');
@@ -313,8 +314,8 @@ export class CloudClient {
   schedule(): Promise<ScheduleResponse> {
     return this.site('GET', '/schedule');
   }
-  hold(drafts: readonly string[], at: string): Promise<HoldResponse> {
-    return this.site('POST', '/schedule', { drafts, at });
+  hold(drafts: readonly string[], at: string, seen?: SeenDrafts): Promise<HoldResponse> {
+    return this.site('POST', '/schedule', { drafts, at, ...(seen ? { seen } : {}) });
   }
   /** A held change goes back to being a draft. */
   release(id: string): Promise<{ ok: true; version: string }> {
