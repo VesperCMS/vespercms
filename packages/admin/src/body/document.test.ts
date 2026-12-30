@@ -2,6 +2,7 @@
 import { Editor } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { Markdown, type MarkdownManager } from '@tiptap/markdown';
+import { DOMParser } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { LineBreak } from './hard-break.ts';
 import { assembleBody, type BodyFormat } from '@vespercms/core';
@@ -200,6 +201,19 @@ describe('line breaks', () => {
       e.chain().setTextSelection(endOf(e, 'rides')).insertContent(' Or food.').run();
       expect(save()).toBe(body.replace('rides.', 'rides. Or food.'));
     }
+  });
+
+  it('keeps a wrapped paragraph’s newlines when what’s typed is read back from the page', () => {
+    const body = 'Wrapped at eighty\ncolumns, as docs are.\n';
+    const { editor: e } = open(body, 'md');
+    // As ProseMirror reads a change to the page (its readDOMChange).
+    const read = (parser: DOMParser | undefined) =>
+      parser?.parse(e.view.dom, { preserveWhitespace: true }).firstChild;
+    const parser = e.view.someProp('domParser');
+    expect(read(parser)?.childCount).toBe(1);
+    expect(read(parser)?.textContent).toBe(body.trimEnd());
+    // What it would do by itself: a break nobody typed.
+    expect(read(DOMParser.fromSchema(e.schema))?.child(1).type.name).toBe('hardBreak');
   });
 
   it('writes a new break as a backslash, and drops one at the very end', () => {
