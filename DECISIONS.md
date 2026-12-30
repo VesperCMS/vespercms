@@ -1014,7 +1014,7 @@ The studio needs each of them to render the right control or message. They stay 
 
 **The writing view's lists and quotes hold only plain Markdown (`body/plain-blocks.ts`), and Insert puts a frame, card or table after the whole list or quote the cursor is in.** A list is saved whole, as Markdown, which has no words for a frame: one inserted in a list item was left out of the file, with everything written in it, and the studio said it was saved. The schema keeps them out, so pasting can't put one there either.
 - An inline tag still goes where the cursor is.
-- After an empty frame's settings close, the cursor is inside it. The frame used to be selected, so the first key typed replaced it.
+- After an empty frame's settings close, the cursor is inside it. The frame used to be selected, so the first key typed replaced it. Escape selects it, to move or delete, and one with something in it is still selected when its settings close.
 - Rejected: writing frames inside list items. The list would have to be spliced item by item, and Markdoc and MDX each indent theirs differently.
 
 ## Content files

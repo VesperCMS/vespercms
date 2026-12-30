@@ -141,10 +141,16 @@ test('a callout: inserted with "/", configured, moved and removed by keyboard al
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
-  const callout = '{% callout type="warning" title="Mind the gap" %}\n{% /callout %}';
+  const empty = '{% callout type="warning" title="Mind the gap" %}\n{% /callout %}';
+  await save(page, `${before}\n${empty}\n`);
+
+  // The cursor is inside it: what's typed goes in the callout, not in place of it.
+  await page.keyboard.type('Between the train and the platform.');
+  const callout = empty.replace('\n', '\nBetween the train and the platform.\n');
   await save(page, `${before}\n${callout}\n`);
 
-  // Still selected: Alt+Up moves it above the last line.
+  // Escape selects the whole of it: Alt+Up moves it above the last line.
+  await page.keyboard.press('Escape');
   await selected(page, 'Callout');
   await page.keyboard.press('Alt+ArrowUp');
   await save(page, aboveLastLine(before, callout));
