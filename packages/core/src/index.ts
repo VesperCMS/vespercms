@@ -253,6 +253,7 @@ export {
   type RemovedEntries,
   type RemovedEntry,
   type RestoreEntryRequest,
+  type AddressChange,
   type SaveRequest,
   type SaveResponse,
   type ReorderEntryRequest,

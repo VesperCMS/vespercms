@@ -48,11 +48,17 @@ import {
 import { isPublished, publishWindow } from '../schedule/window.ts';
 import { buildTree, findNode, folderTitle, pathDepth, type PageNode } from '../urls/tree.ts';
 import { rewriteBody, rewriteValues, type FilePlace, type LinkContext } from './links.ts';
-import { encodeValue, decodeValue, type EntryStatus, type SaveResponse } from './protocol.ts';
 import {
+  encodeValue,
+  decodeValue,
+  type AddressChange,
+  type EntryStatus,
+  type SaveResponse,
+} from './protocol.ts';
+import {
+  ContentService,
   newFileBytes,
   titleOf,
-  type ContentService,
   type StoredEntry,
   type TreeHooks,
 } from './service.ts';
@@ -227,7 +233,93 @@ export class PageService {
     return {
       placeNew: (collection, request) => this.placeNew(collection, request),
       deleteChanges: (collection, entry) => this.deleteChanges(collection, entry),
+      addressChange: (collection, before, after) => this.addressChange(collection, before, after),
+      followAddress: (collection, before, after) => this.followAddress(collection, before, after),
     };
+  }
+
+  // --- An address changed by an entry's own values -------------------------------
+
+  private async addressChange(
+    collection: CollectionManifest,
+    before: StoredEntry,
+    after: StoredEntry,
+  ): Promise<AddressChange | null> {
+    const from = this.keyOf(collection, before.id, before.data);
+    const to = this.keyOf(collection, after.id, after.data);
+    // An entry that had no page has no links to it, and one that loses its page has nowhere to send them.
+    if (from === null || to === null || from === to) return null;
+    return {
+      from: formatUrl(from, this.settings),
+      to: formatUrl(to, this.settings),
+      redirect: !((await this.storage.neverPublished?.(before.path)) ?? false),
+    };
+  }
+
+  /**
+   * Links and a redirect for an entry whose saved values give it a new
+   * address, as a move does for a page's (spec §6.15.4). Worked out over the
+   * site with the entry's new file already in place, since its own text, or
+   * its neighbours' in the same file, may hold links too.
+   */
+  private async followAddress(
+    collection: CollectionManifest,
+    before: StoredEntry,
+    after: StoredEntry,
+  ): ReturnType<TreeHooks['followAddress']> {
+    const change = await this.addressChange(collection, before, after);
+    const from = this.keyOf(collection, before.id, before.data);
+    const to = this.keyOf(collection, after.id, after.data);
+    if (!change || from === null || to === null) return { ok: true, changes: [], links: 0 };
+    const problem = this.checkAddress(to, await this.pageKeys(), new Set([from]));
+    if (problem) return { ok: false, response: { ok: false, reason: 'error', message: problem } };
+
+    const next = this.withFile(after.file);
+    const site = await next.pageKeys();
+    // Another entry still has the old address, so links to it still lead somewhere.
+    if (site.has(from)) return { ok: true, changes: [], links: 0 };
+    const context: LinkContext = {
+      settings: this.settings,
+      pages: new Map([[from, to]]),
+      files: new Map(),
+    };
+    const rewritten = await next.rewriteSite(context, new Map());
+    const own = rewritten.get(after.path);
+    rewritten.delete(after.path);
+    let links = 0;
+    const changes: FileChange[] = [];
+    for (const [path, edit] of rewritten) {
+      links += edit.links;
+      changes.push({ op: 'put', path, bytes: edit.bytes, expectedVersion: edit.version });
+    }
+    if (change.redirect) {
+      const written = await this.redirectChanges(
+        (list) => withMoveRedirects(list, [{ from, to }], this.today()),
+        (key) => site.has(key),
+      );
+      if (!written.ok) {
+        return { ok: false, response: { ok: false, reason: 'error', message: written.message } };
+      }
+      changes.push(...written.changes);
+    }
+    return { ok: true, changes, links, ...(own ? { bytes: own.bytes } : {}) };
+  }
+
+  /** This service over the site as it will be with one file's new bytes. Never written through. */
+  private withFile(file: StoredFile): PageService {
+    const { storage, manifest } = this;
+    const site: StorageAdapter = {
+      kind: storage.kind,
+      head: () => storage.head(),
+      list: (options) => storage.list(options),
+      read: (path) => (path === file.path ? Promise.resolve(file) : storage.read(path)),
+      commit: () => Promise.reject(new Error('This copy of the site is only for reading.')),
+    };
+    return new PageService(site, manifest, new ContentService(site, manifest), {
+      routes: this.routes,
+      urlFunctions: this.urlFunctions,
+      now: this.now,
+    });
   }
 
   // --- Reading --------------------------------------------------------------
@@ -1026,6 +1118,10 @@ export class PageService {
   ): Promise<Map<string, { bytes: Uint8Array; version: string; links: number }>> {
     const changed = new Map<string, { bytes: Uint8Array; version: string; links: number }>();
     const covered = new Set<string>();
+    // For an address changed by an entry's values: no file moves, and the entry has the new address.
+    const came = new Map(
+      files.size === 0 ? [...context.pages].map(([from, to]) => [to, from] as const) : [],
+    );
     const placeOf = (path: string, url?: { from: string; to: string }): FilePlace => ({
       path: { from: path, to: files.get(path) ?? path },
       ...(url ? { url } : {}),
@@ -1058,7 +1154,11 @@ export class PageService {
         const oldKey = this.keyOf(collection, entry.id, entry.data);
         const moved = files.get(entry.path);
         let url: { from: string; to: string } | undefined;
-        if (oldKey !== null) {
+        const cameFrom = oldKey === null ? undefined : came.get(oldKey);
+        if (oldKey !== null && cameFrom !== undefined && !moved) {
+          // Its new values are in place already, so its address is the new one.
+          url = { from: formatUrl(cameFrom, this.settings), to: formatUrl(oldKey, this.settings) };
+        } else if (oldKey !== null) {
           const base = source.base === '.' ? '' : source.base;
           const newId = moved
             ? defaultEntryId(

@@ -36,6 +36,14 @@ export function onEntriesRewritten(
   };
 }
 
+/** Calls `listener` after a save in any collection; returns the way to stop. */
+export function onAnyEntriesChanged(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** Calls `listener` after each save in `collection`; returns the way to stop. */
 export function onEntriesChanged(collection: string, listener: () => void): () => void {
   const each = (changed: string) => {

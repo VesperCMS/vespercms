@@ -195,6 +195,26 @@ export type SaveRequest = {
    * pictures and files it uses that have been deleted since come back with it.
    */
   restoredFrom?: string;
+  /**
+   * What to do when the values change the entry's address on the site (its
+   * own `slug`, or a field its collection's `url` names):
+   * - `follow` (or absent): links to the old address are rewritten and a
+   *   redirect is added, in the same change set, as a page's move does;
+   * - `ask`: save nothing, and answer with what would change;
+   * - `hold`: the same, without looking through the site for links;
+   * - `leave`: save the entry alone, for someone who may not change the rest.
+   */
+  address?: 'follow' | 'ask' | 'hold' | 'leave';
+};
+
+/** An entry's address before and after a save, with base and trailing slash. */
+export type AddressChange = {
+  from: string;
+  to: string;
+  /** Links in other entries and files that would change. Absent when nobody looked (`hold`). */
+  links?: number;
+  /** Whether visitors to the old address are sent to the new one: not when it was never public. */
+  redirect: boolean;
 };
 
 /**
@@ -227,7 +247,11 @@ export type SaveResponse =
       unfinished?: FieldIssue[];
       /** Files brought back with a restored version (`SaveRequest.restoredFrom`), for an undo to take out again. */
       brought?: string[];
+      /** Its own links changed with its address too, so the file isn't quite what was sent. */
+      rewritten?: boolean;
     }
+  /** The save would change the entry's address, and was asked to say so first (`SaveRequest.address`). */
+  | { ok: false; reason: 'address'; message: string; change: AddressChange }
   | {
       ok: false;
       reason: 'invalid';

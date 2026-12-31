@@ -35,6 +35,7 @@ import { MEDIA_TYPES, dirOf, extensionOf, mediaNamed } from './media.ts';
 import {
   decodeData,
   encodeValue,
+  type AddressChange,
   type CollectionSummary,
   type EntryDocument,
   type EntryFormat,
@@ -103,6 +104,24 @@ export type TreeHooks = {
   >;
   /** Changes that go with deleting an entry (its line in `_order.yaml`). */
   deleteChanges: (collection: CollectionManifest, entry: StoredEntry) => Promise<FileChange[]>;
+  /** The entry's address before and after a save of it, or null when it stays (in any collection). */
+  addressChange: (
+    collection: CollectionManifest,
+    before: StoredEntry,
+    after: StoredEntry,
+  ) => Promise<AddressChange | null>;
+  /**
+   * What goes with that change: links rewritten across the site and a
+   * redirect. `bytes` is the entry's own file, when its links changed too.
+   */
+  followAddress: (
+    collection: CollectionManifest,
+    before: StoredEntry,
+    after: StoredEntry,
+  ) => Promise<
+    | { ok: true; changes: FileChange[]; links: number; bytes?: Uint8Array }
+    | { ok: false; response: SaveResponse }
+  >;
 };
 
 export type ContentServiceOptions = {
@@ -409,7 +428,7 @@ export class ContentService {
     if (response.reason === 'invalid') return refused(ORDER_CHANGED);
     return response.reason === 'conflict'
       ? { ok: false, reason: 'conflict', message: ORDER_CHANGED }
-      : response;
+      : { ok: false, reason: 'error', message: response.message };
   }
 
   // --- Earlier versions ------------------------------------------------
@@ -754,9 +773,17 @@ export class ContentService {
             data ?? entry.data,
             request.body ?? entry.body,
           );
+    const followed = await this.follow(collection, entry, result.bytes, data, request.address);
+    if (!followed.ok) return followed.response;
     const response = await this.commit(
       [
-        { op: 'put', path: entry.path, bytes: result.bytes, expectedVersion: entry.file.version },
+        {
+          op: 'put',
+          path: entry.path,
+          bytes: followed.bytes ?? result.bytes,
+          expectedVersion: entry.file.version,
+        },
+        ...followed.changes,
         ...media,
       ],
       `Update "${title}" in ${collection.label}`,
@@ -768,11 +795,55 @@ export class ContentService {
     // The version the editor continues from: re-locate, since a slug edit can change the id.
     const after =
       (await this.locate(collection, id)) ?? (await this.locateByPath(collection, entry.path));
+    const rewritten = followed.bytes ? { rewritten: true } : {};
     const brought =
       media.length > 0 ? { brought: media.flatMap((c) => (c.op === 'put' ? [c.path] : [])) } : {};
     return after
-      ? { ...response, ...brought, id: after.id, version: after.version }
-      : { ...response, ...brought };
+      ? { ...response, ...brought, ...rewritten, id: after.id, version: after.version }
+      : { ...response, ...brought, ...rewritten };
+  }
+
+  /**
+   * What goes with a save that changes the entry's address, or the answer
+   * that asks first (`SaveRequest.address`).
+   */
+  private async follow(
+    collection: CollectionManifest,
+    entry: Located,
+    bytes: Uint8Array,
+    data: DataObject | undefined,
+    wanted: SaveRequest['address'] = 'follow',
+  ): Promise<
+    { ok: true; changes: FileChange[]; bytes?: Uint8Array } | { ok: false; response: SaveResponse }
+  > {
+    const none = { ok: true as const, changes: [] };
+    const hooks = this.tree();
+    if (!hooks || wanted === 'leave') return none;
+    const file: StoredFile = { ...entry.file, bytes };
+    const { source } = collection;
+    const after =
+      source.loader === 'glob'
+        ? await this.readGlobFile(source, entry, file)
+        : { ...entry, file, data: data ?? entry.data };
+    if (!after) return none;
+    const change = await hooks.addressChange(collection, entry, after);
+    if (!change) return none;
+    const ask = (asked: AddressChange) => ({
+      ok: false as const,
+      response: {
+        ok: false as const,
+        reason: 'address' as const,
+        message: `This changes the page’s address from ${change.from} to ${change.to}.`,
+        change: asked,
+      },
+    });
+    if (wanted === 'hold') return ask(change);
+    const followed = await hooks.followAddress(collection, entry, after);
+    if (!followed.ok) return followed;
+    // Nothing on the site knows the old address, so there's nothing to ask about.
+    if (wanted === 'ask' && (change.redirect || followed.links > 0))
+      return ask({ ...change, links: followed.links });
+    return followed;
   }
 
   private async create(

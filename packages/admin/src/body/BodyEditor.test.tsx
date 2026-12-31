@@ -167,11 +167,47 @@ describe('the link picker (spec §6.15.6)', () => {
     await user.click(screen.getByRole('button', { name: 'Link' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a link' });
     const field = within(dialog).getByRole('combobox', { name: 'Page or web address' });
+    // The pages are there before anything is typed.
+    expect(await screen.findByRole('option', { name: /Nursing/ })).toBeInTheDocument();
     await user.type(field, 'nurs');
     await user.click(await screen.findByRole('option', { name: /Nursing/ }));
     expect(field).toHaveValue('/academics/nursing/');
+    expect(field).toHaveAccessibleDescription('Links to the page “Nursing”.');
     await expectNoViolations();
     expect(api.listPages).toHaveBeenCalled();
+  });
+
+  it('takes any address typed, with Enter, and lists a page made since the studio opened', async () => {
+    const page = (id: string, title: string) => ({
+      collection: 'pages',
+      id,
+      title,
+      url: `/${id}/`,
+    });
+    const api = fakeApi({
+      documents: { 'pages/campus-life': campusLife },
+      pages: [page('about', 'About the college')],
+    });
+    renderStudio('#/c/pages/e/campus-life', { api });
+    const user = userEvent.setup();
+    const body = await screen.findByRole('textbox', { name: 'Body' });
+    await waitFor(() => {
+      expect(api.listPages).toHaveBeenCalled();
+    }).catch(() => undefined);
+    api.listPages.mockResolvedValue([page('about', 'About the college'), page('open', 'Open day')]);
+    act(() => {
+      body.focus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a link' });
+    expect(await within(dialog).findByRole('option', { name: /Open day/ })).toBeInTheDocument();
+    const field = within(dialog).getByRole('combobox', { name: 'Page or web address' });
+    await user.type(field, 'https://example.com');
+    expect(within(dialog).getByRole('status')).toHaveTextContent('No page matches');
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 
   it('offers pages for URL fields that take a path', async () => {
@@ -205,8 +241,9 @@ describe('the link picker (spec §6.15.6)', () => {
       within(schedule).getByRole('button', { name: 'Choose a page for Then send visitors to' }),
     );
     const dialog = await screen.findByRole('dialog', { name: 'Choose a page' });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Page' }));
-    await user.click(await screen.findByRole('option', { name: 'About the college (/about/)' }));
+    expect(within(dialog).getByRole('combobox', { name: 'Page' })).toBeInTheDocument();
+    await expectNoViolations(dialog);
+    await user.click(within(dialog).getByRole('option', { name: /About the college/ }));
     await waitFor(() => {
       expect(within(schedule).getByRole('textbox', { name: /Then send visitors to/ })).toHaveValue(
         '/about/',

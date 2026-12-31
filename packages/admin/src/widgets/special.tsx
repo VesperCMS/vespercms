@@ -11,7 +11,7 @@ import { RadioGroup, cx, type Option } from '@vespercms/ui';
 import { useEffect, useState } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { useEditor, useEntryValues } from '../editor/context.tsx';
-import { ChoosePageButton } from '../editor/PagePicker.tsx';
+import { ChoosePageButton, usePageAt } from '../editor/PagePicker.tsx';
 import type { WidgetProps } from '../types.ts';
 import { clearableChoice, inputClass } from './basic.tsx';
 import { useBlankWhenEmpty } from './blank-date.ts';
@@ -198,6 +198,7 @@ export function UrlWidget({
   // front of the page's path, which needs Astro's `site`; without it, no picker.
   const site = manifest.site.urls?.site;
   const pickable = field.format !== 'url' || site !== undefined;
+  const page = usePageAt()(current);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <input
@@ -209,7 +210,7 @@ export function UrlWidget({
         onChange={(event) => {
           onChange(event.target.value === '' && !field.required ? undefined : event.target.value);
         }}
-        aria-describedby={describedBy}
+        aria-describedby={describedByWith(describedBy, page !== undefined && `${id}-page`)}
         aria-invalid={invalid || undefined}
         aria-required={field.required || undefined}
         disabled={disabled}
@@ -234,6 +235,11 @@ export function UrlWidget({
             onChange(url);
           }}
         />
+      )}
+      {page && (
+        <p id={`${id}-page`} className="m-0 w-full text-small text-content-muted">
+          Links to the page “{page.title}”.
+        </p>
       )}
     </div>
   );
