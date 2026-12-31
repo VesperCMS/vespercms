@@ -17,6 +17,7 @@ const PARTS = [
   ['addresses', 'Addresses'],
   ['schedule', 'Scheduled publishing'],
   ['repository', 'Repository'],
+  ['updates', 'Updates'],
 ] as const;
 
 async function signIn(page: Page, person: string, route: string): Promise<void> {

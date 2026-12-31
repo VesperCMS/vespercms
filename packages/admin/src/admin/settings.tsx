@@ -9,6 +9,7 @@ import { BrandingSetting } from './Branding.tsx';
 import { EmailSetting } from './Email.tsx';
 import { RepositorySetting } from './Repository.tsx';
 import { ScheduleSetting } from './Schedule.tsx';
+import { UpdatesSetting } from './Updates.tsx';
 import { SETTING_LABELS, useSettings, type SettingProps } from './use-settings.ts';
 
 /* One of Admin's settings, open (DECISIONS.md, "Keys and addresses are set in Vesper's window"). */
@@ -19,6 +20,7 @@ const SCREENS: Record<SettingName, ComponentType<SettingProps>> = {
   addresses: AddressesSetting,
   schedule: ScheduleSetting,
   repository: RepositorySetting,
+  updates: UpdatesSetting,
 };
 
 export function SettingScreen({ name }: { name: SettingName }) {

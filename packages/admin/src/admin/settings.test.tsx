@@ -77,6 +77,29 @@ describe('Admin', () => {
     expect(css()).toBe('');
   });
 
+  it('says which Vesper the site is built with, and how to have the newer one', async () => {
+    const user = userEvent.setup();
+    await open('u_admin', '#/admin/updates');
+    expect(await screen.findByText('An update is ready.')).toBeInTheDocument();
+    expect(screen.getByText(/built with Vesper 0\.1\.0-next\.12/)).toHaveTextContent(
+      /0\.1\.0-next\.13, from December 30, 2026/,
+    );
+    expect(screen.getByText('<ClientRouter>').tagName).toBe('CODE');
+    await user.click(screen.getByRole('button', { name: 'Copy the command' }));
+    expect(await screen.findByText('Copied.')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe(
+      'npm install --save-exact vespercms@0.1.0-next.13',
+    );
+    await expectNoViolations();
+
+    cloud.state.updates = { version: '0.1.0-next.13', offered: null };
+    window.dispatchEvent(new Event('focus'));
+    expect(await screen.findByText(/^This site is up to date/)).toBeInTheDocument();
+    cloud.state.updates = { version: null, offered: null };
+    window.dispatchEvent(new Event('focus'));
+    expect(await screen.findByText(/doesn’t know this site’s version yet/)).toBeInTheDocument();
+  });
+
   it('names a color it can’t read, and goes to it', async () => {
     const user = userEvent.setup();
     await open('u_admin', '#/admin/branding');

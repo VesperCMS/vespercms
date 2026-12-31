@@ -176,6 +176,18 @@ export function createCloudFake(options) {
     changes: new Map(),
     /** The studio's look, as its admins saved it in Admin. */
     branding: null,
+    /** Which Vesper the live site is built with, and the newer one it's offered. */
+    updates: {
+      version: '0.1.0-next.12',
+      offered: {
+        version: '0.1.0-next.13',
+        releasedAt: '2026-12-30T22:50:42.207Z',
+        notes: [
+          'Search and forms keep working on a site with Astro’s page transitions (`<ClientRouter>`).',
+          'Focal points keep working with Astro’s content security policy setting.',
+        ],
+      },
+    },
     addresses: {
       production: site.origins[0] === undefined ? null : `${site.origins[0]}/`,
       others: site.origins.slice(1).sort(),
@@ -1092,6 +1104,7 @@ export function createCloudFake(options) {
           root: site.root ?? '',
           warning: null,
         },
+        updates: state.updates,
         windows: {
           email: `${app}/keys/email`,
           spam: `${app}/keys/spam`,

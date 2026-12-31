@@ -36,6 +36,12 @@ const DETAILS: Record<SettingName | 'people', (settings: SiteSettings) => string
         : 'At the next build',
   repository: ({ repository }) =>
     repository ? `${repository.owner}/${repository.repo}` : 'Not connected yet',
+  updates: ({ updates }) =>
+    updates.offered
+      ? 'An update is ready'
+      : updates.version === null
+        ? 'Version not known yet'
+        : `Up to date, ${updates.version}`,
 };
 
 export function AdminPane({ current }: { current: SettingName | 'people' }) {
