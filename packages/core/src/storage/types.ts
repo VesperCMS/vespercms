@@ -32,6 +32,11 @@ export interface StorageAdapter {
   readAt?(path: string, commit: string): Promise<StoredFile | null>;
   /** Files deleted under a folder, the latest first. `from` is where the page before said to go on. */
   removed?(prefix: string, options?: { from?: string }): Promise<RemovedPage>;
+  /**
+   * Whether a file is only in a draft so far, so nobody can have visited its
+   * page. Only where saves are drafts; elsewhere a saved file counts as public.
+   */
+  neverPublished?(path: string): Promise<boolean>;
 }
 
 /** Someone who made a version. Names only: an email address never leaves the storage. */

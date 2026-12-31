@@ -1255,3 +1255,89 @@ describe('scheduling in the cloud', () => {
     await expectNoViolations(drawer);
   });
 });
+
+describe('a draft whose address changes', () => {
+  // The playground's posts take their address from their file, so these take it from the title.
+  const manifest = {
+    ...playgroundManifest,
+    collections: playgroundManifest.collections.map((c) =>
+      c.name === 'blog' ? { ...c, presentation: { ...c.presentation, url: '/blog/:title' } } : c,
+    ),
+  };
+  const open = async (person: string) => {
+    await returnFromSignIn(person, '#/c/blog/e/harbor-at-dawn');
+    render(
+      <CloudGate
+        settings={settings}
+        options={{ ...options, manifest }}
+        fetcher={cloud.fetch}
+        store={store}
+      />,
+    );
+    const title = await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 });
+    return { title, user: userEvent.setup({ delay: null }) };
+  };
+  const held = () =>
+    screen.findByText('Not saved yet: its address changes', undefined, { timeout: 10_000 });
+
+  it('waits for a save by hand, asks, then takes the redirect with it', async () => {
+    const { title, user } = await open('u_admin');
+    await user.type(title, ' again');
+    await held();
+    expect(cloud.state.drafts.drafts).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    const asked = await screen.findByRole('alertdialog', {
+      name: 'Change this page’s address?',
+    });
+    expect(asked).toHaveTextContent('Visitors to the old address will be sent to the new one.');
+    await expectNoViolations(asked);
+    await user.click(within(asked).getByRole('button', { name: 'Keep editing' }));
+    await held();
+    expect(cloud.state.drafts.drafts).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await user.click(await screen.findByRole('button', { name: 'Change address' }));
+    await waitFor(
+      () => {
+        expect(cloud.state.drafts.drafts[0]?.files.map((f) => f.path).sort()).toEqual([
+          'src/content/blog/harbor-at-dawn.md',
+          'vesper.redirects.yaml',
+        ]);
+      },
+      { timeout: 10_000 },
+    );
+  });
+
+  it('publishes in one go once the change is agreed', async () => {
+    const { title, user } = await open('u_admin');
+    await user.type(title, ' again');
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Change address' }, { timeout: 10_000 }),
+    );
+    await screen.findByText('Published. It will be live after the site is next built.', undefined, {
+      timeout: 10_000,
+    });
+    const redirects = new TextDecoder().decode(github.files()['vesper.redirects.yaml']);
+    expect(redirects).toContain('/blog/Harbor at dawn again');
+  });
+
+  it('tells someone who can’t change the whole site, and saves only the entry', async () => {
+    const { title, user } = await open('u_editor');
+    await user.type(title, ' again');
+    await held();
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    const asked = await screen.findByRole('alertdialog', undefined, { timeout: 10_000 });
+    expect(asked).toHaveTextContent('Links to the old address will stop working');
+    await user.click(within(asked).getByRole('button', { name: 'Change address' }));
+    await waitFor(
+      () => {
+        expect(cloud.state.drafts.drafts[0]?.files.map((f) => f.path)).toEqual([
+          'src/content/blog/harbor-at-dawn.md',
+        ]);
+      },
+      { timeout: 10_000 },
+    );
+  });
+});

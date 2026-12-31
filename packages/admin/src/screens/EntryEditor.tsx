@@ -24,6 +24,7 @@ import {
   type Review,
   takesFolder,
   type EntrySummary,
+  type AddressChange,
   type SaveRequest,
   type SaveResponse,
 } from '@vespercms/core';
@@ -400,6 +401,23 @@ function EntryForm({
   const [drawn, setDrawn] = useState(0);
   /** The last draft save was refused by the entry's own checks: the status says so, quietly. */
   const [draftBlocked, setDraftBlocked] = useState(false);
+  /**
+   * What the draft didn't save itself with, since it gives the entry another
+   * address: that waits for a press of Save draft or Publish, and is asked
+   * about then. A slug saved as it's typed would leave a redirect per letter.
+   */
+  const [addressHeld, setAddressHeld] = useState<FormState | null>(null);
+  const heldForm = useRef<FormState | null>(null);
+  const holdAddress = useCallback((form: FormState | null) => {
+    heldForm.current = form;
+    setAddressHeld(form);
+  }, []);
+  const [addressAsked, setAddressAsked] = useState<{
+    change: AddressChange;
+    answer: (go: boolean) => void;
+  } | null>(null);
+  /** Links on other pages and redirects are the whole site's, so not everyone may change them. */
+  const followsAddress = !cloud || cloud.wholeSite;
   /** The cloud couldn't be reached: changes are kept on this device, and saving tries again. */
   const [offline, setOffline] = useState(false);
   const [retries, setRetries] = useState(0);
@@ -885,6 +903,7 @@ function EntryForm({
     } = {}): Promise<boolean> => {
       if (!editable) return false;
       if (running.current && auto) return false;
+      if (auto && heldForm.current && sameForm(heldForm.current, formRef.current)) return false;
       // Saving the rest would look like all of it was saved.
       if (unreadRef.current.size > 0) {
         if (auto) setDraftBlocked(true);
@@ -946,7 +965,9 @@ function EntryForm({
       let { saved: from, version: fromVersion } = base.current;
       const { id: entryId } = base.current;
       const isNew = fromVersion === null;
-      const send = async (): Promise<SaveResponse | 'body'> => {
+      const send = async (
+        address: SaveRequest['address'] = auto || !followsAddress ? 'hold' : 'ask',
+      ): Promise<SaveResponse | 'body'> => {
         const bodyChanged = sent.body !== from.body;
         // A body the site couldn't be built with isn't saved (spec §6.5.1).
         if (isContent && (bodyChanged || isNew)) {
@@ -970,6 +991,7 @@ function EntryForm({
           ...(isNew && parent !== undefined ? { parent } : {}),
           ...(isNew && folder ? { folder } : {}),
           ...(copy && doc && fromVersion === null ? { copyOf: { id: doc.id } } : {}),
+          ...(isNew ? {} : { address }),
           ...(cloud ? { unfinished: !finish } : {}),
           ...(bringing.current !== null ? { restoredFrom: bringing.current } : {}),
         };
@@ -996,6 +1018,22 @@ function EntryForm({
           fromVersion = latest.version;
           result = await send();
         }
+        if (result !== 'body' && !result.ok && result.reason === 'address') {
+          const { change } = result;
+          // Someone who can't change the rest is told so, unless nobody has seen the old address.
+          const go =
+            !auto &&
+            ((!followsAddress && !change.redirect) ||
+              (await new Promise<boolean>((resolve) => {
+                setAddressAsked({ change, answer: resolve });
+              })));
+          setAddressAsked(null);
+          if (!go) {
+            holdAddress(sent);
+            return false;
+          }
+          result = await send(followsAddress ? 'follow' : 'leave');
+        }
         setOffline(false);
         if (result === 'body') {
           if (auto) setDraftBlocked(true);
@@ -1005,6 +1043,30 @@ function EntryForm({
         if (result.ok) {
           // What was typed while it was saving isn't saved yet, so it still counts as unsaved.
           rebase({ saved: sent, version: result.version, id: result.id });
+          holdAddress(null);
+          if (result.rewritten) {
+            // Its links to itself have the new address too, so the form takes the file as it is now.
+            const latest = await api.readEntry(collection.name, result.id).catch(() => null);
+            if (latest?.version === result.version && sameForm(sent, formRef.current)) {
+              const next = formStateOf(latest);
+              if (next.body !== sent.body) bodyApi.current?.hold();
+              const keys = [
+                ...Object.keys(next.values).filter(
+                  (key) => !deepEqual(next.values[key], sent.values[key]),
+                ),
+                ...(next.body === sent.body ? [] : ['']),
+              ];
+              formRef.current = next;
+              setValues(next.values);
+              setBody(next.body);
+              setRaw(next.raw);
+              rebase({ saved: next, version: result.version, id: result.id });
+              setRedraws((now) => ({
+                ...now,
+                ...Object.fromEntries(keys.map((key) => [key, (now[key] ?? 0) + 1])),
+              }));
+            }
+          }
           bringing.current = null;
           brought.current = [...brought.current, ...(result.brought ?? [])];
           setSavedPath(result.path);
@@ -1041,7 +1103,10 @@ function EntryForm({
           if (result.bodyIssues) setBodyIssues(result.bodyIssues);
           setRefusals((n) => n + 1);
         } else {
-          setNotice({ kind: result.reason, text: result.message });
+          setNotice({
+            kind: result.reason === 'conflict' ? 'conflict' : 'error',
+            text: result.message,
+          });
         }
         return result.ok;
       } catch (error) {
@@ -1094,6 +1159,8 @@ function EntryForm({
       saveId,
       meet,
       status,
+      followsAddress,
+      holdAddress,
     ],
   );
 
@@ -1177,6 +1244,10 @@ function EntryForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Held for its address, a draft is tried again only once something else is typed.
+  const heldValues = addressHeld ? values : null;
+  const heldBody = addressHeld ? body : null;
+  const heldRaw = addressHeld ? raw : null;
   // The cloud: a draft saves itself a moment after typing stops (spec §7.4).
   // A new entry waits for its first save by hand, since its file name comes
   // from the title, and a half-typed title would make a poor one. While the
@@ -1189,7 +1260,22 @@ function EntryForm({
       clearTimeout(timer);
     };
     // `unread`: letting go of text that can't be read changes no value, and the rest was waiting on it.
-  }, [cloud, isNew, editable, dirty, saving, discarding, save, offline, retries, clash, unread]);
+  }, [
+    cloud,
+    isNew,
+    editable,
+    dirty,
+    saving,
+    discarding,
+    save,
+    offline,
+    retries,
+    clash,
+    unread,
+    heldValues,
+    heldBody,
+    heldRaw,
+  ]);
 
   // Unsaved changes are kept on this device as they're typed (spec §6.9), and
   // put back if the page reloads before they reach the cloud.
@@ -1760,6 +1846,7 @@ function EntryForm({
         dirty,
         clash: clash !== null,
         draftBlocked,
+        addressHeld: addressHeld !== null,
         isNew,
         draft: entryDraft,
         reviewState: review?.state,
@@ -2100,8 +2187,9 @@ function EntryForm({
           </Button>
         )}
         {editable && !cloud && !adding && scheduleMenu}
-        {/* The cloud: a new entry's first save is by hand; after that drafts save themselves. */}
-        {editable && cloud && isNew && !adding && (
+        {/* The cloud: a new entry's first save is by hand, and so is one that changes its address;
+            otherwise drafts save themselves. */}
+        {editable && cloud && (isNew || (dirty && addressHeld !== null)) && !adding && (
           <Button onPress={() => void save()} isPending={saving}>
             Save draft
           </Button>
@@ -2480,6 +2568,22 @@ function EntryForm({
         )}
       </Dialog>
       <Dialog
+        title="Change this page’s address?"
+        role="alertdialog"
+        isOpen={addressAsked !== null}
+        onOpenChange={(open) => {
+          if (!open) addressAsked?.answer(false);
+        }}
+      >
+        <p className="mb-6">{addressAsked && addressWords(addressAsked.change, followsAddress)}</p>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button onPress={() => addressAsked?.answer(false)}>Keep editing</Button>
+          <Button variant="primary" onPress={() => addressAsked?.answer(true)}>
+            Change address
+          </Button>
+        </div>
+      </Dialog>
+      <Dialog
         title={`Delete “${titleText}”?`}
         role="alertdialog"
         isOpen={confirmDelete}
@@ -2674,6 +2778,26 @@ function CopyByHand({ label, text, onDone }: { label: string; text: string; onDo
   );
 }
 
+/** What a save that changes the entry's address also does, in words, before it's made. */
+export function addressWords(change: AddressChange, follows: boolean): string {
+  const what = `Its address changes from ${change.from} to ${change.to}.`;
+  if (!follows) {
+    return `${what} Links to the old address will stop working, because only someone who can edit the whole site can update them and send visitors on. Ask one of them to make this change if other pages link here.`;
+  }
+  const links = change.links ?? 0;
+  return [
+    what,
+    links > 0 &&
+      `${String(links)} ${links === 1 ? 'link' : 'links'} on other pages will be updated.`,
+    change.redirect && 'Visitors to the old address will be sent to the new one.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+const sameForm = (a: FormState, b: FormState) =>
+  a.body === b.body && a.raw === b.raw && deepEqual(a.values, b.values);
+
 /** The editor's status in the cloud, in words (spec §10.4: status is text). */
 export function cloudStatus(state: {
   saving: boolean;
@@ -2682,6 +2806,8 @@ export function cloudStatus(state: {
   dirty: boolean;
   clash: boolean;
   draftBlocked: boolean;
+  /** Its address would change, which waits for a save by hand. */
+  addressHeld?: boolean;
   isNew: boolean;
   draft: Draft | undefined;
   reviewState: Review['state'] | undefined;
@@ -2696,6 +2822,7 @@ export function cloudStatus(state: {
   if (state.offline) return 'Can’t reach Vesper. Kept on this device';
   if (state.clash) return 'Not saved yet: choose which changes to keep';
   if (state.dirty && state.draftBlocked) return 'Not saved yet: some fields need attention';
+  if (state.dirty && state.addressHeld) return 'Not saved yet: its address changes';
   if (state.dirty) return state.isNew ? 'Not saved yet' : 'Unsaved changes';
   if (state.reviewState === 'open') return 'Waiting for review';
   if (state.reviewState === 'changes-requested') return 'Changes requested';

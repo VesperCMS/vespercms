@@ -17,6 +17,7 @@ import {
   type StoredFile,
 } from '@vespercms/core';
 import { gitBlobSha } from '@vespercms/core';
+import { isNewInDraft } from '../screens/status.tsx';
 
 /*
  * The cloud's storage (spec §7.4): the site as its drafts show it, read
@@ -157,6 +158,11 @@ export class CloudStorage implements StorageAdapter {
   async drafts(): Promise<{ drafts: Draft[]; version: string; commit: string }> {
     const snap = await this.snapshot();
     return { drafts: snap.drafts, version: snap.draftsVersion, commit: snap.commit };
+  }
+
+  /** A draft would create it: nothing at this path is on the site yet. */
+  async neverPublished(path: string): Promise<boolean> {
+    return isNewInDraft((await this.snapshot()).drafts, path);
   }
 
   async head(): Promise<{ version: string }> {
