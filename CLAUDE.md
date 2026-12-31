@@ -141,6 +141,10 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Compute an entry's URL with `entryUrlKey` and `formatUrl` from `@vespercms/core/urls`, never by replacing tokens in a pattern yourself.** The studio, the dev API, the build and `vesper:content` must agree on every address (spec §6.15.1).
 
+**Whatever saves an entry says what to do about a new address (`SaveRequest.address`), and links and redirects follow it only through `PageService.followAddress`.** A draft that saves itself says `hold`: a slug saved as it's typed would leave a redirect per pause (DECISIONS.md, "A change of address takes its links along in every collection").
+
+**Offer the site's pages only through `PageList` and `usePages` (`editor/PagePicker.tsx`), never a list kept elsewhere.** They're read again after each save, and an old list writes a moved page's old address (DECISIONS.md, "The link picker shows the site's pages at once").
+
 **Change a tree's structure through `PageService` (moves, order, child and section pages), never by renaming files or editing `_order.yaml` yourself.** A move is one change set: its files, both order files, a redirect per page and every rewritten link (spec §6.15.4).
 
 **Change a flat collection's order through `ContentService.reorderEntry` (core's `placeAfter`), never by renumbering its files yourself.** A move writes as few numbers as it can and keeps the ones editors chose by hand, such as a 420 meant to stay last (DECISIONS.md, "Flat collections are put in order by a number").

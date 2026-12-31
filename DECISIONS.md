@@ -1211,6 +1211,26 @@ Each change replaces only that address's bytes and keeps its shape: base or not,
 
 Not built: §6.15.6's optional build check for internal links that resolve to nothing. It overlaps "weekly broken-link checks" on the do-not-build list, and moves already rewrite the links they break, so Jeremy decided on 2026-10-19 not to build it.
 
+### 2026-12-31: A change of address takes its links along in every collection
+
+**When a save gives an entry another address (its own `slug`, or a field its collection's `url` names), the same change set rewrites every link to the old address and adds a redirect, exactly as a page's move does.** Only moves in a page tree did before, so a post's new slug broke every link to it, and visitors with the old address got a 404. `ContentService` finds the change through `TreeHooks.addressChange`, and `PageService.followAddress` works out the rest over the site with the entry's new file already in place, because its own text, or its neighbours' in a `file()` collection, may link to it. An address another page has is refused, as a move to one is.
+
+- **The editor asks first, in the words a move uses:** the old and new address, how many links on other pages change, and that visitors are sent on (`SaveRequest.address`: `ask`, then `follow`). With no links to change and nothing public, there's nothing to ask.
+- **A cloud draft doesn't save itself with a new address.** Saved as it's typed, a slug would write a redirect for every pause. The status says "Not saved yet: its address changes", and "Save draft" is there until it's saved, or Publish does it. The rest of what's typed waits with it, kept on the device.
+- **No redirect from an address that was never public** (`StorageAdapter.neverPublished`, the cloud's only): links in other drafts still follow.
+- **Someone who can't edit the whole site saves only the entry,** and is told that links to the old address will stop working (the redirects file is the whole site's: "Page moves stay with whole-site editors"). Refusing would take away a change they could make until now.
+- An entry that loses its page, or gets its first, changes nothing else.
+- References (`fields.reference`) hold an entry's ID, not its address, and aren't rewritten by this or by a move.
+
+### 2026-12-31: The link picker shows the site's pages at once
+
+**A text link's dialog and a URL field's "Choose a page…" share one picker (`PageList`, on the kit's `SuggestList`): a field with the site's pages listed under it from the start, each with its address.** The old link dialog listed them only once something was typed, and read as a box for web addresses (Jeremy didn't know it could find pages). A title that matches comes before a page that only has the words in its address. An address that is one of the site's pages is named under the field ("Links to the page “Nursing”."). Typing any address still works, and Enter adds it.
+
+- With nothing selected, the page's title (or the address) goes in as the link's words. It did nothing before, and said nothing.
+- The list is in the dialog, not a popover over it, so it never covers "Add link".
+- The field is a `combobox` whose list never takes focus; the arrow keys go through it.
+- `usePages` reads the pages again after every save and as a picker opens. Read once and kept, the list offered a moved page's old address until the studio was reloaded.
+
 ### 2026-10-18: `vesper:content` embeds each folder's order
 
 **The site helpers (`getTree`, `getChildren`, `getBreadcrumbs`, `getUrl`) run the same code as the studio over Astro's entries. The virtual module embeds the URL settings, each collection's pattern and title keys, and its parsed `_order.yaml` files as JSON. It imports `vesper.config.ts` only when a collection uses a function-form `url`.**

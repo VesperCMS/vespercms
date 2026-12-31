@@ -80,6 +80,12 @@ A move is refused, in plain words, when the new address belongs to another page 
 
 Rewritten links keep their form: base or not, trailing slash or not, and any `?query` or `#anchor`. Links inside code are left alone.
 
+### When an entry's address changes
+
+In any collection, an edit can change an entry's address: its own `slug`, or a field that `url` uses, such as `:publishedAt|yyyy`. The studio asks before it saves one: "Its address changes from /news/first/ to /news/opening/. 3 links on other pages will be updated. Visitors to the old address will be sent to the new one." The links and the redirect go in the same save. In the cloud, a draft with a new address waits for you to press "Save draft" or "Publish".
+
+Someone who can edit only part of the site can still change the address, but the links and the redirect aren't written, and the studio says so.
+
 ## The redirects file
 
 Redirects live in `vesper.redirects.yaml`, in your site's folder beside its Astro config:
@@ -130,7 +136,7 @@ In the cloud, only people who can edit the whole site see Redirects.
 
 ## Linking to pages
 
-The body editor's link dialog suggests pages by title as you type, and URL fields get "Choose a page…". Both write the page's address as it is now, with base and trailing slash, so a later move can rewrite it. A field that only takes full URLs, such as `fields.url()`, gets the site's address in front when Astro's `site` is set, and no picker when it isn't.
+The body editor's link dialog lists the site's pages, found by title as you type, and takes any web address. URL fields get the same list from "Choose a page…", and say which page an address leads to. Both write the page's address as it is now, with base and trailing slash, so a later move can rewrite it. A field that only takes full URLs, such as `fields.url()`, gets the site's address in front when Astro's `site` is set, and no picker when it isn't.
 
 ## Site helpers
 
