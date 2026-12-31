@@ -1724,6 +1724,15 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 - Nobody changes or removes themselves, so a site can't lose its last admin by accident. The account's admins are named below the list: their access is the account's.
 - Rejected: a second pane beside the list of people. Choosing someone is a short visit, and three levels of navigation would be open at once.
 
+### 2026-12-31: A site's Vesper version is in its Admin
+
+**Admin has a part called Updates: which `vespercms` the live site was built with, what a newer one brings, and how to get it.** The hosted studio is one build for every site, so it's never behind; what goes stale is the package each site installs, and nobody was told. Jeremy chose on 2026-12-30 to have Vesper update sites itself, from a clickable design. This is its first step, and the button that updates a site comes next.
+- The version is the live site's own word, `generator.version` in its deployed manifest, not the repository's `package.json`. A site that was updated but never built is still on the old one.
+- The notes are the `vespercms` changelog's from the site's version to the new one, and not `@vespercms/admin`'s: changes to the studio are there already.
+- A release is offered only once Vesper's operator offers it, to their own sites or to everyone, never because npm has it. A bad release then reaches nobody by itself. That half is in the cloud.
+- Versions are compared by semver's rules, in core (`compareVersions`): `next.13` is newer than `next.2`, which text order gets wrong.
+- Rejected: npm's dist-tags to say what's newest. `latest` is still `0.1.0-next.0` while Vesper publishes under `next`.
+
 ### 2026-12-30: What gives access is confirmed in Vesper's window
 
 **A change that gives someone more access, an invitation included, is only asked for from the studio. It's made once the same person confirms it in a small window at the cloud's own address. What takes access away is made at once.** A studio's origin runs its site's own code: custom widgets, `url` functions and schemas. A request from that code carries the sign-in of whoever is there, and the cloud can't tell it from one a person asked for. Without the window, anyone who can change a site's code could wait for an admin to open the studio, and make themselves one.

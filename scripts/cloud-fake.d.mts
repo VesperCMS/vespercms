@@ -13,6 +13,7 @@ import type {
   Manifest,
   Review,
   SiteAddresses,
+  SiteUpdates,
   StudioBranding,
   ScheduledEventState,
   ScheduleTrigger,
@@ -48,6 +49,7 @@ export type CloudFakeState = {
   emails: { to: string; subject: string; url: string }[];
   log: string[];
   branding: StudioBranding | null;
+  updates: SiteUpdates;
   addresses: SiteAddresses;
   schedule: {
     trigger: ScheduleTrigger;

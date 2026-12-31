@@ -57,6 +57,7 @@ export function settingsContract<F extends Fixture>(
       const { client } = await signIn(fixture, 'admin');
       const settings = await client.siteSettings();
       equal(settings.people, { count: 5, invited: 0 });
+      equal(Object.keys(settings.updates).sort(), ['offered', 'version'], 'it says its Vesper');
       for (const window of Object.values(settings.windows))
         equal(window.startsWith(fixture.settings.app), true, 'on Vesper’s own address');
       for (const person of ['editor', 'forms'] as const) {

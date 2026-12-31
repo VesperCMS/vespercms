@@ -37,7 +37,7 @@ export type Route =
   | { screen: 'not-found'; path: string };
 
 /** The parts of Admin besides People, as they're in the address. */
-export const SETTINGS = ['email', 'branding', 'addresses', 'schedule', 'repository'] as const;
+export const SETTINGS = ['email', 'branding', 'addresses', 'schedule', 'repository', 'updates'] as const;
 export type SettingName = (typeof SETTINGS)[number];
 
 export type KnownRoute = Exclude<Route, { screen: 'not-found' }>;

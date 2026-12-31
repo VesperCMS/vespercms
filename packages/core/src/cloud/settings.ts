@@ -1,5 +1,6 @@
 import type { StudioBackgrounds, StudioBranding } from '../studio/branding.ts';
 import type { CloudScheduledEvent, ScheduleTrigger, ScheduledEventState } from './protocol.ts';
+import type { SiteUpdates } from './versions.ts';
 
 /*
  * A site's own settings, as its admins see and change them in the studio's
@@ -51,6 +52,8 @@ export type SiteSettings = {
     /** Why publishing straight to the branch may not work. */
     warning: string | null;
   } | null;
+  /** Which Vesper the site is built with. */
+  updates: SiteUpdates;
   /** Vesper's own pages for what isn't set in the studio. */
   windows: { email: string; spam: string; hook: string; repository: string };
 };
