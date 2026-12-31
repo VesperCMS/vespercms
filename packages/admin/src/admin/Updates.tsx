@@ -48,7 +48,7 @@ function Offered({
       {offered.notes.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="m-0 text-heading-3 text-content">What’s new for the site</h2>
-          <ul className="m-0 flex flex-col gap-2 pl-5">
+          <ul className="m-0 flex list-disc flex-col gap-2 pl-6">
             {offered.notes.map((note) => (
               <li key={note} className="wrap-anywhere">
                 <Words text={note} />
