@@ -206,6 +206,7 @@ describe('the page outline (spec §6.15.2)', () => {
       title: 'Nursing',
       pages: 2,
       links: 3,
+      references: 0,
       redirects: 2,
       from: '/academics/nursing/',
       to: '/nursing/',
@@ -411,6 +412,7 @@ describe('planText', () => {
         title: 'About',
         pages: 1,
         links: 1,
+        references: 2,
         redirects: 1,
         from: '/about/',
         to: '/academics/about/',
@@ -418,7 +420,7 @@ describe('planText', () => {
         position: { index: 1, of: 2 },
       }),
     ).toBe(
-      'This moves “About” under “Academics”. Its address becomes /academics/about/. 1 link on other pages will be updated. Visitors to the old addresses will be sent to the new ones.',
+      'This moves “About” under “Academics”. Its address becomes /academics/about/. 1 link on other pages will be updated. 2 entries that use it will be updated. Visitors to the old addresses will be sent to the new ones.',
     );
   });
 });

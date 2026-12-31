@@ -18,6 +18,7 @@ import { createGitHubFake, type GitHubFake } from '../../../../scripts/github-fa
 import { keyValueStore, type KeyValueStore } from '../app/idb.ts';
 import { PANES } from '../app/panes.tsx';
 import { expectNoViolations, playgroundManifest } from '../test/helpers.tsx';
+import { addressWords } from '../screens/EntryEditor.tsx';
 import { CloudGate } from './CloudGate.tsx';
 import type { CloudSettings, StoredSession } from './session.ts';
 
@@ -1256,6 +1257,99 @@ describe('scheduling in the cloud', () => {
   });
 });
 
+describe('a draft whose slug changes, with no page of its own', () => {
+  // The playground's authors keep their `id` out of the form, so these show it.
+  const manifest = {
+    ...playgroundManifest,
+    collections: playgroundManifest.collections.map((c) =>
+      c.name === 'authors'
+        ? {
+            ...c,
+            fields: [
+              {
+                path: ['id'],
+                kind: 'string' as const,
+                label: 'Slug',
+                required: true,
+                widget: 'text',
+              },
+              ...(c.fields ?? []),
+            ],
+          }
+        : c,
+    ),
+  };
+  const open = async (hash: string) => {
+    await returnFromSignIn('u_admin', hash);
+    render(
+      <CloudGate
+        settings={settings}
+        options={{ ...options, manifest }}
+        fetcher={cloud.fetch}
+        store={store}
+      />,
+    );
+    return userEvent.setup({ delay: null });
+  };
+  const change = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Slug' }, { timeout: 10_000 }),
+      '-r',
+    );
+    await screen.findByText('Not saved yet: its slug changes', undefined, { timeout: 10_000 });
+    expect(cloud.state.drafts.drafts).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    return screen.findByRole('alertdialog', { name: 'Change this entry’s slug?' });
+  };
+
+  it('asks, then changes the entries that use it in the same draft', async () => {
+    const user = await open('#/c/authors/e/ada-moreno');
+    const asked = await change(user);
+    expect(asked).toHaveTextContent(
+      /Its slug changes from “ada-moreno” to “ada-moreno-r”\. \d+ entries that use it will be updated\./,
+    );
+    await expectNoViolations(asked);
+    await user.click(within(asked).getByRole('button', { name: 'Change slug' }));
+    await waitFor(
+      () => {
+        expect(cloud.state.drafts.drafts).toHaveLength(1);
+      },
+      { timeout: 10_000 },
+    );
+    const paths = cloud.state.drafts.drafts[0]?.files.map((f) => f.path);
+    expect(paths).toContain('src/data/authors.json');
+    expect(paths).toContain('src/content/blog/harbor-at-dawn.md');
+    expect(paths).not.toContain('vesper.redirects.yaml');
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/c/authors/e/ada-moreno-r');
+    });
+  });
+
+  it('keeps the author chosen in the post it was opened from', async () => {
+    const user = await open('#/c/blog/e/harbor-at-dawn');
+    const author = await screen.findByRole('combobox', { name: /^Author/ }, { timeout: 10_000 });
+    await waitFor(() => {
+      expect(author).toHaveValue('Ada Moreno');
+    });
+    await user.click(screen.getByRole('button', { name: /^Open Ada Moreno/ }));
+    const asked = await change(user);
+    await user.click(within(asked).getByRole('button', { name: 'Change slug' }));
+    await waitFor(
+      () => {
+        expect(cloud.state.drafts.drafts).toHaveLength(1);
+      },
+      { timeout: 10_000 },
+    );
+    // Opened again from the post, it's the same author at the new slug.
+    await screen.findByText(/^Draft saved/, undefined, { timeout: 10_000 });
+    await user.click(screen.getByRole('button', { name: 'Back to the entry' }));
+    expect(author).toHaveValue('Ada Moreno');
+    await user.click(await screen.findByRole('button', { name: /^Open Ada Moreno/ }));
+    expect(await screen.findByRole('textbox', { name: 'Slug' })).toHaveValue('ada-moreno-r');
+    await user.click(screen.getByRole('button', { name: 'Back to the entry' }));
+  });
+});
+
 describe('a draft whose address changes', () => {
   // The playground's posts take their address from their file, so these take it from the title.
   const manifest = {
@@ -1338,6 +1432,18 @@ describe('a draft whose address changes', () => {
         ]);
       },
       { timeout: 10_000 },
+    );
+  });
+});
+
+describe('addressWords', () => {
+  const change = { from: '/a/', to: '/b/', id: { from: 'a', to: 'b' }, redirect: true };
+  it('says what follows, and what can’t for someone who may not change the rest', () => {
+    expect(addressWords({ ...change, links: 0, references: 1 }, true)).toBe(
+      'Its address changes from /a/ to /b/. 1 entry that uses it will be updated. Visitors to the old address will be sent to the new one.',
+    );
+    expect(addressWords({ ...change, from: null, to: null, redirect: false }, false)).toBe(
+      'Its slug changes from “a” to “b”. Entries that use this one will lose it, because only someone who can edit the whole site can update them. Ask one of them to make this change if other entries use this one.',
     );
   });
 });

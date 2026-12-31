@@ -349,6 +349,7 @@ export {
   type SaveRedirectsResult,
 } from './studio/pages.ts';
 export {
+  followRename,
   rewriteBody,
   rewriteValues,
   type LinkContext,

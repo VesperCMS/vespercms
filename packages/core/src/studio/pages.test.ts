@@ -128,6 +128,7 @@ describe('PageService.move: Nursing and its pages to the top level', () => {
       title: 'Nursing',
       pages: 4,
       links: 8,
+      references: 0,
       redirects: 4,
       from: '/academics/nursing/',
       to: '/nursing/',

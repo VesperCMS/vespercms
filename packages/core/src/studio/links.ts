@@ -1,12 +1,24 @@
 import type { Nodes, Root } from 'mdast';
 import { parseMdast } from '../body/mdast.ts';
-import { jsxAttribute, jsxTagLayout } from '../body/jsx-tag.ts';
-import { markdocTagLayout, markdocTags, markdocValue } from '../body/markdoc-tag.ts';
+import { editJsxTag, jsxAttribute, jsxTagLayout } from '../body/jsx-tag.ts';
+import {
+  editMarkdocTag,
+  markdocTagLayout,
+  markdocTags,
+  markdocValue,
+} from '../body/markdoc-tag.ts';
 import type { BodyFormat } from '../body/types.ts';
-import { isPlainObject, type DataValue } from '../files/equal.ts';
+import { deepEqual, isPlainObject, type DataObject, type DataValue } from '../files/equal.ts';
 import type { FieldModel } from '../field-model.ts';
-import { childrenFor } from '../schema/variants.ts';
-import { formatUrl, parseSiteUrl, reshapeUrl, urlKey, type UrlSettings } from '../urls/pattern.ts';
+import { childrenFor, choiceFor, fieldChildren } from '../schema/variants.ts';
+import {
+  DEFAULT_URL_SETTINGS,
+  formatUrl,
+  parseSiteUrl,
+  reshapeUrl,
+  urlKey,
+  type UrlSettings,
+} from '../urls/pattern.ts';
 import { dirOf, relativePath } from './media.ts';
 
 /*
@@ -19,7 +31,9 @@ import { dirOf, relativePath } from './media.ts';
  *   that point into the moved folder: images, MDX imports, Markdoc
  *   partials, and frontmatter paths starting with `./` or `../`;
  * - links that are relative to the page's URL, when the page they're on
- *   moves or the page they point at does.
+ *   moves or the page they point at does;
+ * - reference fields that hold the ID of an entry that gets a new one, in
+ *   values and in the settings of Markdoc tags and MDX components.
  *
  * Each change replaces only the bytes of that one address, written in the
  * same shape as before (with or without the base, a trailing slash, a
@@ -32,6 +46,15 @@ export type LinkContext = {
   pages: ReadonlyMap<string, string>;
   /** Old site file path → new, for every file that moves. */
   files: ReadonlyMap<string, string>;
+  /** Old entry ID → new, by collection, for every entry whose ID changes. */
+  ids?: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /** The settings of tags and components that can hold a reference, by format and name. */
+  tags?: TagFields;
+};
+
+export type TagFields = {
+  mdoc: ReadonlyMap<string, readonly FieldModel[]>;
+  mdx: ReadonlyMap<string, readonly FieldModel[]>;
 };
 
 /** Where the file being rewritten is, before and after the change. */
@@ -46,6 +69,8 @@ export type RewriteCount = {
   links: number;
   /** File-relative references that changed. */
   paths: number;
+  /** References to entries whose ID changed. */
+  references: number;
 };
 
 type Edit = { start: number; end: number; text: string; kind: keyof RewriteCount };
@@ -63,16 +88,14 @@ export function rewriteBody(
     tree = parseMdast(body, format === 'mdx');
   } catch {
     // A body Vesper can't parse is left as it is; the site can't build it either.
-    return { text: body, links: 0, paths: 0 };
+    return { text: body, links: 0, paths: 0, references: 0 };
   }
-  const code: [number, number][] = [];
+  const code = codeSpans(tree);
   visit(tree, (node) => {
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
     if (start === undefined || end === undefined) return;
-    if (node.type === 'code' || node.type === 'inlineCode') {
-      code.push([start, end]);
-    } else if (node.type === 'link' || node.type === 'image' || node.type === 'definition') {
+    if (node.type === 'link' || node.type === 'image' || node.type === 'definition') {
       const span = destinationSpan(body, node, start, end);
       if (!span) return;
       const raw = body.slice(span.start, span.end);
@@ -91,18 +114,33 @@ export function rewriteBody(
     }
   });
   if (format === 'mdoc') {
-    const inCode = (offset: number) => code.some(([s, e]) => offset >= s && offset < e);
     for (const tag of markdocTags(body)) {
-      if (inCode(tag.start) || (tag.kind !== 'tag_open' && tag.kind !== 'tag')) continue;
+      if (code(tag.start) || (tag.kind !== 'tag_open' && tag.kind !== 'tag')) continue;
       edits.push(...markdocEdits(body.slice(tag.start, tag.end), tag.start, context, place));
     }
   }
-  return applyEdits(body, edits);
+  const linked = applyEdits(body, edits);
+  // On its own, over the new text: one setting can hold both a link and a reference.
+  const referred = applyEdits(linked.text, referenceEdits(linked.text, format, context, place));
+  return { ...linked, text: referred.text, references: referred.references };
+}
+
+/** Whether an offset is inside code, where nothing is a link or a tag. */
+function codeSpans(tree: Root): (offset: number) => boolean {
+  const spans: [number, number][] = [];
+  visit(tree, (node) => {
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if ((node.type === 'code' || node.type === 'inlineCode') && start !== undefined && end)
+      spans.push([start, end]);
+  });
+  return (offset) => spans.some(([start, end]) => offset >= start && offset < end);
 }
 
 /**
- * Rewrites values: URL-widget fields that link to moved pages, and any
- * string that's a file-relative path (`./`, `../`). `fields` are the
+ * Rewrites values: URL-widget fields that link to moved pages, reference
+ * fields that hold an old ID, and any string that's a file-relative path
+ * (`./`, `../`). `fields` are the
  * collection's field models; without them only relative paths change.
  */
 export function rewriteValues(
@@ -111,8 +149,17 @@ export function rewriteValues(
   context: LinkContext,
   place: FilePlace,
 ): { data: DataValue } & RewriteCount {
-  const count: RewriteCount = { links: 0, paths: 0 };
+  const count: RewriteCount = { links: 0, paths: 0, references: 0 };
   const walk = (value: DataValue, model: FieldModel | undefined): DataValue => {
+    // A field with a choice of kinds can be a reference in one of them.
+    const target = (model?.choices ? choiceFor(model, value)?.field : model)?.reference;
+    if (target) {
+      const ids = context.ids?.get(target.collection);
+      const next = ids && renamedReference(value, target.collection, ids);
+      if (next === undefined) return value;
+      count.references++;
+      return next;
+    }
     if (typeof value === 'string') {
       if (model?.widget === 'url') {
         const link = siteLink(value, context);
@@ -150,6 +197,131 @@ export function rewriteValues(
   };
   const next = walk(data, undefined);
   return { data: next, ...count };
+}
+
+// --- References ------------------------------------------------------------
+
+/**
+ * A stored reference with its entry's new ID, in the shape it had (what
+ * Astro's `reference()` reads: an ID, a number, or an object with an `id` or
+ * a `slug`), or undefined when it points somewhere else.
+ */
+function renamedReference(
+  value: DataValue,
+  collection: string,
+  ids: ReadonlyMap<string, string>,
+): DataValue | undefined {
+  if (typeof value === 'string' || typeof value === 'number') return ids.get(String(value));
+  if (!isPlainObject(value)) return undefined;
+  if (typeof value.collection === 'string' && value.collection !== collection) return undefined;
+  const key = typeof value.id === 'string' ? 'id' : 'slug';
+  const id = value[key];
+  const next = typeof id === 'string' ? ids.get(id) : undefined;
+  return next === undefined ? undefined : { ...value, [key]: next };
+}
+
+/** Values with every reference to one entry given its new ID: for a form that's open as the files change. */
+export function followRename(
+  values: DataObject,
+  fields: readonly FieldModel[],
+  renamed: { collection: string; from: string; to: string },
+): DataObject {
+  const context: LinkContext = {
+    settings: DEFAULT_URL_SETTINGS,
+    pages: new Map(),
+    files: new Map(),
+    ids: new Map([[renamed.collection, new Map([[renamed.from, renamed.to]])]]),
+  };
+  const { data, references } = rewriteValues(values, fields, context, {
+    path: { from: '', to: '' },
+  });
+  return references > 0 ? (data as DataObject) : values;
+}
+
+/** Whether any of these fields, however deep, is a reference (to `collection`, when it's given). */
+export function holdsReference(fields: readonly FieldModel[], collection?: string): boolean {
+  return fields.some(
+    (field) =>
+      (field.reference !== undefined &&
+        (collection === undefined || field.reference.collection === collection)) ||
+      holdsReference(fieldChildren(field), collection) ||
+      holdsReference(
+        (field.choices ?? []).flatMap((choice) => choice.field ?? []),
+        collection,
+      ),
+  );
+}
+
+/** Tags and components whose settings name an entry that gets a new ID. */
+function referenceEdits(
+  body: string,
+  format: BodyFormat,
+  context: LinkContext,
+  place: FilePlace,
+): Edit[] {
+  const { ids, tags } = context;
+  if (!ids || !tags || format === 'md' || tags[format].size === 0) return [];
+  // Most bodies name none of them, and needn't be read again.
+  if (![...ids.values()].some((map) => [...map.keys()].some((id) => body.includes(id)))) return [];
+  const only: LinkContext = { settings: context.settings, pages: new Map(), files: new Map(), ids };
+  const still: FilePlace = { path: { from: place.path.to, to: place.path.to } };
+  const changesOf = (name: string, values: DataObject) => {
+    const fields = tags[format].get(name);
+    if (!fields) return [];
+    const { data } = rewriteValues(values, fields, only, still);
+    return Object.entries(data as DataObject).filter(([key, v]) => !deepEqual(v, values[key]));
+  };
+  let tree: Root;
+  try {
+    tree = parseMdast(body, format === 'mdx');
+  } catch {
+    return [];
+  }
+  const edits: Edit[] = [];
+  if (format === 'mdoc') {
+    const inCode = codeSpans(tree);
+    for (const tag of markdocTags(body)) {
+      if (inCode(tag.start) || (tag.kind !== 'tag_open' && tag.kind !== 'tag') || !tag.name)
+        continue;
+      const values = Object.fromEntries(
+        tag.attributes
+          // A value with a variable or a function in it is code, and stays as written.
+          .filter((a) => a.type === 'attribute' && isLiteral(a.value))
+          .map((a) => [a.name, a.value as DataValue]),
+      );
+      const changes = changesOf(tag.name, values);
+      if (changes.length === 0) continue;
+      const text = editMarkdocTag(body.slice(tag.start, tag.end), changes);
+      if (text !== null) edits.push({ start: tag.start, end: tag.end, text, kind: 'references' });
+    }
+    return edits;
+  }
+  visit(tree, (node) => {
+    if (node.type !== 'mdxJsxFlowElement' && node.type !== 'mdxJsxTextElement') return;
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (start === undefined || end === undefined || !node.name || !tags.mdx.has(node.name)) return;
+    const layout = jsxTagLayout(body.slice(start, end));
+    if (!layout) return;
+    const values = Object.fromEntries(
+      layout.attributes
+        .filter((a) => a.readable && a.name !== '')
+        .map((a) => [a.name, a.value as DataValue]),
+    );
+    const changes = changesOf(node.name, values);
+    if (changes.length === 0) return;
+    // The opening alone: an element inside this one is edited on its own.
+    const opening = body.slice(start, start + layout.openEnd);
+    const text = editJsxTag(opening, changes);
+    if (text !== null) edits.push({ start, end: start + layout.openEnd, text, kind: 'references' });
+  });
+  return edits;
+}
+
+function isLiteral(value: unknown): boolean {
+  if (Array.isArray(value)) return value.every(isLiteral);
+  if (isPlainObject(value)) return Object.values(value).every(isLiteral);
+  return typeof value !== 'object' || value === null;
 }
 
 // --- Single addresses ------------------------------------------------------
@@ -413,7 +585,7 @@ function applyEdits(text: string, edits: Edit[]): { text: string } & RewriteCoun
   const sorted = [...edits].sort((a, b) => a.start - b.start);
   let out = '';
   let at = 0;
-  const count: RewriteCount = { links: 0, paths: 0 };
+  const count: RewriteCount = { links: 0, paths: 0, references: 0 };
   for (const edit of sorted) {
     if (edit.start < at) continue; // Overlapping spans: the first one wins.
     out += text.slice(at, edit.start) + edit.text;
