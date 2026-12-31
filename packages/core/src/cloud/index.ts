@@ -157,6 +157,13 @@ export {
   type SiteSettings,
 } from './settings.ts';
 export {
+  compareVersions,
+  isVersion,
+  readChangelog,
+  type SiteUpdates,
+  type VesperRelease,
+} from './versions.ts';
+export {
   CloudClient,
   CloudError,
   authorizeUrl,

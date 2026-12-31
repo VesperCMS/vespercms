@@ -52,6 +52,12 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] The dashboard's pages are gone, and their links lead to the studio. It keeps signing in, the list of sites, adding one, and a plain setup page per site. On production since 2026-12-30.
 - [x] The docs.
 
+**Updating sites from Vesper (Jeremy, 2026-12-30, from a clickable design)**
+- [x] Admin → Updates: the site's version, what's new, and the command that updates it. The cloud's half, with the releases and who each is offered to, is in vespercms-cloud.
+- [ ] The Update button, for Jeremy's own sites first: a private copy is built before and after, its pages compared, the update published, and the old version put back when the host refuses it.
+- [ ] Offering a release in stages before outside customers have it.
+- [ ] Updates that install themselves, off unless an admin turns them on.
+
 **Finish Phase 4.5**
 - [ ] The free tier's real-world check ("Tests, mapped to Done when", 2). `jeremybise/vesper-github-test` is the playground on Cloudflare Pages from Phase 3, older than scheduling, with GitHub Actions off. Bring it up to `main` without the playground's `VESPER_BUILD_TIME` line, sign in in GitHub mode rather than the cloud (whose trigger would fire at the exact time instead), turn Actions on, and run `vesper deploy init --target hook --rebuild-every 15 --url https://vesper-github-test.pages.dev` (the playground has no `site`, and a scheduled run reads the live `schedule.json`). Jeremy adds a Pages deploy hook as the `VESPER_BUILD_HOOK` secret. A post scheduled in the studio must be live after the first run past its time.
 - [ ] Then mark Phase 4.5 done here and in `CLAUDE.md`.

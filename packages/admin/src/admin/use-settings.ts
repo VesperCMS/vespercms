@@ -10,6 +10,7 @@ export const SETTING_LABELS: Record<SettingName, string> = {
   addresses: 'Addresses',
   schedule: 'Scheduled publishing',
   repository: 'Repository',
+  updates: 'Updates',
 };
 
 export type SettingProps = { store: SettingsStore; settings: SiteSettings };
