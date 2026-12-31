@@ -143,6 +143,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Whatever saves an entry says what to do about a new address (`SaveRequest.address`), and links and redirects follow it only through `PageService.followAddress`.** A draft that saves itself says `hold`: a slug saved as it's typed would leave a redirect per pause (DECISIONS.md, "A change of address takes its links along in every collection").
 
+**References follow an entry's new ID only through `LinkContext.ids`, and only in fields declared as references, never by matching the value.** An ID such as `ada` is also an ordinary word (DECISIONS.md, "References follow an entry whose ID changes").
+
 **Offer the site's pages only through `PageList` and `usePages` (`editor/PagePicker.tsx`), never a list kept elsewhere.** They're read again after each save, and an old list writes a moved page's old address (DECISIONS.md, "The link picker shows the site's pages at once").
 
 **Change a tree's structure through `PageService` (moves, order, child and section pages), never by renaming files or editing `_order.yaml` yourself.** A move is one change set: its files, both order files, a redirect per page and every rewritten link (spec §6.15.4).

@@ -1220,7 +1220,18 @@ Not built: §6.15.6's optional build check for internal links that resolve to no
 - **No redirect from an address that was never public** (`StorageAdapter.neverPublished`, the cloud's only): links in other drafts still follow.
 - **Someone who can't edit the whole site saves only the entry,** and is told that links to the old address will stop working (the redirects file is the whole site's: "Page moves stay with whole-site editors"). Refusing would take away a change they could make until now.
 - An entry that loses its page, or gets its first, changes nothing else.
-- References (`fields.reference`) hold an entry's ID, not its address, and aren't rewritten by this or by a move.
+
+### 2026-12-31: References follow an entry whose ID changes
+
+**When an entry's ID changes, because its page moves or its `slug` is edited, the same change set gives every reference to it the new ID.** A reference field holds an ID, so a renamed author or a moved page dropped out of every entry that named it, and Astro only warns in the build's log. `rewriteValues` and `rewriteBody` carry it (`LinkContext.ids`), beside the links they already rewrote: reference fields at any depth, lists and blocks included, in every collection, and in the settings of Markdoc tags and MDX components whose schemas declare one. Only a declared reference changes. Unlike an address, an ID such as `ada` is also an ordinary word, so it's never matched by value.
+
+- **An entry with no page is asked about too,** since authors and venues are what references name most: "Its slug changes from “ada” to “ada-l”. 3 entries that use it will be updated." (`AddressChange.id` and `references`; `from` and `to` are null when no address changes.) A cloud draft waits for it as it does for an address, and a collection nothing can refer to is never held or asked about.
+- **A slug another entry of the collection has is refused** where references can hold it: the two entries' references would become one's, and changing the slug back couldn't part them.
+- **A stored reference keeps its shape:** an ID, or an object with `id` or `slug`. A list written over several lines changes one line.
+- **A form that's open follows (`entryRenamed`, `followRename`).** An author just picked in a post and renamed in the pane beside it was in no file yet, so the post's save would have named an entry that was gone.
+- **Someone who can't edit the whole site** still saves only the entry, and is told that entries that use it will lose it.
+- An entry of a `file()` list is named by its own `id`, so a save that changes it now answers with that entry. It answered with the first in the file.
+- Not covered: a reference in a field shown as raw YAML, one in a tag's setting that holds a variable or a function, and IDs written in a template (`getEntry('authors', 'ada')`), which only a developer can change. Deleting an entry still leaves references to it.
 
 ### 2026-12-31: The link picker shows the site's pages at once
 

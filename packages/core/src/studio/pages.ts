@@ -14,6 +14,7 @@ import { readYaml } from '../files/yaml/read.ts';
 import { renderYaml } from '../files/yaml/scalar.ts';
 import { DEFAULT_STYLE } from '../files/yaml/style.ts';
 import { writeYaml } from '../files/yaml/write.ts';
+import type { FieldModel } from '../field-model.ts';
 import type { CollectionManifest, Manifest } from '../manifest/types.ts';
 import { gitBlobSha } from '../storage/git-blob-sha.ts';
 import type { FileChange, StorageAdapter, StoredFile } from '../storage/types.ts';
@@ -47,7 +48,14 @@ import {
 } from '../urls/redirects.ts';
 import { isPublished, publishWindow } from '../schedule/window.ts';
 import { buildTree, findNode, folderTitle, pathDepth, type PageNode } from '../urls/tree.ts';
-import { rewriteBody, rewriteValues, type FilePlace, type LinkContext } from './links.ts';
+import {
+  holdsReference,
+  rewriteBody,
+  rewriteValues,
+  type FilePlace,
+  type LinkContext,
+  type TagFields,
+} from './links.ts';
 import {
   encodeValue,
   decodeValue,
@@ -135,6 +143,8 @@ export type MoveResult =
       pages: number;
       /** Links on other pages that change. */
       links: number;
+      /** Other entries and files with a reference to a page that moves, which change too. */
+      references: number;
       redirects: number;
       from: string | null;
       to: string | null;
@@ -170,6 +180,7 @@ export type SaveRedirectsResult =
   | { ok: false; reason: 'invalid' | 'conflict' | 'error'; message: string };
 
 type GlobSource = Extract<CollectionManifest['source'], { loader: 'glob' }>;
+type Rewritten = { bytes: Uint8Array; version: string; links: number; references: number };
 type Failure = { ok: false; reason: 'invalid' | 'conflict' | 'error'; message: string };
 
 const refuse = (message: string): Failure => ({ ok: false, reason: 'invalid', message });
@@ -207,6 +218,7 @@ export class PageService {
   private readonly routes: () => StaticRoutes;
   private readonly urlFunctions: Readonly<Record<string, (entry: UrlEntry) => unknown>>;
   private readonly now: () => Date;
+  private readonly tags: TagFields;
 
   constructor(
     storage: StorageAdapter,
@@ -226,6 +238,13 @@ export class PageService {
     this.routes = options.routes ?? (() => new Map());
     this.urlFunctions = options.urlFunctions ?? {};
     this.now = options.now ?? (() => new Date());
+    const holding = (of: readonly { name: string; fields: FieldModel[] | null }[] = []) =>
+      new Map(
+        of.flatMap(({ name, fields }) =>
+          fields && holdsReference(fields) ? [[name, fields] as const] : [],
+        ),
+      );
+    this.tags = { mdoc: holding(manifest.markdoc?.tags), mdx: holding(manifest.mdx?.components) };
   }
 
   /** Hooks for `ContentService`: where new tree pages go, and what a delete also changes. */
@@ -248,17 +267,30 @@ export class PageService {
     const from = this.keyOf(collection, before.id, before.data);
     const to = this.keyOf(collection, after.id, after.data);
     // An entry that had no page has no links to it, and one that loses its page has nowhere to send them.
-    if (from === null || to === null || from === to) return null;
+    const moves = from !== null && to !== null && from !== to;
+    // Its ID matters only where a field somewhere can hold it.
+    const renamed = before.id !== after.id && this.isReferenced(collection.name);
+    if (!moves && !renamed) return null;
     return {
-      from: formatUrl(from, this.settings),
-      to: formatUrl(to, this.settings),
-      redirect: !((await this.storage.neverPublished?.(before.path)) ?? false),
+      from: moves ? formatUrl(from, this.settings) : null,
+      to: moves ? formatUrl(to, this.settings) : null,
+      ...(renamed ? { id: { from: before.id, to: after.id } } : {}),
+      redirect: moves && !((await this.storage.neverPublished?.(before.path)) ?? false),
     };
   }
 
+  /** Whether any collection's fields, or any tag's or component's, can refer to this collection. */
+  private isReferenced(name: string): boolean {
+    return [
+      ...this.manifest.collections.map((c) => c.fields ?? []),
+      ...this.tags.mdoc.values(),
+      ...this.tags.mdx.values(),
+    ].some((fields) => holdsReference(fields, name));
+  }
+
   /**
-   * Links and a redirect for an entry whose saved values give it a new
-   * address, as a move does for a page's (spec §6.15.4). Worked out over the
+   * Links, references and a redirect for an entry whose saved values give it
+   * a new address or ID, as a move does for a page's (spec §6.15.4). Worked out over the
    * site with the entry's new file already in place, since its own text, or
    * its neighbours' in the same file, may hold links too.
    */
@@ -270,39 +302,62 @@ export class PageService {
     const change = await this.addressChange(collection, before, after);
     const from = this.keyOf(collection, before.id, before.data);
     const to = this.keyOf(collection, after.id, after.data);
-    if (!change || from === null || to === null) return { ok: true, changes: [], links: 0 };
-    const problem = this.checkAddress(to, await this.pageKeys(), new Set([from]));
-    if (problem) return { ok: false, response: { ok: false, reason: 'error', message: problem } };
+    if (!change) return { ok: true, changes: [], links: 0, references: 0 };
+    const refused = (message: string) => ({
+      ok: false as const,
+      response: { ok: false as const, reason: 'error' as const, message },
+    });
+    const moves = change.from !== null && from !== null && to !== null;
+    if (moves) {
+      const problem = this.checkAddress(to, await this.pageKeys(), new Set([from]));
+      if (problem) return refused(problem);
+    }
+    if (change.id) {
+      const taken = (await this.content.entriesOf(collection.name)).find((e) => e.id === after.id);
+      // Two entries' references would become one's, and nothing could tell them apart again.
+      if (taken) {
+        return refused(
+          `“${titleOf(collection, taken.data, taken.id)}” already has the slug “${after.id}”. Choose a different one.`,
+        );
+      }
+    }
 
     const next = this.withFile(after.file);
     const site = await next.pageKeys();
-    // Another entry still has the old address, so links to it still lead somewhere.
-    if (site.has(from)) return { ok: true, changes: [], links: 0 };
+    // While another entry has the old address or ID, what points there still leads somewhere.
+    const leaves = moves && !site.has(from);
+    const renamed =
+      change.id !== undefined &&
+      !(await next.content.entriesOf(collection.name)).some((e) => e.id === before.id);
+    if (!leaves && !renamed) return { ok: true, changes: [], links: 0, references: 0 };
     const context: LinkContext = {
       settings: this.settings,
-      pages: new Map([[from, to]]),
+      pages: new Map(leaves ? [[from, to]] : []),
       files: new Map(),
+      tags: this.tags,
+      ...(renamed ? { ids: new Map([[collection.name, new Map([[before.id, after.id]])]]) } : {}),
     };
     const rewritten = await next.rewriteSite(context, new Map());
     const own = rewritten.get(after.path);
     rewritten.delete(after.path);
     let links = 0;
+    // Entries that share its file refer to it too.
+    let references = collection.source.loader === 'file' ? (own?.references ?? 0) : 0;
     const changes: FileChange[] = [];
     for (const [path, edit] of rewritten) {
       links += edit.links;
+      references += edit.references;
       changes.push({ op: 'put', path, bytes: edit.bytes, expectedVersion: edit.version });
     }
-    if (change.redirect) {
+    if (leaves && change.redirect) {
       const written = await this.redirectChanges(
         (list) => withMoveRedirects(list, [{ from, to }], this.today()),
         (key) => site.has(key),
       );
-      if (!written.ok) {
-        return { ok: false, response: { ok: false, reason: 'error', message: written.message } };
-      }
+      if (!written.ok) return refused(written.message);
       changes.push(...written.changes);
     }
-    return { ok: true, changes, links, ...(own ? { bytes: own.bytes } : {}) };
+    return { ok: true, changes, links, references, ...(own ? { bytes: own.bytes } : {}) };
   }
 
   /** This service over the site as it will be with one file's new bytes. Never written through. */
@@ -553,11 +608,24 @@ export class PageService {
         )
         .map((p) => [p.from, p.to]),
     );
-    const linkContext: LinkContext = { settings: this.settings, pages: pageMoves, files };
+    const ids = new Map(
+      pages.filter((p) => p.entry.id !== p.id).map((p) => [p.entry.id, p.id] as const),
+    );
+    const linkContext: LinkContext = {
+      settings: this.settings,
+      pages: pageMoves,
+      files,
+      ids: new Map([[collection.name, ids]]),
+      tags: this.tags,
+    };
     const rewritten = await this.rewriteSite(linkContext, files);
     let links = 0;
+    let references = 0;
     for (const [path, edit] of rewritten) {
-      if (!files.has(path)) links += edit.links;
+      if (!files.has(path)) {
+        links += edit.links;
+        references += edit.references;
+      }
       changes.set(path, { op: 'put', path, bytes: edit.bytes, expectedVersion: edit.version });
     }
     for (const [from, to] of files) {
@@ -616,6 +684,7 @@ export class PageService {
           title,
           pages: pages.length,
           links,
+          references,
           redirects: redirectCount,
           from: self?.from ? formatUrl(self.from, this.settings) : null,
           to: self?.to ? formatUrl(self.to, this.settings) : null,
@@ -1108,15 +1177,15 @@ export class PageService {
   }
 
   /**
-   * Rewrites links and relative paths in every content file on the site: each
+   * Rewrites links, references and relative paths in every content file on the site: each
    * collection's entries, plus Markdown, MDX and Markdoc files that aren't
    * entries (partials, drafts). Returns the files that change.
    */
   private async rewriteSite(
     context: LinkContext,
     files: ReadonlyMap<string, string>,
-  ): Promise<Map<string, { bytes: Uint8Array; version: string; links: number }>> {
-    const changed = new Map<string, { bytes: Uint8Array; version: string; links: number }>();
+  ): Promise<Map<string, Rewritten>> {
+    const changed = new Map<string, Rewritten>();
     const covered = new Set<string>();
     // For an address changed by an entry's values: no file moves, and the entry has the new address.
     const came = new Map(
@@ -1138,14 +1207,16 @@ export class PageService {
         if (read.status !== 'editable') continue;
         let bytes = stored.bytes;
         let links = 0;
+        let references = 0;
         for (const item of read.entries) {
           const result = rewriteValues(item.data, collection.fields, context, placeOf(source.path));
-          if (result.links + result.paths === 0) continue;
+          if (result.links + result.paths + result.references === 0) continue;
           bytes = writeCollectionEntry(bytes, source.format, item.id, result.data).bytes;
           links += result.links;
+          if (result.references > 0) references++;
         }
         if (bytes !== stored.bytes)
-          changed.set(source.path, { bytes, version: stored.version, links });
+          changed.set(source.path, { bytes, version: stored.version, links, references });
         continue;
       }
       if (source.loader !== 'glob') continue;
@@ -1198,23 +1269,24 @@ export class PageService {
   }
 }
 
-/** One file's links and paths, rewritten. Null when nothing changes. */
+/** One file's links, references and paths, rewritten. Null when nothing changes. */
 function rewriteFile(
   file: StoredFile,
   format: string,
   collection: CollectionManifest | null,
   context: LinkContext,
   place: FilePlace,
-): { bytes: Uint8Array; links: number } | null {
+): Omit<Rewritten, 'version'> | null {
   try {
     if (format === 'json' || format === 'yaml') {
       const read = readDataFile(file.bytes, format);
       if (read.status !== 'editable') return null;
       const result = rewriteValues(read.value, collection?.fields ?? null, context, place);
-      if (result.links + result.paths === 0) return null;
+      if (result.links + result.paths + result.references === 0) return null;
       return {
         bytes: writeDataFile(file.bytes, format, result.data).bytes,
         links: result.links,
+        references: result.references > 0 ? 1 : 0,
       };
     }
     const read = readEntryFile(file.bytes);
@@ -1223,15 +1295,20 @@ function rewriteFile(
     const values =
       read.status === 'editable' && read.split.format !== null
         ? rewriteValues(read.data, collection?.fields ?? null, context, place)
-        : { data: read.data, links: 0, paths: 0 };
-    const bodyChanged = body.links + body.paths > 0;
-    const dataChanged = values.links + values.paths > 0;
+        : { data: read.data, links: 0, paths: 0, references: 0 };
+    const bodyChanged = body.links + body.paths + body.references > 0;
+    const dataChanged = values.links + values.paths + values.references > 0;
     if (!bodyChanged && !dataChanged) return null;
     const result = writeEntryFile(file.bytes, {
       ...(bodyChanged ? { body: body.text } : {}),
       ...(dataChanged && isPlainObject(values.data) ? { data: values.data } : {}),
     });
-    return result.changed ? { bytes: result.bytes, links: body.links + values.links } : null;
+    if (!result.changed) return null;
+    return {
+      bytes: result.bytes,
+      links: body.links + values.links,
+      references: body.references + values.references > 0 ? 1 : 0,
+    };
   } catch (error) {
     // A file that can't be rewritten safely keeps its links; its redirects still work.
     if (error instanceof SerializationError) return null;

@@ -36,6 +36,23 @@ export function onEntriesRewritten(
   };
 }
 
+export type Renamed = { collection: string; from: string; to: string };
+
+const renames = new Set<(renamed: Renamed) => void>();
+
+/** An entry has a new ID, and the files that refer to it are changed: forms open on them follow. */
+export function entryRenamed(renamed: Renamed): void {
+  for (const listener of renames) listener(renamed);
+}
+
+/** Calls `listener` when an entry gets a new ID; returns the way to stop. */
+export function onEntryRenamed(listener: (renamed: Renamed) => void): () => void {
+  renames.add(listener);
+  return () => {
+    renames.delete(listener);
+  };
+}
+
 /** Calls `listener` after a save in any collection; returns the way to stop. */
 export function onAnyEntriesChanged(listener: () => void): () => void {
   listeners.add(listener);

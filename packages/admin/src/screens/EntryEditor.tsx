@@ -27,6 +27,7 @@ import {
   type AddressChange,
   type SaveRequest,
   type SaveResponse,
+  followRename,
 } from '@vespercms/core';
 import {
   Button,
@@ -70,7 +71,12 @@ import { findInSource, textsOf } from '../preview/text.ts';
 import { formatCount, formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
 import { PaneContext, usePane } from '../app/pane-context.ts';
-import { entriesChanged, onEntriesRewritten } from '../app/entries-changed.ts';
+import {
+  entriesChanged,
+  entryRenamed,
+  onEntriesRewritten,
+  onEntryRenamed,
+} from '../app/entries-changed.ts';
 import { hasUnsavedChanges, hrefFor, navigate, setLeaveGuard } from '../app/router.ts';
 import { BackTo, BarLead, BarStatus } from '../app/EditorBar.tsx';
 import { Screen, useMeasure } from '../app/Screen.tsx';
@@ -403,19 +409,23 @@ function EntryForm({
   const [draftBlocked, setDraftBlocked] = useState(false);
   /**
    * What the draft didn't save itself with, since it gives the entry another
-   * address: that waits for a press of Save draft or Publish, and is asked
+   * address, or a slug that other entries may hold: that waits for a press of Save draft or Publish, and is asked
    * about then. A slug saved as it's typed would leave a redirect per letter.
    */
   const [addressHeld, setAddressHeld] = useState<FormState | null>(null);
   const heldForm = useRef<FormState | null>(null);
-  const holdAddress = useCallback((form: FormState | null) => {
+  /** It's only the slug: the entry has no page of its own, or its page stays. */
+  const [slugHeld, setSlugHeld] = useState(false);
+  const holdAddress = useCallback((form: FormState | null, change?: AddressChange) => {
     heldForm.current = form;
     setAddressHeld(form);
+    setSlugHeld(change?.from === null);
   }, []);
   const [addressAsked, setAddressAsked] = useState<{
     change: AddressChange;
     answer: (go: boolean) => void;
   } | null>(null);
+  const slugAsked = addressAsked?.change.from === null;
   /** Links on other pages and redirects are the whole site's, so not everyone may change them. */
   const followsAddress = !cloud || cloud.wholeSite;
   /** The cloud couldn't be reached: changes are kept on this device, and saving tries again. */
@@ -486,6 +496,24 @@ function EntryForm({
   useLayoutEffect(() => {
     formRef.current = { values, body, raw };
   }, [values, body, raw]);
+  // An item this entry refers to has a new slug, given in a pane beside it: what's picked here follows it,
+  // saved or not, or a choice not saved yet would name an entry that's gone.
+  useEffect(
+    () =>
+      onEntryRenamed((renamed) => {
+        const follow = (form: FormState): FormState => {
+          const next = followRename(form.values, collection.fields ?? [], renamed);
+          return next === form.values ? form : { ...form, values: next };
+        };
+        const next = follow(formRef.current);
+        if (next !== formRef.current) {
+          formRef.current = next;
+          setValues(next.values);
+        }
+        rebase({ saved: follow(base.current.saved) });
+      }),
+    [collection.fields, rebase],
+  );
   /** Leaving on purpose: what isn't saved is meant to go. */
   const leaving = useRef(false);
   /** Whether the form holds something unsaved at this moment, whatever was last drawn. */
@@ -1023,13 +1051,13 @@ function EntryForm({
           // Someone who can't change the rest is told so, unless nobody has seen the old address.
           const go =
             !auto &&
-            ((!followsAddress && !change.redirect) ||
+            ((!followsAddress && !change.redirect && !change.id) ||
               (await new Promise<boolean>((resolve) => {
                 setAddressAsked({ change, answer: resolve });
               })));
           setAddressAsked(null);
           if (!go) {
-            holdAddress(sent);
+            holdAddress(sent, change);
             return false;
           }
           result = await send(followsAddress ? 'follow' : 'leave');
@@ -1045,7 +1073,7 @@ function EntryForm({
           rebase({ saved: sent, version: result.version, id: result.id });
           holdAddress(null);
           if (result.rewritten) {
-            // Its links to itself have the new address too, so the form takes the file as it is now.
+            // What it says of itself has the new address or slug too, so the form takes the file as it is now.
             const latest = await api.readEntry(collection.name, result.id).catch(() => null);
             if (latest?.version === result.version && sameForm(sent, formRef.current)) {
               const next = formStateOf(latest);
@@ -1067,6 +1095,8 @@ function EntryForm({
               }));
             }
           }
+          if (entryId !== null && result.id !== entryId && followsAddress)
+            entryRenamed({ collection: collection.name, from: entryId, to: result.id });
           bringing.current = null;
           brought.current = [...brought.current, ...(result.brought ?? [])];
           setSavedPath(result.path);
@@ -1847,6 +1877,7 @@ function EntryForm({
         clash: clash !== null,
         draftBlocked,
         addressHeld: addressHeld !== null,
+        slugHeld,
         isNew,
         draft: entryDraft,
         reviewState: review?.state,
@@ -2568,7 +2599,7 @@ function EntryForm({
         )}
       </Dialog>
       <Dialog
-        title="Change this page’s address?"
+        title={slugAsked ? 'Change this entry’s slug?' : 'Change this page’s address?'}
         role="alertdialog"
         isOpen={addressAsked !== null}
         onOpenChange={(open) => {
@@ -2579,7 +2610,7 @@ function EntryForm({
         <div className="flex flex-wrap justify-end gap-3">
           <Button onPress={() => addressAsked?.answer(false)}>Keep editing</Button>
           <Button variant="primary" onPress={() => addressAsked?.answer(true)}>
-            Change address
+            {slugAsked ? 'Change slug' : 'Change address'}
           </Button>
         </div>
       </Dialog>
@@ -2778,17 +2809,28 @@ function CopyByHand({ label, text, onDone }: { label: string; text: string; onDo
   );
 }
 
-/** What a save that changes the entry's address also does, in words, before it's made. */
+/** What a save that changes the entry's address or slug also does, in words, before it's made. */
 export function addressWords(change: AddressChange, follows: boolean): string {
-  const what = `Its address changes from ${change.from} to ${change.to}.`;
+  const page = change.from !== null && change.to !== null;
+  const what = page
+    ? `Its address changes from ${change.from} to ${change.to}.`
+    : `Its slug changes from “${change.id?.from ?? ''}” to “${change.id?.to ?? ''}”.`;
   if (!follows) {
-    return `${what} Links to the old address will stop working, because only someone who can edit the whole site can update them and send visitors on. Ask one of them to make this change if other pages link here.`;
+    const lost = !page
+      ? 'Entries that use this one will lose it'
+      : change.id
+        ? 'Links to the old address will stop working and entries that use this one will lose it'
+        : 'Links to the old address will stop working';
+    return `${what} ${lost}, because only someone who can edit the whole site can update them${page ? ' and send visitors on' : ''}. Ask one of them to make this change if ${page ? 'other pages link here' : 'other entries use this one'}.`;
   }
   const links = change.links ?? 0;
+  const references = change.references ?? 0;
   return [
     what,
     links > 0 &&
       `${String(links)} ${links === 1 ? 'link' : 'links'} on other pages will be updated.`,
+    references > 0 &&
+      `${String(references)} ${references === 1 ? 'entry that uses' : 'entries that use'} it will be updated.`,
     change.redirect && 'Visitors to the old address will be sent to the new one.',
   ]
     .filter(Boolean)
@@ -2808,6 +2850,8 @@ export function cloudStatus(state: {
   draftBlocked: boolean;
   /** Its address would change, which waits for a save by hand. */
   addressHeld?: boolean;
+  /** Only its slug would, as `addressHeld`: it has no page that moves. */
+  slugHeld?: boolean;
   isNew: boolean;
   draft: Draft | undefined;
   reviewState: Review['state'] | undefined;
@@ -2822,7 +2866,8 @@ export function cloudStatus(state: {
   if (state.offline) return 'Can’t reach Vesper. Kept on this device';
   if (state.clash) return 'Not saved yet: choose which changes to keep';
   if (state.dirty && state.draftBlocked) return 'Not saved yet: some fields need attention';
-  if (state.dirty && state.addressHeld) return 'Not saved yet: its address changes';
+  if (state.dirty && state.addressHeld)
+    return `Not saved yet: its ${state.slugHeld ? 'slug' : 'address'} changes`;
   if (state.dirty) return state.isNew ? 'Not saved yet' : 'Unsaved changes';
   if (state.reviewState === 'open') return 'Waiting for review';
   if (state.reviewState === 'changes-requested') return 'Changes requested';

@@ -81,7 +81,8 @@ export type CollectionFile =
   | { status: 'source-only' | 'read-only'; message: string };
 
 /** An array item's id, as Astro's file loader computes it: `(item.id ?? item.slug).toString()`. */
-function entryIdOf(item: DataValue): string | null {
+/** The ID an item of a list has, as Astro's file loader reads it. */
+export function entryIdOf(item: DataValue): string | null {
   if (!isPlainObject(item)) return null;
   const id = item.id ?? item.slug;
   if (typeof id === 'string') return id;

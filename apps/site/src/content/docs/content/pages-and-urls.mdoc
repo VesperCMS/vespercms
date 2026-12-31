@@ -72,6 +72,7 @@ A move is one change, saved together:
 - the `_order.yaml` of the folder it leaves and of the one it joins, where they have one
 - a redirect from the old address of the page, and of every page under it
 - every link to those addresses, in every content file
+- every reference to those pages, in reference fields and in the settings of tags and components
 - `vercel.json`, when the site has one
 
 In the hosted studio, that's one commit. Before anything is written, the studio says what will happen: "This moves “Nursing” and its 3 pages to the top level. Its address becomes /nursing/. 8 links on other pages will be updated. Visitors to the old addresses will be sent to the new ones."
@@ -84,7 +85,9 @@ Rewritten links keep their form: base or not, trailing slash or not, and any `?q
 
 In any collection, an edit can change an entry's address: its own `slug`, or a field that `url` uses, such as `:publishedAt|yyyy`. The studio asks before it saves one: "Its address changes from /news/first/ to /news/opening/. 3 links on other pages will be updated. Visitors to the old address will be sent to the new one." The links and the redirect go in the same save. In the cloud, a draft with a new address waits for you to press "Save draft" or "Publish".
 
-Someone who can edit only part of the site can still change the address, but the links and the redirect aren't written, and the studio says so.
+References follow too. A reference field stores an entry's ID, which is its `slug` when it has one, so the entries that use it are updated in the same save. That includes entries with no page, such as authors: "Its slug changes from “ada” to “ada-l”. 3 entries that use it will be updated." IDs written in your templates are yours to change.
+
+Someone who can edit only part of the site can still change the address, but the links, the references and the redirect aren't written, and the studio says so.
 
 ## The redirects file
 
