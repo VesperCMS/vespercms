@@ -3,6 +3,7 @@ import type { BodyIssue } from '../body/validate.ts';
 import { defaultEntryId, globMatcher } from '../collections/entries.ts';
 import {
   dataFormatOf,
+  entryIdOf,
   readCollectionFile,
   readDataFile,
   writeCollectionEntry,
@@ -104,22 +105,22 @@ export type TreeHooks = {
   >;
   /** Changes that go with deleting an entry (its line in `_order.yaml`). */
   deleteChanges: (collection: CollectionManifest, entry: StoredEntry) => Promise<FileChange[]>;
-  /** The entry's address before and after a save of it, or null when it stays (in any collection). */
+  /** The entry's address and ID before and after a save of it, or null when both stay (in any collection). */
   addressChange: (
     collection: CollectionManifest,
     before: StoredEntry,
     after: StoredEntry,
   ) => Promise<AddressChange | null>;
   /**
-   * What goes with that change: links rewritten across the site and a
-   * redirect. `bytes` is the entry's own file, when its links changed too.
+   * What goes with that change: links and references rewritten across the
+   * site and a redirect. `bytes` is the entry's own file, when it changed too.
    */
   followAddress: (
     collection: CollectionManifest,
     before: StoredEntry,
     after: StoredEntry,
   ) => Promise<
-    | { ok: true; changes: FileChange[]; links: number; bytes?: Uint8Array }
+    | { ok: true; changes: FileChange[]; links: number; references: number; bytes?: Uint8Array }
     | { ok: false; response: SaveResponse }
   >;
 };
@@ -153,6 +154,21 @@ type Located = {
   rawFrontmatter?: string;
   modifiedAt?: string;
 };
+
+/** The ID an entry of a `file()` collection has once saved: in a list, its own values name it. */
+function idAfter(
+  collection: CollectionManifest,
+  entry: Located,
+  bytes: Uint8Array,
+  data: DataObject | undefined,
+): string {
+  const { source } = collection;
+  if (source.loader !== 'file' || data === undefined) return entry.id;
+  const read = readCollectionFile(bytes, dataFormat(source));
+  return read.status === 'editable' && read.shape === 'array'
+    ? (entryIdOf(data) ?? entry.id)
+    : entry.id;
+}
 
 export class ContentService {
   private readonly storage: StorageAdapter;
@@ -794,7 +810,8 @@ export class ContentService {
     if (!response.ok) return response;
     // The version the editor continues from: re-locate, since a slug edit can change the id.
     const after =
-      (await this.locate(collection, id)) ?? (await this.locateByPath(collection, entry.path));
+      (await this.locate(collection, idAfter(collection, entry, result.bytes, data))) ??
+      (await this.locateByPath(collection, entry.path));
     const rewritten = followed.bytes ? { rewritten: true } : {};
     const brought =
       media.length > 0 ? { brought: media.flatMap((c) => (c.op === 'put' ? [c.path] : [])) } : {};
@@ -824,7 +841,12 @@ export class ContentService {
     const after =
       source.loader === 'glob'
         ? await this.readGlobFile(source, entry, file)
-        : { ...entry, file, data: data ?? entry.data };
+        : {
+            ...entry,
+            id: idAfter(collection, entry, bytes, data),
+            file,
+            data: data ?? entry.data,
+          };
     if (!after) return none;
     const change = await hooks.addressChange(collection, entry, after);
     if (!change) return none;
@@ -833,16 +855,20 @@ export class ContentService {
       response: {
         ok: false as const,
         reason: 'address' as const,
-        message: `This changes the page’s address from ${change.from} to ${change.to}.`,
+        message:
+          change.from !== null && change.to !== null
+            ? `This changes the page’s address from ${change.from} to ${change.to}.`
+            : `This changes the entry’s slug from “${entry.id}” to “${after.id}”.`,
         change: asked,
       },
     });
     if (wanted === 'hold') return ask(change);
     const followed = await hooks.followAddress(collection, entry, after);
     if (!followed.ok) return followed;
-    // Nothing on the site knows the old address, so there's nothing to ask about.
-    if (wanted === 'ask' && (change.redirect || followed.links > 0))
-      return ask({ ...change, links: followed.links });
+    const { links, references } = followed;
+    // Nothing on the site knows the old address or ID, so there's nothing to ask about.
+    if (wanted === 'ask' && (change.redirect || links + references > 0))
+      return ask({ ...change, links, references });
     return followed;
   }
 

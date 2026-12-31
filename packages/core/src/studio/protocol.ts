@@ -197,8 +197,9 @@ export type SaveRequest = {
   restoredFrom?: string;
   /**
    * What to do when the values change the entry's address on the site (its
-   * own `slug`, or a field its collection's `url` names):
-   * - `follow` (or absent): links to the old address are rewritten and a
+   * own `slug`, or a field its collection's `url` names), or the ID that
+   * reference fields hold (its `slug`, with a page or without one):
+   * - `follow` (or absent): links and references to it are rewritten and a
    *   redirect is added, in the same change set, as a page's move does;
    * - `ask`: save nothing, and answer with what would change;
    * - `hold`: the same, without looking through the site for links;
@@ -207,12 +208,17 @@ export type SaveRequest = {
   address?: 'follow' | 'ask' | 'hold' | 'leave';
 };
 
-/** An entry's address before and after a save, with base and trailing slash. */
+/** An entry's address, and its ID, before and after a save. */
 export type AddressChange = {
-  from: string;
-  to: string;
+  /** With base and trailing slash. Both are null when it has no page, or its page stays where it is. */
+  from: string | null;
+  to: string | null;
+  /** Its ID, when that changes and the site has fields that could hold it. */
+  id?: { from: string; to: string };
   /** Links in other entries and files that would change. Absent when nobody looked (`hold`). */
   links?: number;
+  /** Other entries and files with a reference to it, which would change too. Absent as `links` is. */
+  references?: number;
   /** Whether visitors to the old address are sent to the new one: not when it was never public. */
   redirect: boolean;
 };

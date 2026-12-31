@@ -684,9 +684,13 @@ export function planText(plan: Extract<MoveResult, { ok: true }>): string {
     plan.links > 0
       ? ` ${String(plan.links)} ${plan.links === 1 ? 'link' : 'links'} on other pages will be updated.`
       : '';
+  const references =
+    plan.references > 0
+      ? ` ${String(plan.references)} ${plan.references === 1 ? 'entry that uses' : 'entries that use'} ${others > 0 ? 'them' : 'it'} will be updated.`
+      : '';
   const visitors =
     plan.redirects > 0 ? ' Visitors to the old addresses will be sent to the new ones.' : '';
-  return `This moves ${what} ${where}.${address}${links}${visitors}`;
+  return `This moves ${what} ${where}.${address}${links}${references}${visitors}`;
 }
 
 function menuItems(

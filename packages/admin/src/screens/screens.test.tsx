@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { Icon } from '@vespercms/ui';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { entryRenamed } from '../app/entries-changed.ts';
 import { expectNoViolations, fakeApi, playgroundManifest, renderStudio } from '../test/helpers.tsx';
 
 afterEach(() => {
@@ -163,6 +164,28 @@ describe('the entry list', () => {
 });
 
 describe('the entry editor', () => {
+  it('follows an item that gets a new slug beside it, with changes waiting or none', async () => {
+    const { api, user } = setup('#/c/blog/e/harbor-at-dawn');
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    const rename = (from: string, to: string) => {
+      act(() => {
+        entryRenamed({ collection: 'authors', from, to });
+      });
+    };
+    rename('ada-moreno', 'ada-m');
+    expect(screen.getByText('No changes')).toBeInTheDocument();
+    await user.type(title, '!');
+    rename('ada-m', 'ada');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenCalledTimes(1);
+    });
+    expect((api.saveEntry.mock.calls[0]?.[0] as SaveRequest).data).toMatchObject({
+      title: 'Harbor at dawn!',
+      author: 'ada',
+    });
+  });
+
   it('lays out the title, then tabs: the main fields and body on Content, the rest on Details', async () => {
     setup('#/c/blog/e/harbor-at-dawn');
     const title = await screen.findByRole('textbox', { name: 'Title' });
