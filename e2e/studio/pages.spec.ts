@@ -410,3 +410,46 @@ test('drag and drop is offered on top, with React Aria’s keyboard mode', async
   await expect(dialog.getByRole('combobox', { name: 'Put it under' })).toHaveValue('Academics');
   await page.keyboard.press('Escape');
 });
+
+test('a text link by keyboard: the pages are listed at once, and arrows and Enter choose one', async ({
+  page,
+}) => {
+  touches(`${P}about.md`);
+  await page.goto('/admin/#/c/pages/e/about');
+  const body = page.getByRole('textbox', { name: 'Body' });
+  // Three letters, selected by keyboard.
+  await body.getByText(/The college serves/).click();
+  await page.keyboard.press(keys.lineStart);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
+  const selected = await page.evaluate(() => String(getSelection()));
+  expect(selected).toHaveLength(3);
+  // The editor hears of a selection a moment after the browser makes it.
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog', { name: 'Add a link' });
+  const field = dialog.getByRole('combobox', { name: 'Page or web address' });
+  await expect(field).toBeFocused();
+  await expect(dialog.getByRole('option', { name: /How to apply/ })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.keyboard.type('nursing');
+  await expect(dialog.getByRole('option', { name: /About the college/ })).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('/academics/nursing/');
+  await expect(field).toHaveAccessibleDescription('Links to the page “Nursing”.');
+  await expect(dialog.getByRole('option', { name: 'Nursing', selected: true })).toBeVisible();
+  await expectAccessible(page);
+  await tabTo(page, dialog.getByRole('button', { name: 'Add link' }), 3);
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(body.locator('a[href="/academics/nursing/"]')).toHaveText(selected);
+
+  // With nothing selected, the page's title is the link's words.
+  await page.keyboard.press(keys.textEnd);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('option', { name: /How to apply/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add link' }).click();
+  await expect(body.locator('a[href="/admissions/apply/"]')).toHaveText('How to apply');
+});

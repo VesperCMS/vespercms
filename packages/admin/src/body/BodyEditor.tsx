@@ -30,7 +30,6 @@ import {
   Icon,
   Menu,
   TextArea,
-  SuggestField,
   ToggleButton,
   ToolbarSeparator,
   ToolButton,
@@ -51,7 +50,7 @@ import { FieldPeople } from '../cloud/people.tsx';
 import { NoteText } from '../a11y/FieldNotes.tsx';
 import { Boundary } from '../app/Boundary.tsx';
 import { useStudio } from '../app/context.tsx';
-import { pageSuggestions, usePages } from '../editor/PagePicker.tsx';
+import { PageList, usePageAt } from '../editor/PagePicker.tsx';
 import { LineBreak } from './hard-break.ts';
 import { PLAIN_BLOCKS } from './plain-blocks.ts';
 import { MediaPicker } from '../media/MediaPicker.tsx';
@@ -1224,9 +1223,7 @@ function LinkForm({
   onDone: () => void;
 }) {
   const [href, setHref] = useState(current ?? '');
-  // The link picker (spec §6.15.6): pages by title, written as their address.
-  const pages = usePages();
-  const suggestions = useMemo(() => pageSuggestions(pages), [pages]);
+  const linked = usePageAt()(href.trim());
   return (
     <form
       className="flex flex-col gap-4"
@@ -1234,17 +1231,25 @@ function LinkForm({
         event.preventDefault();
         const url = href.trim();
         if (url === '') editor.chain().focus().extendMarkRange('link').unsetLink().run();
-        else editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+        else if (current === undefined && editor.state.selection.empty) {
+          // With nothing selected there are no words to link, so the page's title (or the address) goes in.
+          const text = linked?.title ?? url;
+          const marks = [{ type: 'link', attrs: { href: url } }];
+          editor.chain().focus().insertContent({ type: 'text', text, marks }).run();
+        } else editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
         onDone();
       }}
     >
-      <SuggestField
+      <PageList
         label="Page or web address"
-        description="Search pages by title, or type an address such as https://example.com."
+        description={
+          linked
+            ? `Links to the page “${linked.title}”.`
+            : 'Choose a page, search by title, or type an address such as https://example.com.'
+        }
         value={href}
         onChange={setHref}
-        suggestions={suggestions}
-        inputMode="url"
+        noMatches="No page matches, so this is used as the address, just as it’s typed."
       />
       <div className="flex flex-wrap justify-end gap-3">
         {current && (

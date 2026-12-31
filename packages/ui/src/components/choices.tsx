@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
+  Autocomplete,
   Button as RACButton,
   CheckboxButton,
   CheckboxField,
@@ -19,6 +20,7 @@ import {
   Tag,
   TagGroup,
   TagList,
+  TextField as RACTextField,
   type CheckboxFieldProps,
   type Key,
   type SwitchFieldProps,
@@ -617,5 +619,115 @@ export function SuggestField({
         </ListBox>
       </Popover>
     </RACComboBox>
+  );
+}
+
+export type SuggestListProps = FieldTextProps & {
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: Suggestion[];
+  /** The list's name, such as "Pages". */
+  listLabel: string;
+  /** Called when a row is chosen, after `onChange`. */
+  onPick?: (value: string) => void;
+  /** Said in the list's place when nothing in it matches. */
+  noMatches: string;
+  /** Said under a list cut short: how many rows are shown, of how many. */
+  more: (shown: number, all: number) => string;
+  inputMode?: 'url' | 'text';
+  className?: string;
+};
+
+/** Rows drawn at once: enough to browse, few enough to draw on every key. */
+const SUGGESTED = 50;
+
+/**
+ * `SuggestField` with its list in view from the start, for a dialog that is
+ * mostly the choice: nobody has to guess that typing brings one up. Focus
+ * stays in the field; the arrow keys go through the rows, and Enter with no
+ * row chosen is the form's own.
+ */
+export function SuggestList({
+  label,
+  description,
+  value,
+  onChange,
+  suggestions,
+  listLabel,
+  onPick,
+  noMatches,
+  more,
+  inputMode = 'text',
+  className,
+}: SuggestListProps) {
+  const needle = value.trim().toLowerCase();
+  const matching = useMemo(() => {
+    if (needle === '') return suggestions;
+    // What the words name comes before what only has them in its address, such as every page under it.
+    const ranks: Suggestion[][] = [[], [], []];
+    for (const suggestion of suggestions) {
+      const at = suggestion.label.toLowerCase().indexOf(needle);
+      if (at !== -1) ranks[at === 0 ? 0 : 1]?.push(suggestion);
+      else if (suggestion.value.toLowerCase().includes(needle)) ranks[2]?.push(suggestion);
+    }
+    return ranks.flat();
+  }, [needle, suggestions]);
+  const shown = matching.slice(0, SUGGESTED);
+  return (
+    <div className={cx('flex min-h-0 flex-col gap-3', className)}>
+      <Autocomplete inputValue={value} onInputChange={onChange} disableAutoFocusFirst>
+        {/* The dialog is this choice, so typing starts in the field. */}
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+        <RACTextField autoFocus className="flex flex-col gap-2">
+          <FieldLabel label={label} />
+          <Input
+            // The field drives a list that never takes focus itself, which is what a combobox is.
+            role="combobox"
+            aria-expanded={shown.length > 0}
+            aria-haspopup="listbox"
+            inputMode={inputMode}
+            autoComplete="off"
+            spellCheck={false}
+            className={fieldControl}
+          />
+          <FieldHelp description={description} />
+        </RACTextField>
+        <ListBox
+          aria-label={listLabel}
+          items={shown}
+          selectionMode="single"
+          selectedKeys={shown.some((s) => s.value === value) ? [value] : []}
+          onAction={(key) => {
+            onChange(String(key));
+            onPick?.(String(key));
+          }}
+          className={cx(
+            'max-h-72 overflow-y-auto rounded-md border border-border p-1 outline-none',
+            shown.length === 0 && 'hidden',
+          )}
+        >
+          {(item: Suggestion) => (
+            <ListBoxItem id={item.value} textValue={item.label} className={listBoxItem}>
+              <span className="min-w-0">
+                <span className="block">{item.label}</span>
+                {item.detail && (
+                  <span className="block text-small break-all text-content-muted">
+                    {item.detail}
+                  </span>
+                )}
+              </span>
+              <Tick />
+            </ListBoxItem>
+          )}
+        </ListBox>
+      </Autocomplete>
+      <p role="status" className="m-0 text-small text-content-muted empty:hidden">
+        {shown.length === 0
+          ? noMatches
+          : matching.length > shown.length
+            ? more(shown.length, matching.length)
+            : ''}
+      </p>
+    </div>
   );
 }
