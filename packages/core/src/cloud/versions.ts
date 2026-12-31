@@ -21,7 +21,63 @@ export type SiteUpdates = {
     releasedAt: string;
     /** All that's new since the site's own. */ notes: string[];
   } | null;
+  /** Whether Vesper can put another version in this site by itself. */
+  can: boolean;
+  /** The version before the last update, which the site can go back to. */
+  back: string | null;
+  /** The update under way, or what became of the last one. */
+  run: UpdateRun | null;
 };
+
+/** What an update does, in order. Nothing is public before `publish`. */
+export const UPDATE_STEPS = ['copy', 'before', 'after', 'compare', 'publish', 'live'] as const;
+export type UpdateStep = (typeof UPDATE_STEPS)[number];
+
+/** A page that reads differently with the other version. */
+export type PageDifference = {
+  /** Its address on the site, such as `/hours/`. */
+  page: string;
+  /** Its words around the first difference; null where there's no such page. */
+  before: string | null;
+  after: string | null;
+};
+
+export type UpdateReport = {
+  pages: number;
+  /** How many read the same, to the word. */
+  same: number;
+  /** How many don't, or are only there with one of the versions. */
+  changes: number;
+  /** The first of those. */
+  changed: PageDifference[];
+};
+
+export type UpdateRun = {
+  from: string;
+  to: string;
+  startedAt: string;
+  /** Who asked for it. */
+  by: string | null;
+  /**
+   * `asks`: it builds, and some pages read differently, so an admin decides.
+   * `stopped`: it went no further than `step`, and `message` says why.
+   * `undone`: it was published, the site's host couldn't build it, and the
+   * old version is back.
+   */
+  state: 'running' | 'asks' | 'done' | 'stopped' | 'undone';
+  step: UpdateStep;
+  report: UpdateReport | null;
+  message: string | null;
+  /** The end of what the build said, for a developer. */
+  said: string | null;
+  /** The host's own report. */
+  url: string | null;
+};
+
+/** `POST /settings/updates`: the version offered, or the one to go back to. */
+export type UpdateRequest = { to: string };
+/** `POST /settings/updates/answer`: whether an update that asks goes live. */
+export type UpdateAnswer = { publish: boolean };
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
 

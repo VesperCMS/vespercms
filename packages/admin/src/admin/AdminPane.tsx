@@ -37,11 +37,15 @@ const DETAILS: Record<SettingName | 'people', (settings: SiteSettings) => string
   repository: ({ repository }) =>
     repository ? `${repository.owner}/${repository.repo}` : 'Not connected yet',
   updates: ({ updates }) =>
-    updates.offered
-      ? 'An update is ready'
-      : updates.version === null
-        ? 'Version not known yet'
-        : `Up to date, ${updates.version}`,
+    updates.run?.state === 'running'
+      ? `Updating to ${updates.run.to}…`
+      : updates.run?.state === 'asks'
+        ? 'An update waits for you'
+        : updates.offered
+          ? 'An update is ready'
+          : updates.version === null
+            ? 'Version not known yet'
+            : `Up to date, ${updates.version}`,
 };
 
 export function AdminPane({ current }: { current: SettingName | 'people' }) {
