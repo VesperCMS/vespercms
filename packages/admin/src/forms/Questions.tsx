@@ -25,11 +25,10 @@ import {
   Disclosure,
   DisclosurePanel,
   Heading,
-  useDrop,
   type KeyboardEvent,
 } from 'react-aria-components';
 import { REVEAL_EVENT } from '../editor/reveal.ts';
-import { DragHandle, LandingLine, landingIn, type Landing } from '../widgets/row-drag.tsx';
+import { DragHandle, LandingLine, useRowDrop } from '../widgets/row-drag.tsx';
 import {
   dependents,
   joined,
@@ -99,7 +98,6 @@ export function Questions({
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Question | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
-  const [landing, setLanding] = useState<Landing | null>(null);
   /** A question that couldn't go where it was moved, and why. */
   const [stuck, setStuck] = useState<{ key: string; why: string } | null>(null);
 
@@ -169,34 +167,11 @@ export function Questions({
     focusLater(neighbour ? questionId(neighbour.key, 'row') : 'add-question');
   };
 
-  const landingAt = (y: number) =>
-    landingIn(
-      list.current,
-      questions.findIndex((one) => one.key === dragged),
-      y,
-    );
-  const { dropProps } = useDrop({
-    ref: list,
-    isDisabled: dragged === null,
-    // Its drags are the pointer's: the keyboard's drag and drop isn't offered here.
-    hasDropButton: true,
-    getDropOperation: (types) => (types.has(DRAG_TYPE) ? 'move' : 'cancel'),
-    onDropEnter: ({ y }) => {
-      setLanding(landingAt(y));
-    },
-    onDropMove: ({ y }) => {
-      const next = landingAt(y);
-      setLanding((now) => (now?.slot === next?.slot ? now : next));
-    },
-    onDropExit: () => {
-      setLanding(null);
-    },
-    onDrop: ({ y }) => {
-      const at = landingAt(y);
-      const from = questions.findIndex((one) => one.key === dragged);
-      setLanding(null);
-      if (at && from !== -1) move(from, at.slot > from ? at.slot - 1 : at.slot);
-    },
+  const { dropProps, landing, clearLanding } = useRowDrop({
+    type: DRAG_TYPE,
+    list,
+    from: dragged === null ? -1 : questions.findIndex((one) => one.key === dragged),
+    onMove: move,
   });
 
   const waiting = removing ? dependents(questions, removing.key) : [];
@@ -257,7 +232,7 @@ export function Questions({
               }}
               onDrag={(isDragged) => {
                 setDragged(isDragged ? question.key : null);
-                if (!isDragged) setLanding(null);
+                if (!isDragged) clearLanding();
               }}
             />
           </li>

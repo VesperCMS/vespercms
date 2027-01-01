@@ -14,7 +14,6 @@ import {
   Disclosure,
   DisclosurePanel,
   Heading,
-  useDrop,
   type KeyboardEvent,
 } from 'react-aria-components';
 import { useStudio } from '../app/context.tsx';
@@ -27,7 +26,7 @@ import { fieldId, keyOf, pathKey, type ValuePath } from '../editor/values.ts';
 import { isImageField } from './image-field.ts';
 import { PicturesPicker } from '../media/PicturesPicker.tsx';
 import type { WidgetProps } from '../types.ts';
-import { DragHandle, LandingLine, landingIn, type Landing } from './row-drag.tsx';
+import { DragHandle, LandingLine, useRowDrop } from './row-drag.tsx';
 import { imageReference, uploadFolder } from './image.tsx';
 import { changeKind, changeSummary, kindRow, kindValue } from './union.tsx';
 
@@ -462,35 +461,12 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     );
   };
 
-  // Only the list a row is dragged from takes the drop. Until then every list stands aside,
-  // so the lists inside its open rows let the drag through, and no row lands in another list.
   const [dragged, setDragged] = useState<string | null>(null);
-  const [landing, setLanding] = useState<Landing | null>(null);
-  const landingAt = (y: number): Landing | null =>
-    landingIn(list.current, dragged === null ? -1 : ids.indexOf(dragged), y);
-  const { dropProps } = useDrop({
-    ref: list,
-    isDisabled: dragged === null,
-    // Its drags are the pointer's: the keyboard's drag and drop isn't offered here.
-    hasDropButton: true,
-    getDropOperation: (types) => (types.has(DRAG_TYPE) ? 'move' : 'cancel'),
-    onDropEnter: ({ y }) => {
-      setLanding(landingAt(y));
-    },
-    onDropMove: ({ y }) => {
-      const next = landingAt(y);
-      setLanding((now) => (now?.slot === next?.slot ? now : next));
-    },
-    onDropExit: () => {
-      setLanding(null);
-    },
-    onDrop: ({ y }) => {
-      const at = landingAt(y);
-      const from = dragged === null ? -1 : ids.indexOf(dragged);
-      setLanding(null);
-      // The same move as the menu's and the keyboard's, announced the same way.
-      if (at && from !== -1) move(from, at.slot > from ? at.slot - 1 : at.slot);
-    },
+  const { dropProps, landing, clearLanding } = useRowDrop({
+    type: DRAG_TYPE,
+    list,
+    from: dragged === null ? -1 : ids.indexOf(dragged),
+    onMove: move,
   });
   /** Moves an item to another kind; one that would remove content waits for a confirmation. */
   const changeTo = (index: number, to: FieldVariant, confirmed = false) => {
@@ -533,7 +509,7 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     dragStart: setDragged,
     dragEnd: () => {
       setDragged(null);
-      setLanding(null);
+      clearLanding();
     },
   };
   const actions = useRef(now);
