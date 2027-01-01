@@ -107,3 +107,54 @@ test('on a phone the item takes the screen, with a way back to what was typed', 
   await page.getByRole('button', { name: 'Back to the entry' }).click();
   await expect(form(page, 0).getByRole('textbox', { name: 'Title' })).toHaveValue('Harbor at dusk');
 });
+
+test('linked items are rows: one opens from its name, and moves by drag, keyboard and menu', async ({
+  page,
+}) => {
+  const post = FILES[1] ?? '';
+  writeFileSync(
+    `${site}${post}`,
+    read(post).replace('  - welcome\n', '  - welcome\n  - notes-from-the-field\n'),
+  );
+  const related = () => /^related:\n((?: {2}- .*\n)+)/m.exec(read(post))?.[1];
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/admin/#/c/blog/e/harbor-at-dawn');
+  const list = page.getByRole('group', { name: /^Related/ });
+  const rows = list.getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toHaveText('Notes from the field');
+  await list.scrollIntoViewIfNeeded();
+  await axe(page);
+
+  // By the handle: the pointer's alone, so it's found by what it is.
+  const first = await rows.nth(1).boundingBox();
+  await rows
+    .nth(0)
+    .locator('[draggable="true"]')
+    .dragTo(rows.nth(1), { targetPosition: { x: 60, y: (first?.height ?? 40) - 4 } });
+  await expect(rows.nth(0)).toHaveText('Notes from the field');
+  const notes = list.getByRole('button', { name: 'Open Notes from the field' });
+  const welcome = rows.nth(1).getByRole('button', { name: /^Open / });
+  await expect(welcome).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect.poll(related).toBe('  - notes-from-the-field\n  - welcome\n');
+
+  // By keyboard: back to where it was, and Shift+F10 opens the row's menu.
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(rows.nth(1)).toHaveText('Notes from the field');
+  await notes.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menuitem')).toHaveText(['Open', 'Move up', 'Move down', 'Remove']);
+  await axe(page);
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByRole('button', { name: /^Open / })).toBeFocused();
+
+  // Its name opens it over the entry, and closing it comes back to the row.
+  await page.keyboard.press('Enter');
+  await expect(form(page, 1)).toBeVisible();
+  await form(page, 1)
+    .getByRole('button', { name: /^(Close|Back)/ })
+    .click();
+  await expect(rows.getByRole('button', { name: /^Open / })).toBeFocused();
+});
