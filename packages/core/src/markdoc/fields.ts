@@ -12,6 +12,7 @@ import type { MarkdocAttributeManifest, MarkdocTagHint, MarkdocTagManifest } fro
  * | String with a RegExp matches | Text field with pattern validation       |
  * | String, or a custom class    | Text field (the class validates on save) |
  * | String that names a form     | A choice of the site's forms             |
+ * | String, schema a reference   | A search of that collection's entries    |
  * | Number                       | Number field                             |
  * | Boolean                      | Switch                                   |
  * | Array, Object, with a schema | The frontmatter's widgets for that shape |
@@ -68,6 +69,11 @@ function fieldOf(
     }
   }
   if (single === 'String' || (single === undefined && attribute.customType)) {
+    // An entry's ID is a string to Markdoc; only the hint can say whose. Any
+    // other schema is left alone: Markdoc's own type already gives the control.
+    const reference =
+      hint?.schema === undefined ? undefined : shapeOf(hint.schema, attribute).reference;
+    if (reference) return { ...base, kind: 'reference', reference };
     return {
       ...base,
       kind: 'string',
@@ -84,7 +90,7 @@ function fieldOf(
   if (single === 'Number') return { ...base, kind: 'number' };
   // Markdoc can't say what's inside a list or an object; a schema hint can.
   if (hint?.schema !== undefined && attribute.types.some((t) => t === 'Array' || t === 'Object')) {
-    const shaped = walkField(hint.schema, [attribute.name], { diagnostics: [], seen: new Set() });
+    const shaped = shapeOf(hint.schema, attribute);
     if (shaped.kind !== 'unknown') {
       // Markdoc's own required, default, label and help win: they're what the site checks.
       const { required: _required, default: _default, ...shape } = shaped;
@@ -97,4 +103,8 @@ function fieldOf(
     kind: 'unknown',
     unknownReason: single ? `markdoc:${single}` : 'markdoc:any',
   };
+}
+
+function shapeOf(schema: unknown, attribute: MarkdocAttributeManifest): FieldModel {
+  return walkField(schema, [attribute.name], { diagnostics: [], seen: new Set() });
 }

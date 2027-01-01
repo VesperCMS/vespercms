@@ -512,6 +512,8 @@ function attributeLine(attribute: MarkdocAttributeManifest, hint: FieldModel | u
           : code(String(v));
       })
       .join(', ')}`;
+  } else if (hint?.kind === 'reference' && hint.reference) {
+    what = `the ID of an entry in ${code(hint.reference.collection)}`;
   } else if (matches && 'pattern' in matches) {
     what = `text matching \`/${matches.pattern}/${matches.flags}\``;
   } else if (attribute.customType) {

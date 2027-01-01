@@ -43,4 +43,22 @@ describe('a Markdoc list attribute’s settings field', () => {
     );
     expect(field?.kind).toBe('string');
   });
+
+  it('searches a collection’s entries where a text attribute’s schema is a reference', () => {
+    const reference = z.string().meta({ vesper: { kind: 'reference', collection: 'partners' } });
+    for (const schema of [reference, reference.optional()]) {
+      const [field] = markdocFields(
+        { attributes: [{ name: 'slug', types: ['String'], required: true }] },
+        { attributes: { slug: { label: 'Partner', schema } } },
+      );
+      // Markdoc's own required stands, whatever the schema says.
+      expect(field).toEqual({
+        path: ['slug'],
+        kind: 'reference',
+        reference: { collection: 'partners' },
+        label: 'Partner',
+        required: true,
+      });
+    }
+  });
 });

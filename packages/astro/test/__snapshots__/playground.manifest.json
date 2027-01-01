@@ -3121,6 +3121,42 @@
             "widget": "text"
           }
         ]
+      },
+      {
+        "name": "person",
+        "label": "Person",
+        "summary": "id",
+        "description": "An author’s name and role, kept up to date.",
+        "inside": [
+          "callout"
+        ],
+        "render": "./src/components/Person.astro",
+        "selfClosing": true,
+        "inline": true,
+        "attributes": [
+          {
+            "name": "id",
+            "types": [
+              "String"
+            ],
+            "required": true
+          }
+        ],
+        "fields": [
+          {
+            "path": [
+              "id"
+            ],
+            "required": true,
+            "label": "Who",
+            "kind": "reference",
+            "reference": {
+              "collection": "authors"
+            },
+            "inferredWidget": "reference",
+            "widget": "reference"
+          }
+        ]
       }
     ],
     "nodes": [
@@ -3488,5 +3524,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "20c5e5c7c288ce191e3c2da493a489910db145ed0907f917b2801ca1c7fbee9e"
+  "hash": "053f6eb8e38c3af8eedbab1a712d7f73d889f05a9b396de3ffcbebbc121abf1f"
 }
