@@ -1220,9 +1220,10 @@ export class ContentService {
   private summarize(collection: CollectionManifest, entry: Located): EntrySummary {
     const data = isPlainObject(entry.data) ? entry.data : {};
     const fields: Record<string, unknown> = {};
-    // The order and date fields too, which the list sorts by even when they aren't columns.
-    const { listFields = [], orderBy, listDate } = collection.presentation;
-    for (const key of [...listFields, orderBy, listDate?.field]) {
+    // The order and date fields too, which the list sorts by even when they aren't columns, and
+    // the words that links to the entry show.
+    const { listFields = [], orderBy, listDate, linkText = [] } = collection.presentation;
+    for (const key of [...listFields, orderBy, listDate?.field, ...linkText]) {
       if (key === undefined) continue;
       if (data[key] !== undefined) fields[key] = encodeValue(data[key]);
     }

@@ -12,6 +12,19 @@ export type {
 } from './field-model.ts';
 export { conditionMet } from './field-model.ts';
 
+// Links to another collection's entries inside a line of text.
+export {
+  fieldsWithLinks,
+  findLinks,
+  linkFormatProblem,
+  linksAsWords,
+  linksOf,
+  takesWords,
+  writeLink,
+  type FoundLink,
+  type InlineLink,
+} from './inline-links.ts';
+
 // What the studio and a page in its preview say to each other (spec §6.12).
 export type { PreviewField, PreviewPageMessage, PreviewStudioMessage } from './preview/protocol.ts';
 export {
