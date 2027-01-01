@@ -1,5 +1,6 @@
 import {
   fieldChildren,
+  linksOf,
   type CollectionManifest,
   type FieldChoice,
   type FieldModel,
@@ -381,9 +382,14 @@ function describe(field: FieldModel): string {
       if (field.widget === 'color') return 'a hex colour such as `#1a73e8`';
       if (field.widget === 'slug') return 'a slug: lowercase letters, numbers and hyphens';
       if (field.widget === 'markdown') {
-        return field.widgetOptions?.inline === true
-          ? 'Markdown on one line (bold, italic, code and links)'
-          : 'Markdown (paragraphs, lists, bold, italic, code and links)';
+        const links = linksOf(field).map(
+          (link) => `; link to an entry in ${code(link.collection)} as ${code(link.saveAs)}`,
+        );
+        return (
+          (field.widgetOptions?.inline === true
+            ? 'Markdown on one line (bold, italic, code and links)'
+            : 'Markdown (paragraphs, lists, bold, italic, code and links)') + links.join('')
+        );
       }
       if (field.widget === 'file') return 'a path to a file';
       if (field.format === 'email') return 'an email address';

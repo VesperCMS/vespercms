@@ -1,3 +1,4 @@
+import type { InlineLink } from '@vespercms/core';
 import type { UploadLimits } from '@vespercms/core/forms';
 import { z } from 'astro/zod';
 
@@ -166,9 +167,25 @@ export function icon<const Options extends SelectOptions>(names: Options) {
  * Short rich text in frontmatter, stored as a Markdown string.
  *
  * Raw equivalent: `z.string().meta({ widget: 'markdown', widgetOptions: { inline: true } })`.
+ *
+ * @param options.inline One line: no paragraphs or lists. A list of these is edited as one
+ *   text, a row per line, with Enter for the next.
+ * @param options.links Links to another collection's entries, written the way the site's own
+ *   code reads them. Editors type @ to find an entry and see its name; the file holds `saveAs`:
+ *
+ *   ```ts
+ *   fields.markdown({
+ *     inline: true,
+ *     links: [{ collection: 'affiliates', saveAs: '[[affiliate:{id}|{text}]]' }],
+ *   })
+ *   ```
+ *
+ *   `{text}` is for other words than the entry's own, and goes with what's before it when
+ *   there are none. `label` names the link in the studio, and `text` is the entry's field
+ *   with the words it shows, where that isn't its title. The site renders the links.
  */
-export function markdown(options: { inline?: boolean } = {}) {
-  return z.string().meta(withOptions('markdown', { inline: options.inline }));
+export function markdown(options: { inline?: boolean; links?: InlineLink[] } = {}) {
+  return z.string().meta(withOptions('markdown', { inline: options.inline, links: options.links }));
 }
 
 /**
