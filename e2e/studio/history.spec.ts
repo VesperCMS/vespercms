@@ -92,7 +92,8 @@ test('an earlier version shows beside its history, and comes back with its pictu
   await axe(page);
 
   await page.getByRole('button', { name: 'Restore this version' }).click();
-  await expect(page.getByText(/^This is the version of October 1\./)).toBeFocused();
+  // The year is said once it isn't this year's.
+  await expect(page.getByText(/^This is the version of October 1(, \d{4})?\./)).toBeFocused();
   expect(read(POST)).toBe(before.post);
   await axe(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
