@@ -59,6 +59,14 @@ function targetOf(field: FieldModel): string | undefined {
   return field.reference?.collection ?? field.children?.[0]?.reference?.collection;
 }
 
+/** What the list offers, or says, when no entry matches: a name typed before the entries load still finds them. */
+function emptyList(loading: boolean, add: ((name: string) => void) | undefined) {
+  return {
+    ...(add ? { onCreate: add } : {}),
+    ...(loading ? { emptyText: 'Loading…' } : add ? {} : { emptyText: 'Nothing matches.' }),
+  };
+}
+
 // Closing an item gives focus back to one of these buttons, never to the search
 // box beside them: focus alone would open its list.
 const addId = (id: string) => `${id}-add`;
@@ -135,7 +143,14 @@ export function ReferenceWidget({
   const current = referenceId(value);
   const all =
     current && !options.some((o) => o.value === current)
-      ? [...options, { value: current, label: labelFor(options, current) }]
+      ? [
+          ...options,
+          // Until the entries load, nobody knows yet whether it's missing.
+          {
+            value: current,
+            label: load.state === 'loading' ? current : labelFor(options, current),
+          },
+        ]
       : options;
   const exists = current !== undefined && options.some((o) => o.value === current);
   const { open, add } = items;
@@ -154,7 +169,7 @@ export function ReferenceWidget({
         isInvalid={invalid}
         isDisabled={disabled}
         className="min-w-0 flex-1"
-        {...(add && !disabled ? { onCreate: add } : {})}
+        {...emptyList(load.state === 'loading', add && !disabled ? add : undefined)}
       />
       {open && exists && (
         <Button
@@ -294,7 +309,7 @@ export function ReferencesWidget({
           isInvalid={invalid}
           isDisabled={disabled}
           className="min-w-0 flex-1"
-          {...(add && !disabled ? { onCreate: add } : {})}
+          {...emptyList(load.state === 'loading', add && !disabled ? add : undefined)}
         />
         {add && !disabled && (
           <AddButton

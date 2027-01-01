@@ -123,6 +123,18 @@ markdoc: {
 ```
 
   Astro doesn't resolve a path inside a tag's attributes, so the tag's component hands the image to `<Img>`, which does: `<Img image={item.photo} ratio="square" />`. Read an entry with `getEntry('sponsors', item.sponsor)`.
+
+- A `String` attribute that holds another entry's ID can have `fields.reference('collection')` as its `schema`, also in a tag inside a line of text. Editors then search the collection's entries instead of typing an ID, and a tag follows an entry whose ID changes:
+
+```ts
+// vesper.config.ts
+affiliateLink: {
+  summary: 'slug',
+  attributes: { slug: { label: 'Product', schema: fields.reference('affiliates') } },
+},
+```
+
+  In a page's text it's still written `{% affiliateLink slug="kitchen-scale" /%}`. Other schemas on a `String` attribute are ignored, since its `type` and `matches` already decide the control.
 - A list attribute written one item per line, or one key per line, keeps that layout: changing one item rewrites only its lines, and new items follow the same layout. A list written on one line is written whole, as before. The same holds for an MDX component's array props.
 
 ## Links to other sites

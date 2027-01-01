@@ -45,5 +45,14 @@ export default defineMarkdocConfig({
         title: { type: String, required: true },
       },
     },
+    // An author's ID, chosen from the authors in the studio (vesper.config.ts).
+    person: {
+      render: component('./src/components/Person.astro'),
+      selfClosing: true,
+      inline: true,
+      attributes: {
+        id: { type: String, required: true },
+      },
+    },
   },
 });

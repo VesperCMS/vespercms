@@ -54,6 +54,8 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
   - `name` (Which form): one of `contact` (Contact us), `borrow` (Borrow from another library), `room-booking` (Book a study room). Required.
 - `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text. Says what the letters stand for.
   - `title` (Full form): text. Required. What the abbreviation stands for.
+- `{% person /%}` (Person): self-closing. An author’s name and role, kept up to date. Goes inside `{% callout %}`.
+  - `id` (Who): the ID of an entry in `authors`. Required.
 
 Variables, conditionals (`{% if %}`), functions, partials and annotations are kept exactly as written by the studio; change them by hand only when asked. The config declares variables `$product.name`, `$product.beta`, `$product.tier`.
 

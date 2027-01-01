@@ -658,7 +658,7 @@ describe('Markdoc tags in the writing view', () => {
       within(listbox)
         .getAllByRole('option')
         .map((o) => o.firstChild?.textContent),
-    ).toEqual(['Abbreviation (in this line)']);
+    ).toEqual(['Abbreviation (in this line)', 'Person (in this line)']);
   });
 
   it('edits a variable as raw text, and keeps every other byte', async () => {

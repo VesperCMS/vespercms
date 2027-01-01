@@ -1,10 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Autocomplete,
   Button as RACButton,
   CheckboxButton,
   CheckboxField,
   ComboBox as RACComboBox,
+  ComboBoxStateContext,
   Input,
   Label,
   ListBox,
@@ -138,10 +139,32 @@ export type ComboboxProps = ChoiceProps & {
   placeholder?: string;
   /** Offers to add what was typed, as the list's last row, unless an option has that name already. */
   onCreate?: (text: string) => void;
+  /**
+   * What an open list with no options says, such as "Loading…". The list then
+   * stays open while it's empty, so options that arrive late still show.
+   */
+  emptyText?: string;
 };
 
 /** The row that adds what was typed: no option's value starts with a control character. */
 const CREATE = '\u0000create';
+
+/**
+ * Keeps the field's words the chosen option's name when that arrives or
+ * changes. React Aria does so only while the field hasn't focus, and a dialog
+ * gives it focus before its options load. What someone typed is left alone.
+ */
+function FollowName({ value, name }: { value: string | null; name: string | undefined }) {
+  const state = use(ComboBoxStateContext);
+  const last = useRef({ value, name });
+  useEffect(() => {
+    const before = last.current;
+    last.current = { value, name };
+    if (!state || name === undefined || before.value !== value || before.name === name) return;
+    if (state.inputValue === (before.name ?? '')) state.setInputValue(name);
+  }, [state, value, name]);
+  return null;
+}
 
 /**
  * Search plus single selection (references, icons). Filters as the person
@@ -158,9 +181,11 @@ export function Combobox({
   placeholder,
   className,
   onCreate,
+  emptyText,
   ...props
 }: ComboboxProps) {
-  const chosen = options.find((option) => option.value === value)?.prefix;
+  const selected = options.find((option) => option.value === value);
+  const chosen = selected?.prefix;
   const [typed, setTyped] = useState('');
   const { contains } = useFilter({ sensitivity: 'base' });
   const text = typed.trim();
@@ -179,12 +204,14 @@ export function Combobox({
         if (key === CREATE) onCreate?.(text);
         else onChange(key === null ? null : String(key));
       }}
+      // A list that's empty while someone types, as one still loading is, would
+      // otherwise close for good.
+      allowsEmptyCollection={emptyText !== undefined || onCreate !== undefined}
       // The added row reaches React Aria's list one render after the typing that
-      // made it, and a list empty for that moment would otherwise close for good.
+      // made it, so this list stays open while it's empty too.
       {...(onCreate
         ? {
             onInputChange: setTyped,
-            allowsEmptyCollection: true,
             // Kept whatever is typed, so the count read out doesn't drop to none and back on every key.
             defaultFilter: (name: string, input: string) =>
               name === CREATE || contains(name, input),
@@ -196,6 +223,7 @@ export function Combobox({
       validationBehavior="aria"
       className={cx('group/combobox flex flex-col gap-2', className)}
     >
+      <FollowName value={value} name={selected?.label} />
       <FieldLabel label={label} />
       <div className="relative">
         {chosen && (
@@ -225,7 +253,9 @@ export function Combobox({
         <ListBox
           className="max-h-72 overflow-auto outline-none"
           renderEmptyState={() => (
-            <p className="px-3 py-2 text-label text-content-muted">Type a name to add it.</p>
+            <p className="px-3 py-2 text-label text-content-muted">
+              {emptyText ?? 'Type a name to add it.'}
+            </p>
           )}
         >
           {(option: Option) =>
