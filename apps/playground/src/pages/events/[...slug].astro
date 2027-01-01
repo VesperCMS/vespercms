@@ -1,6 +1,7 @@
 ---
 import { Img } from 'vespercms/components';
 import { getCollection, getEntry, render } from 'vesper:content';
+import Line from '../../components/Line.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 export async function getStaticPaths() {
@@ -30,6 +31,18 @@ const format = new Intl.DateTimeFormat('en-US', {
     {location && ` · ${location.data.name}`}
   </p>
   <Content />
+  {event.data.goodToKnow && (
+    <>
+      <h2>Good to know</h2>
+      <ul>
+        {event.data.goodToKnow.map((text) => (
+          <li>
+            <Line text={text} />
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
   {event.data.photos?.map((photo) => (
     <Img image={photo} widths={[480, 960]} sizes="(min-width: 48rem) 40rem, 100vw" />
   ))}

@@ -2096,6 +2096,39 @@
         },
         {
           "path": [
+            "goodToKnow"
+          ],
+          "kind": "array",
+          "required": false,
+          "label": "Good to know",
+          "children": [
+            {
+              "path": [
+                "goodToKnow",
+                "[]"
+              ],
+              "kind": "string",
+              "required": true,
+              "label": "Item",
+              "widget": "markdown",
+              "widgetOptions": {
+                "inline": true,
+                "links": [
+                  {
+                    "collection": "authors",
+                    "label": "Person",
+                    "saveAs": "[[person:{id}|{text}]]"
+                  }
+                ]
+              },
+              "inferredWidget": "text"
+            }
+          ],
+          "inferredWidget": "repeater",
+          "widget": "repeater"
+        },
+        {
+          "path": [
             "ticket"
           ],
           "kind": "union",
@@ -3524,5 +3557,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "053f6eb8e38c3af8eedbab1a712d7f73d889f05a9b396de3ffcbebbc121abf1f"
+  "hash": "25314d59bde81d2281b9b1cd70b05249568f6014219b3136adcdb1dbf4864338"
 }

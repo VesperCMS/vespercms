@@ -198,6 +198,7 @@ Markdown (`.md`) files in `src/content/events/`, matching `**/[^_]*.md`. Fields 
   - `date`: a date, such as `2026-01-31`. Required.
   - `starts`: a time of day, 24-hour `HH:MM`, such as `18:00`. Required.
   - `title`: text. Optional.
+- `goodToKnow`: a list, each Markdown on one line (bold, italic, code and links); link to an entry in `authors` as `[[person:{id}|{text}]]`. Optional.
 - `ticket`: an object of one of the kinds below, named by its `kind`. Optional.
   - `kind: free`: No other fields.
   - `kind: paid`: Bought ahead, at the address below.

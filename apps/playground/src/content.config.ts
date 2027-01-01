@@ -237,6 +237,17 @@ const events = defineCollection({
         )
         .default([])
         .meta({ summary: ['date', 'starts', 'title'] }),
+      // Lines of text that can link to another collection's entries, saved in the
+      // site's own shorthand, which src/components/Line.astro reads.
+      goodToKnow: z
+        .array(
+          fields.markdown({
+            inline: true,
+            links: [{ collection: 'authors', label: 'Person', saveAs: '[[person:{id}|{text}]]' }],
+          }),
+        )
+        .optional()
+        .meta({ label: 'Good to know' }),
       // One of two kinds, chosen in the studio before its own fields (a single union).
       ticket: z
         .discriminatedUnion('kind', [
