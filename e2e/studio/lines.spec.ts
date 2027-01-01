@@ -78,7 +78,14 @@ test('links show by name, and are found by typing @', async ({ page }) => {
 test('the button links the words selected, and a link says other words', async ({ page }) => {
   await line(page, 1).click();
   await page.keyboard.press('Home');
-  for (let i = 0; i < 'Bring'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+  // One letter at a time, as a person holds the key: the editor reads each
+  // move of the selection a moment after the browser makes it.
+  for (let i = 1; i <= 'Bring'.length; i++) {
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect
+      .poll(() => page.evaluate(() => String(window.getSelection())))
+      .toBe('Bring'.slice(0, i));
+  }
   await page.waitForTimeout(100);
   await page.keyboard.press('Escape');
   await expect(tools(page).getByRole('button', { name: 'Bold' })).toBeFocused();
