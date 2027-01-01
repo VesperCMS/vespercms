@@ -1,5 +1,18 @@
 # vespercms
 
+## 0.1.0-next.15
+
+### Patch Changes
+
+- 178307a: A relation field that holds several items shows each as a tidy row: its name opens it, a handle drags it to a new place, and Move up, Move down and Remove are in its "…" menu.
+- 8406d47: A Markdown field can link to another collection's entries: `fields.markdown({ inline: true, links: [{ collection: 'affiliates', saveAs: '[[affiliate:{id}|{text}]]' }] })`. Editors type `@` or press a button to find one, see it by name, and the file keeps the site's own shorthand. Renaming an entry updates the links to it.
+  
+  A list of one-line Markdown texts is edited as lines in one frame: one toolbar, and Enter starts the next line. A list of strings whose items ask for a control of their own, such as `z.array(fields.markdown())` or `z.array(z.string().meta({ widget: 'textarea' }))`, now gets it instead of a tag list.
+- Updated dependencies [178307a]
+- Updated dependencies [8406d47]
+  - @vespercms/core@0.1.0-next.15
+  - @vespercms/admin@0.1.0-next.15
+
 ## 0.1.0-next.14
 
 ### Patch Changes
