@@ -441,6 +441,7 @@ function describe(field: FieldModel): string {
       if (item.kind === 'union') {
         return `a list${count} of objects of the kinds below, each named by its ${code(item.discriminator ?? '')}`;
       }
+      if (item.widget === 'markdown') return `a list${count}, each ${describe(item)}`;
       return `a list of ${items(item)}${count}`;
     }
     case 'object':
