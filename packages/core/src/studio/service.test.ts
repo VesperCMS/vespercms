@@ -497,6 +497,22 @@ describe('ContentService: creating and deleting', () => {
     ).toContain('{ "id": "cy", "name": "Cy" }');
   });
 
+  it('names a new file() entry by its own slug, with no id beside it', async () => {
+    const { service, storage } = await setup();
+    const request = {
+      collection: 'authors',
+      id: '',
+      version: null,
+      slug: 'cy-the-writer',
+      data: { slug: 'cy', name: 'Cy the writer' },
+    };
+    expect(await service.saveEntry(request)).toMatchObject({ ok: true, id: 'cy' });
+    expect(
+      new TextDecoder().decode((await storage.read('src/data/authors.json'))?.bytes),
+    ).toContain('{ "slug": "cy", "name": "Cy the writer" }');
+    expect(await service.saveEntry(request)).toMatchObject({ ok: false, reason: 'conflict' });
+  });
+
   it('deletes glob entries and file() entries', async () => {
     const { service, storage } = await setup();
     const post = await service.readEntry('blog', 'harbor-at-dawn');

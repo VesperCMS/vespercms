@@ -80,12 +80,15 @@ export type CollectionFile =
     }
   | { status: 'source-only' | 'read-only'; message: string };
 
-/** An array item's id, as Astro's file loader computes it: `(item.id ?? item.slug).toString()`. */
-/** The ID an item of a list has, as Astro's file loader reads it. */
+/**
+ * An array item's ID, as Astro's file loader computes it:
+ * `(item.id ?? item.slug).toString()`. It leaves out an item whose ID is
+ * empty, such as a blank row kept to fill in later, so that has none here.
+ */
 export function entryIdOf(item: DataValue): string | null {
   if (!isPlainObject(item)) return null;
   const id = item.id ?? item.slug;
-  if (typeof id === 'string') return id;
+  if (typeof id === 'string') return id || null;
   if (typeof id === 'number' || typeof id === 'boolean') return String(id);
   return null;
 }

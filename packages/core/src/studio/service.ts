@@ -881,7 +881,7 @@ export class ContentService {
     const values = data ?? {};
     const { source } = collection;
     const slug = slugify(request.slug ?? stringValue(values.title) ?? stringValue(values.name));
-    if (!slug) return failure('Give the entry a title or a file name first.');
+    const noName = 'Give the entry a title or a file name first.';
 
     if (source.loader === 'file') {
       const existing = await this.storage.read(source.path);
@@ -889,27 +889,33 @@ export class ContentService {
       const format = dataFormat(source);
       const file = readCollectionFile(existing.bytes, format);
       if (file.status !== 'editable') return failure(file.message);
-      if (file.entries.some((e) => e.id === slug)) {
+      // A list whose items are named by a field of their own (`slug`) needs no
+      // `id` beside it: Astro would take that first, and the two could differ.
+      const own = file.shape === 'array' ? entryIdOf(values) : null;
+      const id = own ?? slug;
+      if (!id) return failure(noName);
+      if (file.entries.some((e) => e.id === id)) {
         return {
           ok: false,
           reason: 'conflict',
-          message: `An entry called "${slug}" already exists.`,
+          message: `An entry called "${id}" already exists.`,
         };
       }
-      const item = file.shape === 'array' ? { id: slug, ...values } : values;
-      const next = writeCollectionEntry(existing.bytes, format, slug, item);
+      const item = file.shape === 'array' && own === null ? { id, ...values } : values;
+      const next = writeCollectionEntry(existing.bytes, format, id, item);
       const response = await this.commit(
         [{ op: 'put', path: source.path, bytes: next.bytes, expectedVersion: existing.version }],
-        `Add "${titleOf(collection, values, slug)}" to ${collection.label}`,
-        { id: slug, path: source.path, version: '', reformatted: next.reformatted },
+        `Add "${titleOf(collection, values, id)}" to ${collection.label}`,
+        { id, path: source.path, version: '', reformatted: next.reformatted },
         collection.name,
-        this.mark(collection, source.path, slug, isUnfinished),
+        this.mark(collection, source.path, id, isUnfinished),
       );
       if (!response.ok) return response;
-      const after = await this.locate(collection, slug);
+      const after = await this.locate(collection, id);
       return after ? { ...response, version: after.version } : response;
     }
 
+    if (!slug) return failure(noName);
     if (source.loader !== 'glob') return failure(readOnlyMessage(collection));
     // A copy (Duplicate) keeps the original's format. If the original has gone
     // since the copy was opened, the copy is saved as any new entry would be.
