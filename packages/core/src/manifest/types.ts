@@ -174,6 +174,12 @@ export type CollectionPresentation = {
    * site's widgets.
    */
   listDate?: { field: string; computed?: true };
+  /**
+   * The top-level fields whose words links to an entry show, from the
+   * `links` of the site's Markdown fields. The studio's entry summaries
+   * carry them.
+   */
+  linkText?: string[];
 };
 
 export type CollectionManifest = {

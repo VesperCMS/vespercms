@@ -24,14 +24,24 @@ export type LinkedItem = {
   kind?: string;
   /** The label of the field it was opened from. */
   field?: string;
-  /** Where a new item goes in the form that asked for it, once it's saved. */
-  into?: { path: ValuePath; many: boolean };
+  /**
+   * Where a new item goes in the form that asked for it, once it's saved.
+   * With `place`, into the middle of a field's text: the field takes it itself.
+   */
+  into?: { path: ValuePath; many: boolean; place?: string };
   /** The control that opened it, which gets focus back. */
   from: string;
 };
 
 /** A new item that has been saved, waiting for the form that asked for it. */
-export type Picked = { depth: number; path: ValuePath; many: boolean; id: string };
+export type Picked = {
+  depth: number;
+  path: ValuePath;
+  many: boolean;
+  /** The field that puts it in its own text (`LinkedItem.into`). */
+  place?: string;
+  id: string;
+};
 
 type State = {
   /** The entry these belong to, as routes: two while a new entry is given its address. */
@@ -148,10 +158,10 @@ export function linkedSaved(depth: number, id: string, { close = false } = {}): 
   });
 }
 
-/** Called by the form at `depth` once it holds what was picked for it. */
-export function takePicked(depth: number): void {
-  if (state.picked.some((picked) => picked.depth === depth))
-    set({ picked: state.picked.filter((picked) => picked.depth !== depth) });
+/** Called once what was picked is in: by the form at `depth`, or by the field at `place` in it. */
+export function takePicked(depth: number, place?: string): void {
+  const rest = state.picked.filter((picked) => picked.depth !== depth || picked.place !== place);
+  if (rest.length < state.picked.length) set({ picked: rest });
 }
 
 /** A new entry is about to get its own address: what's open beside it stays open. */

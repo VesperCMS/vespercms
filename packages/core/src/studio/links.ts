@@ -10,6 +10,7 @@ import {
 import type { BodyFormat } from '../body/types.ts';
 import { deepEqual, isPlainObject, type DataObject, type DataValue } from '../files/equal.ts';
 import type { FieldModel } from '../field-model.ts';
+import { linksOf, renameLinks } from '../inline-links.ts';
 import { childrenFor, choiceFor, fieldChildren } from '../schema/variants.ts';
 import {
   DEFAULT_URL_SETTINGS,
@@ -33,7 +34,8 @@ import { dirOf, relativePath } from './media.ts';
  * - links that are relative to the page's URL, when the page they're on
  *   moves or the page they point at does;
  * - reference fields that hold the ID of an entry that gets a new one, in
- *   values and in the settings of Markdoc tags and MDX components.
+ *   values and in the settings of Markdoc tags and MDX components, and the
+ *   links to entries that a Markdown field declares (`linksOf`).
  *
  * Each change replaces only the bytes of that one address, written in the
  * same shape as before (with or without the base, a trailing slash, a
@@ -161,6 +163,12 @@ export function rewriteValues(
       return next;
     }
     if (typeof value === 'string') {
+      const links = context.ids ? linksOf(model) : [];
+      if (context.ids && links.length > 0) {
+        const renamed = renameLinks(value, links, context.ids);
+        count.references += renamed.count;
+        return renamed.text;
+      }
       if (model?.widget === 'url') {
         const link = siteLink(value, context);
         if (link) {
@@ -238,12 +246,13 @@ export function followRename(
   return references > 0 ? (data as DataObject) : values;
 }
 
-/** Whether any of these fields, however deep, is a reference (to `collection`, when it's given). */
+/** Whether any of these fields, however deep, holds references (to `collection`, when it's given). */
 export function holdsReference(fields: readonly FieldModel[], collection?: string): boolean {
   return fields.some(
     (field) =>
       (field.reference !== undefined &&
         (collection === undefined || field.reference.collection === collection)) ||
+      linksOf(field).some((link) => collection === undefined || link.collection === collection) ||
       holdsReference(fieldChildren(field), collection) ||
       holdsReference(
         (field.choices ?? []).flatMap((choice) => choice.field ?? []),

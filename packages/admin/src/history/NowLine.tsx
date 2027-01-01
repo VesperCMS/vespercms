@@ -1,4 +1,11 @@
-import { encodeValue, isPlainObject, type DataValue, type FieldModel } from '@vespercms/core';
+import {
+  encodeValue,
+  isPlainObject,
+  linksAsWords,
+  linksOf,
+  type DataValue,
+  type FieldModel,
+} from '@vespercms/core';
 import { useMemo } from 'react';
 import { keyOf } from '../editor/values.ts';
 import { formatListValue, useTitles, type Titles } from '../screens/entry-rows.tsx';
@@ -44,14 +51,21 @@ export function valueWords(field: FieldModel, value: DataValue, titles: Titles):
       .filter(Boolean)
       .join('; ');
   }
+  if (typeof value === 'string' && linksOf(field).length > 0)
+    return linksAsWords(
+      value,
+      linksOf(field),
+      (link, id) => titles?.get(link.collection)?.get(id) ?? id,
+    );
   if (field.widget === 'time' || field.format === 'time') return rowText(field, value);
   return formatListValue(encodeValue(value), field, titles);
 }
 
-/** The collections a field's references point at, however deep. */
+/** The collections a field's references and links point at, however deep. */
 function linkedBy(field: FieldModel): string[] {
   return [
     ...(field.reference ? [field.reference.collection] : []),
+    ...linksOf(field).map((link) => link.collection),
     ...(field.children ?? []).flatMap(linkedBy),
   ];
 }

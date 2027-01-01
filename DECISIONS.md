@@ -2434,6 +2434,28 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - An item that's gone, and any item in a block's settings or an earlier version, has nothing to open: its name is plain text.
 - After Remove, focus goes to the next row, not the search box, whose list opens on focus.
 
+### 2027-01-01: Text can link to another collection's entries, in the site's own shorthand
+
+**A Markdown field can declare `links`: a collection and how the site writes a link to one of its entries (`saveAs: '[[affiliate:{id}|{text}]]'`). The studio shows each by name, finds one from "@" or a button, and saves the site's own text. Jeremy approved the design the same day, for Jazzy Cabbages' affiliate products in recipe rows.** Its editors typed `[[affiliate:parchment-paper]]` by heart into plain text boxes, because the Markdown field escaped the brackets and broke the links.
+- **The site's format, not one of Vesper's.** Jazzy Cabbages has 56 links in a shorthand its pages already read, and a glossary or a staff list would have another. Rejected: a Markdown link to a made-up address (`affiliate:whisk`), which every site would have to rewrite, and a separate picker beside a plain text box, which still shows the code.
+- **Core finds, writes and renames them** (`inline-links.ts`), so renaming an entry, the check for drafts an entry needs, and the studio agree on what's a link. A format needs characters of its own on both sides of `{id}`, or ordinary words would read as links.
+- **In the editor a link is the body's inline chip** (`vesperInline`), hidden from the Markdown parser as the body's chips are. It keeps that name on purpose: Tiptap's editors share one `marked`, and the tokenizer registered last reads every editor's placeholders.
+- **Shorthand typed or pasted becomes a link as it's completed** (`appendTransaction`). Left as text, its brackets would be escaped. A link inside a code span is code, and that field is edited as plain text.
+- **The list beside "@" is the kit's own `PickList`,** with focus left in the text and `aria-activedescendant` on it. React Aria's autocomplete needs an input.
+- **When nothing matches, Enter never opens a new entry by itself:** an "@" may be just an "@". The arrow key reaches "Add “rolling pin” to affiliate links", which leaves the plain words in the text until the new entry is saved.
+- **Names come from one list per collection** (`useEntryLists`), read once for all the rows that ask. An entry is called "not found" only when that list was read in full.
+- Where it lives: a button after the formatting tools, named in words, and only in fields that declare links.
+
+### 2027-01-01: A list of short texts is edited as lines
+
+**A list whose items are inline Markdown is one frame with one toolbar and a hairline between lines. Enter starts the next line, as in any text. Approved with the design above.** Each row had a label, a box, a toolbar and a line of help, so 15 ingredients filled four screens.
+- **The list keeps the lines, and each line is still a field of its own** (`Field`'s `item: 'line'`), with its own errors, notes and ID. What goes between them goes through `Lines` (`widgets/lines.ts`): the keys, the toolbar's line, and focus. Rejected: one editor for the whole list, whose problems and IDs would no longer be each item's.
+- **An empty line at the end is on the screen only.** Enter after the last item is how people finish a list, and it would otherwise save an empty one.
+- **Letters typed while the next line is being drawn are kept for it** (`Lines.hold`). A quick typist's first letters otherwise went into the line above.
+- **A Markdown field takes a value changed from outside** (a split line, a renamed entry), and knows its own changes as they come back. It used to read its value once, and the next key would have put the old one back.
+- **A list of strings whose items ask for a control gets that control, not a tag list.** A tag is a word or two; `z.array(fields.markdown())` was a tag list unless the site also asked for a repeater.
+- Keyboard pass (2027-01-01, by Playwright): "@", the arrows and Enter, a link by Enter, Escape to the tools and the arrow keys along them, and focus back in the text after each. A screen reader pass stays Jeremy's.
+
 ### 2026-12-29: A list row says what tells entries apart
 
 **An entry's row is its title, then when it happens, then `listFields` in words, and its state only when it isn't simply live. Jeremy approved this from the interface review of 2026-12-29, which found that 352 of wcpl.net's 393 events share a title with another and that nothing in the list told them apart.**

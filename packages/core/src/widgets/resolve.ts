@@ -103,8 +103,11 @@ export function inferWidget(field: FieldModel): string {
     case 'enum':
       return (field.constraints?.options?.length ?? 0) <= 4 ? 'radio' : 'select';
     case 'array': {
-      const item = field.children?.[0]?.kind;
-      if (item === 'string') return 'tags';
+      const child = field.children?.[0];
+      const item = child?.kind;
+      // A tag is a word or two. An item that asks for a control of its own, such as a line of
+      // Markdown, gets it.
+      if (item === 'string') return child?.widget === child?.inferredWidget ? 'tags' : 'repeater';
       if (item === 'enum') return 'multiselect';
       if (item === 'reference') return 'references';
       return item === undefined || item === 'unknown' ? 'raw' : 'repeater';

@@ -5,6 +5,7 @@ import { dataFormatOf } from '../files/data-file.ts';
 import { entryKindOf, patternExtensions } from '../collections/entries.ts';
 import type { Diagnostic, FieldModel } from '../field-model.ts';
 import { fieldChildren } from '../schema/variants.ts';
+import { linkFormatProblem, type InlineLink } from '../inline-links.ts';
 import { extractMarkdocSchema, placeInMenu, type MarkdocConfigLike } from '../markdoc/extract.ts';
 import { markdocFields } from '../markdoc/fields.ts';
 import type {
@@ -291,6 +292,7 @@ export async function buildManifest(input: ManifestInput): Promise<Manifest> {
   const a11y = a11yOf(input.config?.a11y);
   const seo = seoOf(input.config?.seo);
   diagnostics.push(...contrastDiagnostics(collections, a11y));
+  diagnostics.push(...placeLinkText(collections));
 
   const markdoc = input.markdoc ? markdocOf(input, widgets, diagnostics, formChoices) : undefined;
   const mdx = mdxOf(input.config?.mdx?.components, widgets, diagnostics, formChoices);
@@ -535,6 +537,65 @@ function contrastDiagnostics(
   };
   for (const collection of collections) visit(collection.name, collection.fields ?? []);
   return found;
+}
+
+/**
+ * Tells each collection which of its fields the links to it show, and warns
+ * about links that lead nowhere or can't be written.
+ */
+function placeLinkText(collections: CollectionManifest[]): Diagnostic[] {
+  const found: Diagnostic[] = [];
+  for (const collection of collections) {
+    for (const field of markdownFields(collection.fields ?? [])) {
+      const links = field.widgetOptions?.links;
+      if (links === undefined) continue;
+      const warn = (message: string) => {
+        found.push({
+          level: 'warning',
+          code: 'unknown-link',
+          message: `${field.path.join('.')} ${message}`,
+          collection: collection.name,
+          path: field.path.map(String),
+        });
+      };
+      for (const link of (Array.isArray(links) ? links : [links]) as (InlineLink | null)[]) {
+        if (typeof link?.collection !== 'string' || typeof link.saveAs !== 'string') {
+          warn('has a link without a collection and a saveAs, so it isn’t offered.');
+          continue;
+        }
+        const problem = linkFormatProblem(link.saveAs);
+        if (problem !== null) {
+          warn(`can't write links as ${JSON.stringify(link.saveAs)}: ${problem}.`);
+          continue;
+        }
+        const target = collections.find((c) => c.name === link.collection);
+        if (!target) {
+          warn(
+            `links to ${JSON.stringify(link.collection)}, but content.config.ts has no collection by that name.`,
+          );
+          continue;
+        }
+        const { text } = link;
+        if (text === undefined) continue;
+        if (!target.fields?.some((f) => f.path.length === 1 && f.path[0] === text)) {
+          warn(
+            `shows ${JSON.stringify(text)} for its links, but ${link.collection} has no such field.`,
+          );
+          continue;
+        }
+        const shown = target.presentation.linkText ?? [];
+        if (!shown.includes(text)) target.presentation.linkText = [...shown, text];
+      }
+    }
+  }
+  return found;
+}
+
+function markdownFields(fields: readonly FieldModel[]): FieldModel[] {
+  return fields.flatMap((field) => [
+    ...(field.widget === 'markdown' ? [field] : []),
+    ...markdownFields(fieldChildren(field)),
+  ]);
 }
 
 /**

@@ -1,7 +1,9 @@
 import {
   conditionMet,
   fieldChildren,
+  findLinks,
   isPlainObject,
+  linksOf,
   type DataValue,
   type FieldModel,
 } from '@vespercms/core';
@@ -21,6 +23,11 @@ export function referencesIn(fields: readonly FieldModel[], values: DataValue): 
         const { collection } = field.reference;
         found.set(`${collection}\n${id}`, { collection, id });
       }
+      return;
+    }
+    if (typeof value === 'string') {
+      for (const { link, id } of findLinks(value, linksOf(field)))
+        found.set(`${link.collection}\n${id}`, { collection: link.collection, id });
       return;
     }
     if (field.kind === 'array') {
