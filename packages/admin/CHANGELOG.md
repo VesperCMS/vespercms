@@ -1,5 +1,24 @@
 # @vespercms/admin
 
+## 0.1.0-next.14
+
+### Minor Changes
+
+- 332a08f: In a hosted studio, Admin has Updates: which Vesper the live site is built with, what a newer one brings, and the command that updates it.
+
+### Patch Changes
+
+- 79ecdc7: The link dialog lists your pages as soon as it opens, and when an edit changes an entry's address, links to it are updated and visitors are redirected, in every collection.
+- f459e49: A `file()` list named by `slug` edits cleanly: rows with an empty `id` or `slug` are left out, as Astro leaves them out, where two of them stopped the studio's list from opening. A new item is named by the `slug` typed for it, with no `id` added beside it.
+- 28930e2: Reference fields keep working when the entry they point to moves or gets a new slug: every entry that uses it is updated in the same save.
+- 3b75d23: A Markdoc tag's text attribute can be a reference: with `schema: fields.reference('collection')`, editors search that collection's entries instead of typing an ID. A name typed before the entries have loaded now finds them, in every reference field.
+- Updated dependencies [79ecdc7]
+- Updated dependencies [f459e49]
+- Updated dependencies [28930e2]
+- Updated dependencies [332a08f]
+- Updated dependencies [3b75d23]
+  - @vespercms/core@0.1.0-next.14
+
 ## 0.1.0-next.13
 
 ### Patch Changes
