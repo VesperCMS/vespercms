@@ -15,6 +15,7 @@ Every field in a collection's schema becomes a control in the studio's editor. T
 | `z.date()` or `z.coerce.date()` | A date picker. The file keeps a calendar date, such as `2026-10-17`. |
 | `z.enum([...])` | Radio buttons for four options or fewer, otherwise a select |
 | `z.array(z.string())` | A tag list: type a value and press Enter |
+| `z.array(fields.markdown({ inline: true }))` | [Lines of text](#lines-of-text) |
 | `z.array(z.enum([...]))` | A multi-select |
 | `z.object({ ... })` | A group of fields under its own heading. At the top of the form it's a section, set off by a line. |
 | `z.array(z.object({ ... }))` | A list of items, each a row named by its content that opens in place. Drag a row by its handle to move it, open or closed. Each row's "…" menu moves, duplicates and removes it; Alt+↑ and Alt+↓ on a row move it too. A list of images has the same rows, with a thumbnail, and adds several at once: see [Images](/docs/content/images/#lists-of-images). |
@@ -43,6 +44,44 @@ An editor who picks an event's venue may find it isn't there yet. A reference fi
 - **Open**, on an item already picked, opens that one.
 
 Either way the item's whole form opens in a pane beside the entry, headed by what it is, such as "New venue", and saying what it's for. On a narrow screen it takes the screen, with a way back to the entry. A new item has one button, "Add this venue": it saves the item as an entry of its own (in the cloud it publishes it, for whoever may publish), picks it in the field and closes the pane. Until then the entry beside it has no Publish.
+
+## Lines of text
+
+A list of short texts, such as a recipe's ingredients, is edited as lines:
+
+```ts
+ingredients: z.array(fields.markdown({ inline: true })),
+```
+
+The lines share one frame and one row of formatting buttons. Enter starts the next line, Backspace in an empty one removes it, and a list pasted from somewhere else becomes a line for each of its own. Each line's "…" menu moves it, duplicates it or removes it.
+
+## Links to entries inside text
+
+A Markdown field can link to the entries of another collection in the middle of a sentence: a product in an ingredient, a term from the glossary, someone on the staff. Say which collection, and how your site writes a link to one:
+
+```ts
+ingredients: z.array(
+  fields.markdown({
+    inline: true,
+    links: [
+      {
+        collection: 'affiliates',
+        label: 'Affiliate link',
+        saveAs: '[[affiliate:{id}|{text}]]',
+        text: 'text',
+      },
+    ],
+  }),
+),
+```
+
+Editors type `@` and a few letters, or press **Affiliate link**, and choose from the list. With words selected first, those words become the link. In the text it shows by name, and pressing it changes its words, changes what it links to or removes it. An entry that isn't there yet can be added from the same list, and opens beside the form.
+
+- **`saveAs`** is the text that's saved. `{id}` is the entry's ID. `{text}` is where an editor's own words go, and it's optional: without any, what stands between the two goes too, so the example saves `[[affiliate:whisk]]` or `[[affiliate:whisk|a small whisk]]`. It can be a Markdoc tag, such as `{% term id="{id}" /%}`.
+- **`label`** is what the button says. Without it, the collection's name for one entry.
+- **`text`** is the entry's field with the words a link shows when it has none of its own. Without it, the entry's title.
+
+Your site turns the saved text into a link, as it does with any shorthand of its own. When an entry's ID changes in the studio, the links to it change too.
 
 ## Several kinds of answer
 
@@ -204,7 +243,7 @@ const schema = z.object({
 | `fields.time()` | `z.iso.time({ precision: -1 }).meta({ widget: 'time' })` | `"18:00"` |
 | `fields.select(options)` | `z.enum([...]).meta({ widgetOptions: { labels } })` | `"value"` |
 | `fields.icon(names)` | `z.enum([...]).meta({ widget: 'icon' })` | An icon's name, such as `"calendar-days"` |
-| `fields.markdown({ inline? })` | `z.string().meta({ widget: 'markdown' })` | A Markdown string |
+| `fields.markdown({ inline?, links? })` | `z.string().meta({ widget: 'markdown', widgetOptions: { inline, links } })` | A Markdown string. `links` is for [links inside text](#links-to-entries-inside-text). |
 | `fields.file({ accept })` | `z.string().meta({ widget: 'file', widgetOptions: { accept } })` | A path, such as `/files/brochure.pdf` |
 | `fields.image(image, { ratios? })` | See [Images](/docs/content/images/) | `{ src, alt, … }` |
 | `fields.form()` | `z.string().meta({ widget: 'form' })` | A form's name, such as `"contact"`, chosen from the site's [forms](/docs/site/forms/#let-editors-add-a-form) |

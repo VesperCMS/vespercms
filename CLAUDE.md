@@ -281,6 +281,14 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A form's ids, and anything looked up by them, go through `formScope` and `useFormPlace`, never a fixed id: two entry forms can be on the page at once.** An item opened from a relation field has a form of its own beside the entry's, and a folded form stays mounted, hidden (DECISIONS.md, "A linked item opens beside its entry").
 
+**Find, write and rename links to entries inside text only with core's `findLinks`, `writeLink` and `renameLinks`, and read a field's own with `linksOf`.** The site declares the shorthand, and the studio, a rename and the publish check must read the same links (DECISIONS.md, "Text can link to another collection's entries, in the site's own shorthand").
+
+**A compact Markdown editor's chip keeps the name `vesperInline`.** Tiptap's editors share one Markdown parser, so a second name for the same placeholder is read by whichever editor was made last.
+
+**In a list edited as lines, a line reaches the others only through `Lines` (`widgets/lines.ts`), and an empty last line is never in the value.** People press Enter after the last item, and an empty one must not be saved (DECISIONS.md, "A list of short texts is edited as lines").
+
+**A field that needs a collection's entries for many rows at once takes them from `useEntryLists`, never a fetch of its own.** A recipe has dozens of rows.
+
 **A widget takes its value from its props, and only what depends on another field reads `useEntryValues()`; never put the values back into `EditorState`.** Whatever reads them is drawn again on every key, and that made typing take half a second on a long page (DECISIONS.md, "A key draws again only the field it's typed in").
 
 **Move focus to a field with `focusWhenShown` (`editor/reveal.ts`), never `element.focus()` alone.** A field inside a closed list item, or on a tab that isn't chosen, is in the page but hidden; it asks every item around the field to open first (DECISIONS.md, "Top-level groups are sections, and list items are rows that open in place").
