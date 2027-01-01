@@ -44,6 +44,14 @@ export {
   type RadioGroupProps,
 } from './components/choices.tsx';
 export {
+  Anchored,
+  PickList,
+  pickId,
+  type AnchoredProps,
+  type PickItem,
+  type PickListProps,
+} from './components/Picks.tsx';
+export {
   Dialog,
   Drawer,
   Menu,
