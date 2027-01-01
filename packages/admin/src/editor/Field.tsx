@@ -20,9 +20,10 @@ export type FieldProps = {
   /**
    * A list item. An item of objects or images sits in its row's panel, which
    * names and frames it, so its legend is for screen readers only. An item is
-   * never marked optional: it exists or it doesn't.
+   * never marked optional: it exists or it doesn't. A `line` is one of a
+   * list edited as lines (widgets/lines.ts), whose frame it fills.
    */
-  item?: 'row' | 'inline';
+  item?: 'row' | 'inline' | 'line';
   /** A top-level object or list is a section, except where the place already has its own heading (Details). */
   asSection?: boolean;
 };
@@ -248,6 +249,23 @@ const FieldBody = memo(function FieldBody({
     );
     // A section starts after a hairline, with more space above it than between fields.
     return section ? <div className="mt-4 border-t border-border pt-6">{fieldset}</div> : fieldset;
+  }
+  if (item === 'line') {
+    return (
+      <div className="min-w-0">
+        <label id={`${id}-label`} htmlFor={id} className="sr-only">
+          {text}
+        </label>
+        {control}
+        {(nowLine ?? error ?? noteList) && (
+          <div className="flex flex-col gap-1 px-3 pb-2">
+            {nowLine}
+            {error}
+            {noteList}
+          </div>
+        )}
+      </div>
+    );
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">

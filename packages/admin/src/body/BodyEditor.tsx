@@ -96,7 +96,8 @@ import {
   type ContainerTypes,
 } from './nodes.ts';
 import { revealInEditor, revealInSource } from './reveal.ts';
-import { scrollClearOfToolbar, stuckToolbar } from './scroll.ts';
+import { scrollClearOfToolbar } from './scroll.ts';
+import { stuckToolbar } from './stuck-toolbar.ts';
 import { isMac, shortcut } from './shortcuts.ts';
 import { BlockSettings, partialFiles, relativePath } from './settings.tsx';
 import { useFileUrl } from '../app/file-url.tsx';

@@ -779,7 +779,8 @@ function EntryForm({
   const { picked } = useLinked();
   const [pickedSaid, setPickedSaid] = useState(0);
   useEffect(() => {
-    const mine = picked.filter((one) => one.depth === depth);
+    // One with a place goes into a field's text, which that field does.
+    const mine = picked.filter((one) => one.depth === depth && one.place === undefined);
     if (mine.length === 0 || !editable) return;
     setValues((current) =>
       mine.reduce((now, { path, many, id }) => {
