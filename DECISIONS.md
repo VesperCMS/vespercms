@@ -2425,6 +2425,15 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - An item already there, opened with Open, keeps its own Save draft and Publish.
 - Where it lives: the item's bar, in place of the buttons that were there.
 
+### 2027-01-01: Linked items are rows, like every other list
+
+**A relation field that holds several items shows each as a row: a drag handle, its name, which opens it, and a "…" menu with Open, Move up, Move down and Remove. Jeremy called the old list ugly and approved the design the same day.** Each item had Open, Up, Down and Remove as four accent words, which left a phone half a row for the name.
+- It moves as the other lists' rows do: by the handle, with Alt+↑ and Alt+↓ on its name, or from the menu. The drop is shared (`useRowDrop`, `widgets/row-drag.tsx`), and its drags carry a type of their own.
+- **The chevron is at the row's end and never turns.** The other lists' rows open in place, and theirs leads the name; this one opens the item beside the entry.
+- **A long name wraps** where the other lists cut it short, because nothing else in the row says which item it is.
+- An item that's gone, and any item in a block's settings or an earlier version, has nothing to open: its name is plain text.
+- After Remove, focus goes to the next row, not the search box, whose list opens on focus.
+
 ### 2026-12-29: A list row says what tells entries apart
 
 **An entry's row is its title, then when it happens, then `listFields` in words, and its state only when it isn't simply live. Jeremy approved this from the interface review of 2026-12-29, which found that 352 of wcpl.net's 393 events share a title with another and that nothing in the list told them apart.**

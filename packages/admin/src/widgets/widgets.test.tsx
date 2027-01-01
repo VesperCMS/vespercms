@@ -2,7 +2,8 @@
 import type { CollectionManifest, EntryDocument, Manifest, SaveRequest } from '@vespercms/core';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dragFrom, layOutLists, rowTop } from '../test/drag.ts';
 import { expectNoViolations, fakeApi, playgroundManifest, renderStudio } from '../test/helpers.tsx';
 
 afterEach(() => {
@@ -359,8 +360,97 @@ describe('references', () => {
     await user.click(options[0] as HTMLElement);
     // Close the list, which hides the rest of the page from assistive tech while open.
     await user.keyboard('{Escape}');
-    await user.click(within(related).getByRole('button', { name: 'Move Notes from the field up' }));
+    act(() => {
+      within(related).getByRole('button', { name: 'Open Notes from the field' }).focus();
+    });
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(within(related).getByRole('status')).toHaveTextContent(
+      'Moved Notes from the field to position 1 of 2.',
+    );
+    await waitFor(() => {
+      expect(
+        within(related).getByRole('button', { name: 'Open Notes from the field' }),
+      ).toHaveFocus();
+    });
     expect((await save(user, api)).data.related).toEqual(['notes-from-the-field', 'welcome']);
+  });
+
+  describe('in a list', () => {
+    const post = () =>
+      fakeApi({
+        entries: { blog: blogEntries, authors: [] },
+        documents: {
+          'blog/harbor-at-dawn': doc('blog', 'harbor-at-dawn', {
+            title: 'Harbor at dawn',
+            summary: 'Boats.',
+            author: 'ada',
+            related: ['welcome', 'gone', 'notes-from-the-field'],
+            category: 'stories',
+            publishedAt: { $date: '2026-09-14T00:00:00.000Z' },
+          }),
+        },
+      });
+    const open = async (api: ReturnType<typeof post>) => {
+      renderStudio('#/c/blog/e/harbor-at-dawn', { api });
+      const related = await screen.findByRole('group', { name: 'Related (optional)' });
+      await within(related).findByText('Notes from the field');
+      return related;
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('moves and removes from the "…" menu, and keeps focus in the list', async () => {
+      const api = post();
+      const user = userEvent.setup();
+      const related = await open(api);
+      const menu = (name: string) =>
+        within(related).getByRole('button', { name: `Actions for ${name}` });
+
+      await user.click(menu('Welcome to the playground'));
+      expect(screen.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute('aria-disabled');
+      await user.click(screen.getByRole('menuitem', { name: 'Move down' }));
+      await waitFor(() => {
+        expect(
+          within(related).getByRole('button', { name: 'Open Welcome to the playground' }),
+        ).toHaveFocus();
+      });
+
+      // An entry that's gone can't be opened, only moved or removed.
+      expect(within(related).queryByRole('button', { name: /Open gone/ })).toBeNull();
+      await user.click(menu('gone (not found)'));
+      expect(screen.queryByRole('menuitem', { name: 'Open' })).toBeNull();
+      await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
+      await waitFor(() => {
+        expect(
+          within(related).getByRole('button', { name: 'Open Welcome to the playground' }),
+        ).toHaveFocus();
+      });
+      expect((await save(user, api)).data.related).toEqual(['welcome', 'notes-from-the-field']);
+    });
+
+    it('drags a row by its handle', async () => {
+      const api = post();
+      const user = userEvent.setup();
+      const related = await open(api);
+      layOutLists();
+      const list = within(related).getByRole('list');
+      const handle = list.children[0]?.querySelector('[draggable="true"]') as Element;
+      const drag = await dragFrom(handle, list, rowTop(2) + 30);
+      expect(drag.data.types).toEqual(['application/x-vesper-linked-item']);
+      drag.drop();
+      await waitFor(() => {
+        expect(within(related).getByRole('status')).toHaveTextContent(
+          'Moved Welcome to the playground to position 3 of 3.',
+        );
+      });
+      vi.restoreAllMocks();
+      expect((await save(user, api)).data.related).toEqual([
+        'gone',
+        'notes-from-the-field',
+        'welcome',
+      ]);
+    });
   });
 });
 

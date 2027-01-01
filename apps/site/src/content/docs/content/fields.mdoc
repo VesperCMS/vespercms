@@ -22,7 +22,7 @@ Every field in a collection's schema becomes a control in the studio's editor. T
 | `z.array(z.discriminatedUnion('type', [ ... ]))` | Blocks: a list whose items are different kinds. See [Blocks](#blocks). |
 | `z.union([z.boolean(), z.url()])` | A choice of the kinds of answer, here Yes, No and Web address, then that kind's own control. See [Several kinds of answer](#several-kinds-of-answer). |
 | `reference('authors')` | A searchable list of that collection's entries. The file stores the entry's ID. |
-| `z.array(reference('posts'))` | An ordered list of entries, with Move up, Move down and Remove |
+| `z.array(reference('posts'))` | An ordered list of entries: click one to open it, drag it to move it, or use its “…” menu |
 | `image()` | An image picker. See [Images](/docs/content/images/). |
 
 A few more rules:

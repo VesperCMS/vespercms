@@ -1,18 +1,18 @@
 import { Icon } from '@vespercms/ui';
-import type { DragEvent, RefObject } from 'react';
-import { useDrag } from 'react-aria-components';
+import { useState, type DragEvent, type RefObject } from 'react';
+import { useDrag, useDrop } from 'react-aria-components';
 
 /*
  * Rows dragged by a handle (DECISIONS.md, "List rows drag by a handle"),
- * shared by an entry's lists and a form's questions. Each list has a drag
+ * shared by an entry's lists, its linked items and a form's questions. Each list has a drag
  * type of its own, so a row lands only in the list it's from.
  */
 
 /** Where a dragged row would land: before the row at `slot`, drawn as a line `top` pixels down the list. */
-export type Landing = { slot: number; top: number };
+type Landing = { slot: number; top: number };
 
 /** Where a row dragged from `from` would land with the pointer `y` pixels down the list; null where it is already. */
-export function landingIn(element: HTMLElement | null, from: number, y: number): Landing | null {
+function landingIn(element: HTMLElement | null, from: number, y: number): Landing | null {
   if (!element || from === -1) return null;
   const box = element.getBoundingClientRect();
   const rows = [...element.children].map((child) => child.getBoundingClientRect());
@@ -34,6 +34,57 @@ export function landingIn(element: HTMLElement | null, from: number, y: number):
   // Drawn beside the list, in the widget's own box.
   const frame = element.parentElement?.getBoundingClientRect() ?? box;
   return { slot, top: top - frame.top };
+}
+
+/**
+ * A list as the place its own rows land in. `from` is the row being dragged,
+ * or -1. Only the list a row is dragged from takes the drop: until then every
+ * list stands aside, so the lists inside its open rows let the drag through,
+ * and no row lands in another list.
+ */
+export function useRowDrop({
+  type,
+  list,
+  from,
+  onMove,
+}: {
+  type: string;
+  list: RefObject<HTMLOListElement | null>;
+  from: number;
+  onMove: (from: number, to: number) => void;
+}) {
+  const [landing, setLanding] = useState<Landing | null>(null);
+  const landingAt = (y: number) => landingIn(list.current, from, y);
+  const { dropProps } = useDrop({
+    ref: list,
+    isDisabled: from === -1,
+    // Its drags are the pointer's: the keyboard's drag and drop isn't offered here.
+    hasDropButton: true,
+    getDropOperation: (types) => (types.has(type) ? 'move' : 'cancel'),
+    onDropEnter: ({ y }) => {
+      setLanding(landingAt(y));
+    },
+    onDropMove: ({ y }) => {
+      const next = landingAt(y);
+      setLanding((now) => (now?.slot === next?.slot ? now : next));
+    },
+    onDropExit: () => {
+      setLanding(null);
+    },
+    onDrop: ({ y }) => {
+      const at = landingAt(y);
+      setLanding(null);
+      // The same move as the menu's and the keyboard's, announced the same way.
+      if (at && from !== -1) onMove(from, at.slot > from ? at.slot - 1 : at.slot);
+    },
+  });
+  return {
+    dropProps,
+    landing,
+    clearLanding: () => {
+      setLanding(null);
+    },
+  };
 }
 
 /** The line where the row would land. Beside the list, not in it: a list holds only its items. */
