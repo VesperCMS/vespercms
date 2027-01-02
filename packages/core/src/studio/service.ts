@@ -287,6 +287,23 @@ export class ContentService {
     return this.document(collection, entry);
   }
 
+  /**
+   * The entries a file's bytes hold, read as the collection reads its own:
+   * for comparing two versions of a file that storage doesn't have side by
+   * side, such as a draft and what it began from.
+   */
+  async documentsIn(name: string, file: StoredFile): Promise<EntryDocument[]> {
+    const collection = this.require(name);
+    const { source } = collection;
+    if (source.loader === 'file') {
+      const entries = await entriesIn(collection, source, file);
+      return entries.map((entry) => this.document(collection, entry));
+    }
+    if (source.loader !== 'glob') return [];
+    const entry = await this.readGlobFile(source, file, file);
+    return entry ? [this.document(collection, entry)] : [];
+  }
+
   private document(collection: CollectionManifest, entry: Located): EntryDocument {
     const status: EntryStatus = collection.editable ? entry.status : 'read-only';
     return {
