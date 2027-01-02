@@ -26,6 +26,7 @@ import { ApiError, type StudioApi } from '../app/api.ts';
 import { createBrowserApi } from '../app/browser-api.ts';
 import { entriesChanged } from '../app/entries-changed.ts';
 import { keyValueStore } from '../app/idb.ts';
+import { checkForUpdate, isLoadError, noteLoadError } from '../app/update.ts';
 import { LivePeople, type OpenLiveSocket } from './live.ts';
 import type { CloudSettings } from './session.ts';
 import { CloudStorage } from './storage.ts';
@@ -291,6 +292,10 @@ export function cloudApiError(error: unknown, onExpired?: () => void): unknown {
     }
     return new ApiError(error.status, error.message);
   }
+  if (isLoadError(error)) {
+    noteLoadError(error);
+    return new ApiError(0, 'Part of the studio couldn’t be loaded. Refresh the page to carry on.');
+  }
   if (error instanceof TypeError) {
     return new ApiError(0, 'Vesper can’t be reached. Your changes are kept on this device.');
   }
@@ -335,6 +340,8 @@ export function connect(options: ConnectOptions): { api: StudioApi; connection: 
     userId: options.user.id,
     ...(options.openLive ? { open: options.openLive } : {}),
     onChanged: (version) => {
+      // Back after a break: an update to Vesper ends every live connection.
+      if (version === null) checkForUpdate();
       // A moment later, so this studio's own save has its answer, which brings the drafts with it.
       clearTimeout(checking);
       checking = setTimeout(() => {

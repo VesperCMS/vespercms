@@ -24,7 +24,7 @@ describe('hostedStudioPage', () => {
       'react-dom': '/_studio/react-dom.js',
       'react-dom/client': '/_studio/react-dom-client.js',
     });
-    expect(hostedStudioPage(settings)).toContain('<script type="module" src="/_studio/main.js">');
+    expect(hostedStudioPage(settings)).toContain('<script type="module" src="/_studio/main.js"');
   });
 
   it('names only the files a site publishes for its studio', () => {

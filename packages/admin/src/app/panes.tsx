@@ -60,6 +60,7 @@ import {
   useLinked,
   type LinkedItem,
 } from '../linked/store.ts';
+import { FailedPart } from './UpdateNotice.tsx';
 import { PaneFrame, Screen, StudioHeader, useLeadHeading, useMeasure } from './Screen.tsx';
 
 /*
@@ -525,8 +526,11 @@ const paneEdge = cx(
 const paneFailed = (again: () => void) => (
   <Screen title="This part stopped working">
     <div role="alert" className="flex flex-col items-start gap-4">
-      <p>Something went wrong in the studio. Opening it again usually helps.</p>
-      <Button onPress={again}>Open it again</Button>
+      <FailedPart
+        words="Something went wrong in the studio. Opening it again usually helps."
+        button="Open it again"
+        again={again}
+      />
     </div>
   </Screen>
 );
@@ -534,8 +538,11 @@ const paneFailed = (again: () => void) => (
 const historyFailed = (again: () => void) => (
   <div className="flex w-88 shrink-0 items-center justify-center p-6">
     <div role="alert" className="flex flex-col items-start gap-4">
-      <p>The history stopped working. What’s open beside it is as you left it.</p>
-      <Button onPress={again}>Open the history again</Button>
+      <FailedPart
+        words="The history stopped working. What’s open beside it is as you left it."
+        button="Open the history again"
+        again={again}
+      />
       <Button variant="quiet" onPress={closeHistory}>
         Close it
       </Button>
@@ -546,8 +553,11 @@ const historyFailed = (again: () => void) => (
 const previewFailed = (again: () => void) => (
   <div className="flex min-w-0 flex-1 items-center justify-center bg-surface-sunken p-6">
     <div role="alert" className="flex flex-col items-start gap-4">
-      <p>The preview stopped working. Your changes in the form are still there.</p>
-      <Button onPress={again}>Open the preview again</Button>
+      <FailedPart
+        words="The preview stopped working. Your changes in the form are still there."
+        button="Open the preview again"
+        again={again}
+      />
     </div>
   </div>
 );

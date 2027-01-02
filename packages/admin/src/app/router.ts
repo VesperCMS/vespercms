@@ -169,11 +169,16 @@ export function navigate(route: KnownRoute, options: { replace?: boolean } = {})
  * nothing when only asked whether anything is unsaved.
  */
 type LeaveGuard = (next?: Route) => boolean;
-const leaveGuards = new Set<LeaveGuard>();
+/** Keeps a form's unsaved changes where a reload finds them. False when it couldn't. */
+type Keep = () => Promise<boolean>;
+const leaveGuards = new Map<LeaveGuard, Keep | undefined>();
 
-/** Adds a form's check. Returns a function that removes it. */
-export function setLeaveGuard(guard: LeaveGuard): () => void {
-  leaveGuards.add(guard);
+/**
+ * Adds a form's check, and how its changes outlast a reload if they can.
+ * Returns a function that removes it.
+ */
+export function setLeaveGuard(guard: LeaveGuard, keep?: Keep): () => void {
+  leaveGuards.set(guard, keep);
   return () => {
     leaveGuards.delete(guard);
   };
@@ -181,7 +186,14 @@ export function setLeaveGuard(guard: LeaveGuard): () => void {
 
 /** Whether any open form has unsaved changes, or would lose them by going to `next`. */
 export function hasUnsavedChanges(next?: Route): boolean {
-  return [...leaveGuards].some((guard) => guard(next));
+  return [...leaveGuards.keys()].some((guard) => guard(next));
+}
+
+/** Keeps every open form's unsaved changes for a reload. False when any of them would be lost. */
+export async function keepUnsavedChanges(): Promise<boolean> {
+  const unsaved = [...leaveGuards].filter(([guard]) => guard());
+  const kept = await Promise.all(unsaved.map(([, keep]) => keep?.() ?? Promise.resolve(false)));
+  return kept.every(Boolean);
 }
 
 export type RouterState = {

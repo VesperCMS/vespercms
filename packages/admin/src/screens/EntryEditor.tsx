@@ -77,6 +77,7 @@ import {
   onEntriesRewritten,
   onEntryRenamed,
 } from '../app/entries-changed.ts';
+import { isRefreshing } from '../app/refresh.ts';
 import { hasUnsavedChanges, hrefFor, navigate, setLeaveGuard } from '../app/router.ts';
 import { BackTo, BarLead, BarStatus } from '../app/EditorBar.tsx';
 import { Screen, useMeasure } from '../app/Screen.tsx';
@@ -1228,7 +1229,7 @@ function EntryForm({
       }
     };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (unsaved()) event.preventDefault();
+      if (unsaved() && !isRefreshing()) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
@@ -1237,16 +1238,21 @@ function EntryForm({
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [save, unsaved, depth, front, linkedItem, isNew]);
+  /** Keeps what's unsaved on this device at once, for a refresh. Made anew with each drawing. */
+  const keepNow = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
   useEffect(() => {
     if (depth === 0) {
-      return setLeaveGuard((next) => {
-        // A new entry going to its own address takes what's unsaved with it.
-        const own =
-          next?.screen === 'edit' &&
-          next.collection === collection.name &&
-          next.id === arriving.current;
-        return !own && unsaved();
-      });
+      return setLeaveGuard(
+        (next) => {
+          // A new entry going to its own address takes what's unsaved with it.
+          const own =
+            next?.screen === 'edit' &&
+            next.collection === collection.name &&
+            next.id === arriving.current;
+          return !own && unsaved();
+        },
+        () => keepNow.current(),
+      );
     }
     const unwatch = watchUnsaved(depth, unsaved);
     // The entry's first save changes the address, and leaves this form open beside it.
@@ -1362,6 +1368,21 @@ function EntryForm({
       clearTimeout(timer);
     };
   }, [keptAt, keptChecked, dirty, values, body, raw, saved, version, clash]);
+  useEffect(() => {
+    keepNow.current = async () => {
+      // Text that can't be read is in no value, so it couldn't be put back.
+      if (!keptAt || !keptChecked || unreadRef.current.size > 0) return false;
+      const began = base.current;
+      const from =
+        clash?.from ??
+        (began.version === null ? null : { version: began.version, saved: began.saved });
+      await keptChanges().put(
+        keptAt,
+        encodeKept({ ...formRef.current, ...(from ? { from } : {}) }),
+      );
+      return keptChanges().lasts(keptAt);
+    };
+  });
   useEffect(() => {
     if (!keptAt) return;
     let live = true;
