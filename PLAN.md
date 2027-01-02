@@ -23,6 +23,10 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] When anyone can sign up, "Use it on your site" leads there instead of to the invitation.
 - [ ] A screen reader pass, with the others before launch.
 
+**Reviewing a change (Jeremy, 2027-01-02)**
+- [x] A screen for what a review or a draft would change, and Changes laid out by what each draft waits for (`DECISIONS.md`, "A review shows what would change").
+- [ ] A switch beside the preview between the page with the change and the page now. It needs the cloud to serve both.
+
 **Starlight (Jeremy, 2026-12-30)**
 - [x] A stock Starlight site works without configuration: its pages list, open, save and preview (`DECISIONS.md`, "Starlight's docs are edited like any `glob()` collection").
 - [x] Controls for the settings that showed as YAML, with the rarely used ones on Details, and a folder for a new page (`DECISIONS.md`, "A field with several kinds of answer is a choice" and "A new entry can go in a folder that's there"). A sidebar group whose items are listed by hand in `astro.config.mjs` still needs its line there.
@@ -1881,7 +1885,7 @@ The copy, the app, the relay and the Pages site are still up. Delete them when t
 
 **Built as designed, with these differences:**
 - **A draft passes the same checks as a save,** and a new entry's first draft is saved by hand (DECISIONS.md). The design didn't say what an invalid draft does.
-- **Approvers answer reviews in Changes.** There's no separate review screen: Changes lists what waits for an approver, with Publish and Ask for changes.
+- **Approvers answer reviews in Changes.** (Since 2027-01-02 on a screen of their own: `DECISIONS.md`, "A review shows what would change".) There's no separate review screen: Changes lists what waits for an approver, with Publish and Ask for changes.
 - **Drafts belong to the site,** not to one person: everyone who can see a file sees its draft, and two editors on one entry get a conflict rather than two drafts.
 - **New media** can be added by anyone who edits; replacing or removing media needs the whole site.
 - **Renewals run one tab at a time** (a Web Lock), which the design missed: rotating refresh tokens would otherwise end the sign-in when two tabs renew together.

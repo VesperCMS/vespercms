@@ -49,6 +49,7 @@ import { PaneContext, usePane, type PaneInfo } from './pane-context.ts';
 import { PreviewPane } from '../preview/PreviewPane.tsx';
 import { PREVIEW, usePreviewOn } from '../preview/store.ts';
 import { focusWhenShown } from '../editor/reveal.ts';
+import { ReviewScreen } from '../review/ReviewScreen.tsx';
 import { FormPlaceContext, type FormPlace } from '../linked/place.ts';
 import {
   answerAsking,
@@ -289,7 +290,13 @@ export function PaneShell({
   const on = usePreviewOn(studio.cloud !== undefined);
   const roomy = useMediaQuery(PREVIEW) && wide;
   const previewing =
-    roomy && on && studio.preview === true && route.screen === 'edit' && !shared && past === null;
+    roomy &&
+    on &&
+    studio.preview === true &&
+    ((route.screen === 'edit' && !shared && past === null) ||
+      // What a review would change, and the page with it changed.
+      route.screen === 'review' ||
+      route.screen === 'change');
   // A form's preview is always beside it where there's room: it needs no page of the site.
   const formPreview = useHasFormPreview() && roomy && !inbox && past === null;
   // Room for the submission the list opens, where the two fit.
@@ -685,6 +692,10 @@ function panesFor(route: Route, studio: Studio, wide: boolean): PaneSpec[] {
       structure,
       wide ? flex('start', 'Start', <Start />) : flex('home', 'Content', <Home />),
     ];
+  }
+  if ((route.screen === 'review' || route.screen === 'change') && studio.cloud) {
+    const view = <ReviewScreen key={route.id} kind={route.screen} id={route.id} />;
+    return [structure, flex('review', 'Changes', view)];
   }
   if (route.screen === 'media') return [structure, flex('media', 'Media', <MediaBrowser />)];
   if (route.screen === 'redirects') {

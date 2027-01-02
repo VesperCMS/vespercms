@@ -34,6 +34,9 @@ export type Route =
   | { screen: 'scheduled' }
   /** Home with the cloud's Changes open: review emails link here. Home alone elsewhere. */
   | { screen: 'changes' }
+  /** What a review asks to publish, or what one draft changes, field by field (review/ReviewScreen.tsx). */
+  | { screen: 'review'; id: string }
+  | { screen: 'change'; id: string }
   | { screen: 'not-found'; path: string };
 
 /** The parts of Admin besides People, as they're in the address. */
@@ -82,7 +85,13 @@ export function parseRoute(hash: string): Route {
     if (setting && parts.length === 2) return { screen: 'setting', name: setting };
   }
   if (parts[0] === 'scheduled' && parts.length === 1) return { screen: 'scheduled' };
-  if (parts[0] === 'changes' && parts.length === 1) return { screen: 'changes' };
+  if (parts[0] === 'changes') {
+    if (parts.length === 1) return { screen: 'changes' };
+    if (parts[1] === 'r' && parts[2] !== undefined && parts.length === 3)
+      return { screen: 'review', id: parts[2] };
+    if (parts[1] === 'd' && parts[2] !== undefined && parts.length === 3)
+      return { screen: 'change', id: parts[2] };
+  }
   if (parts[0] === 'c' && parts[1]) {
     if (parts.length === 2) return { screen: 'list', collection: parts[1] };
     if (parts[2] === 'new' && parts.length === 3) return { screen: 'new', collection: parts[1] };
@@ -139,6 +148,10 @@ export function hrefFor(route: KnownRoute): string {
       return '#/scheduled';
     case 'changes':
       return '#/changes';
+    case 'review':
+      return `#/changes/r/${enc(route.id)}`;
+    case 'change':
+      return `#/changes/d/${enc(route.id)}`;
     case 'list':
       return `#/c/${enc(route.collection)}`;
     case 'deleted':

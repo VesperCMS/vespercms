@@ -110,5 +110,7 @@ test('a new form is published from the builder, and can be deleted again', async
   // The site keeps it until that's published too. Other tests' drafts count as well.
   expect(Object.keys(github.files())).toContain(TOUR);
   await page.getByRole('button', { name: /^\d+ changes?$/ }).click();
-  await expect(page.getByRole('dialog').getByText('Book a tour')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByRole('link', { name: 'Delete the form “Book a tour”' }),
+  ).toBeVisible();
 });

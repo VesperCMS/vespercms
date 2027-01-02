@@ -118,6 +118,30 @@ describe('ContentService: reading', () => {
     ]);
   });
 
+  it('reads the entries in a file’s bytes, whatever storage has now', async () => {
+    const { storage, service } = await setup();
+    const earlier = await storage.read('src/content/blog/odd.md');
+    const other = await storage.read('src/data/authors.json');
+    if (!earlier || !other) throw new Error('The files are there.');
+    const was = new TextEncoder().encode('---\ntitle: Even\nslug: custom-slug\n---\nOnce.\n');
+    const [doc, ...more] = await service.documentsIn('blog', { ...earlier, bytes: was });
+    expect(more).toEqual([]);
+    expect(doc).toMatchObject({
+      id: 'custom-slug',
+      path: 'src/content/blog/odd.md',
+      data: { title: 'Even' },
+      body: '\nOnce.\n',
+    });
+    const authors = await service.documentsIn('authors', {
+      ...other,
+      bytes: new TextEncoder().encode('[{ "id": "cleo", "name": "Cleo" }]'),
+    });
+    expect(authors.map((one) => [one.id, one.data])).toEqual([
+      ['cleo', { id: 'cleo', name: 'Cleo' }],
+    ]);
+    expect(await service.documentsIn('external', earlier)).toEqual([]);
+  });
+
   it('counts entries per collection', async () => {
     const { service } = await setup();
     expect(await service.summary()).toEqual([

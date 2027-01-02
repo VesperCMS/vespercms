@@ -74,6 +74,13 @@ test('a colleague’s change is published from the review', async ({ page }) => 
   await tasks(page)
     .getByRole('button', { name: /Answer a colleague/ })
     .click();
+  await studio(page)
+    .getByRole('link', { name: /^Review the change/ })
+    .click();
+  await expect(studio(page).getByRole('insertion').first()).toBeVisible();
+  await studio(page).getByRole('link', { name: 'See it on the site now' }).click(LIVE);
+  await expect(visited(page).getByRole('heading', { level: 1 })).toHaveText('The River Quartet');
+  await page.getByRole('button', { name: 'Back to the studio' }).click();
   await studio(page).getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.locator('#count')).toHaveText('1 of 5');
   await page.getByRole('button', { name: /^Things to try/ }).click();
@@ -171,6 +178,9 @@ const SCREENS: { [Screen in KnownRoute['screen']]: Extract<KnownRoute, { screen:
   'person-new': [{ screen: 'person-new' }],
   scheduled: [{ screen: 'scheduled' }],
   changes: [{ screen: 'changes' }],
+  review: [{ screen: 'review', id: 'r_wine' }],
+  // A draft's ID differs at each start, so this is what an old link opens.
+  change: [{ screen: 'change', id: 'd_gone' }],
 };
 
 test('every screen of the studio opens, with nothing it asks for missing', async ({ page }) => {

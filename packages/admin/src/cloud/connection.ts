@@ -73,6 +73,8 @@ export type DraftsSnapshot = {
   drafts: readonly Draft[];
   reviews: readonly Review[];
   version: string;
+  /** The reviews have been read, and not the drafts alone: a review that isn't here is over. */
+  complete?: true;
   /**
    * How the site publishes on schedule, and where each change stands (spec
    * §6.17). Absent on a site with no scheduled collection, or until read.
@@ -131,7 +133,13 @@ export class DraftsStore {
         ? this.client.schedule().catch(() => this.snapshot.schedule)
         : Promise.resolve(undefined),
     ]);
-    this.snapshot = { drafts, reviews, version, ...(schedule ? { schedule } : {}) };
+    this.snapshot = {
+      drafts,
+      reviews,
+      version,
+      complete: true,
+      ...(schedule ? { schedule } : {}),
+    };
     this.emit();
   }
 

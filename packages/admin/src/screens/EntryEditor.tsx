@@ -2156,7 +2156,8 @@ function EntryForm({
     editable &&
     Boolean(cloud) &&
     (dirty || isNew || entryDraft !== undefined) &&
-    !review &&
+    // Sent back with something to change, it goes out again from here.
+    review?.state !== 'open' &&
     !adding &&
     !addingBeside;
   const bar = (
