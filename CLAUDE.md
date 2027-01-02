@@ -366,6 +366,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **When drafts join, empty, publish or go, move their reviews and holds with core's `reviewsAfter` and `draftsAfter`.** One that names a draft nobody has can be neither published nor answered (DECISIONS.md, "Reviews and schedules follow their drafts").
 
+**Load the page again only through `refreshKeeping` (`app/refresh.ts`), never by itself, and give a form that can keep its unsaved changes a `keep` in `setLeaveGuard`.** An open studio offers a refresh once it was updated, and nobody may lose words to it (DECISIONS.md, "An open studio notices it was updated").
+
 **Say where the editor is, and read who else is here, only through `LivePeople` (`cloud/live.ts`) and `cloud/people.tsx`, and never make anything wait for it.** It only adds: without the live connection the studio works as before, asking once a minute (DECISIONS.md, "Who's here comes over one live connection").
 
 **Who's here is text beside a picture, outside every label, and only someone arriving is announced.** A field's name must not change as others move about, and a word at every move would drown the editor (spec §10.4).

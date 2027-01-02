@@ -1799,6 +1799,18 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 **`useRouter` listens only in an App that has its API. The App around a sign-in doesn't.** In a hosted studio, and in GitHub mode, the signed-in App is inside the one that shows the sign-in, and both listened: the outer one put the address back first and had nowhere to ask, so the inner one saw nothing change, and a link pressed with unsaved changes did nothing. The browser test for it is in `e2e/cloud/people.spec.ts`, since local mode has only one App.
 
+### 2027-01-02: An open studio notices it was updated
+
+**Each hosted build has an ID, a hash of everything in it, in its main script and in `/_studio/build.json`. An open studio compares the two every five minutes, when its tab comes back into view and when its live connection returns, and once they differ says "The studio was updated" with a Refresh button. Nothing ever reloads by itself.** Jeremy asked for it on 2027-01-02: after a deploy, opening a section gave errors or a blank part.
+
+Two things were behind that. A deploy replaces the studio's files, so an open studio that hadn't yet loaded the editor (a chunk of its own) asked for one that's gone, and "Open it again" could never work, because React keeps a failed `lazy` import. And a deploy stops the sites' objects in the cloud, which answered with an error the browser wouldn't let the studio read; that half is fixed in vespercms-cloud ("A deploy interrupts the sites' objects, and reads are asked again").
+
+- **A difference is believed only when it's still there a minute later.** For up to about 50 seconds after a deploy some new files answer 404, so an earlier refresh could open a blank page, and two places can answer with two builds. When a file of the studio's own is gone, the notice comes at once, since that part can't be opened anyway.
+- **Refresh keeps what's typed.** A form gives `setLeaveGuard` a second function that writes its unsaved changes to this device and says whether they're really stored; they're put back as after any reload. What can't be kept (Admin's forms, a form's Emails tab, GitHub mode, a linked item, text a field can't read) is asked about first.
+- **It floats at the bottom of the window,** clear of every screen's bar, as text and two plain buttons. A line in the top bar was rejected: a 320px phone has no room there. "Not now" puts it off until part of the studio can't be opened.
+- **A studio opened mid-deploy says so instead of staying blank:** the page's main script has an `onerror`, in plain script written into the page, since nothing else has loaded.
+- Rejected: reloading by itself, which takes the page from under someone; and keeping old builds' files on the server, since an old studio would then go on talking to a newer API.
+
 ## Scheduling
 
 Phase 4.5's design is in PLAN.md. Jeremy took every recommendation on 2026-10-21: calls 1 to 11, and the smaller defaults. Building started on 2026-10-26, once Phase 4 was done; PLAN.md's "Phase 4.5: progress" says what's built. The platform facts the design marks "to check" are checked when the deploy templates are built, where they're used, and added here with their sources.
