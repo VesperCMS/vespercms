@@ -1,0 +1,25 @@
+{
+  "name": "@vespercms/demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The open demo: the real studio on a made-up site, run whole in the visitor's browser.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node ../../scripts/static-server.mjs dist --port 4422",
+    "check": "astro check"
+  },
+  "//dependencies": "micromark and its GFM extension draw the made-up site's Markdown in the browser, and @fontsource/figtree is the studio's own copy of Figtree; packages here already use all three.",
+  "dependencies": {
+    "@fontsource/figtree": "^5.3.0",
+    "@vespercms/core": "0.1.0-next.15",
+    "astro": "^7.4.0",
+    "lucide": "^1.59.0",
+    "micromark": "^4.0.3",
+    "micromark-extension-gfm": "^3.0.0",
+    "vespercms": "0.1.0-next.15"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10"
+  }
+}

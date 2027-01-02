@@ -1,0 +1,11 @@
+/* The studio's own copy of Figtree: nothing is asked of a font service. */
+@font-face {
+  font-family: Figtree;
+  font-weight: 400;
+  src: url('@fontsource/figtree/files/figtree-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Figtree;
+  font-weight: 600;
+  src: url('@fontsource/figtree/files/figtree-latin-600-normal.woff2') format('woff2');
+}

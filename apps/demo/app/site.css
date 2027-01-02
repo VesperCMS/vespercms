@@ -1,0 +1,344 @@
+/* The made-up site's own look, nothing to do with Vesper's. */
+@import './fonts.css';
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+  background: #fff;
+  color: #2a1620;
+  font:
+    17px/1.6 Figtree,
+    system-ui,
+    sans-serif;
+}
+a {
+  color: #a33c1c;
+}
+:focus-visible {
+  outline: 3px solid #27505a;
+  outline-offset: 3px;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.words ul {
+  padding-inline-start: 1.2em;
+  list-style: disc;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: #3b1230;
+  text-wrap: balance;
+}
+h1 {
+  margin-bottom: 20px;
+  font-size: clamp(36px, 5vw, 62px);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+h2 {
+  margin-bottom: 18px;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+h3,
+.card h2 {
+  margin-bottom: 6px;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+.lead {
+  max-width: 36em;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.notice {
+  margin: 0;
+  padding: 8px 20px;
+  background: #3b1230;
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+}
+header,
+main,
+footer {
+  padding-inline: max(24px, calc(50vw - 560px));
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 28px;
+  padding-block: 20px;
+}
+.logo {
+  color: #3b1230;
+  font-size: 21px;
+  font-weight: 600;
+  text-decoration: none;
+}
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+nav a {
+  display: block;
+  padding: 6px 0;
+  border-bottom: 3px solid transparent;
+  color: #2a1620;
+  text-decoration: none;
+}
+nav a:hover {
+  border-color: #e0a52e;
+}
+nav a[aria-current] {
+  border-color: #c9542f;
+}
+main {
+  min-height: 60vh;
+  padding-bottom: 72px;
+}
+footer {
+  padding-block: 36px;
+  background: #3b1230;
+  color: #fff;
+}
+footer p {
+  margin: 0 0 4px;
+}
+
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 480px;
+  margin: 0 calc(50% - 50vw) 64px;
+  background: #e0a52e;
+}
+.hero > div {
+  align-self: center;
+  padding: 64px 56px 64px max(24px, calc(50vw - 560px));
+}
+.hero h1,
+.hero p {
+  color: #2a0d22;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 48px;
+  padding: 40px 0 56px;
+}
+.plain {
+  grid-template-columns: 1fr;
+}
+.go,
+.vesper-form-submit {
+  display: inline-block;
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 4px;
+  background: #3b1230;
+  color: #fff;
+  font:
+    600 17px Figtree,
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.meta {
+  margin: 0 0 10px;
+  color: #a33c1c;
+  font-weight: 600;
+}
+section,
+figure,
+main > .words {
+  margin: 0 0 64px;
+}
+.words {
+  max-width: 42em;
+}
+figcaption {
+  margin-top: 8px;
+  font-size: 15px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 32px;
+}
+.card {
+  position: relative;
+}
+.card .picture {
+  margin-bottom: 14px;
+}
+.card p {
+  margin: 0;
+}
+.card .day {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 12px;
+  background: #a33c1c;
+  color: #fff;
+  font-weight: 600;
+}
+.card a,
+.rows a {
+  color: inherit;
+  text-decoration: none;
+}
+.card a:hover,
+.rows a:hover {
+  text-decoration: underline;
+}
+.rows li {
+  padding: 22px 0;
+  border-top: 1px solid #e2d3dc;
+}
+.rows h2 {
+  margin-bottom: 6px;
+}
+.rows p {
+  margin: 0;
+}
+dt {
+  margin-top: 18px;
+  font-size: 19px;
+  font-weight: 600;
+}
+dd {
+  margin: 4px 0 0;
+}
+
+/* Core's markup for a form (formHtml), which <Form> styles on a real site. */
+.vesper-form-form {
+  display: grid;
+  gap: 18px;
+  padding: 28px;
+  background: #fbefdc;
+}
+.vesper-form-form > *,
+.vesper-form-help {
+  margin: 0;
+}
+.vesper-form-field,
+.vesper-form-group {
+  padding: 0;
+  border: 0;
+}
+.vesper-form label,
+.vesper-form legend {
+  display: block;
+  padding: 0;
+  font-weight: 600;
+}
+.vesper-form-required {
+  font-weight: 400;
+}
+.vesper-form-choice,
+.vesper-form-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 0;
+}
+.vesper-form-choice label,
+.vesper-form-check label {
+  font-weight: 400;
+}
+.vesper-form :is(input:not([type='radio'], [type='checkbox']), textarea, select) {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid #8b6b7d;
+  border-radius: 4px;
+  background: #fff;
+  color: #2a1620;
+  font:
+    17px Figtree,
+    sans-serif;
+}
+.vesper-form-error {
+  margin: 4px 0;
+  color: #a3261e;
+  font-weight: 600;
+}
+.vesper-form-summary {
+  padding: 16px;
+  border: 2px solid #a3261e;
+  background: #fff;
+}
+.vesper-form-summary h2 {
+  margin-bottom: 8px;
+  font-size: 20px;
+}
+.vesper-form-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.vesper-form-submit {
+  justify-self: start;
+}
+.vesper-form-sent {
+  display: none;
+  padding: 22px;
+  background: #dcefe3;
+  font-weight: 600;
+}
+.vesper-form-sent p {
+  margin: 0;
+}
+[data-sent] .vesper-form-sent {
+  display: block;
+}
+[data-sent] .vesper-form-form,
+.vesper-form [hidden],
+.vesper-form-status:empty {
+  display: none;
+}
+
+@media (width < 44rem) {
+  .hero,
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .hero > div {
+    padding: 40px 24px;
+  }
+  .hero .picture {
+    min-height: 260px;
+  }
+}

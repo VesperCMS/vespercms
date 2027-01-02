@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Nothing a visitor types or uploads can be sent anywhere: the browser refuses any address but this one. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Try Vesper on a made-up site</title>
+    <meta
+      name="description"
+      content="Edit, publish and look around a made-up arts center’s website in Vesper’s real studio. No account, and only you see what you change."
+    />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./shell.css" />
+  </head>
+  <body>
+    <section class="bar" aria-label="About this demo">
+      <p>
+        <strong class="wide">You’re trying Vesper on a made-up site.</strong>
+        <strong class="narrow">Vesper demo</strong>
+        <span class="wide">Only you can see your changes.</span>
+      </p>
+      <button id="tasks-button" type="button" aria-expanded="false" aria-controls="tasks">
+        Things to try <span id="count"></span>
+      </button>
+      <button class="wide" type="button" data-start-over>Start over</button>
+      <button id="use" class="use" type="button">
+        <span class="wide">Use it on your site</span><span class="narrow">Use it</span>
+      </button>
+    </section>
+    <section id="tasks" class="tasks" aria-labelledby="tasks-title" hidden>
+      <h2 id="tasks-title">Things to try</h2>
+      <p>You run the website of an arts center. Go in any order, or just look around.</p>
+      <ol id="task-list"></ol>
+      <div class="tasks-end">
+        <button type="button" data-start-over>Start over</button>
+        <button id="tasks-close" type="button">Close</button>
+      </div>
+    </section>
+    <template id="task">
+      <li>
+        <button type="button">
+          <span class="tick" aria-hidden="true">
+            <svg viewBox="0 0 12 12"><path d="M2 6.5 5 9l5-6" /></svg>
+          </span>
+          <span>
+            <span data-title></span><span class="visually-hidden" data-state></span>
+            <small data-hint></small>
+          </span>
+        </button>
+      </li>
+    </template>
+    <main class="stage">
+      <h1 class="visually-hidden">Try Vesper on a made-up site</h1>
+      <iframe id="studio" title="Vesper’s studio"></iframe>
+      <div id="visit" class="visit" hidden>
+        <div class="visit-bar">
+          <button id="back" type="button">Back to the studio</button>
+          <p id="address">larkspur.example</p>
+        </div>
+        <iframe id="page" title="The published site, as a visitor sees it"></iframe>
+      </div>
+      <p id="failed" class="failed" role="alert" hidden>
+        The demo couldn’t start. Reload the page, or try another browser.
+      </p>
+      <noscript
+        ><p class="failed">The demo is Vesper’s studio, which needs JavaScript.</p></noscript
+      >
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title" aria-describedby="dialog-text">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-text"></p>
+      <div class="answers">
+        <button id="dialog-no" class="plain" type="button"></button>
+        <button id="dialog-yes" class="main" type="button"></button>
+      </div>
+    </dialog>
+    <script type="module" src="./shell.ts"></script>
+  </body>
+</html>

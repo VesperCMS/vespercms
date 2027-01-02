@@ -16,6 +16,13 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Move thosegeeks.com and washcofair.com to `0.1.0-next.2`, using its features (2026-11-10, both pushed to their `main`). What each took, and Jeremy's calls on setting them up, are under "Dogfooding thosegeeks.com" and "Dogfooding washcofair.com", below.
 - [ ] Ship `CHANGELOG.md` in the packages (thosegeeks gap 19): in #13, out with the next prerelease.
 
+**The open demo (Jeremy, 2027-01-02)**
+- [x] The demo itself, `apps/demo`, and a page on vespercms.com where people ask for an invitation.
+- [ ] Jeremy's OK to host it: a Cloudflare Pages project and the address demo.vespercms.com (`apps/demo/README.md`).
+- [ ] Then "Try it" on the home page. Not before: a merge publishes the site, and the link would lead nowhere.
+- [ ] When anyone can sign up, "Use it on your site" leads there instead of to the invitation.
+- [ ] A screen reader pass, with the others before launch.
+
 **Starlight (Jeremy, 2026-12-30)**
 - [x] A stock Starlight site works without configuration: its pages list, open, save and preview (`DECISIONS.md`, "Starlight's docs are edited like any `glob()` collection").
 - [x] Controls for the settings that showed as YAML, with the rarely used ones on Details, and a folder for a new page (`DECISIONS.md`, "A field with several kinds of answer is a choice" and "A new entry can go in a folder that's there"). A sidebar group whose items are listed by hand in `astro.config.mjs` still needs its line there.

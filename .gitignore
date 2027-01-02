@@ -3,6 +3,8 @@ dist/
 .astro/
 # Build-time reports (accessibility report, §6.18) live outside dist/ and are never committed.
 .vesper/
+# The open demo builds its made-up site here first (apps/demo/build.mjs).
+apps/demo/.build/
 *.tsbuildinfo
 coverage/
 playwright-report/
