@@ -1,3 +1,4 @@
+import { HOSTED_ASSETS } from '@vespercms/core';
 import type { HostedStudioSettings, ListDateFunction, Manifest, UrlEntry } from '@vespercms/core';
 import { mountStudio } from './mount.tsx';
 import type { WidgetLoader } from './types.ts';
@@ -58,6 +59,8 @@ export type { HostedStudioSettings };
 export async function mountHostedStudio(
   element: Element,
   settings: HostedStudioSettings,
+  /** This build's ID (vite.hosted.config.ts). */
+  build?: string,
 ): Promise<() => void> {
   const manifest = await readJson<Manifest>(`${settings.files}manifest.json`);
   const [routes, code] = await Promise.all([
@@ -73,6 +76,7 @@ export async function mountHostedStudio(
   return mountStudio(element, {
     manifest,
     api: null,
+    ...(build ? { build: { id: build, latest: `${HOSTED_ASSETS}build.json` } } : {}),
     ...siteCodeOptions(code),
     siteName: settings.siteName,
     siteUrl: settings.siteUrl,

@@ -82,6 +82,26 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${String(c.charCodeAt(0))};`);
 }
 
+/**
+ * Says so when the studio's own script can't be loaded, which would leave the
+ * page blank: for most of a minute after an update, some of its files aren't
+ * everywhere yet. Plain script, since nothing else has arrived to run.
+ */
+const NOT_LOADED = `
+const root = document.getElementById('vesper-studio');
+const words = document.createElement('p');
+words.setAttribute('role', 'alert');
+words.textContent = 'The studio couldn’t be loaded. If it was just updated, it’s ready within a minute.';
+const again = document.createElement('button');
+again.type = 'button';
+again.textContent = 'Try again';
+again.addEventListener('click', () => location.reload());
+root.style.cssText = 'padding:2rem;display:grid;gap:1rem;justify-items:start';
+root.replaceChildren(words, again);
+`
+  .trim()
+  .replace(/\n/g, ' ');
+
 /** The studio host's page for one site. */
 export function hostedStudioPage(settings: HostedStudioSettings): string {
   const { branding } = settings;
@@ -107,7 +127,8 @@ export function hostedStudioPage(settings: HostedStudioSettings): string {
     '<body>',
     '<div id="vesper-studio"></div>',
     '<noscript><p>The studio needs JavaScript.</p></noscript>',
-    `<script type="module" src="${HOSTED_ASSETS}main.js"></script>`,
+    `<script>function vesperNotLoaded() { ${NOT_LOADED} }</script>`,
+    `<script type="module" src="${HOSTED_ASSETS}main.js" onerror="vesperNotLoaded()"></script>`,
     '</body>',
     '</html>',
   ].join('\n');
