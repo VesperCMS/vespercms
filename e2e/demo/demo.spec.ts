@@ -178,6 +178,9 @@ const SCREENS: { [Screen in KnownRoute['screen']]: Extract<KnownRoute, { screen:
   'person-new': [{ screen: 'person-new' }],
   scheduled: [{ screen: 'scheduled' }],
   changes: [{ screen: 'changes' }],
+  review: [{ screen: 'review', id: 'r_wine' }],
+  // A draft's ID differs at each start, so this is what an old link opens.
+  change: [{ screen: 'change', id: 'd_gone' }],
 };
 
 test('every screen of the studio opens, with nothing it asks for missing', async ({ page }) => {
