@@ -223,6 +223,57 @@ test('an update runs from Admin, goes live, and can be gone back on', async ({ p
   await axe(page);
 });
 
+test('saying no to an update, and going back, each say where the site stands and keep the focus', async ({
+  page,
+}) => {
+  const changed = [{ page: '/ask/', before: 'Email (required)', after: 'Email' }];
+  const run = {
+    from: '0.1.0',
+    to: '0.2.0',
+    startedAt: '2026-10-26T13:00:00.000Z',
+    by: 'Ada Admin',
+    state: 'asks',
+    step: 'compare',
+    report: { pages: 12, same: 11, changes: 1, changed },
+    message: null,
+    said: null,
+    url: null,
+  };
+  const updates = {
+    version: '0.1.0',
+    offered: { version: '0.2.0', releasedAt: '2026-10-20T00:00:00.000Z', notes: ['Better.'] },
+    can: true,
+    back: null as string | null,
+    run: run as object | null,
+  };
+  await page.route(/\/settings$/, async (route) => {
+    const response = await route.fetch();
+    if (!response.ok() || route.request().method() !== 'GET') return route.fulfill({ response });
+    const settings = (await response.json()) as object;
+    return route.fulfill({ response, json: { ...settings, updates } });
+  });
+  // The fake has no such update, so only its headers are used.
+  await page.route(/\/settings\/updates(\/answer)?$/, async (route) => {
+    const response = await route.fetch();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ response });
+    return route.fulfill({ response, status: 200, json: updates });
+  });
+  await signIn(page, 'u_admin', '#/admin/updates');
+  const no = page.getByRole('button', { name: 'Don’t change it' });
+  await expect(no).toBeVisible();
+  updates.run = null;
+  await no.press('Enter');
+  await expect(page.getByText('The site stays on 0.1.0.')).toBeVisible();
+  await expect(page.getByText('An update is ready.').locator('..')).toBeFocused();
+
+  // Back on the old version, the newer one is on offer again.
+  updates.run = { ...run, from: '0.2.0', to: '0.1.0', state: 'done', step: 'live', report: null };
+  await page.getByRole('button', { name: 'Update this site' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'The site is on Vesper 0.1.0' })).toBeFocused();
+  await expect(page.getByText('An update is ready.')).toBeVisible();
+  await axe(page);
+});
+
 for (const [name, run, words] of [
   [
     'asks about pages that read differently',

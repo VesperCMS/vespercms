@@ -1779,7 +1779,8 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 **Admin's Updates has a button, "Update this site". The cloud builds a private copy of the site with the version it has and with the new one, and compares the words of every page. If they all read the same, it publishes the change by itself. If any reads differently, it shows each difference and an admin decides.** A site's admin can't judge a version number, but can judge "this page would say this instead of that". Jeremy approved it from a clickable design on 2026-12-30.
 - It's six steps in a list, in plain words, and it goes on with the studio closed. Only the step it's at is announced, once.
-- What took the place of a pressed button gets the focus: the button is gone, and focus would otherwise fall back to the page.
+- What took the place of a pressed button gets the focus: the button is gone, and focus would otherwise fall back to the page. Where there's no heading about an update, as after "Don't change it", that's the first line (2027-01-02).
+- How an update ended is said above what's on offer, since after going back the newer version is offered again (2027-01-02).
 - "Put it live" is the one primary button when it asks. Nothing is live until then, and the text says so.
 - When the site doesn't build with the new version, Admin shows what the build said, with a button that copies it for the site's developer. When the host refuses what the copy could build, the old version is put back and Admin says that too.
 - "Go back to" the version before is there after an update, checked the same way.
