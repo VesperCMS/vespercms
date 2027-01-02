@@ -24,11 +24,13 @@ build.mjs                Puts them together.
 
 `dist/` is plain files and works on any static host, at the root of an address of its own: it deletes that address's stored data when a visitor starts over. The host has to serve `404.html` for addresses it doesn't know, as nearly all do.
 
-On Cloudflare Pages, connected to this repository:
+It's hosted on Cloudflare Pages since 2027-01-02, by the project `vesper-demo`, connected to this repository. It builds `main` and no other branch:
 
 - Build command: `npm run build -w @vespercms/demo`
 - Output directory: `apps/demo/dist`
 - Environment variable: `NODE_VERSION` = `24`
 - Custom domain: `demo.vespercms.com`
 
-It has no secrets and no functions. Each push to `main` builds it again, so the demo's studio is always the newest. A visitor's changes start over only when the made-up site itself changed.
+It has no secrets and no functions. Each push to `main` builds it again, so the demo's studio is the hosted one's or a little newer. If a build fails, the last good one stays up, and the commit's "Cloudflare Pages: vesper-demo" check fails. A visitor's changes start over only when the made-up site itself changed.
+
+Cloudflare adds its Web Analytics script to pages on vespercms.com's domain, this address included. The demo's policy refuses it, which shows as an error in the browser's console, and as the one failure when the demo's tests run against the live address. Nothing is sent, and visits to the demo aren't counted there.

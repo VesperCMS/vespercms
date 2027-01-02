@@ -1,11 +1,9 @@
 import type { Manifest } from '@vespercms/core';
-import { createRoot } from 'react-dom/client';
+import { mountStudio, type StudioOptions } from '@vespercms/admin';
 // The studio's own modules, by path: the demo stands where the cloud's gate
 // does (cloud/CloudGate.tsx), which no site may reach, so the package doesn't
 // export them.
 import '../../../packages/admin/src/studio.css';
-import { App } from '../../../packages/admin/src/app/App.tsx';
-import { applyAppearance, readAppearance } from '../../../packages/admin/src/app/appearance.ts';
 import { connect, contentFiles } from '../../../packages/admin/src/cloud/connection.ts';
 import { setPreviewOn } from '../../../packages/admin/src/preview/store.ts';
 import { ADMIN, DemoClient } from './client.ts';
@@ -17,6 +15,21 @@ import { SITE, onTheSite, type DemoShell } from './window.ts';
  * The studio as a hosted one is, for a site admin who has just signed in,
  * with the made-up site in place of the cloud.
  */
+
+/**
+ * What a studio can be given that the made-up site has no use for. Anything
+ * else the studio learns to take has to be given below, or added here: the
+ * type check fails until it is, so a new part of the studio can't be missing
+ * from the demo without anyone deciding it.
+ */
+type NotHere =
+  | 'widgets'
+  | 'loadMdxProps'
+  | 'loadUrlFunctions'
+  | 'loadListDates'
+  | 'branding'
+  | 'github'
+  | 'cloud';
 
 const shell = window.parent.vesperDemo as DemoShell | undefined;
 let demo: Demo | null = null;
@@ -98,32 +111,32 @@ async function start(element: HTMLElement, around: DemoShell): Promise<void> {
   void connection.storage.warm(contentFiles(manifest)).catch(() => undefined);
   here.subscribe(() => void connection.submissions?.refresh());
 
-  applyAppearance(readAppearance());
   // The preview costs nothing here, so unlike the cloud's it's on from the start.
   setPreviewOn(true);
   if (window.location.hash.length < 2) window.history.replaceState(null, '', '#/c/pages/e/index');
-  createRoot(element).render(
-    <App
-      manifest={manifest}
-      api={api}
-      connection={connection}
-      siteName={SITE_NAME}
-      siteUrl={`${window.location.origin}${SITE}`}
-      routes={[]}
-      preview
-      account={{
-        label: YOU.name,
-        name: YOU.name,
-        description: 'Trying Vesper on a made-up site',
-        signOutLabel: 'Start over',
-        signOut: () => {
-          around.startOver();
-        },
-        signInAgain: () => undefined,
-        expired: false,
-      }}
-    />,
-  );
+  const build = document.querySelector<HTMLMetaElement>('meta[name="vesper-build"]')?.content;
+  mountStudio(element, {
+    manifest,
+    api,
+    connection,
+    // An open demo then offers the newest studio, as an open studio does.
+    build: { id: build ?? '', latest: '/build.json' },
+    siteName: SITE_NAME,
+    siteUrl: `${window.location.origin}${SITE}`,
+    routes: [],
+    preview: true,
+    account: {
+      label: YOU.name,
+      name: YOU.name,
+      description: 'Trying Vesper on a made-up site',
+      signOutLabel: 'Start over',
+      signOut: () => {
+        around.startOver();
+      },
+      signInAgain: () => undefined,
+      expired: false,
+    },
+  } satisfies StudioOptions & Record<Exclude<keyof StudioOptions, NotHere>, unknown>);
   around.ready(here);
 }
 

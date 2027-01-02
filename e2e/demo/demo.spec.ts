@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { hrefFor, SETTINGS, type KnownRoute } from '../../packages/admin/src/app/router.ts';
 
 /*
  * The open demo (apps/demo), built, on a plain static host: the real studio
@@ -130,12 +131,12 @@ test('changes are kept until “Start over”', async ({ page }) => {
   await expect(title).toHaveValue('Make something by hand');
 });
 
-test('nothing a visitor does is sent anywhere', async ({ page }) => {
+test('nothing a visitor does is sent anywhere', async ({ page, baseURL }) => {
   const sent: string[] = [];
   const refused: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.protocol.startsWith('http') && (url.port !== '4423' || request.method() !== 'GET'))
+    if (url.protocol.startsWith('http') && (url.origin !== baseURL || request.method() !== 'GET'))
       sent.push(`${request.method()} ${request.url()}`);
   });
   page.on('console', (message) => {
@@ -147,6 +148,92 @@ test('nothing a visitor does is sent anywhere', async ({ page }) => {
   await expect(inside.getByRole('link', { name: 'View it' })).toBeVisible(LIVE);
   expect(sent).toEqual([]);
   expect(refused).toEqual([]);
+});
+
+/**
+ * Every screen the studio has, on the made-up site. A new one fails the type
+ * check until it's here, and this test until the demo answers what it asks.
+ */
+const SCREENS: { [Screen in KnownRoute['screen']]: Extract<KnownRoute, { screen: Screen }>[] } = {
+  home: [{ screen: 'home' }],
+  list: ['pages', 'events', 'news'].map((collection) => ({ screen: 'list', collection })),
+  edit: [
+    { screen: 'edit', collection: 'pages', id: 'index' },
+    { screen: 'edit', collection: 'events', id: 'river-quartet' },
+  ],
+  deleted: [{ screen: 'deleted', collection: 'pages' }],
+  new: [{ screen: 'new', collection: 'events' }],
+  copy: [{ screen: 'copy', collection: 'events', id: 'river-quartet' }],
+  media: [{ screen: 'media' }],
+  redirects: [{ screen: 'redirects' }],
+  forms: [{ screen: 'forms' }],
+  'forms-deleted': [{ screen: 'forms-deleted' }],
+  form: [{ screen: 'form', name: 'booking' }],
+  'form-new': [{ screen: 'form-new' }],
+  submission: [{ screen: 'submission', form: 'booking', id: 's_0' }],
+  admin: [{ screen: 'admin' }],
+  setting: SETTINGS.map((name) => ({ screen: 'setting', name })),
+  people: [{ screen: 'people' }],
+  person: [{ screen: 'person', id: 'u_ines' }],
+  'person-new': [{ screen: 'person-new' }],
+  scheduled: [{ screen: 'scheduled' }],
+  changes: [{ screen: 'changes' }],
+};
+
+test('every screen of the studio opens, with nothing it asks for missing', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    // While it records a trace, Playwright puts a script in every frame, and the
+    // form's preview, which has none of its own, is a frame that runs none.
+    const tracing = message.text().startsWith("Blocked script execution in 'about:blank'");
+    if (message.type() === 'error' && !tracing) errors.push(message.text());
+  });
+  await open(page);
+  await page.locator('#tasks-close').click();
+  const inside = studio(page);
+  const wrong = inside
+    .getByRole('alert')
+    .or(inside.getByText(/switched off in the demo|couldn’t be|stopped working|isn’t here/i));
+  for (const route of Object.values(SCREENS).flat()) {
+    const address = hrefFor(route);
+    await test.step(address, async () => {
+      await page.evaluate((hash) => {
+        const frame = document.querySelector<HTMLIFrameElement>('#studio');
+        if (frame?.contentWindow) frame.contentWindow.location.hash = hash;
+      }, address);
+      await expect(inside.getByRole('heading').first()).toBeVisible();
+      // What a screen asks for is answered at once here, and then drawn.
+      await page.waitForTimeout(300);
+      await expect(inside.getByText('Loading', { exact: false })).toHaveCount(0);
+      expect(await wrong.allInnerTexts(), address).toEqual([]);
+    });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a demo left open offers the newer studio, and keeps what was changed', async ({ page }) => {
+  let build: string | null = null;
+  await page.route('**/build.json', (route) =>
+    build === null ? route.continue() : route.fulfill({ json: { build } }),
+  );
+  await page.clock.install();
+  await open(page);
+  await retitle(page, 'Still here after an update');
+  await expect(preview(page).getByRole('heading', { level: 1 })).toHaveText(
+    'Still here after an update',
+  );
+  const notice = studio(page).getByRole('region', { name: 'Studio update' });
+  await page.clock.runFor(6 * 60_000);
+  await expect(notice).toBeHidden();
+  build = 'newer';
+  await page.clock.runFor(7 * 60_000);
+  await expect(notice).toBeVisible();
+  await notice.getByRole('button', { name: 'Refresh' }).click();
+  await expect(notice).toBeHidden();
+  await expect(studio(page).getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+    'Still here after an update',
+  );
 });
 
 test('a page of the site opened by itself comes back inside the demo', async ({ page }) => {
