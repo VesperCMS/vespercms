@@ -21,15 +21,21 @@ Once the site is deployed, people edit it in its hosted studio. Each site's stud
 
 ### Set up the site
 
-There's no sign-up yet: Vesper creates each account, and everyone else joins by invite. Then, at `app.vespercms.com`, which lists your sites:
+You need a Vesper account first. Accounts aren't open to everyone yet: Vesper sends a sign-up link, and people you invite to a site need only the invitation. Then, at `app.vespercms.com`, which lists your sites:
 
-1. **Add site**, with its production address. The hosted studio reads your collections from that address, and your forms accept posts only from the addresses listed there, so add any preview and development addresses too.
-2. **Connect repository.** This installs Vesper's GitHub App, VesperCMS, on the repository. You sign in to GitHub once, so the cloud can check the installation is yours, then choose the repository, and its branch and the site's folder if they aren't the defaults. In a repository with more than one Astro site, type the site's folder, such as `apps/site`. The setup page warns if a branch rule won't let it publish.
+1. **Add site**, then **Connect GitHub.** This installs Vesper's GitHub App, VesperCMS, on the repositories you choose. You sign in to GitHub so Vesper can check they're yours to write to; the site's editors won't need GitHub accounts. Then choose the site's repository.
 
-   If VesperCMS is already on your GitHub account or organization, for another site, use **Choose a repository VesperCMS can reach** instead. Add the repository to the app on GitHub first if it isn't one of them. GitHub doesn't bring you back after you change an installation, so come back to the site's setup page and choose it there.
-3. **Deploy the site** with `vespercms` installed. Until its production address serves `_vesper/manifest.json`, the site's setup page says how.
+   If VesperCMS is already on your GitHub account or organization, for another site, use **Choose a repository VesperCMS can reach** instead. Add the repository to the app on GitHub first if it isn't one of them. GitHub doesn't bring you back after you change an installation, so come back to **Add site** and choose it there.
+2. **Check what Vesper filled in** from the repository: the site's name, its live address, its folder and its branch. The live address comes from `site` in your Astro config, or else the website on the repository's GitHub page. In a repository with more than one Astro site, type this one's folder, such as `apps/site`. Each branch and folder can be a site in Vesper only once.
+3. **Deploy the site** with `vespercms` installed. The site's setup page gives the command, waits for Vesper to appear at the live address, and then shows **Open studio**. It also warns if a branch rule won't let Vesper publish.
 
-Until then, the list says how many of the three steps are done, and **Finish setup** opens the site's setup page. After that, **Open studio** is beside the site in the list. **Your sites**, in the studio's menu under your picture, brings you back to the list.
+The hosted studio reads your collections from the live address, and your forms accept posts only from the site's own addresses. Once the studio opens, add any preview and development addresses under [**Admin**](#change-the-sites-settings).
+
+If you can't get to the repository yet, **Add the site without it** takes a name and addresses, and you connect the repository later from the setup page.
+
+### Your sites
+
+`app.vespercms.com` shows each site with a picture of its home page, and who published last or how many changes are waiting. Choose a site to open its studio, or **Finish setup** while it isn't live with Vesper. Each site's "…" menu has **View site** and, for its admins, **Site setup**. With only one site, they're beside its picture. From four sites on, there's a search box, and a choice of cards or a table. **Your sites**, in the studio's menu under your picture, brings you back here.
 
 ### Change the site's settings
 
@@ -54,7 +60,7 @@ The studio offers two ways in, and they differ in who makes the commit:
 
 ### Your picture
 
-Your picture is in the studio's top bar, and beside your name wherever the studio shows who's working on something. To add one, choose **Your account** in the menu your initials open, or your name at the top of `app.vespercms.com`. Any PNG, JPEG or WebP works: Vesper cuts a square from its middle, makes it small, and drops what a camera adds, such as where a photo was taken. The studio shows it the next time you open it. Without a picture, people see your initials.
+Your picture is in the studio's top bar, and beside your name wherever the studio shows who's working on something. To add one, choose **Your account** in the menu your initials open, or in the same menu at `app.vespercms.com`. Any PNG, JPEG or WebP works: Vesper cuts a square from its middle, makes it small, and drops what a camera adds, such as where a photo was taken. The studio shows it the next time you open it. Without a picture, people see your initials.
 
 Everyone on your sites sees it, and like most profile pictures, its address opens for anyone who has it.
 
@@ -85,14 +91,14 @@ A site admin manages the site's people in its studio, under **Admin**, then **Pe
 
 Anything that gives someone access, such as an invitation or a bigger role, opens a small window at `app.vespercms.com` that says exactly what they'd get. Nothing is sent or changed until you confirm it there, within 15 minutes. A studio runs your site's own code, and this way that code can't let anyone in by itself. Taking access away needs no window: it's done as soon as you save or remove. You can't change your own access. If the window doesn't open, the studio has a link to it.
 
-Someone who already has a Vesper account signs in to accept an invitation. If the studio won't open, the site's setup page has the same list: choose **Setup** beside the site at `app.vespercms.com`, then **Manage people**. Removing someone or changing their role withdraws any invitation still waiting for them on the site.
+Someone who already has a Vesper account signs in to accept an invitation. If the studio won't open, the site's setup page has the same list: choose **Site setup** for the site at `app.vespercms.com`, then **Manage people**. Removing someone or changing their role withdraws any invitation still waiting for them on the site.
 
 An editor or contributor can be limited to one collection or folder, and "Publishing needs approval" sends their changes there to an approver. Roles and grants are kept by Vesper, not in `vesper.config.ts`, and take effect at once. The studio hides what someone can't change, and the cloud refuses it. Only site admins can change the site's code or read files outside `src` and `public`. MDX pages are code: whoever edits an MDX collection can run code in the site's build, so limit those to people you'd trust with it. Markdown and Markdoc don't have this problem. The choices come from the deployed site's `_vesper/manifest.json`, so deploy the site once before limiting anyone.
 
 ### What editors see
 
 - **Sign in with Vesper** goes to Vesper's sign-in page, which emails a link that works once, within 15 minutes.
-- **Drafts** save themselves a moment after typing stops, A new entry's first draft is saved with Save draft. A draft can be unfinished: with a required field still empty it's kept anyway, the status says "not finished", and Publish says what's missing. An unfinished draft can't be published, scheduled or sent for review, and Changes lists it without a checkbox. An entry that's on the site with a draft waiting says "Live with unpublished edits", and its row in the list says Edited.
+- **Drafts** save themselves a moment after typing stops. A new entry's first draft is saved with Save draft. A draft can be unfinished: with a required field still empty it's kept anyway, the status says "not finished", and Publish says what's missing. An unfinished draft can't be published, scheduled or sent for review, and Changes lists it without a checkbox. An entry that's on the site with a draft waiting says "Live with unpublished edits", and its row in the list says Edited.
 - **Who else is here** shows by name, with a picture: under an entry in the lists, at the top of the entry once you open it, and on the field they're in. Nobody is locked out. What they change appears in your form as it's saved, and if you both change the same field, the studio asks which to keep.
 - **Publish**, or **Request review** for contributors, sends a draft on. When an entry uses items that aren't published yet, such as an event's new venue, Publish names them and offers to publish them with it. Approvers get an email whose link opens Changes in the studio, after signing in if they need to.
 - **Changes**, in the top bar, lists the site's drafts with "Publish 3 changes", and for approvers the reviews waiting for them. On a wide screen, the start page lists them too, under Waiting to be published, with Recently published below; on a narrow one, a line on the first screen says how many are waiting. An open studio shows new drafts and reviews as they come. If someone changes a draft after you looked at it, Publish stops and asks you to look again.
@@ -101,6 +107,18 @@ An editor or contributor can be limited to one collection or folder, and "Publis
 - **Signing out** of the studio also signs you out of `app.vespercms.com` on that browser, and the other way round. Other browsers and devices stay signed in.
 
 The app is the commit's author, so GitHub marks it Verified. The person who published, then everyone whose drafts the publish carries, is named in a `Co-authored-by` trailer, each once, with a no-reply address, never their email. If a file changed on GitHub since its draft began, the studio shows both versions side by side and overwrites nothing.
+
+## Delete a site or close your account
+
+Deleting a site takes it out of Vesper. Your public site and its GitHub repository aren't touched, content included.
+
+An owner or admin of the account the site belongs to can do it: choose **Site setup** for the site at `app.vespercms.com`, then **Delete site**, and type the site's name. Being an admin of the site alone isn't enough.
+
+- **At once,** the studio closes for everyone, the site's forms stop taking entries, and scheduled changes don't go out. The account's owners and admins get an email.
+- **For 14 days,** you can **Bring back** the site, as it was, from **Your sites**.
+- **After that,** its drafts, form entries, files people sent and list of people are erased for good. If you need the form entries, export them in the studio first.
+
+An account's owner can close the whole account, from **Your account** and then **Close account**. That deletes every site in it in the same way, and the owner can open it again for 14 days. After that, the sign-in of anyone who's on nothing else in Vesper is erased too. To take VesperCMS off your repositories as well, remove it in GitHub's settings.
 
 ## Hosts and branch rules
 

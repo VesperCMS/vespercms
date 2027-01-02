@@ -69,7 +69,7 @@ Editors don't need it: the [hosted studio](/docs/getting-started/publishing/) kn
 
 | Key | Default | What it does |
 |---|---|---|
-| `project` | The `VESPER_PROJECT` variable | The site's project ID: the `site_…` part of its setup page's address. A site admin opens that page with **Setup** beside the site at `app.vespercms.com`. It's an identifier, not a secret. |
+| `project` | The `VESPER_PROJECT` variable | The site's project ID, which starts with `site_`. It's at the end of the site's setup page: a site admin chooses **Site setup** for the site at `app.vespercms.com`. It's an identifier, not a secret. |
 | `app`, `api` | `https://app.vespercms.com`, `https://api.vespercms.com` | For staging and tests only, and always set together, as here or with `VESPER_CLOUD_APP` and `VESPER_CLOUD_API`. |
 
 ```js
@@ -244,7 +244,7 @@ markdoc: {
 | `inside` | The tag, or a list of tags, this one is a part of, as a column is of columns. Insert then offers it only inside them. |
 | `summary` | The attribute whose value the block's header shows: "Callout · Warning". |
 | `preview` | The attribute whose picture, or list of pictures, the block shows, or `false` for none. Without it, the first attribute that uses `fields.image()`. |
-| `attributes` | Per attribute: `label`, `description`, `labels` for each value, and `widget`, such as `'color'`. |
+| `attributes` | Per attribute: `label`, `description`, `labels` for each value, `widget`, such as `'color'`, and `schema`: the controls for what's inside an `Array` or `Object`, or `fields.reference('collection')` for a `String` that holds [another entry's ID](/docs/content/markdoc-and-mdx/#a-tag-that-names-another-entry). |
 
 ### mdx
 

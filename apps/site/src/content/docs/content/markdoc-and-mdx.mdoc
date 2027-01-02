@@ -58,6 +58,7 @@ Each frame and card is named after its tag, with a Settings button. Its settings
 |---|---|
 | `String` with a list of `matches` | Radio buttons for four values or fewer, otherwise a select |
 | `String` with a pattern in `matches` | A text field checked against the pattern |
+| `String` that names another entry, with a `schema` hint | [A search of that collection's entries](#a-tag-that-names-another-entry) |
 | `String`, or a custom type | A text field |
 | `Number` | A number field |
 | `Boolean` | A switch |
@@ -124,18 +125,30 @@ markdoc: {
 
   Astro doesn't resolve a path inside a tag's attributes, so the tag's component hands the image to `<Img>`, which does: `<Img image={item.photo} ratio="square" />`. Read an entry with `getEntry('sponsors', item.sponsor)`.
 
-- A `String` attribute that holds another entry's ID can have `fields.reference('collection')` as its `schema`, also in a tag inside a line of text. Editors then search the collection's entries instead of typing an ID, and a tag follows an entry whose ID changes:
+- A list attribute written one item per line, or one key per line, keeps that layout: changing one item rewrites only its lines, and new items follow the same layout. A list written on one line is written whole, as before. The same holds for an MDX component's array props.
+
+### A tag that names another entry
+
+A tag can point at an entry in another collection, such as a product from your affiliate links in the middle of a post. Its `String` attribute holds the entry's ID. Give that attribute `fields.reference('collection')` as its `schema`, and editors search the collection's entries by name instead of typing an ID:
 
 ```ts
 // vesper.config.ts
-affiliateLink: {
-  summary: 'slug',
-  attributes: { slug: { label: 'Product', schema: fields.reference('affiliates') } },
+markdoc: {
+  tags: {
+    affiliateLink: {
+      label: 'Affiliate link',
+      summary: 'slug',
+      attributes: { slug: { label: 'Product', schema: fields.reference('affiliates') } },
+    },
+  },
 },
 ```
 
-  In a page's text it's still written `{% affiliateLink slug="kitchen-scale" /%}`. Other schemas on a `String` attribute are ignored, since its `type` and `matches` already decide the control.
-- A list attribute written one item per line, or one key per line, keeps that layout: changing one item rewrites only its lines, and new items follow the same layout. A list written on one line is written whole, as before. The same holds for an MDX component's array props.
+To add one, an editor types "/" in the text or opens Insert, chooses Affiliate link, and picks the product in its settings. To change it later, they open the tag's settings again. It works the same for a tag inside a line of text (`inline: true` in `markdoc.config.mjs`) and for a block.
+
+The file still holds `{% affiliateLink slug="kitchen-scale" /%}`, and when an entry's ID changes in the studio, the tags that name it change too. Other schemas on a `String` attribute are ignored, since its `type` and `matches` already decide the control.
+
+In a Markdown field, such as a recipe's ingredients, entries are linked [by typing `@`](/docs/content/fields/#links-to-entries-inside-text) instead.
 
 ## Links to other sites
 
