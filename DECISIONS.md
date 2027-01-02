@@ -2583,9 +2583,18 @@ Rejected: a site's own component drawn in the block. The studio would have to lo
 - A page's `sections` are blocks now (a discriminated union by `type`): features, problems and answers, cards with links, a journey, figures, a comparison and steps. Each has its own component in `src/components/blocks/`, so a new page needs no code. The "no unions" rule already allowed this one kind.
 - The request diagram is ordered lists, not a picture: it reads in order without its lines, turns on its side on a phone, and every step is edited in the studio. Every lane has the longest lane's columns, so the shorter journey looks shorter.
 - Every figure names its source beside it, and the WordPress page says what a page cache changes and when WordPress is the better choice. A one-sided comparison would be easy to doubt, and some visitors shouldn't choose a static site.
-- What's paid, and that accounts aren't open for sign-ups, is said on each page that offers either. The preview isn't mentioned while it's a trial.
+- What's paid, and that accounts aren't open for sign-ups, is said on each page that offers either. The preview isn't mentioned while it's a trial. (Since 2027-01-02 it is: "The marketing site shows the preview, and says where it's a trial".)
 - The screenshots are of the hosted studio now, not local mode's, since most editors meet that one. `npm run screens` runs the cloud tests' server with `--screens` (a made-up college's name, people and one event to come, and no preview). It has those tests' ports, so it no longer runs beside `npm run e2e`.
 - Rejected: a picture for the diagram (no themes, no phone layout, nothing for a screen reader but alt text); tabs for the audiences (two of the three would be hidden); a menu of audiences in the header (the footer and the home page's cards lead there, and the header has to fit a phone).
+
+### 2027-01-02: The marketing site shows the preview, and says where it's a trial
+
+**The home, Developers and Content teams pages each have a section on Preview and click to edit, and the docs page has two pictures of it. Each section says that it works on your own computer today, or that in the hosted studio it's a trial, and links to the docs for what to expect.** Jeremy asked on 2027-01-02, the day the docs page was written. Until then it was left out, because the hosted half is a trial; the local half isn't, and is free.
+- Developers get the one-line change, `vesper:content` for `astro:content`, as a diff rather than a picture.
+- The pictures come from `npm run screens` too. Its server now runs the site's preview, but only the shots that ask for it have the Preview button (the `test-preview` cookie), since few sites have hosted previews.
+- In those shots the site is dressed as a college's (`scripts/screens-site.css`, added to the preview's copy alone). The playground is plain on purpose, and a picture of someone's own page beside its form has to look like a page.
+- The docs show a picture with a `screenshot` tag, which swaps with the theme as the home page's do.
+- Rejected: a recording of a click, which would need controls, a still for reduced motion and a much bigger download to say what one picture says.
 
 ### 2026-12-30: The Starlight page shows a real Starlight site, and says what doesn't work yet
 

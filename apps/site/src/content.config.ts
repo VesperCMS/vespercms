@@ -48,6 +48,7 @@ const icon = fields.icon({
   'shield-check': 'Shield',
   signpost: 'Signpost',
   'sliders-horizontal': 'Settings',
+  smartphone: 'Phone',
   'sun-moon': 'Sun and moon',
   table: 'Table',
   'text-cursor-input': 'Text field',
