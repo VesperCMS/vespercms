@@ -193,6 +193,26 @@ describe('rewriteValues', () => {
     expect(result.links).toBe(2);
   });
 
+  it('rewrites page links inside a Markdown field, and its links to entries', () => {
+    const links = [{ collection: 'people', saveAs: '[[person:{id}|{text}]]' }];
+    const text = field(['text'], { widget: 'markdown' });
+    const line = field(['lines', '[]'], { widget: 'markdown', widgetOptions: { links } });
+    const result = rewriteValues(
+      {
+        text: 'See [Nursing](/academics/nursing/#fees), ![lab](./lab.jpg) and `[x](/academics/nursing/)`.',
+        lines: ['Ask [[person:ada|Ada]] about [nursing](/academics/nursing/)'],
+      },
+      [text, field(['lines'], { kind: 'array', children: [line] })],
+      { ...context, ids: new Map([['people', new Map([['ada', 'ada-l']])]]) },
+      moves,
+    );
+    expect(result.data).toEqual({
+      text: 'See [Nursing](/nursing/#fees), ![lab](./lab.jpg) and `[x](/academics/nursing/)`.',
+      lines: ['Ask [[person:ada-l|Ada]] about [nursing](/nursing/)'],
+    });
+    expect(result).toMatchObject({ links: 2, paths: 0, references: 1 });
+  });
+
   it('rewrites a URL field by each item’s own kind', () => {
     const blocks = field(['blocks'], {
       kind: 'array',

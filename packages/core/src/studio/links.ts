@@ -27,7 +27,8 @@ import { dirOf, relativePath } from './media.ts';
  * the same change set:
  * - links to the old URLs anywhere in the site's content: Markdown links
  *   and reference definitions, Markdoc and MDX attributes whose value is a
- *   page URL, and frontmatter fields shown with the URL widget;
+ *   page URL, and frontmatter fields shown with the URL widget or holding
+ *   Markdown;
  * - references that are relative to a file, in files that move and files
  *   that point into the moved folder: images, MDX imports, Markdoc
  *   partials, and frontmatter paths starting with `./` or `../`;
@@ -140,7 +141,8 @@ function codeSpans(tree: Root): (offset: number) => boolean {
 }
 
 /**
- * Rewrites values: URL-widget fields that link to moved pages, reference
+ * Rewrites values: URL-widget fields that link to moved pages, page links
+ * inside Markdown fields, reference
  * fields that hold an old ID, and any string that's a file-relative path
  * (`./`, `../`). `fields` are the
  * collection's field models; without them only relative paths change.
@@ -163,11 +165,19 @@ export function rewriteValues(
       return next;
     }
     if (typeof value === 'string') {
-      const links = context.ids ? linksOf(model) : [];
-      if (context.ids && links.length > 0) {
-        const renamed = renameLinks(value, links, context.ids);
+      if (model?.widget === 'markdown') {
+        const renamed = context.ids
+          ? renameLinks(value, linksOf(model), context.ids)
+          : { text: value, count: 0 };
+        // Its links only: a field's own code decides what a picture's path in it is relative to.
+        const path = { from: place.path.to, to: place.path.to };
+        const only = { ...context, files: new Map<string, string>() };
         count.references += renamed.count;
-        return renamed.text;
+        // Most hold no link, and needn't be parsed.
+        if (!/[[<]|:\/\//.test(renamed.text)) return renamed.text;
+        const linked = rewriteBody(renamed.text, 'md', only, { ...place, path });
+        count.links += linked.links;
+        return linked.text;
       }
       if (model?.widget === 'url') {
         const link = siteLink(value, context);
