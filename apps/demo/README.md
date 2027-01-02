@@ -24,7 +24,7 @@ build.mjs                Puts them together.
 
 `dist/` is plain files and works on any static host, at the root of an address of its own: it deletes that address's stored data when a visitor starts over. The host has to serve `404.html` for addresses it doesn't know, as nearly all do.
 
-On Cloudflare Pages, connected to this repository:
+It's hosted on Cloudflare Pages since 2027-01-02, by the project `vesper-demo`, connected to this repository. It builds `main` and no other branch:
 
 - Build command: `npm run build -w @vespercms/demo`
 - Output directory: `apps/demo/dist`

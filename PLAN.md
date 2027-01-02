@@ -18,8 +18,8 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 
 **The open demo (Jeremy, 2027-01-02)**
 - [x] The demo itself, `apps/demo`, and a page on vespercms.com where people ask for an invitation.
-- [ ] Jeremy's OK to host it: a Cloudflare Pages project and the address demo.vespercms.com (`apps/demo/README.md`).
-- [ ] Then "Try it" on the home page. Not before: a merge publishes the site, and the link would lead nowhere.
+- [x] Hosted at demo.vespercms.com, with Jeremy's OK: the Cloudflare Pages project `vesper-demo` (`apps/demo/README.md`).
+- [x] "Try it" on the home page.
 - [ ] When anyone can sign up, "Use it on your site" leads there instead of to the invitation.
 - [ ] A screen reader pass, with the others before launch.
 

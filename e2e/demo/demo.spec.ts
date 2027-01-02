@@ -123,12 +123,12 @@ test('changes are kept until “Start over”', async ({ page }) => {
   await expect(title).toHaveValue('Make something by hand');
 });
 
-test('nothing a visitor does is sent anywhere', async ({ page }) => {
+test('nothing a visitor does is sent anywhere', async ({ page, baseURL }) => {
   const sent: string[] = [];
   const refused: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.protocol.startsWith('http') && (url.port !== '4423' || request.method() !== 'GET'))
+    if (url.protocol.startsWith('http') && (url.origin !== baseURL || request.method() !== 'GET'))
       sent.push(`${request.method()} ${request.url()}`);
   });
   page.on('console', (message) => {
