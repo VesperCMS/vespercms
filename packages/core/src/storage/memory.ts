@@ -27,13 +27,22 @@ type State = {
   moved: Map<string, string>;
 };
 
+export type MemoryStorageOptions = {
+  /** When a commit is made. Without it each is a day after the one before, so tests can tell them apart. */
+  now?: () => Date;
+  /** Who made a commit that names nobody. */
+  author?: string;
+  /** What the first state's commit says. */
+  message?: string;
+};
+
 const encoder = new TextEncoder();
 
 /**
  * An in-memory adapter: the reference implementation of the storage
- * contract, and the store used by tests. Commits are atomic: every change
- * is checked before any is applied. Each successful commit is kept in
- * `commits` so tests can assert what a save did.
+ * contract, and the store used by tests and the open demo (`apps/demo`).
+ * Commits are atomic: every change is checked before any is applied. Each
+ * successful commit is kept in `commits` so tests can assert what a save did.
  */
 export class MemoryStorage implements StorageAdapter {
   readonly kind = 'memory' as const;
@@ -42,16 +51,24 @@ export class MemoryStorage implements StorageAdapter {
   private version = '';
   /** Every state so far, oldest first, for `history`. */
   private readonly states: State[] = [];
+  private readonly options: MemoryStorageOptions;
+
+  private constructor(options: MemoryStorageOptions) {
+    this.options = options;
+  }
 
   /** Builds a store from `{ path: contents }`. Strings are stored as UTF-8. */
-  static async create(initial: Record<string, string | Uint8Array> = {}): Promise<MemoryStorage> {
-    const store = new MemoryStorage();
+  static async create(
+    initial: Record<string, string | Uint8Array> = {},
+    options: MemoryStorageOptions = {},
+  ): Promise<MemoryStorage> {
+    const store = new MemoryStorage(options);
     for (const [path, contents] of Object.entries(initial)) {
       const bytes = typeof contents === 'string' ? encoder.encode(contents) : contents;
       store.files.set(normalizePath(path), { bytes, version: await gitBlobSha(bytes) });
     }
     store.version = await store.treeVersion();
-    await store.keep('Start\n', new Map());
+    await store.keep(options.message ?? 'Start\n', new Map());
     return store;
   }
 
@@ -111,12 +128,12 @@ export class MemoryStorage implements StorageAdapter {
     return { ok: true, version: this.version };
   }
 
-  /** Keeps the store as it is now. The first is of 2026's first noon, and each after it a day later. */
+  /** Keeps the store as it is now. Without `now`, the first is of 2026's first noon, and each after it a day later. */
   private async keep(message: string, moved: Map<string, string>): Promise<void> {
     const count = this.states.length;
     this.states.push({
       commit: await gitBlobSha(encoder.encode(`${String(count)} ${this.version}`)),
-      at: new Date(Date.UTC(2026, 0, 1 + count, 12)).toISOString(),
+      at: (this.options.now?.() ?? new Date(Date.UTC(2026, 0, 1 + count, 12))).toISOString(),
       message,
       files: new Map(this.files),
       moved,
@@ -141,7 +158,7 @@ export class MemoryStorage implements StorageAdapter {
           path: name,
           version: file.version,
           at: state.at,
-          ...madeBy(state.message, 'Test'),
+          ...madeBy(state.message, this.options.author ?? 'Test'),
         });
       }
       name = from ?? name;
@@ -170,7 +187,7 @@ export class MemoryStorage implements StorageAdapter {
           commit: before.commit,
           version: file.version,
           at: state.at,
-          by: madeBy(state.message, 'Test').by,
+          by: madeBy(state.message, this.options.author ?? 'Test').by,
         });
       }
     }
