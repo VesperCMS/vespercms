@@ -177,7 +177,10 @@ test('every screen of the studio opens, with nothing it asks for missing', async
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+    // While it records a trace, Playwright puts a script in every frame, and the
+    // form's preview, which has none of its own, is a frame that runs none.
+    const tracing = message.text().startsWith("Blocked script execution in 'about:blank'");
+    if (message.type() === 'error' && !tracing) errors.push(message.text());
   });
   await open(page);
   await page.locator('#tasks-close').click();
