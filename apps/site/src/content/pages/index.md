@@ -5,10 +5,10 @@ hero:
   heading: Static Astro sites, minus the hard parts
   lead: Vesper gives your site an editor people enjoy, sign-in without a GitHub account, forms, and publishing on a schedule. Your content stays as files in your repository, and your site stays static on any host.
   actions:
+    - label: Try it
+      href: https://demo.vespercms.com/
     - label: Get started
       href: /docs/getting-started/
-    - label: Why static
-      href: /why-static/
 sections:
   - type: answers
     heading: The hard parts, solved
