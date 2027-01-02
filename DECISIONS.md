@@ -2608,3 +2608,30 @@ Why:
 
 Left out: a score, keyword checks and character counters (Google publishes no length limit, and spec §10.4 keeps the editor quiet; the preview cuts long text instead), a canonical address field (no page on wcpl.net had set one by hand), and structured data.
 
+
+### 2027-01-02: The open demo is the studio in the visitor's own browser
+
+**`apps/demo` is the real studio on a made-up arts center, as plain files for demo.vespercms.com. Core's own draft, publish, history and review functions run over `MemoryStorage` in the page, `CloudClient.site()` is answered there, and what a visitor does stays in their browser until they start over.** Jeremy approved the working prototype (2027-01-02).
+
+Why:
+- **Nothing to run, clean up or moderate.** A shared demo on the cloud would show strangers each other's words and pictures, and need resetting. One site per visitor in the cloud would cost a Durable Object, a repository and a container each. This costs static hosting however many people come.
+- **The studio is unchanged.** Every screen is the one customers use, built from the same commit, and the demo's tests fail when it asks for something the demo doesn't answer.
+- **A content security policy on each page allows no address but the demo's own,** so the browser itself keeps the promise that only the visitor sees their changes. It's a `<meta>` tag, because no host's headers may be counted on (D16).
+
+How it works:
+- **The made-up site's pages are drawn in the browser (`app/render.ts`),** because Astro can't run there. They read files, addresses, crops, schedules and forms with core, and carry the same marks as a real preview, so Vesper's own overlay makes them clickable. They're the one part that isn't what a real site runs.
+- **The site is under `/site/`,** and a copy of its one page is at each address the site starts with and is the host's 404 page, so a page a visitor makes has an address on any static host.
+- **It's kept in IndexedDB and starts again after a week,** or when the demo itself has changed. "Start over" deletes every database there, since the studio keeps unsaved words in one of its own.
+- **Event dates move on by whole weeks from the day they were written,** so a Tuesday class stays on a Tuesday and is never in the past.
+- **What needs a real site is refused in plain words:** people's access, keys, addresses and branding can be looked at, not changed.
+- **"Use it on your site" asks for an invitation** on vespercms.com until anyone can sign up.
+
+The bar, the list of things to try and the published site's window are the demo's own page around the studio, so the §10.4 budget, which is the studio's, doesn't count them.
+
+Checked by keyboard (Tab through the bar and the list, Enter and Escape in each dialog, focus back where it was) and with axe in both themes and at 320 pixels wide. Not yet with a screen reader.
+
+Rejected: a video or a tour of screenshots (nobody learns what typing in it feels like), and a demo that signs everyone in to one shared account.
+
+### 2027-01-02: vespercms.com has a form block
+
+**A page's sections can hold one of the site's forms, and `/invitation/` uses it.** Its answers arrive in the site's own Forms, like any customer's; nobody is emailed until the site has its Resend key and the form an address to write to.
