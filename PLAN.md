@@ -543,9 +543,18 @@ The site keeps its own list, `docs/vesper-gaps.md`, for gaps found as it's edite
 
 **The nineteenth (2026-11-10), found moving to `0.1.0-next.2`:**
 
-19. **The package ships no changelog** (open). The site's CLAUDE.md says to read `node_modules/vespercms/CHANGELOG.md` before updating, but the packages' `files` leave it out. #13 adds it to all three; it arrives with the next prerelease.
+19. **The package ships no changelog: fixed, it ships since #13.** The site's CLAUDE.md says to read `node_modules/vespercms/CHANGELOG.md` before updating, but the packages' `files` leave it out. #13 added it to all three.
 
 **On `0.1.0-next.2` (2026-11-10).** Posts and projects have a `draft` field (Jeremy's call), the settings are read with `getSingleton`, and FAQ items and project screens are named by their question and caption. Jeremy also chose to mark a client quote's highlight with \*asterisks\* in the quote, as headings do, instead of a separate list of phrases; the 7 quotes were spliced, and every public page built identical. Links to other sites stay in the same tab (his call, against `links()`).
+
+**The twentieth to twenty-fifth (2026-12-31), found bringing the copy level with the live site** (jeremybise/thosegeeks-vesper#3, on `0.1.0-next.13`). All open, for Jeremy to choose from:
+
+20. **`<Seo>`'s canonical address ends in `.html` with `build.format: "file"`.** It reads `Astro.url.pathname`, which is `/about.html` in such a build, while the site's address is `/about`. The site writes its own tags from the SEO tab's values instead. `<Seo>` could work the address out as `formatUrl` does, or take a `canonical` prop.
+21. **Forms can't send an answer on to another system.** ThoseGeeks' contact form also posts each inquiry, signed, to its CRM, so the form stays on the site's own Worker, with no inbox in the studio. Webhooks are Phase 7.5.
+22. **No comments** (Phase 8). The live site has a comment form under each post; nobody has used it.
+23. **Nothing outside the studio can add a draft but a commit.** On EmDash a weekly task writes drafts through its connector. Here it would commit a file with `draft: true`, pictures included.
+24. **An importer has to be able to run twice.** Two months after the first import, 10 pages, 5 drafts and the search titles were brought over by hand beside entries already edited here. Phase 9's importer should add what's new and leave the rest.
+25. **Astro wraps a Markdoc body in an `<article>`,** which broke the spacing of every body on the site since the port, unnoticed. `document: { ...nodes.document, render: null }` in `markdoc.config.mjs` turns it off; the docs could say so.
 
 ## Dogfooding washcofair.com
 
