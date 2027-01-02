@@ -32,3 +32,5 @@ It's hosted on Cloudflare Pages since 2027-01-02, by the project `vesper-demo`, 
 - Custom domain: `demo.vespercms.com`
 
 It has no secrets and no functions. Each push to `main` builds it again, so the demo's studio is always the newest. A visitor's changes start over only when the made-up site itself changed.
+
+Cloudflare adds its Web Analytics script to pages on vespercms.com's domain, this address included. The demo's policy refuses it, which shows as an error in the browser's console, and as the one failure when the demo's tests run against the live address. Nothing is sent, and visits to the demo aren't counted there.
