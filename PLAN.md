@@ -182,7 +182,7 @@ Started 2026-12-22 at Jeremy's request, ahead of its phase, to test the hard par
 - [ ] Whether a click on a date or on opening hours opens its schedule or branch. On /hours/ only 42% of the text opened the entry that holds it, because the `hours` tag draws branches and a click there opens the page's body.
 - [ ] Where a hosted preview runs: a container the cloud starts (which amends D9 and D17), or a second deployment on the customer's host (spec §6.11). Jeremy asked for a trial in a container on vespercms.com alone (2026-12-29): "The hosted preview, a trial", below. The call waits for what it measures.
 - [ ] A way to turn marking off for one field, and one to name what can't be marked, if real sites need them.
-- [ ] The docs, once it's settled.
+- [x] The docs, at Jeremy's request (2027-01-02): `docs/content/preview`, which calls the hosted one a trial.
 
 ## The hosted preview, a trial
 

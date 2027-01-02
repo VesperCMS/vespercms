@@ -1,0 +1,76 @@
+---
+title: Preview and click to edit
+menuLabel: Preview
+summary: See an entry's page beside its form, click its text to open the right field, and read from vesper:content so your pages can be clicked.
+---
+
+**Preview** shows your site's own page beside the form. Click something on the page, and the form opens the field it came from.
+
+It works in the studio on your own computer, with nothing to turn on. In the hosted studio it's [a trial](#in-the-hosted-studio), for the sites Vesper has turned it on for.
+
+## Open it
+
+Open an entry and press **Preview**, in the bar above its form. The lists fold away to make room, and the page takes their place beside the form. Press it again to close it.
+
+It needs a window at least 1,152 pixels wide. On a narrower one there's no Preview button. A new entry has one once it's been saved. An entry with no page of its own, such as your site's settings, shows the page you were on, or the home page.
+
+Above the page are two buttons:
+
+- **Click to edit** is on to start with. Turn it off to use the page as a visitor does: links lead on, and menus open.
+- **Phone size** draws the page as wide as a phone.
+
+## Click to edit
+
+Point at some text, and an outline shows what you'd edit. Then click:
+
+- **A field's text or picture** opens that field, on another tab or inside a list item too.
+- **A paragraph of the body** puts the cursor in that paragraph.
+- **Text from another entry,** such as an author's name or a card for another page, opens that entry. The page you were looking at stays.
+
+Ctrl+click (⌘-click on a Mac) follows a link without turning Click to edit off.
+
+With a keyboard, Tab through the page to its edit buttons, which come after the page's own links. Each says what it edits, as in "Edit Title: Spring open house".
+
+## When changes show
+
+Plain text, such as a title or a summary, changes on the page as you type. The body, pictures, dates and everything else show once they're saved.
+
+On your own computer that means pressing Save. In the hosted studio, drafts save themselves as you work, so the page follows a moment later.
+
+## In the hosted studio
+
+Hosted previews are a trial. Vesper turns them on one site at a time, and a site without them has no Preview button. They're for people who [sign in with Vesper](/docs/getting-started/publishing/#signing-in), not with GitHub.
+
+Vesper runs a private copy of your site, with everyone's drafts in place, so you see a page as it will be before it's published. Only people on the site can open it.
+
+- **The published page shows first,** within a few seconds. A line above it says your latest changes are on their way.
+- **The copy takes its place** when it's ready, where you'd scrolled to. That's usually within a minute, and quicker once the site has been previewed before. The first time can take a little longer.
+- **It stops after 15 minutes without use,** and after 4 hours whatever happens. **Start the preview again** brings it back. Your drafts aren't affected.
+
+The copy runs `astro dev`, so what only a build makes isn't there, such as the search index and redirects.
+
+For a site to have one:
+
+- it's connected to its repository and built with a recent `vespercms`
+- its repository has a `package-lock.json`, which `npm install` writes
+- it starts without secrets: the copy has none of your environment variables
+
+## For developers: pages that can be clicked
+
+A page can be clicked where it reads entries through `vesper:content`, a drop-in for `astro:content`. Your templates need no other change:
+
+```astro
+---
+// was: import { getEntry, render } from 'astro:content';
+import { getEntry, render } from 'vesper:content';
+---
+```
+
+A page that reads `astro:content` still shows in the preview, but its text can't be clicked.
+
+Some things can't be clicked, or wait for a save:
+
+- **Dates, choices, addresses, slugs, colours and lists of words** can't be clicked. Your code compares and formats those, so Vesper leaves them as they are. Neither can a picture without alt text.
+- **Text your template changes,** by cutting it short or joining two fields, may not be clickable, and waits for the save to change.
+
+To know which text is which, Vesper adds invisible marks to an entry's text as your template reads it, only while the page is drawn for the preview. They never reach a build, or a page opened in a tab of its own. If a template compares a text field with fixed words, such as `title === 'About'`, the comparison fails in the preview: compare the entry's `id` instead. When a page's code stops with an error because of the marks, Vesper draws it again without them, and says it can't be clicked.

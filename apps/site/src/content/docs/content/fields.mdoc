@@ -23,7 +23,7 @@ Every field in a collection's schema becomes a control in the studio's editor. T
 | `z.array(z.discriminatedUnion('type', [ ... ]))` | Blocks: a list whose items are different kinds. See [Blocks](#blocks). |
 | `z.union([z.boolean(), z.url()])` | A choice of the kinds of answer, here Yes, No and Web address, then that kind's own control. See [Several kinds of answer](#several-kinds-of-answer). |
 | `reference('authors')` | A searchable list of that collection's entries. The file stores the entry's ID. |
-| `z.array(reference('posts'))` | An ordered list of entries: click one to open it, drag it to move it, or use its “…” menu |
+| `z.array(reference('posts'))` | An ordered list of entries, each a row. See [Several linked items](#several-linked-items). |
 | `image()` | An image picker. See [Images](/docs/content/images/). |
 
 A few more rules:
@@ -44,6 +44,16 @@ An editor who picks an event's venue may find it isn't there yet. A reference fi
 - **Open**, on an item already picked, opens that one.
 
 Either way the item's whole form opens in a pane beside the entry, headed by what it is, such as "New venue", and saying what it's for. On a narrow screen it takes the screen, with a way back to the entry. A new item has one button, "Add this venue": it saves the item as an entry of its own (in the cloud it publishes it, for whoever may publish), picks it in the field and closes the pane. Until then the entry beside it has no Publish.
+
+### Several linked items
+
+A field that holds several entries, such as a post's related posts, shows each one as a row:
+
+- **Its name** opens the item beside the entry.
+- **Its handle** drags it to a new place. Alt+↑ and Alt+↓ on the name move it too.
+- **Its "…" menu** has Open, Move up, Move down and Remove. Remove takes the item out of this list. The entry itself stays.
+
+An item that's been deleted since still has its row, without Open, so it can be removed.
 
 ## Lines of text
 
@@ -80,6 +90,8 @@ Editors type `@` and a few letters, or press **Affiliate link**, and choose from
 - **`saveAs`** is the text that's saved. `{id}` is the entry's ID. `{text}` is where an editor's own words go, and it's optional: without any, what stands between the two goes too, so the example saves `[[affiliate:whisk]]` or `[[affiliate:whisk|a small whisk]]`. It can be a Markdoc tag, such as `{% term id="{id}" /%}`.
 - **`label`** is what the button says. Without it, the collection's name for one entry.
 - **`text`** is the entry's field with the words a link shows when it has none of its own. Without it, the entry's title.
+
+This is for fields made with `fields.markdown()`. In a Markdoc body, use [a tag that names the entry](/docs/content/markdoc-and-mdx/#a-tag-that-names-another-entry).
 
 Your site turns the saved text into a link, as it does with any shorthand of its own. When an entry's ID changes in the studio, the links to it change too.
 
