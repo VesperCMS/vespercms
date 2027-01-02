@@ -1230,6 +1230,7 @@ Not built: §6.15.6's optional build check for internal links that resolve to no
 - **No redirect from an address that was never public** (`StorageAdapter.neverPublished`, the cloud's only): links in other drafts still follow.
 - **Someone who can't edit the whole site saves only the entry,** and is told that links to the old address will stop working (the redirects file is the whole site's: "Page moves stay with whole-site editors"). Refusing would take away a change they could make until now.
 - An entry that loses its page, or gets its first, changes nothing else.
+- **Links inside Markdown fields follow too (2027-01-02),** such as a recipe's notes or a block's text: the same dialog writes them as in the body, and until then a page's move left them leading to its old address. Only page links change there. What a picture's path is relative to is the site's own code's business.
 
 ### 2026-12-31: References follow an entry whose ID changes
 
