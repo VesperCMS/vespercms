@@ -403,7 +403,7 @@ function settings(): SiteSettings {
       recent: [],
     },
     repository: { owner: 'larkspur', repo: 'website', branch: 'main', root: '', warning: null },
-    updates: { version: null, offered: null },
+    updates: { version: null, offered: null, can: false, back: null, run: null },
     windows: { email: window, spam: window, hook: window, repository: window },
   };
 }
