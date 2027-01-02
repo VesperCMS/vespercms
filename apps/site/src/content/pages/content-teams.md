@@ -34,6 +34,23 @@ sections:
         body: Search every page, post and event from the top of the screen.
         icon: search
   - type: features
+    heading: See the page while you write
+    intro: Open the page beside its form and click the words you want to change. No hunting for the right box.
+    image:
+      src: ../../assets/home/preview-phone-light.png
+      alt: A blog post's form in Vesper, with the post beside it at the size of a phone
+    imageDark: ../../assets/home/preview-phone-dark.png
+    points:
+      - title: Click, and you're there
+        body: Point at a title, a picture or a paragraph, and an outline shows what you'd edit.
+        icon: text-cursor-input
+      - title: Check it on a phone
+        body: One button shows the page as a phone would.
+        icon: smartphone
+      - title: On trial in the hosted studio
+        body: Vesper turns previews on one site at a time for now. [What to expect](/docs/content/preview/#in-the-hosted-studio).
+        icon: globe
+  - type: features
     heading: Plan ahead
     intro: Publish the open house today and have it appear next Thursday. It comes down by itself when it's over.
     image:

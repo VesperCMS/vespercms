@@ -5,8 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
  * `npm run screens` writes them into apps/site/src/assets/home/.
  *
  * A config of its own, so `npm run e2e` never runs them. Its server is the
- * cloud tests' (scripts/cloud-site.mjs), with names fit for pictures and no
- * preview. It has their ports and copy too, so never run it beside
+ * cloud tests' (scripts/cloud-site.mjs), with names fit for pictures, and a
+ * preview for the pictures that show one. It has their ports and copy too, so never run it beside
  * `npm run e2e`.
  */
 export default defineConfig({

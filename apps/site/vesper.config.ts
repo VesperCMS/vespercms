@@ -1,4 +1,5 @@
 import { defineConfig } from 'vespercms/config';
+import { fields } from 'vespercms/fields';
 
 // Presentation and URLs; the fields live in src/content.config.ts (spec D2).
 export default defineConfig({
@@ -10,6 +11,21 @@ export default defineConfig({
         attributes: {
           type: { labels: { note: 'Note', tip: 'Tip', warning: 'Warning' } },
           title: { description: 'Shown above the callout. Leave it empty to use the type.' },
+        },
+      },
+      screenshot: {
+        label: 'Screenshot',
+        description: 'A picture of the studio, in the light and the dark theme.',
+        attributes: {
+          image: {
+            schema: fields.image(),
+            description: 'A screenshot or picture, shown in the light theme.',
+          },
+          dark: {
+            label: 'Image, dark theme',
+            description:
+              'The same picture in the dark theme, as a path from the site’s root. It shares the alt text above.',
+          },
         },
       },
     },

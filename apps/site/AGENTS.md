@@ -48,6 +48,9 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
 - `{% callout %}…{% /callout %}` (Callout): a block holding paragraphs, lists, code blocks.
   - `type`: one of `note`, `tip`, `warning`. Default `"note"`.
   - `title`: text. Optional. Shown above the callout. Leave it empty to use the type.
+- `{% screenshot /%}` (Screenshot): self-closing. A picture of the studio, in the light and the dark theme.
+  - `image`: an object. Required. A screenshot or picture, shown in the light theme.
+  - `dark` (Image, dark theme): text. Optional. The same picture in the dark theme, as a path from the site’s root. It shares the alt text above.
 
 Variables, conditionals (`{% if %}`), functions, partials and annotations are kept exactly as written by the studio; change them by hand only when asked.
 
@@ -84,7 +87,7 @@ Markdown (`.md`) files in `src/content/pages/`, matching `**/[^_]*.md`. Fields g
     - `points`: a list of objects with the fields below. Default `[]`.
       - `title`: text. Required.
       - `body`: Markdown on one line (bold, italic, code and links). Required.
-      - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Optional.
+      - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `smartphone` (Phone), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Optional.
       - `image`: an image (see Images). Optional. A screenshot or picture, shown in the light theme.
       - `imageDark` (Image, dark theme): an image path, relative to the entry’s file. Optional. The same picture in the dark theme. It shares the alt text above.
   - `type: answers` (Problems and answers): What’s hard, and what Vesper does.
@@ -93,7 +96,7 @@ Markdown (`.md`) files in `src/content/pages/`, matching `**/[^_]*.md`. Fields g
     - `items`: a list of objects with the fields below. Required.
       - `problem`: text. Required. As someone would say it.
       - `answer`: Markdown on one line (bold, italic, code and links). Required.
-      - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Optional.
+      - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `smartphone` (Phone), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Optional.
   - `type: cards` (Cards with links): Large pictures that lead to other pages.
     - `heading`: text. Required.
     - `intro`: Markdown on one line (bold, italic, code and links). Optional.
@@ -117,7 +120,7 @@ Markdown (`.md`) files in `src/content/pages/`, matching `**/[^_]*.md`. Fields g
       - `steps`: a list of objects with the fields below. Required.
         - `title`: text. Required.
         - `detail`: text. Required.
-        - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Required.
+        - `icon`: the name of a Lucide icon (lucide.dev/icons), one of `accessibility`, `blocks`, `bot`, `calendar-clock` (Calendar with a clock), `clipboard-list` (Clipboard), `code-xml` (Code), `crop`, `database`, `file-check` (File with a check), `file-diff` (File with changes), `file-text` (Document), `folder-lock` (Locked folder), `globe`, `hammer`, `history`, `images`, `keyboard`, `laptop`, `layout-template` (Layout), `list-tree` (Outline), `mail`, `monitor` (Screen), `palette`, `puzzle` (Puzzle piece), `rocket`, `search`, `server`, `shield-check` (Shield), `signpost`, `sliders-horizontal` (Settings), `smartphone` (Phone), `sun-moon` (Sun and moon), `table`, `text-cursor-input` (Text field), `users` (People). Required.
       - `note`: Markdown on one line (bold, italic, code and links). Optional.
   - `type: figures`: Numbers, each with its source.
     - `heading`: text. Required.
