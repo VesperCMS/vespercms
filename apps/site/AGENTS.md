@@ -51,6 +51,15 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
 
 Variables, conditionals (`{% if %}`), functions, partials and annotations are kept exactly as written by the studio; change them by hand only when asked.
 
+### Forms
+
+A page draws one of this site’s forms with `<Form name="…" />` from `vespercms/components`. Submissions go to Vesper Cloud.
+
+- **The fields are code; where submissions go is not.** Who’s notified, routing rules, the confirmation email and pausing are set in the site’s dashboard. Don’t add them to the form.
+- **Renaming a field or a choice changes what the cloud receives.** Routing rules in the dashboard name fields and choices, so a rename can stop a rule from matching. Say so when you rename one.
+- **The cloud checks only a field’s type, length, format and choices.** A `.refine()` never runs on a submission. Fields named `_vesper_page`, `_vesper_hp`, `_vesper_manifest` or `cf-turnstile-response` are refused.
+- **Forms made in the studio:** `invitation`, each in `src/forms/<name>.yaml`. A site admin changes these on the studio’s Forms screen. Editing one by hand, never change a question’s `name`: people’s answers are stored under it.
+
 ### Collections
 
 In URL patterns, `:id` is the entry’s ID (its path without the extension), `:path` is the ID without a trailing `/index`, `:slug` is its slug, and `:field` is that field’s value.
@@ -149,6 +158,10 @@ Markdown (`.md`) files in `src/content/pages/`, matching `**/[^_]*.md`. Fields g
         - `text`: text. Required.
       - `image`: an image (see Images). Optional. A screenshot or picture, shown in the light theme.
       - `imageDark` (Image, dark theme): an image path, relative to the entry’s file. Optional. The same picture in the dark theme. It shares the alt text above.
+  - `type: form`: One of the site’s forms, under a heading.
+    - `heading`: text. Required.
+    - `intro`: Markdown on one line (bold, italic, code and links). Optional.
+    - `form`: one of `invitation` (Ask for an invitation). Required.
 - `closing`: an object with the fields below. Optional. The last word, after the sections.
   - `heading`: text. Required.
   - `lead`: Markdown on one line (bold, italic, code and links). Optional.

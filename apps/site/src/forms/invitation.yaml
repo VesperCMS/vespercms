@@ -1,0 +1,18 @@
+title: Ask for an invitation
+successMessage: Thanks. We'll write to you at that address.
+submitLabel: Ask for an invitation
+questions:
+  - name: your-name
+    label: Your name
+    kind: text
+    required: true
+  - name: email
+    label: Email
+    kind: email
+    required: true
+  - name: site
+    label: Your site's address, if it has one
+    kind: text
+  - name: about
+    label: Who will edit it, and what do they need to change?
+    kind: textarea
