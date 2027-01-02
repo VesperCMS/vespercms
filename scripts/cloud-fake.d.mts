@@ -50,6 +50,7 @@ export type CloudFakeState = {
   log: string[];
   branding: StudioBranding | null;
   updates: SiteUpdates;
+  updateEnds: 'done' | 'asks' | 'stopped' | 'undone';
   addresses: SiteAddresses;
   schedule: {
     trigger: ScheduleTrigger;

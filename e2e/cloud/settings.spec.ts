@@ -205,3 +205,102 @@ test('recent scheduled changes are under the settings, passing axe and fitting a
     ),
   ).toBe(0);
 });
+
+test('an update runs from Admin, goes live, and can be gone back on', async ({ page }) => {
+  await signIn(page, 'u_admin', '#/admin/updates');
+  const button = page.getByRole('button', { name: 'Update this site' });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { level: 2, name: /^Changing the site to Vesper/ });
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('main').getByRole('status').first()).toContainText(/Step \d of 6/);
+  await axe(page);
+  const done = page.getByRole('heading', { level: 2, name: /^The site is on Vesper/ });
+  await expect(done).toBeVisible({ timeout: 40_000 });
+  await expect(done).toBeFocused();
+  await expect(page.getByText(/Every one reads the same/)).toBeVisible();
+  expect(await keyboardPass(page)).toContainEqual(expect.stringMatching(/^Go back to/));
+  await axe(page);
+});
+
+for (const [name, run, words] of [
+  [
+    'asks about pages that read differently',
+    {
+      state: 'asks',
+      step: 'compare',
+      report: {
+        pages: 503,
+        same: 501,
+        changes: 2,
+        changed: [
+          {
+            page: '/services/a-long-address-that-has-to-break-somewhere-on-a-phone/',
+            before: 'Email (required)',
+            after: 'Email',
+          },
+          { page: '/old/', before: 'An old page', after: null },
+        ],
+      },
+    },
+    'Put it live',
+  ],
+  [
+    'says what the build said',
+    {
+      state: 'stopped',
+      step: 'after',
+      message: 'The site doesn’t build with Vesper 0.2.0 yet.',
+      said: Array.from({ length: 40 }, (_, i) => `[vespercms] Line ${String(i)} of the build`).join(
+        '\n',
+      ),
+    },
+    'Copy this for your developer',
+  ],
+  [
+    'says the host refused it',
+    {
+      state: 'undone',
+      step: 'live',
+      message: 'The site’s host couldn’t build Vesper 0.2.0, though Vesper’s own copy could.',
+      url: 'https://host.example/builds/1',
+    },
+    'The host’s own report',
+  ],
+] as const)
+  test(`an update ${name}, passing axe and fitting a phone`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(/\/settings$/, async (route) => {
+      const response = await route.fetch();
+      if (!response.ok() || route.request().method() !== 'GET') {
+        await route.fulfill({ response });
+        return;
+      }
+      const settings = (await response.json()) as { updates: Record<string, unknown> };
+      settings.updates.run = {
+        from: '0.1.0',
+        to: '0.2.0',
+        startedAt: '2026-10-26T13:00:00.000Z',
+        by: 'Ada Admin',
+        report: null,
+        message: null,
+        said: null,
+        url: null,
+        ...run,
+      };
+      await route.fulfill({ response, json: settings });
+    });
+    await signIn(page, 'u_admin', '#/admin/updates');
+    await expect(page.getByText(words, { exact: true })).toBeVisible();
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await axe(page);
+    }
+    expect((await keyboardPass(page)).join('\n')).toContain(words);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect(page.getByText(words, { exact: true })).toBeVisible();
+    await axe(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+  });

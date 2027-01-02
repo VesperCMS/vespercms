@@ -160,7 +160,14 @@ export {
   compareVersions,
   isVersion,
   readChangelog,
+  UPDATE_STEPS,
+  type PageDifference,
   type SiteUpdates,
+  type UpdateAnswer,
+  type UpdateReport,
+  type UpdateRequest,
+  type UpdateRun,
+  type UpdateStep,
   type VesperRelease,
 } from './versions.ts';
 export {

@@ -9,6 +9,7 @@ import type {
   SettingSaved,
   SiteSettings,
 } from './settings.ts';
+import type { SiteUpdates, UpdateAnswer, UpdateRequest } from './versions.ts';
 import type {
   BlobsResponse,
   CloudErrorBody,
@@ -443,6 +444,18 @@ export class CloudClient {
   }
   saveSchedule(schedule: ScheduleSettings): Promise<SettingSaved> {
     return this.site('PUT', '/settings/schedule', schedule);
+  }
+  /** The site's version, and how an update stands. */
+  updates(): Promise<SiteUpdates> {
+    return this.site('GET', '/settings/updates');
+  }
+  /** Tries a version on a private copy, and publishes it if every page reads the same. */
+  startUpdate(request: UpdateRequest): Promise<SiteUpdates> {
+    return this.site('POST', '/settings/updates', request);
+  }
+  /** What to do with an update some pages read differently with. */
+  answerUpdate(answer: UpdateAnswer): Promise<SiteUpdates> {
+    return this.site('POST', '/settings/updates/answer', answer);
   }
   /** Waits at `confirm.url` like a change that gives access, unless nothing changes. */
   changeAddresses(addresses: AddressesRequest): Promise<PeopleChanged> {

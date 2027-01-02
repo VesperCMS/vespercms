@@ -57,13 +57,24 @@ export function settingsContract<F extends Fixture>(
       const { client } = await signIn(fixture, 'admin');
       const settings = await client.siteSettings();
       equal(settings.people, { count: 5, invited: 0 });
-      equal(Object.keys(settings.updates).sort(), ['offered', 'version'], 'it says its Vesper');
+      equal(
+        Object.keys(settings.updates).sort(),
+        ['back', 'can', 'offered', 'run', 'version'],
+        'it says its Vesper',
+      );
+      equal(await client.updates(), settings.updates);
+      equal(await refusal(client.startUpdate({ to: '99.0.0' })), 409, 'nobody offered that one');
+      equal(await refusal(client.startUpdate({ to: '; rm -rf .' })), 400);
+      equal(await refusal(client.answerUpdate({ publish: true })), 409, 'nothing asks');
       for (const window of Object.values(settings.windows))
         equal(window.startsWith(fixture.settings.app), true, 'on Vesper’s own address');
       for (const person of ['editor', 'forms'] as const) {
         const other = await signIn(fixture, person);
         equal(await refusal(other.client.siteSettings()), 403, `${person} doesn’t see them`);
         equal(await refusal(other.client.saveBranding(look)), 403);
+        equal(await refusal(other.client.updates()), 403);
+        equal(await refusal(other.client.startUpdate({ to: '99.0.0' })), 403);
+        equal(await refusal(other.client.answerUpdate({ publish: true })), 403);
         equal(await refusal(other.client.removeBranding()), 403);
         equal(
           await refusal(other.client.saveSchedule({ trigger: null, holdScheduledDrafts: true })),

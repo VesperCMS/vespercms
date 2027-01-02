@@ -79,6 +79,7 @@ describe('Admin', () => {
 
   it('says which Vesper the site is built with, and how to have the newer one', async () => {
     const user = userEvent.setup();
+    cloud.state.updates.can = false;
     await open('u_admin', '#/admin/updates');
     expect(await screen.findByText('An update is ready.')).toBeInTheDocument();
     expect(screen.getByText(/built with Vesper 0\.1\.0-next\.12/)).toHaveTextContent(
@@ -92,12 +93,64 @@ describe('Admin', () => {
     );
     await expectNoViolations();
 
-    cloud.state.updates = { version: '0.1.0-next.13', offered: null };
+    const none = { can: false, back: null, run: null };
+    cloud.state.updates = { version: '0.1.0-next.13', offered: null, ...none };
     window.dispatchEvent(new Event('focus'));
     expect(await screen.findByText(/^This site is up to date/)).toBeInTheDocument();
-    cloud.state.updates = { version: null, offered: null };
+    cloud.state.updates = { version: null, offered: null, ...none };
     window.dispatchEvent(new Event('focus'));
     expect(await screen.findByText(/doesn’t know this site’s version yet/)).toBeInTheDocument();
+  });
+
+  /** An update on its way to the end a test chose, a look at a time. */
+  const update = async (ends: typeof cloud.state.updateEnds) => {
+    const user = userEvent.setup();
+    cloud.state.updateEnds = ends;
+    await open('u_admin', '#/admin/updates');
+    await user.click(await screen.findByRole('button', { name: 'Update this site' }));
+    const heading = await screen.findByRole('heading', {
+      name: 'Changing the site to Vesper 0.1.0-next.13',
+    });
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(/^Make a private/);
+    await expectNoViolations();
+    return user;
+  };
+  const LOOKS = { timeout: 30_000 };
+
+  it('puts the newer Vesper in the site, and can go back', { timeout: 60_000 }, async () => {
+    const user = await update('done');
+    expect(
+      await screen.findByRole('heading', { name: 'The site is on Vesper 0.1.0-next.13' }, LOOKS),
+    ).toHaveFocus();
+    expect(screen.getByText(/compared 33 pages. Every one reads the same/)).toBeInTheDocument();
+    await expectNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Go back to 0.1.0-next.12' }));
+    await screen.findByRole('heading', { name: 'Changing the site to Vesper 0.1.0-next.12' });
+  });
+
+  it('asks before pages that read differently go live', { timeout: 60_000 }, async () => {
+    const user = await update('asks');
+    await screen.findByRole('heading', { name: 'Some pages read differently' }, LOOKS);
+    expect(screen.getByText('Your email address (required)')).toBeInTheDocument();
+    expect(screen.getByText('There’s no such page.')).toBeInTheDocument();
+    await expectNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Don’t change it' }));
+    expect(await screen.findByText('The site stays on 0.1.0-next.12.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update this site' })).toBeEnabled();
+  });
+
+  it('says what the build said when it stops', { timeout: 60_000 }, async () => {
+    const user = await update('stopped');
+    await screen.findByRole(
+      'heading',
+      { name: 'The change to Vesper 0.1.0-next.13 stopped' },
+      LOOKS,
+    );
+    await user.click(screen.getByRole('button', { name: 'Copy this for your developer' }));
+    expect(await screen.findByText('Copied.')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toContain('This version needs Astro 8');
+    await expectNoViolations();
   });
 
   it('names a color it can’t read, and goes to it', async () => {

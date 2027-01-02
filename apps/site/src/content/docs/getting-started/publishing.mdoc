@@ -47,9 +47,23 @@ Once the studio opens, a site admin finds the site's settings there, under **Adm
 - **Addresses:** the live site, and any preview and development addresses, one on each line. Your forms work at all of them.
 - **Scheduled publishing:** [what happens at a scheduled time](/docs/site/scheduling/#the-cloud-at-the-exact-time-paid).
 - **Repository:** where the site is published to. It's changed on Vesper's own page, because GitHub asks who you are.
-- **Updates:** the version of Vesper the live site is built with, what a newer one brings it, and the command its developer runs to update. The hosted studio is always up to date by itself.
+- **Updates:** the version of Vesper the live site is built with, and [a newer one when there is one](#update-a-sites-vesper). The hosted studio is always up to date by itself.
 
 Branding and scheduled publishing are saved in the studio. New addresses wait until you confirm them in a small window at `app.vespercms.com`, and a key or a deploy hook is typed only there. A studio runs your site's own code, and this way that code can't read your keys or change where the site is. If the window doesn't open, the studio has a link to it.
+
+### Update a site's Vesper
+
+When a newer version is ready for your site, **Admin → Updates** says what it brings and has a button, **Update this site**. Vesper tries it on a private copy first:
+
+1. It builds the copy with the version you have, and again with the new one.
+2. It compares the words on every page.
+3. If every page reads the same, it publishes the change, and your host puts it live as usual.
+
+If a page reads differently, Vesper shows you both wordings, and nothing changes until you choose **Put it live**. If the site doesn't build with the new version, the live site stays as it is, and you can copy what the build said for your developer. If your host can't build it after all, Vesper puts the old version back.
+
+This takes a few minutes, and you can close the studio meanwhile. Drafts aren't touched. Vesper compares words, not looks, so give the site a glance afterwards. **Go back to** the version before is there if you need it.
+
+It works for a site that uses npm, with a `package-lock.json`, and that installs `vespercms` by its version number. For any other site, your developer updates it in its code.
 
 ### Signing in
 
