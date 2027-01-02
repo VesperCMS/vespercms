@@ -708,9 +708,7 @@ describe('the studio and the cloud', () => {
     await user.click(screen.getByRole('button', { name: '2 changes' }));
     const drawer = await screen.findByRole('dialog', { name: 'Changes' });
     await expectNoViolations(drawer);
-    expect(
-      within(drawer).getByRole('checkbox', { name: 'Update “Harbor at noon” in Blog posts' }),
-    ).toBeChecked();
+    expect(within(drawer).getByRole('checkbox', { name: 'Harbor at noon' })).toBeChecked();
     const commits = github.log().length;
     await user.click(within(drawer).getByRole('button', { name: 'Publish 2 changes' }));
     expect(
@@ -851,7 +849,7 @@ describe('the studio and the cloud', () => {
     await returnFromSignIn('u_admin', '#/changes');
     render(gate());
     const drawer = await screen.findByRole('dialog', { name: 'Changes' }, { timeout: 10_000 });
-    expect(await within(drawer).findByText(/· not finished$/)).toBeInTheDocument();
+    expect(await within(drawer).findByText(/· Not finished$/)).toBeInTheDocument();
     expect(within(drawer).queryByRole('checkbox')).toBeNull();
     expect(within(drawer).queryByRole('button', { name: /^Publish/ })).toBeNull();
   });
@@ -891,36 +889,143 @@ describe('the studio and the cloud', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Changes' });
     const review = within(drawer).getByRole('article', { name: /^Cal Contributor asked/ });
     expect(within(review).getByText('Ready when you are')).toBeInTheDocument();
-    await user.click(within(review).getByRole('button', { name: 'Ask for changes' }));
+    expect(await within(review).findByText('Blog post · Title changed')).toBeInTheDocument();
+    // It's answered where it's read, never from here.
+    expect(within(review).queryByRole('button')).toBeNull();
+    await expectNoViolations(drawer);
+    await user.click(
+      within(review).getByRole('link', { name: 'Review the change from Cal Contributor' }),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Cal Contributor asked for a review' }),
+    ).toHaveFocus();
+    expect(window.location.hash).toBe(`#/changes/r/${cloud.state.reviews[0]?.id ?? ''}`);
+    const title = await screen.findByRole('region', { name: 'Title' });
+    expect(within(title).getByText('at dawn').tagName).toBe('DEL');
+    expect(within(title).getByText(', please').tagName).toBe('INS');
+    expect(screen.getByText('Everything else is the same.')).toBeInTheDocument();
+    await expectNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Ask for changes' }));
+    const box = screen.getByRole('textbox', { name: 'What should change?' });
+    expect(box).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Send to Cal' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Ask for changes' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Ask for changes' }));
     await user.type(
-      within(review).getByRole('textbox', { name: 'What should change?' }),
+      screen.getByRole('textbox', { name: 'What should change?' }),
       'Keep the original title.',
     );
-    await user.click(within(review).getByRole('button', { name: 'Send' }));
-    expect(await within(drawer).findByText('Sent to Cal Contributor.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send to Cal' }));
+    const again = await screen.findByRole('dialog', { name: 'Changes' });
+    expect(within(again).getByText('Sent to Cal Contributor.')).toBeInTheDocument();
     // It waits for Cal now, not for this approver.
-    expect(within(drawer).queryByText('Waiting for your review')).toBeNull();
-    expect(within(drawer).getByText(/changes requested/)).toBeInTheDocument();
+    expect(within(again).queryByText('Waiting for your review')).toBeNull();
+    expect(
+      await within(again).findByText(
+        'Blog post · Waiting for Cal Contributor. You said: “Keep the original title.”',
+      ),
+    ).toBeInTheDocument();
     expect(cloud.state.reviews[0]?.state).toBe('changes-requested');
     expect(cloud.state.emails.map((e) => e.to)).toContain('cal@example.edu');
+    await expectNoViolations(again);
+  });
+
+  it('publishes a review as it was read, and not what was saved since', async () => {
+    await reviewFromCal();
+    const id = cloud.state.reviews[0]?.id ?? '';
+    await returnFromSignIn('u_admin', `#/changes/r/${id}`);
+    render(gate());
+    const user = userEvent.setup();
+    const wait = { timeout: 10_000 };
+    const title = await screen.findByRole('region', { name: 'Title' }, wait);
+    expect(within(title).getByText(', reviewed')).toBeInTheDocument();
+    // Cal goes on writing. This studio hasn't heard of it yet.
+    await draftOf(
+      await clientAs('u_contributor'),
+      'src/content/blog/harbor-at-dawn.md',
+      (t) => t.replace('title: Harbor at dawn', 'title: Harbor, unread'),
+      'Update “Harbor, unread” in Blog posts',
+    );
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was published.');
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Show the latest' }));
+    expect(await screen.findByText(', unread')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Changes' }, wait);
+    expect(within(drawer).getByText('Published 1 change.')).toBeInTheDocument();
+    expect(
+      new TextDecoder().decode(github.files()['src/content/blog/harbor-at-dawn.md']),
+    ).toContain('title: Harbor, unread');
+  });
+
+  it('says so when a review in an old link is over', async () => {
+    await returnFromSignIn('u_admin', '#/changes/r/r_gone');
+    render(gate());
+    expect(
+      await screen.findByText('This was already published, sent back or discarded.', undefined, {
+        timeout: 10_000,
+      }),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Back to Changes' }));
+    expect(await screen.findByRole('dialog', { name: 'Changes' })).toBeInTheDocument();
+  });
+
+  it('tells whoever asked what to change, and takes it again once it’s changed', async () => {
+    await reviewFromCal();
+    const id = cloud.state.reviews[0]?.id ?? '';
+    await (
+      await clientAs('u_admin')
+    ).answerReview(id, { action: 'request-changes', body: 'Keep the original title.' });
+    await returnFromSignIn('u_contributor', '#/changes');
+    render(gate());
+    const user = userEvent.setup({ delay: null });
+    const wait = { timeout: 10_000 };
+    const drawer = await screen.findByRole('dialog', { name: 'Changes' }, wait);
+    const card = await within(drawer).findByRole(
+      'article',
+      { name: 'Ada Admin asked for changes' },
+      wait,
+    );
+    expect(within(card).getByText('Keep the original title.')).toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: /^Request review/ })).toBeNull();
     await expectNoViolations(drawer);
+    await user.click(await within(card).findByRole('link', { name: 'Open Harbor, reviewed' }));
+    const title = await screen.findByRole('textbox', { name: 'Title' }, wait);
+    expect(screen.getByRole('button', { name: 'Request review' })).toBeInTheDocument();
+    await user.clear(title);
+    await user.type(title, 'Harbor at dawn, again');
+    await waitFor(() => {
+      expect(cloud.state.drafts.drafts[0]?.summary).toContain('Harbor at dawn, again');
+    }, wait);
+    await user.click(await screen.findByRole('button', { name: '1 change' }, wait));
+    const again = await screen.findByRole('dialog', { name: 'Changes' });
+    expect(
+      await within(again).findByRole('checkbox', { name: 'Harbor at dawn, again' }),
+    ).toBeChecked();
+    await user.click(within(again).getByRole('button', { name: 'Request review for 1 change' }));
+    expect(await within(again).findByText('Sent for review.', undefined, wait)).toBeInTheDocument();
+    expect(within(again).getByRole('region', { name: 'Waiting for review' })).toBeInTheDocument();
   });
 
   it('says an answer to a review wasn’t sent, and keeps its words', async () => {
     await reviewFromCal();
-    await returnFromSignIn('u_admin', '#/changes');
+    await returnFromSignIn('u_admin', `#/changes/r/${cloud.state.reviews[0]?.id ?? ''}`);
     const fetcher: typeof fetch = (input, init) =>
       /\/reviews\/r_/.test(input instanceof Request ? input.url : String(input))
         ? Promise.reject(new TypeError('Failed to fetch'))
         : cloud.fetch(input, init);
     render(<CloudGate settings={settings} options={options} fetcher={fetcher} store={store} />);
     const user = userEvent.setup();
-    const drawer = await screen.findByRole('dialog', { name: 'Changes' }, { timeout: 10_000 });
-    await user.click(await within(drawer).findByRole('button', { name: 'Ask for changes' }));
-    const box = within(drawer).getByRole('textbox', { name: 'What should change?' });
+    await user.click(
+      await screen.findByRole('button', { name: 'Ask for changes' }, { timeout: 10_000 }),
+    );
+    const box = screen.getByRole('textbox', { name: 'What should change?' });
     await user.type(box, 'Shorter');
-    await user.click(within(drawer).getByRole('button', { name: 'Send' }));
-    expect(await within(drawer).findByRole('alert')).toHaveTextContent('Your answer wasn’t sent.');
+    await user.click(screen.getByRole('button', { name: 'Send to Cal' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your answer wasn’t sent.');
     expect(box).toHaveValue('Shorter');
   });
 
@@ -976,15 +1081,22 @@ describe('the studio and the cloud', () => {
     await returnFromSignIn('u_admin', '#/changes');
     render(gate());
     const drawer = await screen.findByRole('dialog', { name: 'Changes' }, { timeout: 10_000 });
-    const link = async (summary: string) => {
-      const item = (await within(drawer).findByRole('checkbox', { name: summary })).closest('li');
-      return within(item as HTMLElement).getByRole('link', { name: 'Open' });
-    };
-    expect(await link('Move “About the college”')).toHaveAttribute(
+    const user = userEvent.setup();
+    await user.click(await within(drawer).findByRole('link', { name: 'About the college' }));
+    const address = await screen.findByRole('region', { name: 'Address' }, { timeout: 10_000 });
+    expect(within(address).getByText('/about/')).toBeInTheDocument();
+    expect(within(address).getByText('/our-college/')).toBeInTheDocument();
+    expect(screen.getByText('Everything else is the same.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open About the college to edit it' })).toHaveAttribute(
       'href',
       '#/c/pages/e/our-college',
     );
-    await userEvent.setup().click(await link('Update “Harbor at dawn” in Blog posts'));
+    await user.click(screen.getByRole('button', { name: 'Changes' }));
+    const again = await screen.findByRole('dialog', { name: 'Changes' });
+    await user.click(
+      await within(again).findByRole('button', { name: 'Actions for Harbor at dawn' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Open' }));
     expect(await screen.findByRole('textbox', { name: 'Title' }, { timeout: 10_000 })).toHaveValue(
       'Harbor at dawn',
     );
@@ -1248,10 +1360,8 @@ describe('scheduling in the cloud', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: '2 changes' }, { timeout: 10_000 }));
     const drawer = await screen.findByRole('dialog', { name: 'Changes' });
-    expect(
-      within(drawer).queryByRole('checkbox', { name: 'Add “Gala” in Events' }),
-    ).not.toBeInTheDocument();
-    expect(within(drawer).getByText(/scheduled for \w{3}, \w{3} \d+, /)).toBeInTheDocument();
+    expect(within(drawer).queryByRole('checkbox', { name: 'Gala' })).not.toBeInTheDocument();
+    expect(within(drawer).getByText(/Scheduled for \w{3}, \w{3} \d+, /)).toBeInTheDocument();
     expect(within(drawer).getByRole('button', { name: 'Publish 1 change' })).toBeInTheDocument();
     await expectNoViolations(drawer);
   });

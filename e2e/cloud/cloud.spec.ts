@@ -158,7 +158,7 @@ test('saves a draft as the editor types, and publishes it as one commit by the a
   });
 });
 
-test('a contributor requests review, and an approver publishes it from Changes', async ({
+test('a contributor requests review, and an approver reads what it changes and publishes it', async ({
   page,
   browser,
 }) => {
@@ -191,8 +191,32 @@ test('a contributor requests review, and an approver publishes it from Changes',
   const review = drawer.getByRole('article', { name: /^Cal Contributor asked/ });
   await expect(review.getByText('New title')).toBeVisible();
   await axe(approver);
-  await review.getByRole('button', { name: 'Publish', exact: true }).click();
+  await review.getByRole('link', { name: 'Review the change from Cal Contributor' }).click();
+
+  // What's on the site and what would be, and the answer to it.
+  await expect(approver).toHaveURL(/#\/changes\/r\//);
+  await expect(
+    approver.getByRole('heading', { level: 1, name: 'Cal Contributor asked for a review' }),
+  ).toBeFocused();
+  const changed = approver.getByRole('region', { name: 'Title', exact: true });
+  await expect(changed.getByRole('insertion')).toHaveText(/reviewed/);
+  await expect(approver.getByText('Everything else is the same.')).toBeVisible();
+  await axe(approver);
+  await approver.setViewportSize({ width: 320, height: 640 });
+  const publish = approver.getByRole('button', { name: 'Publish', exact: true });
+  await expect(publish).toBeInViewport({ ratio: 1 });
+  expect(
+    await approver.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await axe(approver);
+  await approver.getByRole('button', { name: 'Ask for changes' }).press('Enter');
+  await expect(approver.getByRole('textbox', { name: 'What should change?' })).toBeFocused();
+  await axe(approver);
+  await approver.getByRole('button', { name: 'Cancel' }).press('Enter');
+  await expect(approver.getByRole('button', { name: 'Ask for changes' })).toBeFocused();
+  await publish.click();
   await expect(drawer.getByText('Published 1 change.')).toBeVisible();
+  await axe(approver);
   expect(github.log()).toHaveLength(commits + 1);
   expect(text(HARBOR)).toContain('title: Harbor at dawn, reviewed\n');
   await approver.context().close();

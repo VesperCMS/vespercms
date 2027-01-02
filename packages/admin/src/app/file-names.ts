@@ -1,4 +1,5 @@
 import {
+  ORDER_FILE,
   collectionOf,
   defaultEntryId,
   entryName,
@@ -29,6 +30,8 @@ export function placeOf(
 ): KnownRoute | null {
   // What the draft deletes has nothing left to open: of a moved page, only its new place does.
   if (op === 'delete') return null;
+  // A page tree's order isn't an entry, though it's in the tree's folder.
+  if (path.endsWith(`/${ORDER_FILE}`)) return null;
   const form = formOfPath(manifest, path);
   if (form !== null) return { screen: 'form', name: form };
   const owner = collectionOf(manifest, path);

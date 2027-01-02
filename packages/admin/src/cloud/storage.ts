@@ -265,6 +265,12 @@ export class CloudStorage implements StorageAdapter {
     }
   }
 
+  /** A file as a version of it has it: what a draft holds, or what it began from. */
+  async fileOf(path: string, version: string): Promise<StoredFile | null> {
+    const bytes = await this.bytes(version);
+    return bytes ? { path, bytes, version } : null;
+  }
+
   /** Bytes by version: the cache first, then batched requests to the API. */
   private bytes(version: string): Promise<Uint8Array | null> {
     let loading = this.loading.get(version);

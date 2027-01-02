@@ -6,12 +6,13 @@ import {
   type Review,
   type SeenDrafts,
 } from '@vespercms/core';
-import { Button, Checkbox, Dialog, Drawer, Link, TextArea } from '@vespercms/ui';
+import { Avatar, Button, ButtonLink, Checkbox, Dialog, Drawer, Link, Menu } from '@vespercms/ui';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -19,21 +20,34 @@ import {
 } from 'react';
 import { useStudio } from '../app/context.tsx';
 import { formatCount, formatRelative } from '../app/format.ts';
-import { placeOf } from '../app/file-names.ts';
+import { namesOf, placeOf } from '../app/file-names.ts';
+import { useLoad } from '../app/load.ts';
 import { usePublishedPage } from '../app/page-url.ts';
-import { hrefFor, navigate, parseRoute } from '../app/router.ts';
+import { hrefFor, navigate, parseRoute, type KnownRoute, type Route } from '../app/router.ts';
+import { changeWords, readChanges } from '../review/load.ts';
 import { siteZone } from '../schedule/times.ts';
 import { DeployLine, useDrafts } from './editor.tsx';
 
 /*
  * Changes (DECISIONS.md, "Drafts, reviews and Publish live behind a Changes
- * button"): one quiet button in the top bar, its count in words, opening a
- * drawer with the site's drafts and, for approvers, what waits for their
- * review. "Publish 3 changes" is the drawer's one primary button. Only when
- * the studio is connected to the cloud (spec §6.9).
+ * button" and "A review shows what would change"): one quiet button in the
+ * top bar, its count in words, opening a drawer with what waits for this
+ * person's review, the drafts that are ready and the ones that aren't yet.
+ * "Publish 3 changes" is the drawer's one primary button; a review is
+ * answered on its own screen, beside what it changes. Only when the studio
+ * is connected to the cloud (spec §6.9).
  */
 
-type ChangesState = { open: boolean; setOpen: (open: boolean) => void };
+type ChangesState = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  /** A link in the drawer was followed: it closes, and `back` returns to what was behind it. */
+  leave: () => void;
+  /** Back to the drawer, over the screen it was opened from, saying what came of it. */
+  back: (outcome: Outcome) => void;
+  outcome: Outcome;
+  setOutcome: (outcome: Outcome) => void;
+};
 
 const ChangesContext = createContext<ChangesState | null>(null);
 
@@ -44,14 +58,34 @@ const ChangesContext = createContext<ChangesState | null>(null);
  */
 export function ChangesProvider({ children, linked }: { children: ReactNode; linked: boolean }) {
   const [shown, setShown] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const behind = useRef<Route | null>(null);
   const open = linked || shown;
   const setOpen = useCallback((next: boolean) => {
     setShown(next);
+    if (!next) setOutcome(null);
     if (!next && parseRoute(window.location.hash).screen === 'changes') {
       navigate({ screen: 'home' }, { replace: true });
     }
   }, []);
-  const value = useMemo(() => ({ open, setOpen }), [open, setOpen]);
+  const leave = useCallback(() => {
+    const here = parseRoute(window.location.hash);
+    if (here.screen !== 'review' && here.screen !== 'change') behind.current = here;
+    setShown(false);
+    setOutcome(null);
+  }, []);
+  const back = useCallback((said: Outcome) => {
+    const to = behind.current;
+    setOutcome(said);
+    if (to && to.screen !== 'not-found' && to.screen !== 'changes') {
+      navigate(to);
+      setShown(true);
+    } else navigate({ screen: 'changes' });
+  }, []);
+  const value = useMemo(
+    () => ({ open, setOpen, leave, back, outcome, setOutcome }),
+    [open, setOpen, leave, back, outcome],
+  );
   return (
     <ChangesContext.Provider value={value}>
       {children}
@@ -149,7 +183,8 @@ export function DraftsWaiting() {
   );
 }
 
-type Outcome =
+/** What came of the last thing done here, said at the top of the drawer. */
+export type Outcome =
   | {
       kind: 'published';
       commit: string;
@@ -177,44 +212,122 @@ function onlyEntry(
     : null;
 }
 
+/** A publish's answer, in the drawer's words. */
+export function publishedOutcome(
+  manifest: Manifest,
+  drafts: readonly Draft[],
+  result: PublishResponse,
+): Outcome {
+  if (result.ok)
+    return {
+      kind: 'published',
+      commit: result.commit,
+      count: drafts.length,
+      entry: onlyEntry(manifest, drafts),
+    };
+  return {
+    kind: 'refused',
+    text:
+      result.reason === 'conflict'
+        ? `Someone published ${result.conflicts.map((c) => c.path).join(', ')} since its draft began. Open it to compare the two.`
+        : result.message,
+  };
+}
+
+/** What a draft is called in the drawer: the entry it changes, and what kind of thing that is. */
+type Named = { title: string; kind: string; route: KnownRoute | null };
+
+/** The drafts' names. Until they're read, and for a deletion, a draft goes by its own summary. */
+function useNames(drafts: readonly Draft[], wanted: boolean): (draft: Draft) => Named {
+  const { api, manifest } = useStudio();
+  const placed = new Map(
+    drafts.map((draft) => {
+      const entries = draft.files.filter((file) => placeOf(manifest, file.path, file.op) !== null);
+      // A collection kept in one file goes by the collection's name.
+      return [draft.id, entries.length > 0 ? entries : draft.files.filter((f) => f.op === 'put')];
+    }),
+  );
+  const paths = [...placed.values()].flat().map((file) => file.path);
+  const [load] = useLoad(
+    () => (wanted ? namesOf(api, manifest, paths) : Promise.resolve(new Map<string, never>())),
+    wanted ? JSON.stringify(drafts.map((draft) => [draft.id, draft.updatedAt])) : '',
+  );
+  return (draft) => {
+    const files = placed.get(draft.id) ?? [];
+    const [first] = files;
+    const route = first ? placeOf(manifest, first.path, first.op) : null;
+    const name = first && load.state === 'ready' ? load.value.get(first.path) : undefined;
+    const more = files.length - 1;
+    return {
+      title: name
+        ? more > 0
+          ? `${name.title} and ${formatCount(more, 'other', 'others')}`
+          : name.title
+        : draft.summary,
+      kind: name?.kind ?? '',
+      route: name?.route ?? route,
+    };
+  };
+}
+
 function ChangesDrawer() {
   const { cloud, manifest } = useStudio();
   const changes = useChanges();
   const { drafts, reviews, toReview } = useWaiting();
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
   const [discarding, setDiscarding] = useState<Draft | null>(null);
+  const outcome = changes?.outcome ?? null;
+  const open = changes?.open ?? false;
   const page = usePublishedPage(outcome?.kind === 'published' ? outcome.entry : null);
+  const named = useNames(drafts, open);
   // Each draft as it was when the drawer first showed it. The list follows what
   // others save, and a change landing under someone's pointer mustn't go out unread.
   const seen = useRef<SeenDrafts>({});
-  const open = changes?.open ?? false;
   useEffect(() => {
     seen.current = open && cloud ? { ...cloud.drafts.contents(), ...seen.current } : {};
   }, [open, drafts, cloud]);
   if (!cloud || !changes) return null;
-  const publishSeen = async (ids: readonly string[]) => {
-    const result = await cloud.drafts.publish(ids, seen.current);
-    // Told what changed, they decide on what's there now.
-    if (!result.ok && result.reason === 'changed') seen.current = cloud.drafts.contents();
-    return result;
-  };
+  const { setOutcome } = changes;
+  const mine = (by: { id: string }) => by.id === cloud.user.id;
+  const who = (by: { id: string; name: string }) => (mine(by) ? 'You' : by.name);
+  const reviewOf = (draft: Draft) => reviews.find((review) => review.id === draft.review);
 
+  /** Sent back, and not changed since: it waits for whoever asked. */
+  const sentBack = (draft: Draft): Review | null => {
+    const review = reviewOf(draft);
+    const answer = review?.comments.at(-1);
+    return review?.state === 'changes-requested' && (!answer || draft.updatedAt <= answer.at)
+      ? review
+      : null;
+  };
   // A held draft waits for its time (spec §6.17); it's cancelled or rescheduled from its entry.
-  // One that isn't finished can't go anywhere until its fields are right.
-  const free = drafts.filter((d) => !d.held && !d.unfinished);
+  // One that isn't finished can't go anywhere until its fields are right, and one that someone
+  // asked this person about is answered with the rest of its review.
+  const asked = new Set(toReview.flatMap((review) => review.drafts));
+  const free = drafts.filter(
+    (d) => !d.held && !d.unfinished && !asked.has(d.id) && sentBack(d) === null,
+  );
   const publishable = free.filter((d) => cloud.draftAccess(d).publish);
   // An editor whose every draft here needs an approver is offered the review, as a contributor is.
-  const publishes = publishable.length > 0;
-  const inReview = (d: Draft) => reviews.some((r) => r.id === d.review && r.state === 'open');
-  const actionable = publishes
+  const publishes = publishable.length > 0 || toReview.length > 0;
+  const ready = publishes
     ? publishable
-    : free.filter((d) => cloud.draftAccess(d).edit && !inReview(d));
+    : free.filter((d) => cloud.draftAccess(d).edit && reviewOf(d)?.state !== 'open');
+  /** What an approver wants changed, for the person who asked them. */
+  const wanted = reviews.filter(
+    (review) =>
+      mine(review.requestedBy) &&
+      review.drafts.some((id) => drafts.some((d) => d.id === id && sentBack(d) === review)),
+  );
+  const answered = new Set(wanted.flatMap((review) => review.drafts));
+  const rest = drafts.filter((d) => !asked.has(d.id) && !answered.has(d.id) && !ready.includes(d));
+  const waiting = rest.filter((d) => reviewOf(d)?.state === 'open' && !d.held && !d.unfinished);
+  const notReady = rest.filter((d) => !waiting.includes(d));
   const zone = siteZone(manifest).zone;
-  // Everything actionable starts chosen, until the member changes that.
-  const selected = chosen ?? new Set(actionable.map((d) => d.id));
-  const picked = actionable.filter((d) => selected.has(d.id));
+  // Everything that's ready starts chosen, until the member changes that.
+  const selected = chosen ?? new Set(ready.map((d) => d.id));
+  const picked = ready.filter((d) => selected.has(d.id));
 
   const act = async () => {
     if (picked.length === 0) return;
@@ -222,20 +335,13 @@ function ChangesDrawer() {
     setOutcome(null);
     try {
       if (publishes) {
-        const result = await publishSeen(picked.map((d) => d.id));
-        if (result.ok)
-          setOutcome({
-            kind: 'published',
-            commit: result.commit,
-            count: picked.length,
-            entry: onlyEntry(manifest, picked),
-          });
-        else if (result.reason === 'conflict') {
-          setOutcome({
-            kind: 'refused',
-            text: `Someone published ${result.conflicts.map((c) => c.path).join(', ')} since its draft began. Open it to compare the two.`,
-          });
-        } else setOutcome({ kind: 'refused', text: result.message });
+        const result = await cloud.drafts.publish(
+          picked.map((d) => d.id),
+          seen.current,
+        );
+        // Told what changed, they decide on what's there now.
+        if (!result.ok && result.reason === 'changed') seen.current = cloud.drafts.contents();
+        setOutcome(publishedOutcome(manifest, picked, result));
       } else {
         await cloud.drafts.requestReview(
           picked.map((d) => d.id),
@@ -251,90 +357,118 @@ function ChangesDrawer() {
     }
   };
 
+  /** Why a draft can't go out yet, after what it is. */
+  const held = (draft: Draft): string => {
+    if (draft.unfinished) return 'Not finished';
+    if (draft.held)
+      return `Scheduled for ${scheduleTime(new Date(draft.held.at), zone, new Date())}`;
+    const review = sentBack(draft);
+    const answer = review?.comments.at(-1);
+    if (review && answer)
+      return `Waiting for ${review.requestedBy.name}. ${who(answer.by)} said: “${answer.body}”`;
+    return publishes ? 'Needs an approver' : '';
+  };
+  const row = (draft: Draft, meta: string, leading?: ReactNode) => (
+    <DraftRow
+      key={draft.id}
+      draft={draft}
+      name={named(draft)}
+      meta={meta}
+      leading={leading}
+      onDiscard={
+        cloud.draftAccess(draft).edit
+          ? () => {
+              setDiscarding(draft);
+            }
+          : undefined
+      }
+    />
+  );
+  const touched = (draft: Draft) => `${who(draft.updatedBy)}, ${formatRelative(draft.updatedAt)}`;
+
   return (
-    <Drawer
-      title="Changes"
-      isOpen={changes.open}
-      onOpenChange={(open) => {
-        changes.setOpen(open);
-        if (!open) setOutcome(null);
-      }}
-    >
+    <Drawer title="Changes" isOpen={open} onOpenChange={changes.setOpen}>
       <div className="flex flex-col gap-8">
-        {outcome?.kind === 'published' && (
-          <div className="flex flex-col gap-1">
-            <p className="m-0 font-semibold">
-              {outcome.count === 1
-                ? 'Published 1 change.'
-                : `Published ${String(outcome.count)} changes.`}
-            </p>
-            <DeployLine commit={outcome.commit} page={page} />
-          </div>
-        )}
-        {outcome?.kind === 'requested' && (
-          <p className="m-0">
-            Sent for review. An approver will publish {outcome.count === 1 ? 'it' : 'them'} or ask
-            for changes.
-          </p>
-        )}
-        {outcome?.kind === 'asked' && (
-          <p role="status" className="m-0">
-            Sent to {outcome.name}.
-          </p>
-        )}
-        {(outcome?.kind === 'refused' || outcome?.kind === 'failed') && (
-          <p role="alert" className="m-0 rounded-md border border-danger bg-surface-raised p-4">
-            {outcome.kind === 'refused' ? `Nothing was published. ${outcome.text}` : outcome.text}
-          </p>
+        <Said outcome={outcome} page={page} />
+        {drafts.length === 0 && (
+          <p className="m-0 text-content-muted">Nothing is waiting to be published.</p>
         )}
 
         {toReview.length > 0 && (
-          <section aria-labelledby="changes-review" className="flex flex-col gap-4">
-            <h3 id="changes-review" className="m-0 text-heading-3 text-content">
-              Waiting for your review
-            </h3>
+          <Section title="Waiting for your review">
             {toReview.map((review) => (
-              <ReviewItem
+              <ReviewCard
                 key={review.id}
-                review={review}
-                drafts={drafts}
-                onPublish={publishSeen}
-                onOutcome={setOutcome}
-              />
+                by={review.requestedBy.name}
+                when={`Asked ${formatRelative(review.requestedAt)}`}
+                label={`${review.requestedBy.name} asked ${formatRelative(review.requestedAt)}`}
+                words={review.comments.at(-1)?.body}
+                drafts={drafts.filter((draft) => review.drafts.includes(draft.id))}
+                named={named}
+              >
+                <ButtonLink
+                  href={hrefFor({ screen: 'review', id: review.id })}
+                  onPress={changes.leave}
+                  aria-label={`Review ${review.drafts.length === 1 ? 'the change' : `${String(review.drafts.length)} changes`} from ${review.requestedBy.name}`}
+                  className="w-full"
+                >
+                  {review.drafts.length === 1
+                    ? 'Review the change'
+                    : `Review ${String(review.drafts.length)} changes`}
+                </ButtonLink>
+              </ReviewCard>
             ))}
-          </section>
+          </Section>
         )}
 
-        <section aria-labelledby="changes-drafts" className="flex flex-col gap-4">
-          <h3 id="changes-drafts" className="m-0 text-heading-3 text-content">
-            Drafts
-          </h3>
-          {drafts.length === 0 ? (
-            <p className="m-0 text-content-muted">Nothing is waiting to be published.</p>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-4 p-0">
-              {drafts.map((draft) => {
-                const open = draft.files.map((f) => placeOf(manifest, f.path, f.op)).find(Boolean);
-                const review = reviews.find((r) => r.id === draft.review);
-                const canAct = actionable.includes(draft);
-                const meta = [
-                  `${draft.updatedBy.name}, ${formatRelative(draft.updatedAt)}`,
-                  draft.unfinished ? 'not finished' : '',
-                  draft.files.length > 1 ? formatCount(draft.files.length, 'file', 'files') : '',
-                  review
-                    ? review.state === 'open'
-                      ? 'waiting for review'
-                      : 'changes requested'
-                    : '',
-                  draft.held
-                    ? `scheduled for ${scheduleTime(new Date(draft.held.at), zone, new Date())}`
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <li key={draft.id} className="flex flex-col gap-1">
-                    {canAct ? (
+        {wanted.length > 0 && (
+          <Section title="Changes asked for">
+            {wanted.map((review) => {
+              const answer = review.comments.at(-1);
+              const own = drafts.filter((draft) => review.drafts.includes(draft.id));
+              return (
+                <ReviewCard
+                  key={review.id}
+                  by={answer?.by.name ?? ''}
+                  when={`Answered ${formatRelative(answer?.at ?? review.requestedAt)}`}
+                  label={`${answer?.by.name ?? ''} asked for changes`}
+                  words={answer?.body}
+                  drafts={own}
+                  named={named}
+                >
+                  {own.map((draft) => {
+                    const { route, title } = named(draft);
+                    return (
+                      route && (
+                        <ButtonLink
+                          key={draft.id}
+                          href={hrefFor(route)}
+                          onPress={changes.leave}
+                          aria-label={`Open ${title}`}
+                          className="w-full"
+                        >
+                          {own.length === 1 ? 'Open it' : `Open ${title}`}
+                        </ButtonLink>
+                      )
+                    );
+                  })}
+                </ReviewCard>
+              );
+            })}
+          </Section>
+        )}
+
+        {(ready.length > 0 || toReview.length > 0) && (
+          <Section title={publishes ? 'Ready to publish' : 'Ready to send'}>
+            {ready.length === 0 ? (
+              <p className="m-0 text-content-muted">Nothing else is ready.</p>
+            ) : (
+              <>
+                <Rows>
+                  {ready.map((draft) =>
+                    row(
+                      draft,
+                      touched(draft),
                       <Checkbox
                         isSelected={selected.has(draft.id)}
                         onChange={(on) => {
@@ -343,59 +477,63 @@ function ChangesDrawer() {
                           else next.delete(draft.id);
                           setChosen(next);
                         }}
+                        // The whole left of the row, for a thumb.
+                        className="-my-3 -ml-2 [&>label]:py-3 [&>label]:pl-2"
                       >
-                        {draft.summary}
-                      </Checkbox>
-                    ) : (
-                      <span>{draft.summary}</span>
-                    )}
-                    <span className="text-small text-content-muted">{meta}</span>
-                    <span className="flex flex-wrap gap-3">
-                      {open && (
-                        <Link
-                          href={hrefFor(open)}
-                          onPress={() => {
-                            changes.setOpen(false);
-                          }}
-                        >
-                          Open
-                        </Link>
-                      )}
-                      {cloud.draftAccess(draft).edit && (
-                        <Button
-                          variant="quiet"
-                          onPress={() => {
-                            setDiscarding(draft);
-                          }}
-                        >
-                          Discard…
-                        </Button>
-                      )}
-                    </span>
-                  </li>
+                        <span className="sr-only">{named(draft).title}</span>
+                      </Checkbox>,
+                    ),
+                  )}
+                </Rows>
+                <Button
+                  variant="primary"
+                  isPending={busy}
+                  onPress={() => void act()}
+                  isDisabled={picked.length === 0}
+                  className="w-full"
+                >
+                  {publishes
+                    ? `Publish ${formatCount(picked.length, 'change', 'changes')}`
+                    : `Request review for ${formatCount(picked.length, 'change', 'changes')}`}
+                </Button>
+              </>
+            )}
+          </Section>
+        )}
+
+        {waiting.length > 0 && (
+          <Section title="Waiting for review">
+            <Rows>
+              {waiting.map((draft) => {
+                const review = reviewOf(draft);
+                return row(
+                  draft,
+                  review
+                    ? `${who(review.requestedBy)} asked ${formatRelative(review.requestedAt)}`
+                    : '',
                 );
               })}
-            </ul>
-          )}
-        </section>
+            </Rows>
+          </Section>
+        )}
 
-        {actionable.length > 0 && (
-          <div>
-            <Button
-              variant="primary"
-              isPending={busy}
-              onPress={() => void act()}
-              isDisabled={picked.length === 0}
-            >
-              {publishes
-                ? `Publish ${formatCount(picked.length, 'change', 'changes')}`
-                : `Request review for ${formatCount(picked.length, 'change', 'changes')}`}
-            </Button>
-          </div>
+        {notReady.length > 0 && (
+          <Section title="Not ready yet">
+            <Rows>
+              {notReady.map((draft) =>
+                row(
+                  draft,
+                  sentBack(draft)
+                    ? held(draft)
+                    : [touched(draft), held(draft)].filter(Boolean).join(' · '),
+                ),
+              )}
+            </Rows>
+          </Section>
         )}
       </div>
       <Dialog
-        title={`Discard “${discarding?.summary ?? ''}”?`}
+        title={`Discard the draft of “${discarding ? named(discarding).title : ''}”?`}
         role="alertdialog"
         isOpen={discarding !== null}
         onOpenChange={(open) => {
@@ -417,11 +555,12 @@ function ChangesDrawer() {
               const draft = discarding;
               setDiscarding(null);
               if (draft) {
+                const { title } = named(draft);
                 setOutcome(null);
                 cloud.drafts.discard(draft.id).catch((error: unknown) => {
                   setOutcome({
                     kind: 'failed',
-                    text: `“${draft.summary}” wasn’t discarded. ${messageOf(error)}`,
+                    text: `The draft of “${title}” wasn’t discarded. ${messageOf(error)}`,
                   });
                 });
               }
@@ -435,123 +574,170 @@ function ChangesDrawer() {
   );
 }
 
-/** One review waiting for this approver: who asked, what they said, and the answers. */
-function ReviewItem({
-  review,
-  drafts,
-  onPublish,
-  onOutcome,
+/** What came of the last thing done. */
+function Said({ outcome, page }: { outcome: Outcome; page: string | null }) {
+  if (!outcome) return null;
+  if (outcome.kind === 'refused' || outcome.kind === 'failed')
+    return (
+      <p role="alert" className="m-0 rounded-md border border-danger bg-surface-raised p-4">
+        {outcome.kind === 'refused' ? `Nothing was published. ${outcome.text}` : outcome.text}
+      </p>
+    );
+  return (
+    <div role="status" className="flex flex-col gap-1 rounded-md bg-accent-subtle px-4 py-3">
+      <p className="m-0 font-semibold">
+        {outcome.kind === 'published'
+          ? `Published ${formatCount(outcome.count, 'change', 'changes')}.`
+          : outcome.kind === 'requested'
+            ? 'Sent for review.'
+            : `Sent to ${outcome.name}.`}
+      </p>
+      {outcome.kind === 'published' ? (
+        <DeployLine commit={outcome.commit} page={page} />
+      ) : (
+        <p className="m-0 text-small text-content-muted">
+          {outcome.kind === 'requested'
+            ? `An approver will publish ${outcome.count === 1 ? 'it' : 'them'} or ask for changes.`
+            : 'It comes back here once it’s changed and sent again.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h3 id={id} className="m-0 text-heading-3 text-content">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Rows({ children }: { children: ReactNode }) {
+  return (
+    <ul className="m-0 list-none divide-y divide-border border-y border-border p-0">{children}</ul>
+  );
+}
+
+/** One draft: its title opens what it changes, and the rest is in its menu. */
+function DraftRow({
+  draft,
+  name: { title, kind, route },
+  meta,
+  leading,
+  onDiscard,
 }: {
-  review: Review;
-  drafts: readonly Draft[];
-  /** Publishes these drafts as the drawer showed them. */
-  onPublish: (drafts: readonly string[]) => Promise<PublishResponse>;
-  /** Answered, the review leaves the list, so the drawer says what happened. */
-  onOutcome: (outcome: Outcome) => void;
+  draft: Draft;
+  name: Named;
+  meta: string;
+  leading?: ReactNode;
+  onDiscard: (() => void) | undefined;
 }) {
-  const { cloud, manifest } = useStudio();
-  const [asking, setAsking] = useState(false);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  if (!cloud) return null;
-  const titled = `${review.requestedBy.name} asked ${formatRelative(review.requestedAt)}`;
-  const summaries = review.drafts
-    .map((id) => drafts.find((d) => d.id === id)?.summary)
-    .filter((s): s is string => Boolean(s));
-  const publish = async () => {
-    setBusy(true);
-    try {
-      const result = await onPublish(review.drafts);
-      if (result.ok)
-        onOutcome({
-          kind: 'published',
-          commit: result.commit,
-          count: review.drafts.length,
-          entry: onlyEntry(
-            manifest,
-            drafts.filter((draft) => review.drafts.includes(draft.id)),
-          ),
-        });
-      else if (result.reason === 'conflict') {
-        onOutcome({
-          kind: 'refused',
-          text: `Someone published ${result.conflicts.map((c) => c.path).join(', ')} since its draft began. Open it to compare the two.`,
-        });
-      } else onOutcome({ kind: 'refused', text: result.message });
-    } catch (error) {
-      onOutcome({ kind: 'refused', text: messageOf(error) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const askForChanges = async () => {
-    setBusy(true);
-    try {
-      await cloud.drafts.answer(review.id, 'request-changes', text.trim());
-      onOutcome({ kind: 'asked', name: review.requestedBy.name });
-    } catch (error) {
-      // What they wrote stays in the box, to send again.
-      onOutcome({ kind: 'failed', text: `Your answer wasn’t sent. ${messageOf(error)}` });
-    } finally {
-      setBusy(false);
-    }
+  const changes = useChanges();
+  const what: KnownRoute = { screen: 'change', id: draft.id };
+  const go = (to: KnownRoute) => {
+    changes?.leave();
+    navigate(to);
   };
   return (
+    <li className="flex items-center gap-2 py-3">
+      {leading}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Link
+          variant="title"
+          href={hrefFor(what)}
+          onPress={changes?.leave}
+          className="self-start break-words"
+        >
+          {title}
+        </Link>
+        <span className="text-small break-words text-content-muted">
+          {[kind, meta].filter(Boolean).join(' · ')}
+        </span>
+      </div>
+      <Menu
+        label={`Actions for ${title}`}
+        items={[
+          { id: 'what', label: 'See what changed' },
+          ...(route ? [{ id: 'open', label: 'Open' }] : []),
+          ...(onDiscard ? [{ id: 'discard', label: 'Discard…', isDanger: true }] : []),
+        ]}
+        onAction={(action) => {
+          if (action === 'what') go(what);
+          if (action === 'open' && route) go(route);
+          if (action === 'discard') onDiscard?.();
+        }}
+      />
+    </li>
+  );
+}
+
+/** A review: who wrote, what they said, which entries it's about, and the way on. */
+function ReviewCard({
+  by,
+  when,
+  label,
+  words,
+  drafts,
+  named,
+  children,
+}: {
+  by: string;
+  when: string;
+  label: string;
+  words: string | undefined;
+  drafts: readonly Draft[];
+  named: (draft: Draft) => Named;
+  children: ReactNode;
+}) {
+  const { api, manifest, cloud } = useStudio();
+  const [load] = useLoad(
+    async () =>
+      cloud ? (await readChanges({ api, manifest, storage: cloud.storage }, drafts)).items : [],
+    JSON.stringify(drafts.map((draft) => [draft.id, draft.updatedAt])),
+  );
+  // Until what changed is read, or if it can't be, the drafts' names are enough to go by.
+  const entries =
+    load.state === 'ready' && load.value.length > 0
+      ? load.value.map((item) => ({
+          key: item.key,
+          title: item.title,
+          meta: `${item.kind} · ${changeWords(item)}`,
+        }))
+      : drafts.map((draft) => {
+          const { title, kind } = named(draft);
+          return { key: draft.id, title, meta: kind };
+        });
+  return (
     <article
-      aria-label={titled}
-      className="flex flex-col gap-2 rounded-md border border-border p-4"
+      aria-label={label}
+      className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4"
     >
-      <p className="m-0 font-semibold">{titled}</p>
-      <ul className="m-0 pl-6">
-        {summaries.map((summary) => (
-          <li key={summary}>{summary}</li>
+      <div className="flex items-center gap-3">
+        <Avatar name={by} size={32} />
+        <div className="min-w-0">
+          <p className="m-0 truncate font-semibold">{by}</p>
+          <p className="m-0 text-small text-content-muted">{when}</p>
+        </div>
+      </div>
+      {words && <p className="m-0 break-words whitespace-pre-wrap">{words}</p>}
+      <ul className="m-0 flex list-none flex-col gap-2 border-t border-border p-0 pt-3">
+        {entries.map(({ key, title, meta }) => (
+          <li key={key}>
+            <p className="m-0 font-semibold break-words">{title}</p>
+            <p className="m-0 text-small text-content-muted">{meta}</p>
+          </li>
         ))}
       </ul>
-      {review.comments.map((comment) => (
-        <p key={`${comment.at}-${comment.by.id}`} className="m-0 text-small">
-          <span className="font-semibold">{comment.by.name}:</span> {comment.body}
-        </p>
-      ))}
-      {asking ? (
-        <div className="flex flex-col gap-2">
-          <TextArea label="What should change?" value={text} onChange={setText} />
-          <div className="flex flex-wrap gap-3">
-            <Button
-              isPending={busy}
-              isDisabled={text.trim() === ''}
-              onPress={() => void askForChanges()}
-            >
-              Send
-            </Button>
-            <Button
-              variant="quiet"
-              onPress={() => {
-                setAsking(false);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-3">
-          <Button isPending={busy} onPress={() => void publish()}>
-            Publish
-          </Button>
-          <Button
-            variant="quiet"
-            onPress={() => {
-              setAsking(true);
-            }}
-          >
-            Ask for changes
-          </Button>
-        </div>
-      )}
+      {children}
     </article>
   );
 }
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
