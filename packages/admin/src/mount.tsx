@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App.tsx';
 import { Boundary } from './app/Boundary.tsx';
 import { applyAppearance, readAppearance } from './app/appearance.ts';
+import { UpdateNotice } from './app/UpdateNotice.tsx';
+import { watchForUpdates } from './app/update.ts';
 import type { StudioOptions } from './types.ts';
 
 /** The last resort, when what failed is around the panes: words and a way back, never a blank page. */
@@ -27,15 +29,24 @@ const studioFailed = () => (
 export function mountStudio(element: Element, options: StudioOptions): () => void {
   // Again, after admin.astro's script: a site whose policy blocks inline scripts still gets the choice.
   applyAppearance(readAppearance());
+  const stopWatching = options.build
+    ? watchForUpdates(options.build.id, options.build.latest)
+    : null;
   const root = createRoot(element);
   root.render(
     <StrictMode>
       <Boundary fallback={studioFailed}>
         <App {...options} />
       </Boundary>
+      {options.build && (
+        <Boundary fallback={() => null}>
+          <UpdateNotice />
+        </Boundary>
+      )}
     </StrictMode>,
   );
   return () => {
+    stopWatching?.();
     root.unmount();
   };
 }

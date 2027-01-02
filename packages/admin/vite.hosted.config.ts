@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -45,8 +46,40 @@ function sharedModules(): Plugin {
   };
 }
 
+/** What hosted-main.ts holds where its build's ID goes. */
+const BUILD = '__VESPER_BUILD__';
+
+/**
+ * Gives the build an ID, in its main script and in `build.json`, so a studio
+ * that's open can tell when another is being served (src/app/update.ts). It's
+ * a hash of everything in the build: a deploy that leaves the studio as it
+ * was asks nobody to refresh.
+ */
+function buildId(): Plugin {
+  return {
+    name: 'vesper:build-id',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const hash = createHash('sha256');
+      for (const [name, file] of Object.entries(bundle).sort(([a], [b]) => (a < b ? -1 : 1))) {
+        hash.update(name).update(file.type === 'chunk' ? file.code : file.source);
+      }
+      const id = hash.digest('hex').slice(0, 16);
+      const main = bundle['main.js'];
+      if (main?.type !== 'chunk' || !main.code.includes(BUILD))
+        throw new Error(`main.js has no ${BUILD} to write the build's ID over.`);
+      main.code = main.code.replace(BUILD, id);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'build.json',
+        source: `${JSON.stringify({ build: id })}\n`,
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [sourceConditionsPlugin(), react(), tailwindcss(), sharedModules()],
+  plugins: [sourceConditionsPlugin(), react(), tailwindcss(), sharedModules(), buildId()],
   // Served at /_studio/ on every studio host (core's HOSTED_ASSETS), so the
   // stylesheet's fonts and the chunks' preloads are found there.
   base: '/_studio/',

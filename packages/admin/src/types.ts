@@ -45,6 +45,11 @@ export type StudioOptions = {
    * or in the cloud, which runs a copy of it (`CloudStudioSettings.preview`).
    */
   preview?: boolean;
+  /**
+   * The hosted studio's own build, and where the one being served now says
+   * its ID: an open studio then offers a refresh once it's been updated.
+   */
+  build?: { id: string; latest: string };
   /** Shown in the top bar and the page title. */
   siteName?: string;
   /** The organization's colours and icon (DECISIONS.md, "A studio can wear its organization's brand"). */

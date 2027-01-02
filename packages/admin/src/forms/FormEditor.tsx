@@ -40,10 +40,11 @@ import { formatRelative } from '../app/format.ts';
 import { useLoad } from '../app/load.ts';
 import { useMediaQuery } from '../app/media.ts';
 import { usePane } from '../app/pane-context.ts';
+import { isRefreshing } from '../app/refresh.ts';
 import { hrefFor, navigate, parseRoute, setLeaveGuard, type Route } from '../app/router.ts';
 import { BackTo, BarLead, BarStatus } from '../app/EditorBar.tsx';
 import { Screen } from '../app/Screen.tsx';
-import { keptChanges, keptKey, useEntryDraft } from '../cloud/editor.tsx';
+import { keptChanges, keptKey, useEntryDraft, type KeptChanges } from '../cloud/editor.tsx';
 import { HeadingField } from '../editor/HeadingField.tsx';
 import { focusWhenShown } from '../editor/reveal.ts';
 import { PREVIEW } from '../preview/store.ts';
@@ -398,7 +399,7 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       }
     };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (dirtyRef.current || mailDirty.current) event.preventDefault();
+      if ((dirtyRef.current || mailDirty.current) && !isRefreshing()) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
@@ -409,12 +410,15 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
   }, [save, saveMail, emailing, mailDirty]);
   // Beside the list, a submission opens and closes with the form still here, unsaved changes and all.
   const stays = pane !== null;
+  /** Keeps what's unsaved on this device at once, for a refresh. Made anew with each drawing. */
+  const keepNow = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
   useEffect(
     () =>
       setLeaveGuard(
         (next) =>
           (dirtyRef.current || mailDirty.current) &&
           !(stays && next !== undefined && formOf(next) === name),
+        () => keepNow.current(),
       ),
     [stays, name, mailDirty],
   );
@@ -442,17 +446,20 @@ function Builder({ doc, onReload }: { doc: FormDocument | null; onReload: () => 
       return;
     }
     const timer = setTimeout(() => {
-      void keptChanges().put(keptAt, {
-        values: form,
-        body: '',
-        raw: '',
-        ...(version ? { from: { version, saved: { values: saved, body: '', raw: '' } } } : {}),
-      });
+      void keptChanges().put(keptAt, keptForm(form, saved, version));
     }, 300);
     return () => {
       clearTimeout(timer);
     };
   }, [keptAt, keptChecked, dirty, form, saved, version]);
+  useEffect(() => {
+    keepNow.current = async () => {
+      // The Emails tab's changes are kept nowhere.
+      if (!keptAt || !keptChecked || mailDirty.current) return false;
+      await keptChanges().put(keptAt, keptForm(form, saved, version));
+      return keptChanges().lasts(keptAt);
+    };
+  });
   useEffect(() => {
     if (!keptAt) return;
     let live = true;
@@ -1398,7 +1405,7 @@ function CodeForm({ form }: { form: FormManifest }) {
       void save();
     };
     const onUnload = (event: BeforeUnloadEvent) => {
-      if (mailDirty.current) event.preventDefault();
+      if (mailDirty.current && !isRefreshing()) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
@@ -1499,4 +1506,14 @@ function CodeForm({ form }: { form: FormManifest }) {
       {tools.dialogs}
     </Screen>
   );
+}
+
+/** The builder's unsaved changes as they're kept on this device, with what they began from. */
+function keptForm(form: Form, saved: unknown, version: string | null): KeptChanges {
+  return {
+    values: form,
+    body: '',
+    raw: '',
+    ...(version ? { from: { version, saved: { values: saved, body: '', raw: '' } } } : {}),
+  };
 }
