@@ -2653,6 +2653,18 @@ Checked by keyboard (Tab through the bar and the list, Enter and Escape in each 
 
 Rejected: a video or a tour of screenshots (nobody learns what typing in it feels like), and a demo that signs everyone in to one shared account.
 
+### 2027-01-02: The demo keeps up with the studio by itself
+
+**The demo is built from `main` on every merge, and whatever is new in the studio fails its checks until someone decides what the demo does with it.** Jeremy asked for it to stay current with the hosted studio (2027-01-02).
+
+- **It follows `main`, not the hosted studio's own commit.** The hosted studio runs the commit vespercms-cloud pins, which is always one `main` already has, so the demo is the same or a little ahead, never behind. Following the pin would need the private repository to trigger a public build, and a step someone could forget, to save visitors from a feature that's days from release.
+- **The type check lists everything.** Each request `CloudClient` can make is answered or listed as switched off (`client.test.ts`, which also runs each one), each option `mountStudio` takes is given or named as not needed (`studio.tsx`), and each screen is opened by the browser test (`demo.spec.ts`), which fails on an error, a refusal or words that say something is missing.
+- **It starts through `mountStudio`,** as a site's studio does, so what's put around the app reaches the demo too. It used to draw the app itself, and missed the notice that offers an update.
+- **A demo left open offers the newer studio.** Its build ID is a hash of its files' names, so a merge that changes nothing in it asks nobody to refresh.
+- **A failed build leaves the last good demo up,** and shows as a failed "Cloudflare Pages: vesper-demo" check on the commit.
+
+Not caught: a feature that needs content the made-up site hasn't got, which is a rule in CLAUDE.md instead.
+
 ### 2027-01-02: vespercms.com has a form block
 
 **A page's sections can hold one of the site's forms, and `/invitation/` uses it.** Its answers arrive in the site's own Forms, like any customer's; nobody is emailed until the site has its Resend key and the form an address to write to.

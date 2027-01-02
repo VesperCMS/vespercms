@@ -15,25 +15,38 @@ import {
   toBase64,
   unfinishedReason,
   type BlobsRequest,
+  type BlobsResponse,
+  type CloudFormsResponse,
   type CloudStudioSettings,
   type DeleteSubmissionsRequest,
+  type DeployStatus,
   type Draft,
   type DraftsResponse,
+  type FormEmailsResponse,
   type FormManifest,
+  type FormStorageResponse,
   type MarkSubmissionsRequest,
   type Member,
   type PeopleResponse,
   type PersonAccess,
+  type PreviewResponse,
   type PublishRequest,
   type PublishResponse,
+  type PublishedResponse,
   type RebaseRequest,
   type Review,
   type ReviewAnswer,
   type ReviewRequest,
+  type ReviewsResponse,
   type SaveDraftRequest,
   type SaveDraftResponse,
+  type ScheduleResponse,
   type SiteSettings,
+  type SubmissionResponse,
+  type SubmissionsChanged,
+  type SubmissionsExport,
   type SubmissionsResponse,
+  type TreeResponse,
 } from '@vespercms/core';
 import {
   DEFAULT_FORM_SETTINGS,
@@ -105,9 +118,11 @@ export class DemoClient extends CloudClient {
         return {
           commit: (await demo.published.head()).version,
           entries: await demo.published.list(),
-        };
+        } satisfies TreeResponse;
       case 'POST /blobs':
-        return { blobs: await this.contents((body as BlobsRequest).versions) };
+        return {
+          blobs: await this.contents((body as BlobsRequest).versions),
+        } satisfies BlobsResponse;
       case 'GET /history':
         return (
           (id === undefined
@@ -135,13 +150,13 @@ export class DemoClient extends CloudClient {
       case 'POST /publish':
         return this.send(body as PublishRequest);
       case 'GET /published':
-        return { files: demo.recentlyPublished() };
+        return { files: demo.recentlyPublished() } satisfies PublishedResponse;
       case 'GET /status': {
         const live = demo.live.get(query.get('commit') ?? '') ?? 0;
-        return { state: live <= Date.now() ? 'live' : 'building' };
+        return { state: live <= Date.now() ? 'live' : 'building' } satisfies DeployStatus;
       }
       case 'GET /reviews':
-        return { reviews: demo.reviews };
+        return { reviews: demo.reviews } satisfies ReviewsResponse;
       case 'POST /reviews':
         return id === undefined
           ? this.ask(body as ReviewRequest)
@@ -152,17 +167,18 @@ export class DemoClient extends CloudClient {
           holdScheduledDrafts: false,
           publicRepository: false,
           events: [],
-        };
+        } satisfies ScheduleResponse;
       // The preview is a page beside this one, always there.
       case 'GET /preview':
       case 'POST /preview':
-        return { state: 'ready', origin: window.location.origin };
+        return { state: 'ready', origin: window.location.origin } satisfies PreviewResponse;
       case 'GET /people':
-        return this.everyone();
+        return id === undefined ? this.everyone() : off();
       case 'GET /settings':
-        return settings();
+        return id === undefined ? settings() : off();
       case 'GET /forms':
-        return this.readForms(id, rest[0], query);
+        // A third part is a file someone sent, and nobody here sent any.
+        return rest.length > 1 ? off() : this.readForms(id, rest[0], query);
       case 'POST /forms':
         return this.changeForms(id ?? '', rest[0], body);
       default:
@@ -294,7 +310,7 @@ export class DemoClient extends CloudClient {
           paused: false,
           ...(removed ? { removed: true } : {}),
         })),
-      };
+      } satisfies CloudFormsResponse;
     const form = this.allForms().find((one) => one.form.name === name)?.form ?? gone();
     if (last === 'settings')
       return {
@@ -302,8 +318,12 @@ export class DemoClient extends CloudClient {
         emails: formEmails(DEFAULT_FORM_SETTINGS),
         version: null,
         sendsFrom: EMAIL.from,
-      };
-    if (last === 'storage') return { ...formStorage(DEFAULT_FORM_SETTINGS), spamKey: false };
+      } satisfies FormEmailsResponse;
+    if (last === 'storage')
+      return {
+        ...formStorage(DEFAULT_FORM_SETTINGS),
+        spamKey: false,
+      } satisfies FormStorageResponse;
 
     const status = query.get('status');
     const words = searchWords(query.get('search') ?? '');
@@ -312,10 +332,14 @@ export class DemoClient extends CloudClient {
       const text = searchText(one.values);
       return words.every((word) => text.includes(word));
     });
-    if (last === 'export') return { csv: submissionsCsv(form, found), count: found.length };
+    if (last === 'export')
+      return {
+        csv: submissionsCsv(form, found),
+        count: found.length,
+      } satisfies SubmissionsExport;
     if (last !== undefined) {
       const submission = submissions.find((one) => one.id === last) ?? gone();
-      return { form, submission, deliveries: [], rules: [] };
+      return { form, submission, deliveries: [], rules: [] } satisfies SubmissionResponse;
     }
     const from = Number(query.get('offset') ?? 0);
     return {
@@ -345,13 +369,13 @@ export class DemoClient extends CloudClient {
         one.handledAt = handled ? new Date().toISOString() : null;
       }
       demo.changed();
-      return { ids: marked.map((one) => one.id) };
+      return { ids: marked.map((one) => one.id) } satisfies SubmissionsChanged;
     }
     if (last === 'delete') {
       const going = mine((body as DeleteSubmissionsRequest).ids);
       demo.submissions = demo.submissions.filter((one) => !going.includes(one));
       demo.changed();
-      return { ids: going.map((one) => one.id) };
+      return { ids: going.map((one) => one.id) } satisfies SubmissionsChanged;
     }
     return off();
   }

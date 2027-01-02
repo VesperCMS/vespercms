@@ -432,7 +432,9 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Nothing in the demo may send what a visitor types or uploads anywhere: its pages' policy refuses every address but its own, and no server stands behind that one.** It's promised on the page, and a stranger's words or pictures must never be ours to keep.
 
-**When the studio asks the cloud something new, answer it in `DemoClient` or let it be refused in plain words, and run `npm run e2e -- --project demo`.** The demo is built from the same commit, so a screen it can't answer breaks there first.
+**A new request to the cloud, studio option or screen fails the demo's checks until someone decides what the demo does with it: answer it in `DemoClient`, or list it as switched off (`client.test.ts`, `NotHere` in `studio.tsx`, `SCREENS` in `demo.spec.ts`).** The demo then can't fall behind the studio unnoticed (DECISIONS.md, "The demo keeps up with the studio by itself").
+
+**A studio feature that only shows with the right content or field gets some on the made-up site (`apps/demo/src`), or a line in its pull request saying why not.** No check can tell that a visitor never comes across it.
 
 **The demo's event dates are written for `WRITTEN` and moved on by whole weeks (`app/dates.ts`); never make them relative to today in the content.** The studio then shows ordinary files.
 
