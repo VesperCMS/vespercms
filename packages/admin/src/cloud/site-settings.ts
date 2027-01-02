@@ -5,6 +5,7 @@ import type {
   PeopleChanged,
   ScheduleSettings,
   SiteSettings,
+  SiteUpdates,
 } from '@vespercms/core';
 
 export type SettingsSnapshot = {
@@ -65,6 +66,26 @@ export class SettingsStore {
     await this.refresh();
     return answer;
   }
+
+  /** An update's own answer is what it changed, so nothing else is read again. */
+  private async updates(work: Promise<SiteUpdates>): Promise<void> {
+    let updates: SiteUpdates;
+    try {
+      updates = await work;
+    } catch (error) {
+      throw this.mapError(error);
+    }
+    const { settings } = this.snapshot;
+    if (!settings) return;
+    // A reading of everything asked for before this is out of date now.
+    this.asked++;
+    this.snapshot = { settings: { ...settings, updates }, failed: null };
+    for (const listener of this.listeners) listener();
+  }
+  lookAtUpdate = (): Promise<void> => this.updates(this.client.updates());
+  startUpdate = (to: string): Promise<void> => this.updates(this.client.startUpdate({ to }));
+  answerUpdate = (publish: boolean): Promise<void> =>
+    this.updates(this.client.answerUpdate({ publish }));
 
   /** Null: Vesper's own look. */
   async saveBranding(branding: BrandingRequest | null): Promise<void> {

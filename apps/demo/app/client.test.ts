@@ -44,6 +44,10 @@ const OFF = {
   saveBranding: (c) => c.saveBranding({} as Parameters<CloudClient['saveBranding']>[0]),
   removeBranding: (c) => c.removeBranding(),
   saveSchedule: (c) => c.saveSchedule({} as Parameters<CloudClient['saveSchedule']>[0]),
+  // A made-up site has no version, so there's no update to look at, start or answer.
+  updates: (c) => c.updates(),
+  startUpdate: (c) => c.startUpdate({ to: '1.0.0' }),
+  answerUpdate: (c) => c.answerUpdate({ publish: true }),
   changeAddresses: (c) => c.changeAddresses({} as Parameters<CloudClient['changeAddresses']>[0]),
 } satisfies Partial<Record<Asks, (client: DemoClient) => Promise<unknown>>>;
 

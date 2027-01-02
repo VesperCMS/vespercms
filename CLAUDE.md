@@ -381,6 +381,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **Never put a field for a key, a deploy hook or any other secret in the studio: open Vesper's page for it with `WindowButton` (`admin/parts.tsx`), and send new addresses through `useConfirming`.** A site's own code could read what's typed in the studio (DECISIONS.md, "Keys and addresses are set in Vesper's window").
 
+**Admin says pages "read the same" after an update's check, never that they are the same.** Only their words are compared (DECISIONS.md, "An update is tried on a copy, and publishes itself only when every page reads the same").
+
 **Say and read someone's access with core's `describeAccess` and `readAccess`.** The studio's list, the cloud's window and the API must mean the same by it.
 
 ### Forms

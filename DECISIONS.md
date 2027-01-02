@@ -1768,12 +1768,25 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 
 ### 2026-12-31: A site's Vesper version is in its Admin
 
-**Admin has a part called Updates: which `vespercms` the live site was built with, what a newer one brings, and how to get it.** The hosted studio is one build for every site, so it's never behind; what goes stale is the package each site installs, and nobody was told. Jeremy chose on 2026-12-30 to have Vesper update sites itself, from a clickable design. This is its first step, and the button that updates a site comes next.
+**Admin has a part called Updates: which `vespercms` the live site was built with, what a newer one brings, and how to get it.** The hosted studio is one build for every site, so it's never behind; what goes stale is the package each site installs, and nobody was told. Jeremy chose on 2026-12-30 to have Vesper update sites itself, from a clickable design. This is its first step; the button that updates a site is the next entry.
 - The version is the live site's own word, `generator.version` in its deployed manifest, not the repository's `package.json`. A site that was updated but never built is still on the old one.
 - The notes are the `vespercms` changelog's from the site's version to the new one, and not `@vespercms/admin`'s: changes to the studio are there already.
 - A release is offered only once Vesper's operator offers it, to their own sites or to everyone, never because npm has it. A bad release then reaches nobody by itself. That half is in the cloud.
 - Versions are compared by semver's rules, in core (`compareVersions`): `next.13` is newer than `next.2`, which text order gets wrong.
 - Rejected: npm's dist-tags to say what's newest. `latest` is still `0.1.0-next.0` while Vesper publishes under `next`.
+
+### 2026-12-31: An update is tried on a copy, and publishes itself only when every page reads the same
+
+**Admin's Updates has a button, "Update this site". The cloud builds a private copy of the site with the version it has and with the new one, and compares the words of every page. If they all read the same, it publishes the change by itself. If any reads differently, it shows each difference and an admin decides.** A site's admin can't judge a version number, but can judge "this page would say this instead of that". Jeremy approved it from a clickable design on 2026-12-30.
+- It's six steps in a list, in plain words, and it goes on with the studio closed. Only the step it's at is announced, once.
+- What took the place of a pressed button gets the focus: the button is gone, and focus would otherwise fall back to the page.
+- "Put it live" is the one primary button when it asks. Nothing is live until then, and the text says so.
+- When the site doesn't build with the new version, Admin shows what the build said, with a button that copies it for the site's developer. When the host refuses what the copy could build, the old version is put back and Admin says that too.
+- "Go back to" the version before is there after an update, checked the same way.
+- **It says pages "read the same", never that they are the same.** Only words are compared, and a change of looks alone isn't noticed.
+- **No window at Vesper's address asks first,** unlike what gives access. The site's own code could press this button, but it can only choose a version the cloud offers, whose pages are then compared.
+- Where the cloud can't do it (`can` is false: no repository, say), the command for the developer stays.
+- **Rejected:** a progress bar (the steps differ too much for a percentage to be true); a screen of its own (it's one of the site's settings, and most days there's nothing to do there).
 
 ### 2026-12-30: What gives access is confirmed in Vesper's window
 

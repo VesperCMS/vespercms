@@ -65,7 +65,7 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 
 **Updating sites from Vesper (Jeremy, 2026-12-30, from a clickable design)**
 - [x] Admin → Updates: the site's version, what's new, and the command that updates it. The cloud's half, with the releases and who each is offered to, is in vespercms-cloud.
-- [ ] The Update button, for Jeremy's own sites first: a private copy is built before and after, its pages compared, the update published, and the old version put back when the host refuses it.
+- [x] The Update button, for Jeremy's own sites first: a private copy is built before and after, its pages compared, the update published, and the old version put back when the host refuses it (`DECISIONS.md`, "An update is tried on a copy…"). Built, not on production yet: the cloud's half is in vespercms-cloud.
 - [ ] Offering a release in stages before outside customers have it.
 - [ ] Updates that install themselves, off unless an admin turns them on.
 

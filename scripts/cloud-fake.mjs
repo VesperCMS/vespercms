@@ -25,6 +25,8 @@ import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import {
   RECENT_RESULTS,
+  UPDATE_STEPS,
+  isVersion,
   ContentService,
   FORM_EMAILS_CONFLICT,
   GitHubStorage,
@@ -187,7 +189,12 @@ export function createCloudFake(options) {
           'Focal points keep working with Astro’s content security policy setting.',
         ],
       },
+      can: true,
+      back: null,
+      run: null,
     },
+    /** How the next update ends: `done`, `asks`, `stopped` or `undone`. Each look moves it on a step. */
+    updateEnds: 'done',
     addresses: {
       production: site.origins[0] === undefined ? null : `${site.origins[0]}/`,
       others: site.origins.slice(1).sort(),
@@ -1064,6 +1071,81 @@ export function createCloudFake(options) {
       { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
     );
 
+  /** An update, a step further at each look, to the end a test chose. */
+  function stepUpdate() {
+    const { updates, updateEnds: ends } = state;
+    const { run } = updates;
+    if (run?.state !== 'running') return;
+    const at = UPDATE_STEPS.indexOf(run.step);
+    if (run.step === 'after' && ends === 'stopped') {
+      run.state = 'stopped';
+      run.message = `The site doesn’t build with Vesper ${run.to} yet. The live site is as it was, and you can keep editing and publishing.`;
+      run.said = 'This version needs Astro 8, and the site is on Astro 7.4.';
+    } else if (run.step === 'compare') {
+      const changed = [
+        { page: '/ask/', before: 'Your email address (required)', after: 'Your email address' },
+        { page: '/old/', before: 'An old page', after: null },
+      ];
+      run.report =
+        ends === 'asks'
+          ? { pages: 33, same: 31, changes: 2, changed }
+          : { pages: 33, same: 33, changes: 0, changed: [] };
+      if (ends === 'asks') run.state = 'asks';
+      else run.step = 'publish';
+    } else if (run.step === 'live') {
+      run.state = ends === 'undone' ? 'undone' : 'done';
+      if (ends === 'undone') {
+        run.message = 'The site’s host couldn’t build it, though Vesper’s copy could.';
+        run.url = 'https://host.example/builds/1';
+      } else {
+        updates.back = run.from;
+        updates.version = run.to;
+        if (updates.offered?.version === run.to) updates.offered = null;
+      }
+    } else run.step = UPDATE_STEPS[at + 1];
+  }
+
+  /** `/settings/updates…`: null when the request is none of these. */
+  async function updatesRequest(request, rest, p, input) {
+    const { updates } = state;
+    const what = `${request.method} ${rest}`;
+    const answer = () => json(request, 200, updates);
+    const conflict = (message) => error(request, 409, 'invalid_request', message);
+    if (what === 'GET /settings/updates') {
+      stepUpdate();
+      return answer();
+    }
+    if (what === 'POST /settings/updates') {
+      const to = String((await input())?.to ?? '');
+      if (!isVersion(to)) return error(request, 400, 'invalid_request', 'That isn’t a version.');
+      if (updates.run?.state === 'running') return answer();
+      if (to !== updates.offered?.version && to !== updates.back)
+        return conflict('That version isn’t offered to this site.');
+      updates.run = {
+        from: updates.version,
+        to,
+        startedAt: new Date().toISOString(),
+        by: p.name,
+        state: 'running',
+        step: 'copy',
+        report: null,
+        message: null,
+        said: null,
+        url: null,
+      };
+      return answer();
+    }
+    if (what === 'POST /settings/updates/answer') {
+      if (updates.run?.state !== 'asks') return conflict('No update is waiting for an answer.');
+      if ((await input())?.publish === true) {
+        Object.assign(updates.run, { state: 'running', step: 'publish' });
+        state.updateEnds = 'done';
+      } else updates.run = null;
+      return answer();
+    }
+    return null;
+  }
+
   /** `/sites/{site}/settings…`: for its admins alone. */
   async function settingsRequest(request, rest, p) {
     const method = request.method;
@@ -1117,6 +1199,8 @@ export function createCloudFake(options) {
       state.branding = null;
       return saved();
     }
+    const updated = await updatesRequest(request, rest, p, input);
+    if (updated) return updated;
     if (method !== 'PUT') return error(request, 404, 'not_found', 'Not found.');
     const body = await input();
     if (rest === '/settings/branding') {
