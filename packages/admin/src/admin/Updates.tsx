@@ -29,20 +29,33 @@ const STEPS: Record<UpdateStep, string> = {
 export function UpdatesSetting({ store, settings: { updates } }: SettingProps) {
   const saving = useSaving();
   const { run } = updates;
-  const heading = useRef<HTMLHeadingElement>(null);
+  const lead = useRef<HTMLElement | null>(null);
+  const leads = (element: HTMLElement | null) => {
+    lead.current = element;
+  };
   const at = `${run?.startedAt ?? ''} ${run?.state ?? ''}`;
   const before = useRef(at);
   // The button that was pressed is gone, so what took its place has the focus.
   useEffect(() => {
     if (before.current === at) return;
     before.current = at;
-    heading.current?.focus();
+    lead.current?.focus();
   }, [at]);
   const title = (words: string) => (
-    <h2 ref={heading} tabIndex={-1} className="m-0 text-heading-3 text-content outline-none">
+    <h2 ref={leads} tabIndex={-1} className="m-0 text-heading-3 text-content outline-none">
       {words}
     </h2>
   );
+  const titled = run?.state === 'done' || run?.state === 'stopped' || run?.state === 'undone';
+  /** With no heading about an update, the first line takes the focus. */
+  const first = (words: ReactNode) =>
+    titled ? (
+      <p>{words}</p>
+    ) : (
+      <p ref={leads} tabIndex={-1} className="outline-none">
+        {words}
+      </p>
+    );
   let body: ReactNode;
   if (run?.state === 'running') body = <Running run={run} store={store} title={title} />;
   else if (run?.state === 'asks')
@@ -53,10 +66,17 @@ export function UpdatesSetting({ store, settings: { updates } }: SettingProps) {
         {(run?.state === 'stopped' || run?.state === 'undone') && (
           <Stopped run={run} title={title} />
         )}
+        {run?.state === 'done' && <Done run={run} title={title} />}
         {updates.offered ? (
-          <Offered updates={updates} offered={updates.offered} store={store} saving={saving} />
+          <Offered
+            updates={updates}
+            offered={updates.offered}
+            store={store}
+            saving={saving}
+            first={first}
+          />
         ) : (
-          <UpToDate updates={updates} title={title} />
+          <UpToDate version={updates.version} first={first} />
         )}
         {updates.can && updates.back !== null && (
           <GoBack back={updates.back} store={store} saving={saving} />
@@ -72,22 +92,23 @@ export function UpdatesSetting({ store, settings: { updates } }: SettingProps) {
 }
 
 type Titled = { title: (words: string) => ReactNode };
+type Led = { first: (words: ReactNode) => ReactNode };
 
-function UpToDate({ updates: { version, run }, title }: { updates: SiteUpdates } & Titled) {
-  if (version === null)
-    return (
-      <p>
-        Vesper doesn’t know this site’s version yet. The live site says it, once it’s been built
-        with Vesper and its address is set.
-      </p>
-    );
-  const done = run?.state === 'done' ? run : null;
+/** After going back, a newer version is on offer again, so this comes before either. */
+function Done({ run, title }: { run: UpdateRun } & Titled) {
   return (
-    <div className="flex flex-col gap-3">
-      {done && title(`The site is on Vesper ${done.to}`)}
-      <p>This site is up to date. It’s built with Vesper {version}.</p>
-      {done?.report && <Figures run={done} />}
-    </div>
+    <section className="flex flex-col gap-3">
+      {title(`The site is on Vesper ${run.to}`)}
+      <Figures run={run} />
+    </section>
+  );
+}
+
+function UpToDate({ version, first }: { version: string | null } & Led) {
+  return first(
+    version === null
+      ? 'Vesper doesn’t know this site’s version yet. The live site says it, once it’s been built with Vesper and its address is set.'
+      : `This site is up to date. It’s built with Vesper ${version}.`,
   );
 }
 
@@ -291,23 +312,26 @@ function Offered({
   offered,
   store,
   saving,
+  first,
 }: {
   updates: SiteUpdates;
   offered: NonNullable<SiteUpdates['offered']>;
   store: SettingsStore;
   saving: Saving;
-}) {
+} & Led) {
   const { zone } = siteZone(useStudio().manifest);
   const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: zone });
   const command = `npm install --save-exact vespercms@${offered.version}`;
   const copying = useSaving();
   return (
     <>
-      <p>
-        <span className="font-semibold">An update is ready.</span>{' '}
-        {version !== null && <>This site is built with Vesper {version}. </>}
-        The new version is {offered.version}, from {day.format(new Date(offered.releasedAt))}.
-      </p>
+      {first(
+        <>
+          <span className="font-semibold">An update is ready.</span>{' '}
+          {version !== null && <>This site is built with Vesper {version}. </>}
+          The new version is {offered.version}, from {day.format(new Date(offered.releasedAt))}.
+        </>,
+      )}
       {offered.notes.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="m-0 text-heading-3 text-content">What’s new for the site</h2>
