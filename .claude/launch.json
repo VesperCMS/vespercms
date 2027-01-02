@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "-w", "@vespercms/site", "--", "--port", "4408"],
       "port": 4408
+    },
+    {
+      "name": "demo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "preview", "-w", "@vespercms/demo"],
+      "port": 4422
     }
   ]
 }

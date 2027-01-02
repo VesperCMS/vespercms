@@ -23,6 +23,11 @@ fixtures/astro6-site/src/data/
 apps/playground/vesper.redirects.yaml
 # vespercms.com's content is edited in the studio, which keeps its bytes as written.
 apps/site/src/content/
+# The open demo's, which its visitors' edits are spliced into.
+apps/demo/src/content/
+apps/demo/src/data/
+apps/demo/src/forms/
+apps/demo/.build/
 e2e/.studio-site
 e2e/.move-site
 e2e/.images-site

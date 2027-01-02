@@ -1,0 +1,23 @@
+title: Book a class
+successMessage: Thanks. We'll write to confirm your place.
+submitLabel: Send my booking
+questions:
+  - name: your-name
+    label: Your name
+    kind: text
+    required: true
+  - name: email
+    label: Email
+    kind: email
+    required: true
+  - name: class
+    label: Which class?
+    kind: radio
+    required: true
+    choices:
+      - Wheel throwing
+      - Leaf printing
+      - Not sure yet
+  - name: notes
+    label: Anything we should know?
+    kind: textarea

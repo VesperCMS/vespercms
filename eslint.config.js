@@ -84,6 +84,7 @@ export default defineConfig(
       'test-results/**',
       // The studio e2e tests' throwaway copy of the playground.
       'e2e/.studio-site/**',
+      'apps/demo/.build/**',
       // The home page's screenshots' own copy (npm run screens).
       // The redirects integration test's copy of the playground.
       'e2e/.move-site/**',
@@ -141,19 +142,19 @@ export default defineConfig(
   },
   {
     // The playground stands in for a customer's site, and vespercms.com is
-    // one. Their types come from `astro sync` (.astro/), which lint doesn't
+    // one, as the open demo's made-up site does. Their types come from `astro sync` (.astro/), which lint doesn't
     // run, so `astro check` type-checks them instead.
-    files: ['apps/{playground,site}/**/*.ts'],
+    files: ['apps/{playground,site}/**/*.ts', 'apps/demo/{src/**/*,astro.config,vesper.config}.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
   {
     // The studio's React packages: accessibility and hooks rules (spec D11).
-    files: ['packages/{ui,admin}/**/*.tsx'],
+    files: ['packages/{ui,admin}/**/*.tsx', 'apps/demo/app/**/*.tsx'],
     extends: [jsxA11y.flatConfigs.strict],
   },
   {
     // Hooks live in .ts files too (load.ts, router.ts).
-    files: ['packages/{ui,admin}/**/*.{ts,tsx}'],
+    files: ['packages/{ui,admin}/**/*.{ts,tsx}', 'apps/demo/app/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
   },
   {

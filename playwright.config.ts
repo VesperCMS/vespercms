@@ -20,6 +20,8 @@ const GITHUB_SITE_PORT = 4405;
 const CLOUD_SITE_PORT = 4407;
 /** vespercms.com, built (apps/site). 4408 is its preview, so a preview never stands in. */
 const SITE_PORT = 4409;
+/** The open demo, built (apps/demo). 4422 is its preview. */
+const DEMO_PORT = 4423;
 /**
  * The hosted studio's stand-in answers at studio.localhost beside each site
  * (scripts/hosted-studio.mjs). Chromium resolves `*.localhost` to loopback
@@ -98,6 +100,12 @@ export default defineConfig({
       testMatch: 'site/*.spec.ts',
       use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${String(SITE_PORT)}` },
     },
+    {
+      // The open demo, built: build first with `npm run build -w @vespercms/demo`.
+      name: 'demo',
+      testMatch: 'demo/*.spec.ts',
+      use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${String(DEMO_PORT)}` },
+    },
   ],
   webServer: [
     {
@@ -126,6 +134,11 @@ export default defineConfig({
     {
       command: `node scripts/static-server.mjs apps/site/dist --port ${String(SITE_PORT)}`,
       url: `http://127.0.0.1:${String(SITE_PORT)}/`,
+      reuseExistingServer: false,
+    },
+    {
+      command: `node scripts/static-server.mjs apps/demo/dist --port ${String(DEMO_PORT)}`,
+      url: `http://127.0.0.1:${String(DEMO_PORT)}/`,
       reuseExistingServer: false,
     },
   ],

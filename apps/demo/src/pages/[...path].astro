@@ -1,0 +1,21 @@
+---
+// Here so the build has a page to make: nobody is ever served it (astro.config.mjs).
+import { getCollection } from 'vesper:content';
+
+export async function getStaticPaths() {
+  return (await getCollection('pages')).map((page) => ({
+    params: { path: page.id === 'index' ? undefined : page.id },
+    props: { page },
+  }));
+}
+const { page } = Astro.props;
+---
+
+<html lang="en">
+  <head>
+    <title>{page.data.title}</title>
+  </head>
+  <body>
+    <h1>{page.data.title}</h1>
+  </body>
+</html>
