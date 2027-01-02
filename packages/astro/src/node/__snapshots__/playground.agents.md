@@ -54,6 +54,8 @@ Markdoc bodies (`.mdoc`) may use these tags from `markdoc.config.mjs`. The build
   - `name` (Which form): one of `contact` (Contact us), `borrow` (Borrow from another library), `room-booking` (Book a study room). Required.
 - `{% abbr %}…{% /abbr %}` (Abbreviation): inline, inside a line of text. Says what the letters stand for.
   - `title` (Full form): text. Required. What the abbreviation stands for.
+- `{% person /%}` (Person): self-closing. An author’s name and role, kept up to date. Goes inside `{% callout %}`.
+  - `id` (Who): the ID of an entry in `authors`. Required.
 
 Variables, conditionals (`{% if %}`), functions, partials and annotations are kept exactly as written by the studio; change them by hand only when asked. The config declares variables `$product.name`, `$product.beta`, `$product.tier`.
 
@@ -196,6 +198,7 @@ Markdown (`.md`) files in `src/content/events/`, matching `**/[^_]*.md`. Fields 
   - `date`: a date, such as `2026-01-31`. Required.
   - `starts`: a time of day, 24-hour `HH:MM`, such as `18:00`. Required.
   - `title`: text. Optional.
+- `goodToKnow`: a list, each Markdown on one line (bold, italic, code and links); link to an entry in `authors` as `[[person:{id}|{text}]]`. Optional.
 - `ticket`: an object of one of the kinds below, named by its `kind`. Optional.
   - `kind: free`: No other fields.
   - `kind: paid`: Bought ahead, at the address below.

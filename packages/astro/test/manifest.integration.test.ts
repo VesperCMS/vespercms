@@ -177,6 +177,7 @@ describe('playground manifest (Phase 1: every collection produces a correct mani
       ['pictures', 'Picture gallery', undefined, './src/components/Pictures.astro'],
       ['form', 'Form', 'name', 'vespercms/components#Form'],
       ['abbr', 'Abbreviation', 'title', './src/components/Abbr.astro'],
+      ['person', 'Person', 'id', './src/components/Person.astro'],
     ]);
     const youtube = markdoc?.tags[1];
     expect(youtube).toMatchObject({ selfClosing: true });

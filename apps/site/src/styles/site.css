@@ -1737,6 +1737,10 @@ main:focus {
   color: var(--content-muted);
 }
 
+.docs-body .shot {
+  margin: 1.5rem 0;
+}
+
 .callout {
   margin: 0 0 1.25rem;
   padding: 1rem 1.25rem;
@@ -1773,4 +1777,25 @@ main:focus {
     scroll-behavior: auto !important;
     transition: none !important;
   }
+}
+
+/* ---- A form (components/blocks/FormBlock.astro) ------------------------- */
+
+.form-block {
+  max-width: 36rem;
+}
+
+.form-block .vesper-form-submit {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  color: var(--on-accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.625rem 1.25rem;
+}
+
+.form-block .vesper-form-submit:hover {
+  background: var(--accent-hover);
 }

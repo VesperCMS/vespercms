@@ -1,6 +1,13 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Browser,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import type { StudioBranding } from '@vespercms/core';
 import { codeToHtml } from 'shiki';
 
@@ -21,7 +28,8 @@ import { codeToHtml } from 'shiki';
  * doesn't scroll, so nothing sits under the panes' glass headers.
  *
  * Every picture shows a screen at rest: no pointer over anything, no focus,
- * fonts and images loaded. A shot that needs a draft leaves it in the fake
+ * fonts and images loaded. The one of a click on the preview keeps both, since
+ * they're what it shows. A shot that needs a draft leaves it in the fake
  * cloud, so those come last and make the same one in each theme.
  */
 
@@ -49,6 +57,10 @@ type Shot = {
   viewport?: { width: number; height: number };
   /** Panes folded into strips, as a viewer leaves them (kept in localStorage). */
   folded?: ('structure' | 'list')[];
+  /** The site has hosted previews, so its entries have a Preview button. */
+  preview?: true;
+  /** Keep the pointer and the focus where `prepare` left them. */
+  inUse?: true;
   url: string;
   /**
    * Brings the screen to rest, and says where the frame's top left goes
@@ -102,6 +114,29 @@ const SCHEMA = `const events = defineCollection({
   }),
 });`;
 
+/** Opens the preview of the entry on screen, and returns its page once it can be clicked. */
+async function openPreview(page: Page) {
+  await control('preview', { state: 'ready' });
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const frame = page.frameLocator('iframe[title^="Preview of"]');
+  await expect(frame.getByRole('button', { name: /^Edit Title/ }).first()).toBeAttached({
+    timeout: 30_000,
+  });
+  return frame;
+}
+
+/** Waits for the page's own picture, in the crop it has at this width: the check on the studio's doesn't see it. */
+async function pictureIn(frame: FrameLocator, crop: 'wide' | 'square') {
+  await expect
+    .poll(() =>
+      frame.locator('img.hero').evaluate((image: HTMLImageElement) => {
+        if (!image.complete || image.naturalWidth === 0) return 'loading';
+        return image.naturalWidth > image.naturalHeight * 1.2 ? 'wide' : 'square';
+      }),
+    )
+    .toBe(crop);
+}
+
 async function box(target: Locator) {
   const found = await target.boundingBox();
   if (!found) throw new Error('not on screen');
@@ -153,6 +188,40 @@ const shots: Shot[] = [
       await expect(hero.getByRole('textbox', { name: 'Alt text' })).toBeVisible();
       // Its picture comes from the repository, after the rest.
       await expect(hero.locator('img').first()).toBeVisible();
+      return undefined;
+    },
+  },
+  {
+    // The site's page beside the form, its title clicked: outlined on the
+    // page, and focused in the form.
+    name: 'preview',
+    frame: 1200,
+    preview: true,
+    inUse: true,
+    url: '#/c/blog/e/harbor-at-dawn',
+    prepare: async (page) => {
+      const frame = await openPreview(page);
+      await pictureIn(frame, 'wide');
+      await frame.getByRole('heading', { level: 1 }).click();
+      await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused();
+      await expect(frame.locator('vesper-preview-overlay .box')).toBeVisible();
+      return undefined;
+    },
+  },
+  {
+    // The same page as wide as a phone.
+    name: 'preview-phone',
+    frame: 1200,
+    preview: true,
+    url: '#/c/blog/e/harbor-at-dawn',
+    prepare: async (page) => {
+      const frame = await openPreview(page);
+      await page.getByRole('button', { name: 'Phone size' }).click();
+      await expect
+        .poll(() => frame.locator('body').evaluate(() => window.innerWidth))
+        .toBeLessThan(500);
+      // A phone gets the square crop, fetched as the page narrows.
+      await pictureIn(frame, 'square');
       return undefined;
     },
   },
@@ -456,7 +525,7 @@ for (const shot of shots) {
       });
       // Hermetic, as in the e2e tests: nothing loads from off this computer.
       await context.route('**/*', (route) =>
-        /^(127\.0\.0\.1|([a-z]+\.)?localhost)$/.test(new URL(route.request().url()).hostname) ||
+        /^(127\.0\.0\.1|([a-z]+\.)*localhost)$/.test(new URL(route.request().url()).hostname) ||
         /^(data|blob):/.test(route.request().url())
           ? route.continue()
           : route.abort(),
@@ -471,6 +540,8 @@ for (const shot of shots) {
           }).map(([name, value]) => ({ name, value: encodeURIComponent(value), url: STUDIO })),
         );
       }
+      if (shot.preview)
+        await context.addCookies([{ name: 'test-preview', value: '1', url: STUDIO }]);
       await context.addInitScript(
         (folded) => {
           localStorage.setItem('vesper:collapsed-panes', folded);
@@ -488,10 +559,12 @@ for (const shot of shots) {
       const clip = { ...at, ...frame };
 
       // At rest: no pointer over anything, nothing focused, fonts and images in.
-      await page.mouse.move(0, 0);
-      await page.evaluate(() => {
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      });
+      if (!shot.inUse) {
+        await page.mouse.move(0, 0);
+        await page.evaluate(() => {
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        });
+      }
       await page.evaluate(() => document.fonts.ready);
       await page.waitForFunction(
         ({ x, y, width, height }) =>

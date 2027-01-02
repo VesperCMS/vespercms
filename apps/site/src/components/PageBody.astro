@@ -7,6 +7,7 @@ import Cards from './blocks/Cards.astro';
 import Comparison from './blocks/Comparison.astro';
 import Features from './blocks/Features.astro';
 import Figures from './blocks/Figures.astro';
+import FormBlock from './blocks/FormBlock.astro';
 import Journey from './blocks/Journey.astro';
 import Steps from './blocks/Steps.astro';
 import Composite from './Composite.astro';
@@ -105,6 +106,8 @@ const laidOut = sections.map((block, i) => ({
         return <Comparison block={block} id={id} />;
       case 'steps':
         return <Steps block={block} id={id} />;
+      case 'form':
+        return <FormBlock block={block} id={id} />;
     }
   })}
   {closing && (

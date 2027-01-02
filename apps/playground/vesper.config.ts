@@ -49,6 +49,16 @@ export default defineConfig({
           title: { label: 'Full form', description: 'What the abbreviation stands for.' },
         },
       },
+      // A text attribute that holds another entry's ID: the studio searches the authors.
+      person: {
+        label: 'Person',
+        description: 'An author’s name and role, kept up to date.',
+        inside: 'callout',
+        summary: 'id',
+        attributes: {
+          id: { label: 'Who', schema: fields.reference('authors') },
+        },
+      },
     },
   },
   // MDX components the body editor may show as blocks (spec §6.5.2). Gallery,

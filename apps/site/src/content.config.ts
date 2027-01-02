@@ -48,6 +48,7 @@ const icon = fields.icon({
   'shield-check': 'Shield',
   signpost: 'Signpost',
   'sliders-horizontal': 'Settings',
+  smartphone: 'Phone',
   'sun-moon': 'Sun and moon',
   table: 'Table',
   'text-cursor-input': 'Text field',
@@ -191,6 +192,9 @@ const blocks = <Src extends z.ZodType>(image: () => Src) =>
         ),
       })
       .meta({ label: 'Steps', description: 'Numbered steps, each with code or a picture.' }),
+    z
+      .object({ type: z.literal('form'), ...heading, form: fields.form() })
+      .meta({ label: 'Form', description: 'One of the site’s forms, under a heading.' }),
   ]);
 
 const pages = defineCollection({

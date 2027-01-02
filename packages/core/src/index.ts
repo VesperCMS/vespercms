@@ -12,6 +12,19 @@ export type {
 } from './field-model.ts';
 export { conditionMet } from './field-model.ts';
 
+// Links to another collection's entries inside a line of text.
+export {
+  fieldsWithLinks,
+  findLinks,
+  linkFormatProblem,
+  linksAsWords,
+  linksOf,
+  takesWords,
+  writeLink,
+  type FoundLink,
+  type InlineLink,
+} from './inline-links.ts';
+
 // What the studio and a page in its preview say to each other (spec §6.12).
 export type { PreviewField, PreviewPageMessage, PreviewStudioMessage } from './preview/protocol.ts';
 export {
@@ -108,7 +121,7 @@ export type {
 } from './storage/types.ts';
 export { isCommit, madeBy } from './storage/versions.ts';
 export { entryKey, pathOfKey } from './storage/types.ts';
-export { MemoryStorage } from './storage/memory.ts';
+export { MemoryStorage, type MemoryStorageOptions } from './storage/memory.ts';
 export { gitBlobSha } from './storage/git-blob-sha.ts';
 export { normalizePath, InvalidPathError } from './storage/paths.ts';
 export { validateChangeSet, type ValidatedChange } from './storage/validate.ts';

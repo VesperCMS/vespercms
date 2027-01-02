@@ -286,6 +286,35 @@ test('an abbreviation: inserted inline, configured, moved with cut and paste, an
   await save(page, `${before}\nUse it in the\n`);
 });
 
+test('a person: an inline tag’s text attribute searches another collection’s entries', async ({
+  page,
+}) => {
+  const callout = (id: string) => `{% callout %}\nAsk {% person id="${id}" /%}\n{% /callout %}\n`;
+  write(DOC, `${original.get(DOC) ?? ''}\n${callout('sam-okafor')}`);
+  await openAtEnd(page);
+  await page.getByText('Person · sam-okafor').click();
+  await selected(page, 'Person');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Person settings' });
+  // The file holds an ID; the editor sees and searches names.
+  const who = dialog.getByRole('combobox', { name: /Who/ });
+  await expect(who).toHaveValue('Sam Okafor');
+  await who.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Nobody');
+  await expect(page.getByText('Nothing matches.')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Ada');
+  await expect(page.getByRole('option', { name: 'Ada Moreno' })).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(who).toHaveValue('Ada Moreno');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toBeHidden();
+  await save(page, `${original.get(DOC) ?? ''}\n${callout('ada-moreno')}`);
+});
+
 test('abbreviations at both ends of a line: ⌘← and ⌘→ go past them', async ({ page }) => {
   test.skip(process.platform !== 'darwin', '⌘← and ⌘→ are macOS line keys');
   // Written to the file: "/" on an empty line inserts the tag as a block.

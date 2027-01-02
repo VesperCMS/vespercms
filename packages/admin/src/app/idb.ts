@@ -9,6 +9,8 @@ export type KeyValueStore<T> = {
   put(key: string, value: T): Promise<void>;
   delete(key: string): Promise<void>;
   keys(): Promise<string[]>;
+  /** Whether a value is stored for good, and not only in memory: a reload would find it. */
+  lasts(key: string): Promise<boolean>;
 };
 
 export function keyValueStore<T>(database: string, store: string): KeyValueStore<T> {
@@ -73,6 +75,11 @@ export function keyValueStore<T>(database: string, store: string): KeyValueStore
     delete: async (key) => {
       memory.delete(key);
       await run('readwrite', (objects) => objects.delete(key));
+    },
+    // A read waits for the writes before it, so a yes means they've landed.
+    lasts: async (key) => {
+      const found = await run('readonly', (objects) => objects.getKey(key));
+      return found.ok && found.value !== undefined;
     },
     keys: async () => {
       const found = await run('readonly', (objects) => objects.getAllKeys());

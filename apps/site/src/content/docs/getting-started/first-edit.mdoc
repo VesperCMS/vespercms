@@ -57,7 +57,7 @@ The one exception is frontmatter with YAML anchors, aliases or tags, which can't
 
 ## The body editor
 
-Markdown, Markdoc and MDX bodies open in a writing view, with a toolbar for bold, italic, headings, lists, quotes, code, links and images. The toolbar's text style menu makes the line a paragraph or a heading, from the level where the collection's headings start (`headingStart`, 2 unless you set it) down to 6; it shows the style where the cursor is. As you scroll a long body, the toolbar stays at the top of the window. The link dialog searches your pages by title.
+Markdown, Markdoc and MDX bodies open in a writing view, with a toolbar for bold, italic, headings, lists, quotes, code, links and images. The toolbar's text style menu makes the line a paragraph or a heading, from the level where the collection's headings start (`headingStart`, 2 unless you set it) down to 6; it shows the style where the cursor is. As you scroll a long body, the toolbar stays at the top of the window. The link dialog lists your pages as it opens, and finds them by title as you type.
 
 Markdoc tags from `markdoc.config.mjs`, and MDX components you declare in `vesper.config.ts`, are blocks: a frame with a Settings button, whose form comes from the tag's attributes.
 
@@ -78,6 +78,10 @@ Use Choose image in an image field, or Image in the body's toolbar. Both open on
 Then describe the image. Alt text is required unless you mark it decorative, an image that adds nothing a reader needs.
 
 New images go to `src/assets/<collection>/`, or beside the image they replace, and the entry stores a path relative to its own file, so Astro's `image()` processes them. The image file is written as soon as it's uploaded; the entry changes when you save. For focal points and crops, see [Images](/docs/content/images/).
+
+## See the page as you write
+
+On a wide screen, **Preview**, in the bar above the form, shows the entry's page on your site beside it. Click text on the page to open its field. More in [Preview and click to edit](/docs/content/preview/).
 
 ## Pages in a tree
 

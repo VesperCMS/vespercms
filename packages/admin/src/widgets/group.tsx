@@ -1,5 +1,7 @@
 import {
   isPlainObject,
+  linksAsWords,
+  linksOf,
   resolveMediaPath,
   variantFor,
   type DataObject,
@@ -8,13 +10,21 @@ import {
   type FieldVariant,
 } from '@vespercms/core';
 import { Button, Chevron, cx, Dialog, focusRing, Menu, type MenuItem } from '@vespercms/ui';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Button as RACButton,
   Disclosure,
   DisclosurePanel,
   Heading,
-  useDrop,
   type KeyboardEvent,
 } from 'react-aria-components';
 import { useStudio } from '../app/context.tsx';
@@ -25,9 +35,13 @@ import { Field } from '../editor/Field.tsx';
 import { focusWhenShown, REVEAL_EVENT } from '../editor/reveal.ts';
 import { fieldId, keyOf, pathKey, type ValuePath } from '../editor/values.ts';
 import { isImageField } from './image-field.ts';
+import { stuckToolbar } from '../body/stuck-toolbar.ts';
 import { PicturesPicker } from '../media/PicturesPicker.tsx';
 import type { WidgetProps } from '../types.ts';
-import { DragHandle, LandingLine, landingIn, type Landing } from './row-drag.tsx';
+import { linkKinds, type LinkKind } from './link-places.ts';
+import { focusFrame, Lines, LinesContext } from './lines.ts';
+import { LazyLineTools } from './markdown-lazy.tsx';
+import { DragHandle, LandingLine, useRowDrop } from './row-drag.tsx';
 import { imageReference, uploadFolder } from './image.tsx';
 import { changeKind, changeSummary, kindRow, kindValue } from './union.tsx';
 
@@ -133,7 +147,7 @@ export function rowText(field: FieldModel | undefined, value: DataValue): string
     );
   }
   const option = field?.constraints?.options?.find((o) => o.value === value);
-  return option ? option.label : plain(value);
+  return option ? option.label : plain(linksAsWords(value, linksOf(field)));
 }
 
 const childOf = (item: FieldModel | undefined, key: string) =>
@@ -151,7 +165,9 @@ export function itemSummary(
 ): { name: string; key: string | undefined } {
   const fallback = { name: `${capital(itemNames(list).one)} ${String(index + 1)}`, key: undefined };
   if (typeof value === 'string')
-    return value.trim() ? { name: plain(value), key: undefined } : fallback;
+    return value.trim()
+      ? { name: plain(linksAsWords(value, linksOf(list.children?.[0]))), key: undefined }
+      : fallback;
   if (isImageField(list.children?.[0])) {
     const alt = isPlainObject(value) && typeof value.alt === 'string' ? value.alt.trim() : '';
     const src = imageSource(value);
@@ -270,14 +286,29 @@ function inWords(labels: readonly string[]): string {
  */
 export function RepeaterWidget({ value, onChange, field, path, disabled, id }: GroupProps) {
   const editor = useEditor();
-  const { manifest, widgets } = useStudio();
-  const items: DataValue[] = Array.isArray(value) ? value : [];
+  const { manifest, widgets, collection: findCollection } = useStudio();
+  const held: DataValue[] = Array.isArray(value) ? value : [];
+  // A new line at the end is only on the screen until something is written in it: Enter after the
+  // last one is how people finish a list, and it must not leave an empty line in the file.
+  const [blankAt, setBlankAt] = useState<number | null>(null);
+  const items: DataValue[] = blankAt === held.length ? [...held, ''] : held;
   const item = field.children?.[0];
   const names = itemNames(field);
   const kinds = item?.kind === 'union' ? (item.variants ?? []) : null;
   const asRows = item?.kind === 'object' || kinds !== null || isImageField(item);
   // A site's own widget for the item decides itself what an item holds, so it starts empty.
   const own = (one: FieldModel | undefined) => Boolean(one?.widget && widgets[one.widget]);
+  // Texts of one line each are edited as lines, in one frame (DECISIONS.md, "A list of short texts is edited as lines").
+  const [lines] = useState(() => new Lines());
+  const asLines =
+    item?.kind === 'string' &&
+    item.widget === 'markdown' &&
+    item.widgetOptions?.inline === true &&
+    !own(item);
+  const kindsOfLink = useMemo(
+    () => (asLines ? linkKinds(item, findCollection) : []),
+    [asLines, item, findCollection],
+  );
   const lead = leadPicture(item);
   const pictures = !own(item) && (lead ? !own(lead) : isImageField(item));
   /** An item's picture, for its row. */
@@ -356,10 +387,18 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
   };
   const moreButton = (itemId: string) =>
     document.getElementById(`${id}-more-${itemId}`)?.querySelector('button') ?? null;
+  /** Once the list is drawn with it. */
+  const focusLine = (index: number, end: 'start' | 'end') => {
+    lines.focus(index, end);
+  };
   const rowButton = (itemId: string) => () =>
     asRows ? document.getElementById(`${id}-row-${itemId}`) : moreButton(itemId);
   const update = (next: DataValue[]) => {
-    onChange(next.length === 0 && !field.required ? undefined : next);
+    const blank = asLines && next.at(-1) === '';
+    const kept = blank ? next.slice(0, -1) : next;
+    setBlankAt(blank ? kept.length : null);
+    if (kept.length === held.length && kept.every((one, index) => one === held[index])) return;
+    onChange(kept.length === 0 && !field.required ? undefined : kept);
   };
   /** A row's name and the muted words after it. */
   const rowOf = (entry: DataValue, index: number): { name: string; detail: string } => {
@@ -417,6 +456,10 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
         ? `Added ${kind.label}, ${position} of ${String(items.length + 1)}.`
         : `Added ${position}.`,
     );
+    if (asLines) {
+      focusLine(at, 'end');
+      return;
+    }
     focusLater(
       () =>
         document
@@ -462,35 +505,12 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     );
   };
 
-  // Only the list a row is dragged from takes the drop. Until then every list stands aside,
-  // so the lists inside its open rows let the drag through, and no row lands in another list.
   const [dragged, setDragged] = useState<string | null>(null);
-  const [landing, setLanding] = useState<Landing | null>(null);
-  const landingAt = (y: number): Landing | null =>
-    landingIn(list.current, dragged === null ? -1 : ids.indexOf(dragged), y);
-  const { dropProps } = useDrop({
-    ref: list,
-    isDisabled: dragged === null,
-    // Its drags are the pointer's: the keyboard's drag and drop isn't offered here.
-    hasDropButton: true,
-    getDropOperation: (types) => (types.has(DRAG_TYPE) ? 'move' : 'cancel'),
-    onDropEnter: ({ y }) => {
-      setLanding(landingAt(y));
-    },
-    onDropMove: ({ y }) => {
-      const next = landingAt(y);
-      setLanding((now) => (now?.slot === next?.slot ? now : next));
-    },
-    onDropExit: () => {
-      setLanding(null);
-    },
-    onDrop: ({ y }) => {
-      const at = landingAt(y);
-      const from = dragged === null ? -1 : ids.indexOf(dragged);
-      setLanding(null);
-      // The same move as the menu's and the keyboard's, announced the same way.
-      if (at && from !== -1) move(from, at.slot > from ? at.slot - 1 : at.slot);
-    },
+  const { dropProps, landing, clearLanding } = useRowDrop({
+    type: DRAG_TYPE,
+    list,
+    from: dragged === null ? -1 : ids.indexOf(dragged),
+    onMove: move,
   });
   /** Moves an item to another kind; one that would remove content waits for a confirmation. */
   const changeTo = (index: number, to: FieldVariant, confirmed = false) => {
@@ -533,12 +553,48 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
     dragStart: setDragged,
     dragEnd: () => {
       setDragged(null);
-      setLanding(null);
+      clearLanding();
     },
   };
   const actions = useRef(now);
   useLayoutEffect(() => {
     actions.current = now;
+    lines.connect({
+      replace: (index, texts, cursor) => {
+        // No more than the list may hold; the last one typed stays in its line.
+        const room = max === undefined ? texts.length : max - items.length + 1;
+        const fits = texts.slice(0, room);
+        if (fits.length < texts.length) {
+          announce(`At most ${formatCount(max ?? 0, names.one, names.many)}.`);
+          if (fits.length < 2) return;
+        }
+        const last = index + fits.length - 1;
+        setKept([
+          ...ids.slice(0, index + 1),
+          ...fits.slice(1).map(() => newItemId()),
+          ...ids.slice(index + 1),
+        ]);
+        update([...items.slice(0, index), ...fits, ...items.slice(index + 1)]);
+        focusLine(last, cursor);
+      },
+      drop: (index) => {
+        setKept(ids.filter((_, i) => i !== index));
+        update(items.filter((_, i) => i !== index));
+        if (items.length > 1) focusLine(Math.max(index - 1, 0), 'end');
+        else focusLater(() => document.getElementById(`${id}-add`));
+      },
+      step: (index, by) => {
+        if (index + by < 0 || index + by >= items.length) return false;
+        focusLine(index + by, by === 1 ? 'start' : 'end');
+        lines.settle();
+        return true;
+      },
+      tools: () => lines.toolbar?.querySelector<HTMLElement>('button')?.focus(),
+    });
+  });
+  // After the lines themselves: each knows its place by now.
+  useEffect(() => {
+    lines.settle();
   });
   // An upload can end after the entry has gone from the screen.
   const mounted = useRef(false);
@@ -566,61 +622,82 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
         </div>
       )}
       {items.length === 0 && <p className="text-small text-content-muted">None yet.</p>}
-      <ol {...dropProps} ref={list} className={cx('flex flex-col', asRows ? 'gap-2' : 'gap-3')}>
-        {items.map((entry, index) => {
-          const itemId = ids[index] ?? String(index);
-          const { name, detail } = rowOf(entry, index);
-          // Several rows can share a kind ("Card grid"), so its words go into the menu's name.
-          const spoken = kinds && detail ? `${name}, ${detail}` : name;
-          if (!item) return null;
-          const menu: ItemMenuProps = {
-            id,
-            itemId,
-            index,
-            count: items.length,
-            spoken,
-            kinds,
-            kind: kinds ? variantFor(item, entry)?.value : undefined,
-            full,
-            disabled,
-            isOpen: menuFor === itemId,
-            actions,
-          };
-          if (!asRows) {
+      <LineFrame
+        lines={asLines && items.length > 0 ? lines : null}
+        label={`Formatting for ${field.label}`}
+        helpId={`${id}-lines`}
+        kinds={kindsOfLink}
+        disabled={disabled}
+      >
+        <ol
+          {...dropProps}
+          ref={list}
+          className={cx(
+            'flex flex-col',
+            asLines ? 'divide-y divide-border' : asRows ? 'gap-2' : 'gap-3',
+          )}
+        >
+          {items.map((entry, index) => {
+            const itemId = ids[index] ?? String(index);
+            const { name, detail } = rowOf(entry, index);
+            // Several rows can share a kind ("Card grid"), so its words go into the menu's name.
+            const spoken = kinds && detail ? `${name}, ${detail}` : name;
+            if (!item) return null;
+            const menu: ItemMenuProps = {
+              id,
+              itemId,
+              index,
+              count: items.length,
+              spoken,
+              kinds,
+              kind: kinds ? variantFor(item, entry)?.value : undefined,
+              full,
+              disabled,
+              isOpen: menuFor === itemId,
+              actions,
+            };
+            if (!asRows) {
+              return (
+                <li
+                  key={itemId}
+                  className={cx(
+                    'flex',
+                    asLines ? 'items-start gap-1 py-px pr-1' : 'items-end gap-2',
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <Field
+                      field={item}
+                      path={[...path, index]}
+                      label={`${capital(names.one)} ${String(index + 1)}`}
+                      item={asLines ? 'line' : 'inline'}
+                    />
+                  </div>
+                  <ItemMenu {...menu} />
+                </li>
+              );
+            }
+            const at = pathKey([...path, index]);
             return (
-              <li key={itemId} className="flex items-end gap-2">
-                <div className="min-w-0 flex-1">
-                  <Field
-                    field={item}
-                    path={[...path, index]}
-                    label={`${capital(names.one)} ${String(index + 1)}`}
-                    item="inline"
-                  />
-                </div>
-                <ItemMenu {...menu} />
+              <li key={itemId}>
+                <ItemRow
+                  {...menu}
+                  field={item}
+                  at={at}
+                  path={path}
+                  name={name}
+                  detail={detail}
+                  problems={countUnder(editor.issues, at)}
+                  notes={countUnder(editor.notes, at)}
+                  image={pictureOf(entry)}
+                  isExpanded={open.has(itemId)}
+                  entryPath={editor.entryPath}
+                />
               </li>
             );
-          }
-          const at = pathKey([...path, index]);
-          return (
-            <li key={itemId}>
-              <ItemRow
-                {...menu}
-                field={item}
-                at={at}
-                path={path}
-                name={name}
-                detail={detail}
-                problems={countUnder(editor.issues, at)}
-                notes={countUnder(editor.notes, at)}
-                image={pictureOf(entry)}
-                isExpanded={open.has(itemId)}
-                entryPath={editor.entryPath}
-              />
-            </li>
-          );
-        })}
-      </ol>
+          })}
+        </ol>
+      </LineFrame>
       <LandingLine landing={landing} />
       <div className="flex flex-col items-start gap-1">
         {kinds && kinds.length > 1 ? (
@@ -715,6 +792,57 @@ export function RepeaterWidget({ value, onChange, field, path, disabled, id }: G
         )}
       </Dialog>
     </div>
+  );
+}
+
+/** Around a list of lines: one frame, with one toolbar. Nothing around any other list. */
+function LineFrame({
+  lines,
+  label,
+  helpId,
+  kinds,
+  disabled,
+  children,
+}: {
+  lines: Lines | null;
+  label: string;
+  helpId: string;
+  kinds: readonly LinkKind[];
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  const toolbar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    lines?.showTools(toolbar.current);
+  });
+  if (!lines) return children;
+  return (
+    <LinesContext.Provider value={lines}>
+      <div className="flex flex-col gap-2">
+        <div
+          role="group"
+          aria-label="Lines"
+          aria-describedby={disabled ? undefined : helpId}
+          className={cx(
+            'rounded-md border border-border-strong bg-surface-raised',
+            disabled && 'opacity-60',
+            focusFrame,
+          )}
+        >
+          {!disabled && (
+            <div ref={toolbar} className={stuckToolbar}>
+              <LazyLineTools lines={lines} label={label} kinds={kinds} />
+            </div>
+          )}
+          {children}
+        </div>
+        {!disabled && (
+          <p id={helpId} className="text-small text-content-muted">
+            Enter starts the next line. Escape moves to the formatting buttons.
+          </p>
+        )}
+      </div>
+    </LinesContext.Provider>
   );
 }
 

@@ -1,5 +1,27 @@
 # @vespercms/core
 
+## 0.1.0-next.15
+
+### Patch Changes
+
+- 178307a: A relation field that holds several items shows each as a tidy row: its name opens it, a handle drags it to a new place, and Move up, Move down and Remove are in its "…" menu.
+- 8406d47: A Markdown field can link to another collection's entries: `fields.markdown({ inline: true, links: [{ collection: 'affiliates', saveAs: '[[affiliate:{id}|{text}]]' }] })`. Editors type `@` or press a button to find one, see it by name, and the file keeps the site's own shorthand. Renaming an entry updates the links to it.
+  
+  A list of one-line Markdown texts is edited as lines in one frame: one toolbar, and Enter starts the next line. A list of strings whose items ask for a control of their own, such as `z.array(fields.markdown())` or `z.array(z.string().meta({ widget: 'textarea' }))`, now gets it instead of a tag list.
+
+## 0.1.0-next.14
+
+### Minor Changes
+
+- 332a08f: In a hosted studio, Admin has Updates: which Vesper the live site is built with, what a newer one brings, and the command that updates it.
+
+### Patch Changes
+
+- 79ecdc7: The link dialog lists your pages as soon as it opens, and when an edit changes an entry's address, links to it are updated and visitors are redirected, in every collection.
+- f459e49: A `file()` list named by `slug` edits cleanly: rows with an empty `id` or `slug` are left out, as Astro leaves them out, where two of them stopped the studio's list from opening. A new item is named by the `slug` typed for it, with no `id` added beside it.
+- 28930e2: Reference fields keep working when the entry they point to moves or gets a new slug: every entry that uses it is updated in the same save.
+- 3b75d23: A Markdoc tag's text attribute can be a reference: with `schema: fields.reference('collection')`, editors search that collection's entries instead of typing an ID. A name typed before the entries have loaded now finds them, in every reference field.
+
 ## 0.1.0-next.13
 
 ### Patch Changes

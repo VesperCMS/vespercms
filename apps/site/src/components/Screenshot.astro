@@ -1,0 +1,13 @@
+---
+import type { ComponentProps } from 'astro/types';
+import Shot from './Shot.astro';
+
+// The Markdoc `screenshot` tag (markdoc.config.mjs). Its pictures are paths
+// from the site's root, which <Img> resolves, so they're cast to what a
+// page's own image field gives.
+type Props = Pick<ComponentProps<typeof Shot>, 'image' | 'dark'>;
+
+const { image, dark } = Astro.props;
+---
+
+<Shot image={image} dark={dark} sizes="(min-width: 48rem) 44rem, calc(100vw - 3rem)" />

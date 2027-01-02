@@ -22,5 +22,14 @@ export default defineMarkdocConfig({
         title: { type: String },
       },
     },
+    // A picture of the studio in both themes, as on the home page.
+    screenshot: {
+      render: component('./src/components/Screenshot.astro'),
+      selfClosing: true,
+      attributes: {
+        image: { type: Object, required: true },
+        dark: { type: String },
+      },
+    },
   },
 });

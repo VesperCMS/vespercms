@@ -37,6 +37,13 @@ describe('readCollectionFile', () => {
     });
   });
 
+  it('leaves out items with an empty id, as Astro does', () => {
+    const text = '[{"slug":"a"},{"slug":""},{"slug":""},{"id":"","slug":"b"}]';
+    expect(readCollectionFile(new TextEncoder().encode(text), 'json')).toMatchObject({
+      entries: [{ id: 'a' }],
+    });
+  });
+
   it('lists object entries by key and skips a $schema string', () => {
     const file = readCollectionFile(fixture('file-loader-object.json'), 'json');
     expect(file.status === 'editable' && file.entries.map((e) => e.id)).toEqual(['ada', 'sam']);

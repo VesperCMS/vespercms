@@ -1,0 +1,66 @@
+/*
+ * Highlands College's look in vespercms.com's pictures of the preview, added
+ * to the playground's own stylesheet by `cloud-site.mjs --screens`. The
+ * playground is plain on purpose; a picture of someone's site should look
+ * like one. The purple is the college's brand in the agencies' pictures
+ * (e2e/screens/home.screens.ts).
+ */
+:root {
+  --college: #701471;
+  --link: light-dark(#701471, #e3a8e4);
+  --bg: light-dark(#ffffff, #17121a);
+  --panel: light-dark(#f8f3f8, #221a26);
+  --rule: light-dark(#e6dbe6, #3a2e40);
+}
+
+.site-header {
+  max-width: none;
+  padding: 1.25rem max(1.5rem, calc(50% - 29.5rem)) 1rem;
+  border: 0;
+  background: var(--college);
+  color: #ffffff;
+  --vesper-search-surface: var(--college);
+  --vesper-search-border: #ffffff;
+}
+
+.site-header a,
+.site-header button {
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.site-header nav {
+  width: 100%;
+}
+
+.site-header a[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 0.4em;
+}
+
+.site-name {
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+main {
+  max-width: 62rem;
+  padding: 1.5rem;
+}
+
+h1 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 3rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.hero {
+  margin: 1.5rem 0;
+  border-radius: 0.75rem;
+}
+
+article > p {
+  max-width: 44rem;
+  font-size: 1.1875rem;
+}

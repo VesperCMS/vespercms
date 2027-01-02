@@ -132,7 +132,9 @@ export type MarkdocTagHint = {
        * A Zod schema for an `Array` or `Object` attribute, whose contents
        * Markdoc can't describe: the settings form then uses the frontmatter's
        * widgets (DECISIONS.md, "Markdoc list and object attributes take a
-       * shape"). Markdoc's own validation still decides what saves.
+       * shape"). On a `String` attribute, only a reference counts: the form
+       * searches that collection's entries. Markdoc's own validation still
+       * decides what saves.
        */
       schema?: unknown;
     }

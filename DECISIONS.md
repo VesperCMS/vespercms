@@ -974,6 +974,16 @@ The studio needs each of them to render the right control or message. They stay 
 
 **A Markdoc tag's `schema` hint in vesper.config.ts can hold a picture and another entry. vesper.config.ts has no `image` helper (only a collection's schema function gets one), and importing `astro:content` there breaks the studio's browser build, so `fields.image()` called with no helper marks `src` with Vesper's image marker and `widgetOptions.path: 'root'`, and `fields.reference(collection)` is a string with a reference marker the walker reads. Astro's own `image()` and `reference()` stay the way in content.config.ts, where Astro checks them.** Gaps 3 and 4 from washcofair.com (a gallery's photos, a sponsor block's sponsors). How such an image is stored: "A tag's image is a path from the site's root", under Images.
 
+### 2027-01-01: A list's items are named as Astro names them
+
+A `file()` list can name its items by `slug` instead of `id`. Two faults showed on jazzycabbages.com's affiliate list. Its four blank rows, kept to fill in later, all had the ID `""`, and the studio's list and the reference field stopped on the repeated key; Astro leaves such rows out, so `entryIdOf` now does too, and a save keeps them in the file. And a new item got an `id` made from its title beside the `slug` typed for it: Astro takes `id` first, so the two could differ and a reference would hold the wrong one. An item that says its own ID now gets no other.
+
+### 2027-01-01: A tag's text attribute can be a reference
+
+**A Markdoc `String` attribute whose `schema` hint is `fields.reference(collection)` is edited as a search of that collection's entries.** The hint was read only for `Array` and `Object` attributes, so an inline tag that names one entry, such as jazzycabbages.com's `{% affiliateLink slug="…" /%}`, showed a text box for an ID nobody remembers. Jeremy asked for it on 2026-12-31. The file keeps the plain ID, so no content or component changes, and the attribute follows an entry whose ID changes as any declared reference does. Any other schema on a `String` is still ignored: Markdoc's `type` and `matches` are what the site checks, and a second opinion could offer what the build refuses. `matches` with a list of values wins over the hint for the same reason.
+
+The dialog puts the cursor in the search at once, before the entries have loaded, and React Aria closes a list for good if it's empty while someone types. So a list of entries now stays open while it's empty and says "Loading…" or "Nothing matches." (`Combobox`'s `emptyText`). For the same reason the field takes the chosen entry's name once it arrives even while it has the cursor (`FollowName`): it said "ada-moreno (not found)" otherwise.
+
 ### 2026-12-30: Starlight's docs are edited like any `glob()` collection
 
 **Vesper stands in for `@astrojs/starlight/loaders` while it reads a site's content config, as it does for `astro/loaders`, and describes `docsLoader()` and `i18nLoader()` as the `glob()` they are: `src/content/docs` and `src/content/i18n`, with Starlight's patterns. `docsLoader()` also says where its pages are (`/:path`), which a `url` in vesper.config.ts overrides.** On a new Starlight site (0.43, Astro 7.5) with `vespercms@next` added as the docs say, the studio said "No docs yet." of a site with three pages: both loaders make their `glob()` only when Astro runs them, so Vesper saw a loader it didn't know. The route check now also counts a page an integration brought, since Starlight's own route draws every page; it warned that none could.
@@ -1220,6 +1230,7 @@ Not built: §6.15.6's optional build check for internal links that resolve to no
 - **No redirect from an address that was never public** (`StorageAdapter.neverPublished`, the cloud's only): links in other drafts still follow.
 - **Someone who can't edit the whole site saves only the entry,** and is told that links to the old address will stop working (the redirects file is the whole site's: "Page moves stay with whole-site editors"). Refusing would take away a change they could make until now.
 - An entry that loses its page, or gets its first, changes nothing else.
+- **Links inside Markdown fields follow too (2027-01-02),** such as a recipe's notes or a block's text: the same dialog writes them as in the body, and until then a page's move left them leading to its old address. Only page links change there. What a picture's path is relative to is the site's own code's business.
 
 ### 2026-12-31: References follow an entry whose ID changes
 
@@ -1801,6 +1812,18 @@ A renewal the cloud answers with 429 or 408 keeps the sign-in and is tried again
 ### 2026-12-30: Only the App with a back end guards navigation
 
 **`useRouter` listens only in an App that has its API. The App around a sign-in doesn't.** In a hosted studio, and in GitHub mode, the signed-in App is inside the one that shows the sign-in, and both listened: the outer one put the address back first and had nowhere to ask, so the inner one saw nothing change, and a link pressed with unsaved changes did nothing. The browser test for it is in `e2e/cloud/people.spec.ts`, since local mode has only one App.
+
+### 2027-01-02: An open studio notices it was updated
+
+**Each hosted build has an ID, a hash of everything in it, in its main script and in `/_studio/build.json`. An open studio compares the two every five minutes, when its tab comes back into view and when its live connection returns, and once they differ says "The studio was updated" with a Refresh button. Nothing ever reloads by itself.** Jeremy asked for it on 2027-01-02: after a deploy, opening a section gave errors or a blank part.
+
+Two things were behind that. A deploy replaces the studio's files, so an open studio that hadn't yet loaded the editor (a chunk of its own) asked for one that's gone, and "Open it again" could never work, because React keeps a failed `lazy` import. And a deploy stops the sites' objects in the cloud, which answered with an error the browser wouldn't let the studio read; that half is fixed in vespercms-cloud ("A deploy interrupts the sites' objects, and reads are asked again").
+
+- **A difference is believed only when it's still there a minute later.** For up to about 50 seconds after a deploy some new files answer 404, so an earlier refresh could open a blank page, and two places can answer with two builds. When a file of the studio's own is gone, the notice comes at once, since that part can't be opened anyway.
+- **Refresh keeps what's typed.** A form gives `setLeaveGuard` a second function that writes its unsaved changes to this device and says whether they're really stored; they're put back as after any reload. What can't be kept (Admin's forms, a form's Emails tab, GitHub mode, a linked item, text a field can't read) is asked about first.
+- **It floats at the bottom of the window,** clear of every screen's bar, as text and two plain buttons. A line in the top bar was rejected: a 320px phone has no room there. "Not now" puts it off until part of the studio can't be opened.
+- **A studio opened mid-deploy says so instead of staying blank:** the page's main script has an `onerror`, in plain script written into the page, since nothing else has loaded.
+- Rejected: reloading by itself, which takes the page from under someone; and keeping old builds' files on the server, since an old studio would then go on talking to a newer API.
 
 ## Scheduling
 
@@ -2428,6 +2451,37 @@ One tree for both layouts would avoid the redraw, but a pane scrolls inside itse
 - An item already there, opened with Open, keeps its own Save draft and Publish.
 - Where it lives: the item's bar, in place of the buttons that were there.
 
+### 2027-01-01: Linked items are rows, like every other list
+
+**A relation field that holds several items shows each as a row: a drag handle, its name, which opens it, and a "…" menu with Open, Move up, Move down and Remove. Jeremy called the old list ugly and approved the design the same day.** Each item had Open, Up, Down and Remove as four accent words, which left a phone half a row for the name.
+- It moves as the other lists' rows do: by the handle, with Alt+↑ and Alt+↓ on its name, or from the menu. The drop is shared (`useRowDrop`, `widgets/row-drag.tsx`), and its drags carry a type of their own.
+- **The chevron is at the row's end and never turns.** The other lists' rows open in place, and theirs leads the name; this one opens the item beside the entry.
+- **A long name wraps** where the other lists cut it short, because nothing else in the row says which item it is.
+- An item that's gone, and any item in a block's settings or an earlier version, has nothing to open: its name is plain text.
+- After Remove, focus goes to the next row, not the search box, whose list opens on focus.
+
+### 2027-01-01: Text can link to another collection's entries, in the site's own shorthand
+
+**A Markdown field can declare `links`: a collection and how the site writes a link to one of its entries (`saveAs: '[[affiliate:{id}|{text}]]'`). The studio shows each by name, finds one from "@" or a button, and saves the site's own text. Jeremy approved the design the same day, for Jazzy Cabbages' affiliate products in recipe rows.** Its editors typed `[[affiliate:parchment-paper]]` by heart into plain text boxes, because the Markdown field escaped the brackets and broke the links.
+- **The site's format, not one of Vesper's.** Jazzy Cabbages has 56 links in a shorthand its pages already read, and a glossary or a staff list would have another. Rejected: a Markdown link to a made-up address (`affiliate:whisk`), which every site would have to rewrite, and a separate picker beside a plain text box, which still shows the code.
+- **Core finds, writes and renames them** (`inline-links.ts`), so renaming an entry, the check for drafts an entry needs, and the studio agree on what's a link. A format needs characters of its own on both sides of `{id}`, or ordinary words would read as links.
+- **In the editor a link is the body's inline chip** (`vesperInline`), hidden from the Markdown parser as the body's chips are. It keeps that name on purpose: Tiptap's editors share one `marked`, and the tokenizer registered last reads every editor's placeholders.
+- **Shorthand typed or pasted becomes a link as it's completed** (`appendTransaction`). Left as text, its brackets would be escaped. A link inside a code span is code, and that field is edited as plain text.
+- **The list beside "@" is the kit's own `PickList`,** with focus left in the text and `aria-activedescendant` on it. React Aria's autocomplete needs an input.
+- **When nothing matches, Enter never opens a new entry by itself:** an "@" may be just an "@". The arrow key reaches "Add “rolling pin” to affiliate links", which leaves the plain words in the text until the new entry is saved.
+- **Names come from one list per collection** (`useEntryLists`), read once for all the rows that ask. An entry is called "not found" only when that list was read in full.
+- Where it lives: a button after the formatting tools, named in words, and only in fields that declare links.
+
+### 2027-01-01: A list of short texts is edited as lines
+
+**A list whose items are inline Markdown is one frame with one toolbar and a hairline between lines. Enter starts the next line, as in any text. Approved with the design above.** Each row had a label, a box, a toolbar and a line of help, so 15 ingredients filled four screens.
+- **The list keeps the lines, and each line is still a field of its own** (`Field`'s `item: 'line'`), with its own errors, notes and ID. What goes between them goes through `Lines` (`widgets/lines.ts`): the keys, the toolbar's line, and focus. Rejected: one editor for the whole list, whose problems and IDs would no longer be each item's.
+- **An empty line at the end is on the screen only.** Enter after the last item is how people finish a list, and it would otherwise save an empty one.
+- **Letters typed while the next line is being drawn are kept for it** (`Lines.hold`). A quick typist's first letters otherwise went into the line above.
+- **A Markdown field takes a value changed from outside** (a split line, a renamed entry), and knows its own changes as they come back. It used to read its value once, and the next key would have put the old one back.
+- **A list of strings whose items ask for a control gets that control, not a tag list.** A tag is a word or two; `z.array(fields.markdown())` was a tag list unless the site also asked for a repeater.
+- Keyboard pass (2027-01-01, by Playwright): "@", the arrows and Enter, a link by Enter, Escape to the tools and the arrow keys along them, and focus back in the text after each. A screen reader pass stays Jeremy's.
+
 ### 2026-12-29: A list row says what tells entries apart
 
 **An entry's row is its title, then when it happens, then `listFields` in words, and its state only when it isn't simply live. Jeremy approved this from the interface review of 2026-12-29, which found that 352 of wcpl.net's 393 events share a title with another and that nothing in the list told them apart.**
@@ -2555,9 +2609,18 @@ Rejected: a site's own component drawn in the block. The studio would have to lo
 - A page's `sections` are blocks now (a discriminated union by `type`): features, problems and answers, cards with links, a journey, figures, a comparison and steps. Each has its own component in `src/components/blocks/`, so a new page needs no code. The "no unions" rule already allowed this one kind.
 - The request diagram is ordered lists, not a picture: it reads in order without its lines, turns on its side on a phone, and every step is edited in the studio. Every lane has the longest lane's columns, so the shorter journey looks shorter.
 - Every figure names its source beside it, and the WordPress page says what a page cache changes and when WordPress is the better choice. A one-sided comparison would be easy to doubt, and some visitors shouldn't choose a static site.
-- What's paid, and that accounts aren't open for sign-ups, is said on each page that offers either. The preview isn't mentioned while it's a trial.
+- What's paid, and that accounts aren't open for sign-ups, is said on each page that offers either. The preview isn't mentioned while it's a trial. (Since 2027-01-02 it is: "The marketing site shows the preview, and says where it's a trial".)
 - The screenshots are of the hosted studio now, not local mode's, since most editors meet that one. `npm run screens` runs the cloud tests' server with `--screens` (a made-up college's name, people and one event to come, and no preview). It has those tests' ports, so it no longer runs beside `npm run e2e`.
 - Rejected: a picture for the diagram (no themes, no phone layout, nothing for a screen reader but alt text); tabs for the audiences (two of the three would be hidden); a menu of audiences in the header (the footer and the home page's cards lead there, and the header has to fit a phone).
+
+### 2027-01-02: The marketing site shows the preview, and says where it's a trial
+
+**The home, Developers and Content teams pages each have a section on Preview and click to edit, and the docs page has two pictures of it. Each section says that it works on your own computer today, or that in the hosted studio it's a trial, and links to the docs for what to expect.** Jeremy asked on 2027-01-02, the day the docs page was written. Until then it was left out, because the hosted half is a trial; the local half isn't, and is free.
+- Developers get the one-line change, `vesper:content` for `astro:content`, as a diff rather than a picture.
+- The pictures come from `npm run screens` too. Its server now runs the site's preview, but only the shots that ask for it have the Preview button (the `test-preview` cookie), since few sites have hosted previews.
+- In those shots the site is dressed as a college's (`scripts/screens-site.css`, added to the preview's copy alone). The playground is plain on purpose, and a picture of someone's own page beside its form has to look like a page.
+- The docs show a picture with a `screenshot` tag, which swaps with the theme as the home page's do.
+- Rejected: a recording of a click, which would need controls, a still for reduced motion and a much bigger download to say what one picture says.
 
 ### 2026-12-30: The Starlight page shows a real Starlight site, and says what doesn't work yet
 
@@ -2580,3 +2643,42 @@ Why:
 
 Left out: a score, keyword checks and character counters (Google publishes no length limit, and spec §10.4 keeps the editor quiet; the preview cuts long text instead), a canonical address field (no page on wcpl.net had set one by hand), and structured data.
 
+
+### 2027-01-02: The open demo is the studio in the visitor's own browser
+
+**`apps/demo` is the real studio on a made-up arts center, as plain files for demo.vespercms.com. Core's own draft, publish, history and review functions run over `MemoryStorage` in the page, `CloudClient.site()` is answered there, and what a visitor does stays in their browser until they start over.** Jeremy approved the working prototype (2027-01-02).
+
+Why:
+- **Nothing to run, clean up or moderate.** A shared demo on the cloud would show strangers each other's words and pictures, and need resetting. One site per visitor in the cloud would cost a Durable Object, a repository and a container each. This costs static hosting however many people come.
+- **The studio is unchanged.** Every screen is the one customers use, built from the same commit, and the demo's tests fail when it asks for something the demo doesn't answer.
+- **A content security policy on each page allows no address but the demo's own,** so the browser itself keeps the promise that only the visitor sees their changes. It's a `<meta>` tag, because no host's headers may be counted on (D16).
+
+How it works:
+- **The made-up site's pages are drawn in the browser (`app/render.ts`),** because Astro can't run there. They read files, addresses, crops, schedules and forms with core, and carry the same marks as a real preview, so Vesper's own overlay makes them clickable. They're the one part that isn't what a real site runs.
+- **The site is under `/site/`,** and a copy of its one page is at each address the site starts with and is the host's 404 page, so a page a visitor makes has an address on any static host.
+- **It's kept in IndexedDB and starts again after a week,** or when the demo itself has changed. "Start over" deletes every database there, since the studio keeps unsaved words in one of its own.
+- **Event dates move on by whole weeks from the day they were written,** so a Tuesday class stays on a Tuesday and is never in the past.
+- **What needs a real site is refused in plain words:** people's access, keys, addresses and branding can be looked at, not changed.
+- **"Use it on your site" asks for an invitation** on vespercms.com until anyone can sign up.
+
+The bar, the list of things to try and the published site's window are the demo's own page around the studio, so the §10.4 budget, which is the studio's, doesn't count them.
+
+Checked by keyboard (Tab through the bar and the list, Enter and Escape in each dialog, focus back where it was) and with axe in both themes and at 320 pixels wide. Not yet with a screen reader.
+
+Rejected: a video or a tour of screenshots (nobody learns what typing in it feels like), and a demo that signs everyone in to one shared account.
+
+### 2027-01-02: The demo keeps up with the studio by itself
+
+**The demo is built from `main` on every merge, and whatever is new in the studio fails its checks until someone decides what the demo does with it.** Jeremy asked for it to stay current with the hosted studio (2027-01-02).
+
+- **It follows `main`, not the hosted studio's own commit.** The hosted studio runs the commit vespercms-cloud pins, which is always one `main` already has, so the demo is the same or a little ahead, never behind. Following the pin would need the private repository to trigger a public build, and a step someone could forget, to save visitors from a feature that's days from release.
+- **The type check lists everything.** Each request `CloudClient` can make is answered or listed as switched off (`client.test.ts`, which also runs each one), each option `mountStudio` takes is given or named as not needed (`studio.tsx`), and each screen is opened by the browser test (`demo.spec.ts`), which fails on an error, a refusal or words that say something is missing.
+- **It starts through `mountStudio`,** as a site's studio does, so what's put around the app reaches the demo too. It used to draw the app itself, and missed the notice that offers an update.
+- **A demo left open offers the newer studio.** Its build ID is a hash of its files' names, so a merge that changes nothing in it asks nobody to refresh.
+- **A failed build leaves the last good demo up,** and shows as a failed "Cloudflare Pages: vesper-demo" check on the commit.
+
+Not caught: a feature that needs content the made-up site hasn't got, which is a rule in CLAUDE.md instead.
+
+### 2027-01-02: vespercms.com has a form block
+
+**A page's sections can hold one of the site's forms, and `/invitation/` uses it.** Its answers arrive in the site's own Forms, like any customer's; nobody is emailed until the site has its Resend key and the form an address to write to.

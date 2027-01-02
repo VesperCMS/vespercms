@@ -53,6 +53,27 @@ sections:
         body: Pipe tables are edited cell by cell, with rows and columns that move, in Markdown, Markdoc and MDX alike.
         icon: table
   - type: features
+    heading: Click to edit, for one changed import
+    intro: Press Preview and the page opens beside its form, drawn by `astro dev`. Read entries from `vesper:content`, and its text can be clicked.
+    panel:
+      kind: diff
+      title: src/pages/blog/[...slug].astro
+      text: |2
+         ---
+        -import { getCollection, render } from 'astro:content';
+        +import { getCollection, render } from 'vesper:content';
+
+         const { post } = Astro.props;
+         const { Content } = await render(post);
+         ---
+    points:
+      - title: No attributes to add
+        body: Vesper marks text as your template reads it, and only for the preview. Builds and plain visits never carry the marks.
+        icon: code-xml
+      - title: Works in local development
+        body: It's part of the studio on your computer. In the hosted studio it's [a trial](/docs/content/preview/#in-the-hosted-studio), turned on one site at a time.
+        icon: laptop
+  - type: features
     heading: Diffs you'd approve
     intro: Vesper never rewrites a file to change one line. It splices the edit in and leaves the rest byte for byte.
     panel:

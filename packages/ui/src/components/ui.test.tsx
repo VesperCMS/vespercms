@@ -138,6 +138,50 @@ describe('Select, Combobox and MultiCombobox', () => {
     await expectNoViolations();
   });
 
+  it('Combobox still shows options that arrive after someone has typed', async () => {
+    const user = userEvent.setup();
+    const combobox = (options: { value: string; label: string }[], emptyText: string) => (
+      <Combobox
+        label="Author"
+        options={options}
+        value={null}
+        onChange={vi.fn()}
+        emptyText={emptyText}
+      />
+    );
+    const { rerender } = render(combobox([], 'Loading…'));
+    await user.click(screen.getByRole('combobox', { name: 'Author' }));
+    await user.keyboard('Ada');
+    expect(await screen.findByText('Loading…')).toBeTruthy();
+    rerender(combobox([{ value: 'ada', label: 'Ada Moreno' }], 'Nothing matches.'));
+    expect(await screen.findByRole('option', { name: 'Ada Moreno' })).toBeTruthy();
+    await expectNoViolations();
+  });
+
+  it('Combobox names the chosen option once its name arrives, while it has focus', async () => {
+    const user = userEvent.setup();
+    const combobox = (name: string) => (
+      <Combobox
+        label="Author"
+        options={[{ value: 'ada', label: name }]}
+        value="ada"
+        onChange={vi.fn()}
+      />
+    );
+    const { rerender } = render(combobox('ada'));
+    const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Author' });
+    await user.click(input);
+    rerender(combobox('Ada Moreno'));
+    await waitFor(() => {
+      expect(input.value).toBe('Ada Moreno');
+    });
+    // What someone has typed stays theirs.
+    await user.clear(input);
+    await user.type(input, 'Sam');
+    rerender(combobox('Ada M.'));
+    expect(input.value).toBe('Sam');
+  });
+
   it('Combobox offers to add what was typed, unless it’s listed already', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

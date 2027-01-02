@@ -18,7 +18,9 @@
 //
 // With --screens it's what vespercms.com's pictures are taken from
 // (playwright.screens.config.ts): people with names of their own, a site
-// called Highlands College, and no preview, which few sites have.
+// called Highlands College, and the Preview button only for a picture that asks
+// for it (the `test-preview` cookie, scripts/hosted-studio.mjs), since few
+// sites have hosted previews.
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -117,6 +119,23 @@ writeFileSync(
 // Its content may change under the studio's feet, so the preview has its own.
 cpSync(target, copy, { recursive: true });
 
+if (screens) {
+  // A college's own site in the preview, in name and look.
+  const css = join(copy, 'src/styles/site.css');
+  writeFileSync(
+    css,
+    readFileSync(css, 'utf8') + readFileSync(join(root, 'scripts/screens-site.css'), 'utf8'),
+  );
+  const settings = join(copy, 'src/content/settings/site.yaml');
+  const named = readFileSync(settings, 'utf8').replace(
+    'siteName: Vesper playground',
+    `siteName: ${SITE_NAME}`,
+  );
+  if (!named.includes(`siteName: ${SITE_NAME}`))
+    throw new Error('cloud-site: site.yaml no longer names the site Vesper playground');
+  writeFileSync(settings, named);
+}
+
 // Built as a host would build it, without this process's test variables.
 const env = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -152,7 +171,7 @@ if (process.argv.includes('--serve')) {
     site: { id: 'site_playground', name: SITE_NAME, origins: [SITE], studio: STUDIO },
     people: PEOPLE,
     base: CLOUD,
-    ...(screens ? {} : { preview: PREVIEW }),
+    preview: PREVIEW,
   });
   await serveCloudFake(cloud, PORTS.cloud, '127.0.0.1', { control: true });
   const server = createSiteWithStudio({
@@ -175,28 +194,26 @@ if (process.argv.includes('--serve')) {
     studio: STUDIO,
     starting: () => cloud.state.preview.state === 'starting',
   });
-  if (!screens) await new Promise((resolve) => door.listen(PORTS.preview, '127.0.0.1', resolve));
+  await new Promise((resolve) => door.listen(PORTS.preview, '127.0.0.1', resolve));
   // --ignore-lock keeps it attached under an AI agent (scripts/studio-site.mjs).
-  const preview = screens
-    ? null
-    : spawn(
-        process.execPath,
-        [
-          '--conditions=@vesper/source',
-          astro,
-          'dev',
-          '--root',
-          copy,
-          '--host',
-          '127.0.0.1',
-          '--port',
-          String(copyPort),
-          '--ignore-lock',
-        ],
-        { stdio: 'inherit', cwd: root, env: { ...env, VESPER_PREVIEW_STUDIO: STUDIO } },
-      );
+  const preview = spawn(
+    process.execPath,
+    [
+      '--conditions=@vesper/source',
+      astro,
+      'dev',
+      '--root',
+      copy,
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(copyPort),
+      '--ignore-lock',
+    ],
+    { stdio: 'inherit', cwd: root, env: { ...env, VESPER_PREVIEW_STUDIO: STUDIO } },
+  );
   const stop = () => {
-    preview?.kill();
+    preview.kill();
     process.exit(0);
   };
   process.on('SIGINT', stop);

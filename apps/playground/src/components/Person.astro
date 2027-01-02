@@ -1,0 +1,16 @@
+---
+import { getEntry } from 'vesper:content';
+
+interface Props {
+  id: string;
+}
+
+const person = await getEntry('authors', Astro.props.id);
+---
+
+{person && (
+  <span>
+    {person.data.name}
+    {person.data.role && ` (${person.data.role})`}
+  </span>
+)}

@@ -16,6 +16,13 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [x] Move thosegeeks.com and washcofair.com to `0.1.0-next.2`, using its features (2026-11-10, both pushed to their `main`). What each took, and Jeremy's calls on setting them up, are under "Dogfooding thosegeeks.com" and "Dogfooding washcofair.com", below.
 - [ ] Ship `CHANGELOG.md` in the packages (thosegeeks gap 19): in #13, out with the next prerelease.
 
+**The open demo (Jeremy, 2027-01-02)**
+- [x] The demo itself, `apps/demo`, and a page on vespercms.com where people ask for an invitation.
+- [x] Hosted at demo.vespercms.com, with Jeremy's OK: the Cloudflare Pages project `vesper-demo` (`apps/demo/README.md`).
+- [x] "Try it" on the home page.
+- [ ] When anyone can sign up, "Use it on your site" leads there instead of to the invitation.
+- [ ] A screen reader pass, with the others before launch.
+
 **Starlight (Jeremy, 2026-12-30)**
 - [x] A stock Starlight site works without configuration: its pages list, open, save and preview (`DECISIONS.md`, "Starlight's docs are edited like any `glob()` collection").
 - [x] Controls for the settings that showed as YAML, with the rarely used ones on Details, and a folder for a new page (`DECISIONS.md`, "A field with several kinds of answer is a choice" and "A new entry can go in a folder that's there"). A sidebar group whose items are listed by hand in `astro.config.mjs` still needs its line there.
@@ -112,7 +119,9 @@ The short list, in order. Tick or remove an item as it lands; the history stays 
 - [ ] Release `0.1.0-next.10`: the interface review's other eight ideas (#50), with `group` and `inside` in `vesper.config.ts`. Jeremy's OK 2026-12-30.
 - [ ] Release `0.1.0-next.11`: the build's accessibility check as a setting, off by default (#57), with the studio's branding, pictures in blocks, account menu and fixes merged since `next.10`, and put the wcpl.net demo on it (Jeremy, 2026-12-30).
 - [x] Release `0.1.0-next.12`: version history, the SEO tab, people and settings in the studio, the published page while a preview starts, and the fixes merged since `next.11`, with a block's settings keeping text that can't be read (Jeremy, 2026-12-30).
-- [ ] Release `0.1.0-next.13`: Starlight's docs, translations and asides, fields with several kinds of answer, a folder for a new entry, blocks inserted in lists, and the five Astro setups (Jeremy, 2026-12-30).
+- [x] Release `0.1.0-next.13`: Starlight's docs, translations and asides, fields with several kinds of answer, a folder for a new entry, blocks inserted in lists, and the five Astro setups (Jeremy, 2026-12-30).
+- [x] Release `0.1.0-next.14`: a searchable dropdown for a tag that names an entry (#88), links, references and redirects that follow a changed address (#84, #86), and which Vesper a site is built with (#85) (Jeremy, 2027-01-01).
+- [ ] Release `0.1.0-next.15`: links to entries inside text, and lists of short texts as lines (#91), and linked items as rows (#90) (Jeremy, 2027-01-01).
 - [ ] Client sites on it, ahead of step 3 (Jeremy, 2026-12-27): xcdllc.com, then willowtreepartners.com, both Astro 7 with Keystatic. Copies of both built with no schema change and the same HTML.
 - [ ] Step 3: self-serve sign-up and onboarding (sign up, connect GitHub, pick a repository, open the studio).
 - [x] Step 4: back to forms, 6b (uploads), in the hosted studio and `astro dev`'s `/admin`. Built 2026-12-29, ahead of step 3 at Jeremy's request, with conditional questions, checks on answers, a form's Emails tab and copies of answers in the confirmation ("Phase 6b: outcome"). Its files need the cloud deployed with its `UPLOADS` bucket, then a release for `<Form>`.
@@ -180,7 +189,7 @@ Started 2026-12-22 at Jeremy's request, ahead of its phase, to test the hard par
 - [ ] Whether a click on a date or on opening hours opens its schedule or branch. On /hours/ only 42% of the text opened the entry that holds it, because the `hours` tag draws branches and a click there opens the page's body.
 - [ ] Where a hosted preview runs: a container the cloud starts (which amends D9 and D17), or a second deployment on the customer's host (spec §6.11). Jeremy asked for a trial in a container on vespercms.com alone (2026-12-29): "The hosted preview, a trial", below. The call waits for what it measures.
 - [ ] A way to turn marking off for one field, and one to name what can't be marked, if real sites need them.
-- [ ] The docs, once it's settled.
+- [x] The docs, at Jeremy's request (2027-01-02): `docs/content/preview`, which calls the hosted one a trial.
 
 ## The hosted preview, a trial
 

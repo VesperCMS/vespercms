@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { noteLoadError } from './update.ts';
 
 /**
  * Keeps an error while drawing to the part of the studio it happened in.
@@ -26,6 +27,11 @@ export class Boundary extends Component<
     state: { failed: boolean; place: string | undefined },
   ) {
     return props.place === state.place ? null : { failed: false, place: props.place };
+  }
+
+  /** A file that couldn't be loaded may be gone with an update (app/update.ts). */
+  override componentDidCatch(error: unknown) {
+    noteLoadError(error);
   }
 
   override render() {

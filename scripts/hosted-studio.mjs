@@ -41,17 +41,24 @@ export function buildHostedStudio() {
   return join(admin, 'dist', 'hosted');
 }
 
-/** A test's own brand for the studio, as JSON in a cookie, and its site's name in another, so signing in and out keeps it. */
-function branded(cookie = '') {
+/**
+ * What a test or a picture changes about the studio, each in a cookie, so
+ * signing in and out keeps it: its brand as JSON, its site's name, and
+ * whether its site has hosted previews.
+ */
+function changed(settings, cookie = '') {
   const read = (name) => {
     const value = new RegExp(`(?:^|; )${name}=([^;]*)`).exec(cookie)?.[1];
     return value ? decodeURIComponent(value) : undefined;
   };
   const branding = read('test-branding');
   const siteName = read('test-site-name');
+  const preview = read('test-preview');
   return {
+    ...settings,
     ...(branding ? { branding: JSON.parse(branding) } : {}),
     ...(siteName ? { siteName } : {}),
+    ...(preview && settings.cloud ? { cloud: { ...settings.cloud, preview: true } } : {}),
   };
 }
 
@@ -73,7 +80,7 @@ export function createSiteWithStudio({ dist, settings, studioHost = 'studio.loca
         'Cache-Control': 'no-store',
         'Content-Security-Policy': "frame-ancestors 'none'",
       });
-      return void res.end(hostedStudioPage({ ...settings, ...branded(req.headers.cookie) }));
+      return void res.end(hostedStudioPage(changed(settings, req.headers.cookie)));
     }
     if (pathname.startsWith(HOSTED_ASSETS)) return void assets.emit('request', req, res);
     if (HOSTED_SITE_FILE.test(pathname)) return void files.emit('request', req, res);

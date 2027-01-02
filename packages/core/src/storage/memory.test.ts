@@ -43,4 +43,12 @@ describe('MemoryStorage', () => {
     });
     expect(store.commits.map((c) => c.message.summary)).toEqual(['ok']);
   });
+
+  it('takes its clock, and who its first state is by', async () => {
+    const at = new Date('2027-01-02T12:00:00Z');
+    const store = await MemoryStorage.create({ 'a.md': 'a' }, { now: () => at, author: 'Ada' });
+    const { versions } = await store.history('a.md');
+    expect(versions).toMatchObject([{ at: at.toISOString() }]);
+    expect(JSON.stringify(versions)).toContain('Ada');
+  });
 });

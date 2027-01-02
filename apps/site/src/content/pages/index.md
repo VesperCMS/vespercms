@@ -5,10 +5,10 @@ hero:
   heading: Static Astro sites, minus the hard parts
   lead: Vesper gives your site an editor people enjoy, sign-in without a GitHub account, forms, and publishing on a schedule. Your content stays as files in your repository, and your site stays static on any host.
   actions:
+    - label: Try it
+      href: https://demo.vespercms.com/
     - label: Get started
       href: /docs/getting-started/
-    - label: Why static
-      href: /why-static/
 sections:
   - type: answers
     heading: The hard parts, solved
@@ -49,6 +49,23 @@ sections:
       - title: Drafts that save themselves
         body: Signed in with Vesper, what people type is kept as a draft until someone publishes it.
         icon: file-check
+  - type: features
+    heading: Click the page to edit it
+    intro: Press Preview, and your site's own page opens beside the form. Click what you want to change, and you're in the right field.
+    image:
+      src: ../../assets/home/preview-light.png
+      alt: A college's blog post beside its form in Vesper, with the post's title outlined on the page and its Title field ready to type in
+    imageDark: ../../assets/home/preview-dark.png
+    points:
+      - title: Your real page
+        body: It's drawn by your own templates and styles, at full width or the size of a phone.
+        icon: monitor
+      - title: Words change as you type
+        body: Titles and other plain text follow every key. The body and pictures catch up when they're saved.
+        icon: text-cursor-input
+      - title: Free on your own computer
+        body: There's nothing to turn on. In the hosted studio it's a trial, for the sites Vesper has turned it on for. [How preview works](/docs/content/preview/).
+        icon: laptop
   - type: features
     heading: Everyone can edit, without GitHub
     intro: Invite people by email and choose what each one may do. They never see a repository.

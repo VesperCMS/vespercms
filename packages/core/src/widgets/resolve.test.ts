@@ -25,6 +25,7 @@ describe('inferWidget (spec §6.3 step 3)', () => {
     [z.enum(['a', 'b', 'c', 'd']), 'radio'],
     [z.enum(['a', 'b', 'c', 'd', 'e']), 'select'],
     [z.array(z.string()), 'tags'],
+    [z.array(z.string().meta({ widget: 'textarea' })), 'repeater'],
     [z.array(z.enum(['a'])), 'multiselect'],
     [z.array(z.object({ a: z.string() })), 'repeater'],
     [z.object({ a: z.string() }), 'group'],

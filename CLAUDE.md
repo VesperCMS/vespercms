@@ -33,6 +33,7 @@ It is the static, git-based sibling of Taproot (`C:\code\taproot`), not a storag
 | Cloud-first: 4.6 The hosted studio | Live (2026-12-11) at Jeremy's request (decided 2026-12-10): a deployed site is edited in its hosted studio, on an origin of its own under `vespersite.net`, and builds have no `/admin` (`astro dev`'s stays). D14 is amended. Built and merged (PR #17 here, vespercms-cloud PR #5), deployed to production, checked by Jeremy, and the docs follow it. Left: the cloud's own studio e2e, retiring the relay, then step 3, self-serve sign-up and onboarding, and forms' 6b. Design and progress in `PLAN.md` ("Phase 4.6: The hosted studio (design)" and the to-do list), decisions in `DECISIONS.md` ("Vesper goes cloud-first, and D14 is amended", "Phase 4.6's calls", "The build has no `/admin`, and the old options warn") |
 | 7, first slice: click-to-edit in local mode | Prototype (2026-12-22) at Jeremy's request, ahead of its phase: in `astro dev`, Preview shows the site's page beside the form, and a click on its text opens the field. The hosted studio's preview, a copy of the site that the cloud runs, is a trial for vespercms.com alone (built 2026-12-29); where one runs for good is still Jeremy's call. Design, limits and what's next in `PLAN.md` ("Phase 7, first slice: click-to-edit in local mode"), decisions in `DECISIONS.md` ("The preview marks text, not templates") |
 | History and restore | Built (2026-12-30) at Jeremy's request, to the design approved that day: "History" in an entry's or a form's "…" menu, restoring a version, and "Deleted" in the lists' Show menu, in local mode, GitHub mode and the cloud. The API's half is in vespercms-cloud. Decisions in `DECISIONS.md` ("History comes from git in every mode"). |
+| The open demo | Live (2027-01-02) at Jeremy's request, to the prototype approved that day: `apps/demo`, which anyone can try with no account, at demo.vespercms.com (the Cloudflare Pages project `vesper-demo`, which builds `main`), with "Try it" on the home page. Decisions in `DECISIONS.md` ("The open demo is the studio in the visitor's own browser"). |
 | 6 Forms | 6b built 2026-12-29, with questions that depend on an answer, checks on one, a form's Emails tab and copies of answers in the confirmation, all at Jeremy's request (DECISIONS.md, from "Questions can depend on an answer, and check one"). 6a started (2026-11-15) at Jeremy's request, ahead of Phase 5 and with Phase 4.5's free-tier check still open, for wcpl.net's six forms: `defineForm`, `<Form>`, the cloud endpoint, the inbox, routing and emails. 6b (uploads to R2, D21) follows, and Phase 6 is done only once 6b lands; webhooks move to Phase 7.5. A forms access level (a per-site grant, for every form or some) lets librarians handle submissions without being site admins. Submissions live in the site's Durable Object, which the dashboard reads through a narrow `Dashboard` RPC over a service binding. Its calls were confirmed the same day: each site sends form email with its own Resend key and checks spam with its own Akismet key, and D20 is amended. Design and calls in `PLAN.md` ("Phase 6: Forms (design)"), decisions in `DECISIONS.md` ("Phase 6a is pulled ahead of Phase 5, for wcpl.net") |
 
 `PLAN.md` holds the short to-do list at its top, then the current phase plan, the next phase's design and the roadmap.
@@ -51,7 +52,7 @@ It is the static, git-based sibling of Taproot (`C:\code\taproot`), not a storag
 
 Always run tools through `npm run` (or `npm exec`), never a bare `npx tsc` or `node`. The `.npmrc` sets `--conditions=@vesper/source`, and it only applies inside npm.
 
-**Preview the playground on port 4402 and vespercms.com on 4408 (`.claude/launch.json`), never 4321, 4400–4407, 4409, 4410 or 4412.** Jeremy's own sites run on 4321 in dev, and a studio opened on the wrong port would edit that site's files. The e2e tests own 4400 (static build), 4401 (studio), 4403–4405 (GitHub mode: the fake GitHub, the relay and the built site), 4406–4407 (the cloud: the fake cloud and the built site), 4409 (vespercms.com, built) and 4412 (the cloud's preview copy), and never reuse a running server, so a preview can't stand in for what they test.
+**Preview the playground on port 4402 and vespercms.com on 4408 (`.claude/launch.json`), never 4321, 4400–4407, 4409, 4410, 4412 or 4423.** Jeremy's own sites run on 4321 in dev, and a studio opened on the wrong port would edit that site's files. The e2e tests own 4400 (static build), 4401 (studio), 4403–4405 (GitHub mode: the fake GitHub, the relay and the built site), 4406–4407 (the cloud: the fake cloud and the built site), 4409 (vespercms.com, built), 4412 (the cloud's preview copy) and 4423 (the open demo, built; its preview is 4422), and never reuse a running server, so a preview can't stand in for what they test.
 
 **Never serve `scripts/studio-site.mjs` yourself while `npm run e2e` runs.** Both use the one copy in `e2e/.studio-site`, and two dev servers over the same files make the tests' saves fail.
 
@@ -73,10 +74,11 @@ Always run tools through `npm run` (or `npm exec`), never a bare `npx tsc` or `n
 | `npm run changeset` | Record a release note and bump for changed published packages (`vespercms`, `@vespercms/core`, `@vespercms/admin`; all share one version). `npm run changeset -- version` makes the next version; the Release workflow publishes it (`.changeset/README.md`). |
 | `npm run build` | `dist/` for every package: tsc for the libraries, Vite for the studio bundle and its CSS. |
 | `npm run build -w @vespercms/playground` | Static build of the playground into `apps/playground/dist/`, and its accessibility report into `apps/playground/.vesper/`. |
-| `npm run e2e` | Playwright + axe. `static`: the built playground on `scripts/static-server.mjs` (build first). `studio`: `/admin` on `astro dev` over a throwaway copy of the playground (`scripts/studio-site.mjs`). `github`: the hosted studio's stand-in (`scripts/hosted-studio.mjs`, at `studio.localhost`) signed in with GitHub, the real relay and a fake GitHub over real git (`scripts/github-site.mjs`). `cloud`: the same stand-in against the fake cloud over a fake GitHub (`scripts/cloud-site.mjs`). `site`: vespercms.com, built (build it first). |
+| `npm run e2e` | Playwright + axe. `static`: the built playground on `scripts/static-server.mjs` (build first). `studio`: `/admin` on `astro dev` over a throwaway copy of the playground (`scripts/studio-site.mjs`). `github`: the hosted studio's stand-in (`scripts/hosted-studio.mjs`, at `studio.localhost`) signed in with GitHub, the real relay and a fake GitHub over real git (`scripts/github-site.mjs`). `cloud`: the same stand-in against the fake cloud over a fake GitHub (`scripts/cloud-site.mjs`). `site`: vespercms.com, built (build it first). `demo`: the open demo, built (build it first). |
 | `npm run dev -w @vespercms/site` | vespercms.com in `astro dev`, with its studio at `/admin`. `npm run build -w @vespercms/site` builds it into `apps/site/dist/`. |
 | `npm run screens` | Retake vespercms.com's studio screenshots, light and dark, into `apps/site/src/assets/home/`, from the hosted studio's stand-in (`scripts/cloud-site.mjs --screens`, `playwright.screens.config.ts`). It uses the cloud tests' ports, so never beside `npm run e2e`. |
 | `npm run screens:starlight` | Retake the Starlight page's pictures, light and dark, into `apps/site/src/assets/starlight/`, from `fixtures/starlight-docs` installed with this checkout's packages (port 4421). |
+| `npm run build -w @vespercms/demo` | The open demo into `apps/demo/dist/`; `npm run preview -w @vespercms/demo` serves it on 4422. |
 | `npm run agents -w @vespercms/site` | Regenerate `apps/site/AGENTS.md` with `vesper agents` after changing the site's schema or `vesper.config.ts`. CI runs it with `-- --check`. |
 | `npm run manifest` | Print the playground's manifest, generated from source. |
 | `npm run check:dist` | Build `dist/` and import every published entry point with the source condition off. |
@@ -90,6 +92,7 @@ packages/ui        Design tokens and the accessible component kit. Tokens enforc
 packages/admin     The studio (astro dev's /admin, and the hosted build the cloud serves): screens, widgets, body editor, upload hygiene, GitHub mode's and the cloud's sign-in and back ends. Precompiled for sites.
 apps/playground    Astro 7 site that exercises every feature. Its content doubles as test fixtures.
 apps/site          vespercms.com: the marketing pages and the docs, edited with Vesper. Its AGENTS.md is generated by `vesper agents`.
+apps/demo          The open demo, for demo.vespercms.com: the real studio on a made-up site, whole in the visitor's browser.
 fixtures/          astro6-site: an Astro 6 site, installed on its own, for the Astro 6 CI job.
                    starlight-docs: a Starlight site, for vespercms.com's pictures of one.
 e2e/               Playwright specs: static-*.spec.ts (the built site), studio/ (local mode), github/ (GitHub mode) and cloud/ (the cloud).
@@ -281,6 +284,14 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **A form's ids, and anything looked up by them, go through `formScope` and `useFormPlace`, never a fixed id: two entry forms can be on the page at once.** An item opened from a relation field has a form of its own beside the entry's, and a folded form stays mounted, hidden (DECISIONS.md, "A linked item opens beside its entry").
 
+**Find, write and rename links to entries inside text only with core's `findLinks`, `writeLink` and `renameLinks`, and read a field's own with `linksOf`.** The site declares the shorthand, and the studio, a rename and the publish check must read the same links (DECISIONS.md, "Text can link to another collection's entries, in the site's own shorthand").
+
+**A compact Markdown editor's chip keeps the name `vesperInline`.** Tiptap's editors share one Markdown parser, so a second name for the same placeholder is read by whichever editor was made last.
+
+**In a list edited as lines, a line reaches the others only through `Lines` (`widgets/lines.ts`), and an empty last line is never in the value.** People press Enter after the last item, and an empty one must not be saved (DECISIONS.md, "A list of short texts is edited as lines").
+
+**A field that needs a collection's entries for many rows at once takes them from `useEntryLists`, never a fetch of its own.** A recipe has dozens of rows.
+
 **A widget takes its value from its props, and only what depends on another field reads `useEntryValues()`; never put the values back into `EditorState`.** Whatever reads them is drawn again on every key, and that made typing take half a second on a long page (DECISIONS.md, "A key draws again only the field it's typed in").
 
 **Move focus to a field with `focusWhenShown` (`editor/reveal.ts`), never `element.focus()` alone.** A field inside a closed list item, or on a tab that isn't chosen, is in the page but hidden; it asks every item around the field to open first (DECISIONS.md, "Top-level groups are sections, and list items are rows that open in place").
@@ -355,6 +366,8 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 
 **When drafts join, empty, publish or go, move their reviews and holds with core's `reviewsAfter` and `draftsAfter`.** One that names a draft nobody has can be neither published nor answered (DECISIONS.md, "Reviews and schedules follow their drafts").
 
+**Load the page again only through `refreshKeeping` (`app/refresh.ts`), never by itself, and give a form that can keep its unsaved changes a `keep` in `setLeaveGuard`.** An open studio offers a refresh once it was updated, and nobody may lose words to it (DECISIONS.md, "An open studio notices it was updated").
+
 **Say where the editor is, and read who else is here, only through `LivePeople` (`cloud/live.ts`) and `cloud/people.tsx`, and never make anything wait for it.** It only adds: without the live connection the studio works as before, asking once a minute (DECISIONS.md, "Who's here comes over one live connection").
 
 **Who's here is text beside a picture, outside every label, and only someone arriving is announced.** A field's name must not change as others move about, and a word at every move would drown the editor (spec §10.4).
@@ -414,6 +427,18 @@ Phase 9 adds `packages/create-vesper`. The docs live in `apps/site`, not a separ
 **A figure on vespercms.com names its source, and what's paid or not open yet is said where it's offered.** The site compares Vesper with others, and a claim nobody can check costs more trust than it wins (DECISIONS.md, "The marketing site says what Vesper solves, by audience, and its pages are built from blocks").
 
 **The agent guide (`agentGuide`) is built only from the manifest and stays deterministic: no dates, no environment.** `vesper agents --check` compares bytes, and CI runs it on `apps/site/AGENTS.md` (DECISIONS.md, "`vesper agents` writes agent instructions from the manifest").
+
+### The open demo
+
+**The demo runs the studio's own code, unchanged, and core's functions in place of the cloud (`apps/demo/app/client.ts`); never give the studio a path for the demo alone.** What a visitor tries is then what they'd get (DECISIONS.md, "The open demo is the studio in the visitor's own browser").
+
+**Nothing in the demo may send what a visitor types or uploads anywhere: its pages' policy refuses every address but its own, and no server stands behind that one.** It's promised on the page, and a stranger's words or pictures must never be ours to keep.
+
+**A new request to the cloud, studio option or screen fails the demo's checks until someone decides what the demo does with it: answer it in `DemoClient`, or list it as switched off (`client.test.ts`, `NotHere` in `studio.tsx`, `SCREENS` in `demo.spec.ts`).** The demo then can't fall behind the studio unnoticed (DECISIONS.md, "The demo keeps up with the studio by itself").
+
+**A studio feature that only shows with the right content or field gets some on the made-up site (`apps/demo/src`), or a line in its pull request saying why not.** No check can tell that a visitor never comes across it.
+
+**The demo's event dates are written for `WRITTEN` and moved on by whole weeks (`app/dates.ts`); never make them relative to today in the content.** The studio then shows ordinary files.
 
 ## Accessibility is an acceptance criterion
 

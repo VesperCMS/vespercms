@@ -2096,6 +2096,39 @@
         },
         {
           "path": [
+            "goodToKnow"
+          ],
+          "kind": "array",
+          "required": false,
+          "label": "Good to know",
+          "children": [
+            {
+              "path": [
+                "goodToKnow",
+                "[]"
+              ],
+              "kind": "string",
+              "required": true,
+              "label": "Item",
+              "widget": "markdown",
+              "widgetOptions": {
+                "inline": true,
+                "links": [
+                  {
+                    "collection": "authors",
+                    "label": "Person",
+                    "saveAs": "[[person:{id}|{text}]]"
+                  }
+                ]
+              },
+              "inferredWidget": "text"
+            }
+          ],
+          "inferredWidget": "repeater",
+          "widget": "repeater"
+        },
+        {
+          "path": [
             "ticket"
           ],
           "kind": "union",
@@ -3121,6 +3154,42 @@
             "widget": "text"
           }
         ]
+      },
+      {
+        "name": "person",
+        "label": "Person",
+        "summary": "id",
+        "description": "An author’s name and role, kept up to date.",
+        "inside": [
+          "callout"
+        ],
+        "render": "./src/components/Person.astro",
+        "selfClosing": true,
+        "inline": true,
+        "attributes": [
+          {
+            "name": "id",
+            "types": [
+              "String"
+            ],
+            "required": true
+          }
+        ],
+        "fields": [
+          {
+            "path": [
+              "id"
+            ],
+            "required": true,
+            "label": "Who",
+            "kind": "reference",
+            "reference": {
+              "collection": "authors"
+            },
+            "inferredWidget": "reference",
+            "widget": "reference"
+          }
+        ]
       }
     ],
     "nodes": [
@@ -3488,5 +3557,5 @@
     ]
   },
   "diagnostics": [],
-  "hash": "20c5e5c7c288ce191e3c2da493a489910db145ed0907f917b2801ca1c7fbee9e"
+  "hash": "25314d59bde81d2281b9b1cd70b05249568f6014219b3136adcdb1dbf4864338"
 }

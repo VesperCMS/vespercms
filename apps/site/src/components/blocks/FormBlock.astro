@@ -1,0 +1,21 @@
+---
+import type { CollectionEntry } from 'vesper:content';
+import { Form } from 'vespercms/components';
+import SectionHead from './SectionHead.astro';
+
+type Block = Extract<CollectionEntry<'pages'>['data']['sections'][number], { type: 'form' }>;
+
+interface Props {
+  block: Block;
+  id: string;
+}
+
+const { block, id } = Astro.props;
+---
+
+<section class="section" aria-labelledby={id}>
+  <SectionHead id={id} heading={block.heading} intro={block.intro} />
+  <div class="form-block">
+    <Form name={block.form} />
+  </div>
+</section>

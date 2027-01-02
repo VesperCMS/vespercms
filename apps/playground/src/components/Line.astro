@@ -1,0 +1,27 @@
+---
+/*
+ * A line of an event's "Good to know": Markdown's bold, and links to people
+ * in the shorthand the schema declares, `[[person:ada-moreno|Ada]]`.
+ */
+import { getCollection } from 'vesper:content';
+
+interface Props {
+  text: string;
+}
+
+const people = new Map((await getCollection('authors')).map((one) => [one.id, one.data]));
+const parts = Astro.props.text
+  .split(/(\[\[person:[^\]]+\]\]|\*\*[^*]+\*\*)/)
+  .filter(Boolean)
+  .map((part) => {
+    const [, id, words] = /^\[\[person:([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(part) ?? [];
+    const person = id ? people.get(id) : undefined;
+    if (id) return { text: words ?? person?.name ?? id, href: person && `mailto:${person.email}` };
+    const bold = /^\*\*(.+)\*\*$/.exec(part)?.[1];
+    return { text: bold ?? part, bold: bold !== undefined };
+  });
+---
+
+{parts.map(({ text, href, bold }) =>
+  href ? <a href={href}>{text}</a> : bold ? <strong>{text}</strong> : text,
+)}
